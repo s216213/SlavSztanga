@@ -1,4 +1,4 @@
-{$DOMAIN:localhost} {
+{$DOMAIN:slav-sztanga.duckdns.org} {
 	encode gzip
 	header {
 		X-Content-Type-Options nosniff

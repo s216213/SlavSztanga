@@ -24,6 +24,8 @@ Wyloguj się i wejdź ponownie, żeby grupa `docker` zadziałała.
 
 ## 3. Aplikacja
 
+Pierwszy workflow Deploy sam klonuje repozytorium do `$HOME/slavsztanga`, gdy tego katalogu nie ma. `.env` i tak trzeba założyć ręcznie, zanim kontenery wystartują. Ręczny klon wygląda tak:
+
 ```bash
 git clone <adres-repozytorium> slavsztanga
 cd slavsztanga
@@ -35,8 +37,8 @@ W `.env` ustaw:
 - `POSTGRES_PASSWORD` i to samo hasło w `DATABASE_URL` (`@db:5432`)
 - `JWT_SECRET` o długości co najmniej 32 znaków
 - `SUPERADMIN_PASSWORD` (litera i cyfra, min. 10 znaków)
-- `DOMAIN` na własną domenę, rekord A na publiczny adres VM
-- `CORS_ORIGINS=https://twoja-domena`
+- `DOMAIN=slav-sztanga.duckdns.org`
+- `CORS_ORIGINS=https://slav-sztanga.duckdns.org`
 - `COOKIE_SECURE=true`
 - `TRUST_PROXY=true`
 - `REDIS_URL=redis://redis:6379`
@@ -47,7 +49,13 @@ W `.env` ustaw:
 docker compose -f infra/docker-compose.yml --env-file .env up -d --build
 ```
 
-Caddy sam pobierze certyfikat Let's Encrypt, gdy port 80 jest osiągalny i domena wskazuje na VM.
+W DuckDNS subdomena to `slav-sztanga`, a adres IPv4 to publiczny adres VM. Caddy serwuje `slav-sztanga.duckdns.org` i sam bierze certyfikat Let's Encrypt, gdy port 80 jest osiągalny z internetu.
+
+Po zmianie `.env` na serwerze:
+
+```bash
+docker compose -f infra/docker-compose.yml --env-file .env up -d
+```
 
 ## 4. Kopia bazy
 
@@ -68,7 +76,7 @@ Odtworzenie: `gunzip -c plik.sql.gz | docker compose -f infra/docker-compose.yml
 
 Po pierwszym przygotowaniu VM kolejne wersje wdraża workflow `Deploy`. Uruchamia się sam, gdy workflow `CI` na gałęzi `main` zakończy się sukcesem. To samo wdrożenie można odpalić ręcznie: Actions → Deploy → Run workflow.
 
-Na maszynie zostaje `git pull --ff-only origin main`, potem `sh infra/deploy.sh` (przebudowa Compose i sprawdzenie `/health`). Plik `.env` jest tylko na serwerze i nie jest nadpisywany.
+Na maszynie, gdy brakuje katalogu, workflow klonuje `main`. Potem zostaje `git pull --ff-only origin main` i `sh infra/deploy.sh` (przebudowa Compose i sprawdzenie `/health`). Plik `.env` jest tylko na serwerze i nie jest nadpisywany. Bez niego wdrożenie kończy się błędem zanim wstanie Docker.
 
 W repozytorium GitHub ustaw sekrety (Settings → Secrets and variables → Actions):
 
