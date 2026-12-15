@@ -1,6 +1,7 @@
 FROM node:26-alpine AS build
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@12.14.0 --activate
+# Node 26 nie ma corepack w obrazie.
+RUN npm install -g pnpm@12.14.0
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
