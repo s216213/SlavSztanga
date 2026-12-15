@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { Banner, Button, Field, fieldClass } from "@/components/ui";
@@ -41,7 +42,15 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <p className="text-sm tracking-[0.2em] text-accent uppercase">{t.club}</p>
+      <Image
+        src="/brand/icon.png"
+        alt=""
+        width={88}
+        height={88}
+        priority
+        className="rounded-[22%] shadow-lg shadow-black/40"
+      />
+      <p className="mt-6 text-sm tracking-[0.2em] text-accent uppercase">{t.club}</p>
       <h1 className="mt-3 text-5xl font-semibold tracking-tight">{t.app}</h1>
       <p className="mt-2 text-mute">{t.loginTitle}</p>
       <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">

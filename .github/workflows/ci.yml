@@ -73,13 +73,15 @@ jobs:
         working-directory: android-app
         env:
           UPDATE_REPO: ${{ github.repository }}
+          # Artifact z CI instalowany na telefonie — produkcyjne API, nie emulator.
+          API_BASE_URL: https://slav-sztanga.duckdns.org
         run: |
-          gradle :app:testNofcmDebugUnitTest -PUPDATE_REPO="$UPDATE_REPO"
+          gradle :app:testNofcmDebugUnitTest -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
           if [ -f app/google-services.json ]; then
-            gradle :app:assembleFcmDebug -PUPDATE_REPO="$UPDATE_REPO"
+            gradle :app:assembleFcmDebug -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
           else
             echo "Brak sekretu GOOGLE_SERVICES_JSON, buduję wariant nofcm."
-            gradle :app:assembleNofcmDebug -PUPDATE_REPO="$UPDATE_REPO"
+            gradle :app:assembleNofcmDebug -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
           fi
       - uses: actions/upload-artifact@v6
         with:

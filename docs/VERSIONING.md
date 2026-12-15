@@ -51,6 +51,9 @@ ANDROID_KEY_ALIAS=slavsztanga
 ANDROID_KEY_PASSWORD=...
 UPDATE_REPO=s216213/SlavSztanga
 GITHUB_UPDATE_TOKEN=
+# Release domyślnie: https://slav-sztanga.duckdns.org
+# Debug / emulator lokalnie: http://10.0.2.2:8080
+API_BASE_URL=https://slav-sztanga.duckdns.org
 ```
 
 ## Updater w Androidzie

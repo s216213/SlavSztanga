@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -85,7 +86,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col md:flex-row">
       <aside className="flex flex-col gap-6 border-line px-5 py-6 md:w-60 md:border-r">
         <div>
-          <Link href={homePath(session.mode)} className="text-2xl font-semibold tracking-tight">
+          <Link
+            href={homePath(session.mode)}
+            className="flex items-center gap-3 text-2xl font-semibold tracking-tight"
+          >
+            <Image
+              src="/brand/icon.png"
+              alt=""
+              width={40}
+              height={40}
+              className="rounded-[22%]"
+              priority
+            />
             {t.app}
           </Link>
           <a href={t.clubUrl} className="mt-1 block text-sm text-mute">

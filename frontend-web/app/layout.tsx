@@ -13,6 +13,11 @@ export const metadata: Metadata = {
   title: t.app,
   description: "Dziennik treningowy dwuboju olimpijskiego",
   robots: { index: false, follow: false },
+  icons: {
+    icon: [{ url: "/brand/icon.png", type: "image/png" }],
+    apple: [{ url: "/apple-icon.png", type: "image/png" }],
+  },
+  applicationName: t.app,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

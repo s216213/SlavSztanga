@@ -40,8 +40,6 @@ android {
         targetSdk = 35
         versionCode = platformVersionCode
         versionName = platformVersion
-        val api = prop("API_BASE_URL", "http://10.0.2.2:8080")
-        buildConfigField("String", "API_BASE_URL", "\"$api\"")
         // owner/repo dla GitHub Releases; puste = updater wyłączony
         buildConfigField("String", "UPDATE_REPO", "\"${prop("UPDATE_REPO", "s216213/SlavSztanga")}\"")
         // Opcjonalny token tylko do prywatnych release (Contents: Read). Nie commituj.
@@ -63,6 +61,12 @@ android {
 
     buildTypes {
         debug {
+            // Emulator → host; na telefonie ustaw API_BASE_URL w local.properties / -P.
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${prop("API_BASE_URL", "http://10.0.2.2:8080")}\"",
+            )
             // Ten sam applicationId i podpis co release tylko gdy jest keystore —
             // inaczej debug keystore (nie nadaje się do aktualizacji z release).
             val releaseCfg = signingConfigs.getByName("release")
@@ -72,6 +76,11 @@ android {
         }
         release {
             isMinifyEnabled = false
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${prop("API_BASE_URL", "https://slav-sztanga.duckdns.org")}\"",
+            )
             val releaseCfg = signingConfigs.getByName("release")
             signingConfig = if (releaseCfg.storeFile != null) {
                 releaseCfg

@@ -1,13 +1,16 @@
 package pl.cksslavia.slavsztanga.ui
 
 import android.content.Context
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -25,8 +28,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import pl.cksslavia.slavsztanga.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -105,6 +111,13 @@ class LoginViewModel @Inject constructor(
             try {
                 val result = api.login(LoginBody(login.trim(), password))
                 session.save(result.accessToken, result.refreshToken, result.mustChangePassword)
+            } catch (e: retrofit2.HttpException) {
+                error = when (e.code()) {
+                    401, 403 -> "Błędny login lub hasło"
+                    else -> "Nie udało się zalogować (${e.code()})"
+                }
+            } catch (_: java.io.IOException) {
+                error = "Brak połączenia z serwerem"
             } catch (_: Exception) {
                 error = "Nie udało się zalogować"
             } finally {
@@ -119,6 +132,13 @@ fun LoginScreen(model: LoginViewModel = hiltViewModel()) {
     var login by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Image(
+            painter = painterResource(R.mipmap.ic_launcher),
+            contentDescription = null,
+            modifier = Modifier
+                .size(88.dp)
+                .clip(RoundedCornerShape(percent = 22)),
+        )
         Text("SlavSztanga", style = MaterialTheme.typography.headlineLarge)
         Text("CKS Slavia Ruda Śląska")
         model.error?.let { Text(it, color = Accent) }
