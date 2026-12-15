@@ -1257,7 +1257,8 @@ async fn achievement_view(
     let achievements = rows
         .into_iter()
         .map(|(id, name, description, category, rule, earned_at)| {
-            let parsed = serde_json::from_value::<crate::rules::AchievementRule>(rule.0.clone()).ok();
+            let parsed =
+                serde_json::from_value::<crate::rules::AchievementRule>(rule.0.clone()).ok();
             let (current, target) = parsed
                 .as_ref()
                 .map(|item| rules::rule_progress(item, &snap))

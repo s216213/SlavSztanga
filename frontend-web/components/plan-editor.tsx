@@ -163,7 +163,7 @@ export function PlanEditor({ id }: { id: string }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [picked, setPicked] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const [prs, setPrs] = useState<Record<string, number> | null>(null);
+  const [loadedPrs, setLoadedPrs] = useState<{ id: string; values: Record<string, number> } | null>(null);
   const [groupId, setGroupId] = useState("");
   const [date, setDate] = useState(todayIso);
   const [error, setError] = useState<string | null>(null);
@@ -171,25 +171,29 @@ export function PlanEditor({ id }: { id: string }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, Record<string, string>>>({});
   const feedback = useFeedback();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-  const athleteKey = selected.join(",");
+  const previewId = selected.length === 1 ? selected[0] : null;
+  const prs = loadedPrs?.id === previewId ? loadedPrs.values : null;
 
   useEffect(() => {
-    if (selected.length !== 1) {
-      setPrs(null);
-      return;
-    }
-    const athleteId = selected[0];
-    api<RecordsView>(`/records?athlete_id=${athleteId}`)
+    if (!previewId) return;
+    let live = true;
+    api<RecordsView>(`/records?athlete_id=${previewId}`)
       .then((data) => {
+        if (!live) return;
         const next: Record<string, number> = {};
         for (const key of ["snatch", "clean_and_jerk", "back_squat", "front_squat", "deadlift"] as const) {
           const value = data.current[key];
           if (value != null) next[key] = value;
         }
-        setPrs(next);
+        setLoadedPrs({ id: previewId, values: next });
       })
-      .catch(() => setPrs(null));
-  }, [athleteKey]);
+      .catch(() => {
+        if (live) setLoadedPrs({ id: previewId, values: {} });
+      });
+    return () => {
+      live = false;
+    };
+  }, [previewId]);
 
   useEffect(() => {
     let live = true;

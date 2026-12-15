@@ -906,7 +906,12 @@ async fn import_catalog(
     for row in rows {
         let name = validate::trimmed(&row.name, 2, 80, "Nazwa")?;
         let category = validate::category(&row.category)?;
-        let record = match row.record_lift.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        let record = match row
+            .record_lift
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        {
             Some(value) => Some(validate::record_lift(value)?),
             None => None,
         };
@@ -954,14 +959,18 @@ fn parse_exercise_csv(csv: &str) -> Result<Vec<ImportExercise>, AppError> {
         }
         let parts: Vec<&str> = line.split(',').map(str::trim).collect();
         if parts.len() < 2 {
-            return Err(AppError::validation(
-                format!("Wiersz {}: nazwa,kategoria,boj", index + 1),
-            ));
+            return Err(AppError::validation(format!(
+                "Wiersz {}: nazwa,kategoria,boj",
+                index + 1
+            )));
         }
         rows.push(ImportExercise {
             name: parts[0].to_string(),
             category: parts[1].to_string(),
-            record_lift: parts.get(2).filter(|v| !v.is_empty()).map(|v| (*v).to_string()),
+            record_lift: parts
+                .get(2)
+                .filter(|v| !v.is_empty())
+                .map(|v| (*v).to_string()),
             description: None,
         });
     }

@@ -154,7 +154,10 @@ pub async fn evaluate(state: &AppState, athlete_id: Uuid) -> Result<Vec<Earned>,
     Ok(earned)
 }
 
-pub async fn load_snapshot(state: &AppState, athlete_id: Uuid) -> Result<AthleteSnapshot, AppError> {
+pub async fn load_snapshot(
+    state: &AppState,
+    athlete_id: Uuid,
+) -> Result<AthleteSnapshot, AppError> {
     let lifts = dbq!(
         fetch_all,
         pool & state.pool,

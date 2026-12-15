@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { LineChart } from "@/components/charts";
 import { Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -153,7 +153,7 @@ export function RecordsScreen() {
   const [bodyError, setBodyError] = useState<string | null>(null);
   const feedback = useFeedback();
 
-  function reload() {
+  const reload = useCallback(() => {
     const suffix = query ? `?${query}` : "";
     return Promise.all([
       api<RecordsView>(`/records${suffix}`),
@@ -162,11 +162,11 @@ export function RecordsScreen() {
       setData(records);
       setWeights(weight.entries);
     });
-  }
+  }, [query]);
 
   useEffect(() => {
     reload().catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
-  }, [query]);
+  }, [reload]);
 
   async function addRecord(event: FormEvent) {
     event.preventDefault();
