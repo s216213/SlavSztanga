@@ -1,0 +1,7 @@
+# Jedyna wersja platformy SlavSztanga (backend, web, Android).
+# Po zmianie na main CI tworzy tag vX.Y.Z i GitHub Release z APK.
+# android_version_code musi rosnąć przy każdym wydaniu Androida.
+
+[slavsztanga]
+version = "0.1.0"
+android_version_code = 1

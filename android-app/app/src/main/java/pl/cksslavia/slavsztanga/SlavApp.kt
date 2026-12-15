@@ -4,11 +4,20 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import pl.cksslavia.slavsztanga.update.AppUpdater
 import javax.inject.Inject
 
 @HiltAndroidApp
 class SlavApp : Application(), Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var updater: AppUpdater
+
+    override fun onCreate() {
+        super.onCreate()
+        // Po restarcie po instalacji skasuj pobrany APK, żeby nie zajmował miejsca
+        // i nie kolidował z kolejną aktualizacją.
+        updater.cleanupDownloadedApk()
+    }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()

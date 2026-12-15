@@ -40,7 +40,9 @@ import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.launch
+import pl.cksslavia.slavsztanga.BuildConfig
 import pl.cksslavia.slavsztanga.data.AttendanceMe
+import pl.cksslavia.slavsztanga.update.AppUpdater
 import pl.cksslavia.slavsztanga.data.ConfirmBody
 import pl.cksslavia.slavsztanga.data.DeviceBody
 import pl.cksslavia.slavsztanga.data.LoginBody
@@ -383,16 +385,60 @@ fun RankingScreen(model: ListViewModel = hiltViewModel()) {
 }
 
 @Composable
-fun ProfileScreen() {
-    val session = hiltViewModel<ProfileViewModel>().session
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+fun ProfileScreen(model: ProfileViewModel = hiltViewModel()) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Profil", style = MaterialTheme.typography.headlineLarge)
-        Button(onClick = { session.clear() }) { Text("Wyloguj") }
+        Text("Wersja ${BuildConfig.VERSION_NAME}")
+        model.updateMessage?.let { Text(it) }
+        Button(
+            onClick = { model.checkAndInstall() },
+            enabled = !model.updating,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (model.updating) "Aktualizacja…" else "Sprawdź aktualizację")
+        }
+        Button(onClick = { model.session.clear() }, modifier = Modifier.fillMaxWidth()) {
+            Text("Wyloguj")
+        }
     }
 }
 
 @HiltViewModel
-class ProfileViewModel @Inject constructor(val session: SessionStore) : ViewModel()
+class ProfileViewModel @Inject constructor(
+    val session: SessionStore,
+    private val updater: AppUpdater,
+    @ApplicationContext private val context: Context,
+) : ViewModel() {
+    var updateMessage by mutableStateOf<String?>(null)
+    var updating by mutableStateOf(false)
+
+    fun checkAndInstall() {
+        viewModelScope.launch {
+            updating = true
+            updateMessage = null
+            try {
+                if (!updater.canRequestPackageInstalls()) {
+                    updateMessage = "Zezwól na instalację z tej aplikacji w ustawieniach."
+                    context.startActivity(updater.settingsIntentForUnknownSources())
+                    return@launch
+                }
+                val info = updater.checkForUpdate()
+                if (info == null) {
+                    updateMessage = "Masz najnowszą wersję."
+                    return@launch
+                }
+                updateMessage = "Pobieram ${info.version}…"
+                val apk = updater.download(info)
+                updateMessage = "Instaluję ${info.version}…"
+                updater.install(apk)
+            } catch (err: Exception) {
+                updateMessage = err.message ?: "Aktualizacja nie powiodła się"
+            } finally {
+                updating = false
+            }
+        }
+    }
+}
 
 @Composable
 fun Home() {

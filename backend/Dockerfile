@@ -1,9 +1,10 @@
 FROM rustlang/rust:nightly-bookworm AS build
 WORKDIR /src
-COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
-COPY src ./src
-COPY migrations ./migrations
-COPY migrations_sqlite ./migrations_sqlite
+COPY VERSION.toml /VERSION.toml
+COPY backend/Cargo.toml backend/Cargo.lock backend/rust-toolchain.toml backend/build.rs ./
+COPY backend/src ./src
+COPY backend/migrations ./migrations
+COPY backend/migrations_sqlite ./migrations_sqlite
 RUN cargo build --release
 
 FROM debian:bookworm-slim

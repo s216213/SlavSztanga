@@ -1,12 +1,14 @@
 FROM node:26-alpine AS build
 WORKDIR /app
-# Node 26 nie ma corepack w obrazie.
 RUN npm install -g pnpm@12.14.0
-COPY package.json pnpm-lock.yaml ./
+COPY frontend-web/package.json frontend-web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
-COPY . .
-ENV NEXT_PUBLIC_API_URL=
-RUN pnpm build
+COPY frontend-web/ ./
+COPY VERSION.toml /VERSION.toml
+RUN VERSION=$(node -e "const fs=require('fs');const t=fs.readFileSync('/VERSION.toml','utf8');const m=t.match(/version\\s*=\\s*\\\"([^\\\"]+)\\\"/);if(!m)process.exit(1);process.stdout.write(m[1])") \
+  && export NEXT_PUBLIC_APP_VERSION="$VERSION" \
+  && export NEXT_PUBLIC_API_URL= \
+  && pnpm build
 
 FROM node:26-alpine
 WORKDIR /app

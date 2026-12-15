@@ -81,6 +81,7 @@ async fn security_headers(request: Request<axum::body::Body>, next: Next) -> Res
 #[derive(Serialize)]
 struct Health {
     status: &'static str,
+    version: &'static str,
     db: &'static str,
     redis: &'static str,
 }
@@ -101,6 +102,7 @@ async fn health(State(state): State<AppState>) -> Result<Json<Health>, AppError>
     };
     Ok(Json(Health {
         status: "ok",
+        version: env!("SLAVSZTANGA_VERSION"),
         db: "ok",
         redis,
     }))

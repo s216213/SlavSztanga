@@ -1,0 +1,45 @@
+name: Backend check
+
+# Osobny, nie blokuje Deploy. Pełny cargo clippy + testy na Actions
+# gdy chcesz je odpalić ręcznie albo nocą — produkcyjny build i tak jest na OCI.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: slavsztanga
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: slavsztanga_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U slavsztanga"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://slavsztanga:test@localhost:5432/slavsztanga_test
+      JWT_SECRET: test-secret-test-secret-test-secret
+      SUPERADMIN_LOGIN: admin
+      SUPERADMIN_PASSWORD: AdminHaslo123
+      SUPERADMIN_NAME: Właściciel
+      SUPERADMIN_SEX: male
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rustfmt, clippy
+      - name: clippy
+        working-directory: backend
+        run: cargo clippy --all-targets -- -D warnings
+      - name: test
+        working-directory: backend
+        run: cargo test

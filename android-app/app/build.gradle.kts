@@ -1,9 +1,34 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
 }
+
+fun readPlatformVersion(): Pair<String, Int> {
+    val file = rootProject.file("../VERSION.toml")
+    require(file.exists()) { "Brak VERSION.toml w korzeniu repozytorium" }
+    val text = file.readText()
+    val version = Regex("""(?m)^\s*version\s*=\s*"([^"]+)"""").find(text)?.groupValues?.get(1)
+        ?: error("Brak version w VERSION.toml")
+    val code = Regex("""(?m)^\s*android_version_code\s*=\s*(\d+)""").find(text)?.groupValues?.get(1)?.toInt()
+        ?: error("Brak android_version_code w VERSION.toml")
+    return version to code
+}
+
+val (platformVersion, platformVersionCode) = readPlatformVersion()
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+fun prop(name: String, default: String = ""): String =
+    (project.findProperty(name) as String?)
+        ?: localProps.getProperty(name)
+        ?: System.getenv(name)
+        ?: default
 
 android {
     namespace = "pl.cksslavia.slavsztanga"
@@ -13,15 +38,46 @@ android {
         applicationId = "pl.cksslavia.slavsztanga"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
-        val api = (project.findProperty("API_BASE_URL") as String?) ?: "http://10.0.2.2:8080"
+        versionCode = platformVersionCode
+        versionName = platformVersion
+        val api = prop("API_BASE_URL", "http://10.0.2.2:8080")
         buildConfigField("String", "API_BASE_URL", "\"$api\"")
+        // owner/repo dla GitHub Releases; puste = updater wyłączony
+        buildConfigField("String", "UPDATE_REPO", "\"${prop("UPDATE_REPO", "s216213/SlavSztanga")}\"")
+        // Opcjonalny token tylko do prywatnych release (Contents: Read). Nie commituj.
+        buildConfigField("String", "UPDATE_UPDATE_TOKEN", "\"${prop("GITHUB_UPDATE_TOKEN")}\"")
+        buildConfigField("String", "UPDATE_APK_NAME", "\"slavsztanga.apk\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            val storeFilePath = prop("ANDROID_KEYSTORE_FILE")
+            if (storeFilePath.isNotBlank()) {
+                storeFile = file(storeFilePath)
+                storePassword = prop("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = prop("ANDROID_KEY_ALIAS")
+                keyPassword = prop("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            // Ten sam applicationId i podpis co release tylko gdy jest keystore —
+            // inaczej debug keystore (nie nadaje się do aktualizacji z release).
+            val releaseCfg = signingConfigs.getByName("release")
+            if (releaseCfg.storeFile != null) {
+                signingConfig = releaseCfg
+            }
+        }
         release {
             isMinifyEnabled = false
+            val releaseCfg = signingConfigs.getByName("release")
+            signingConfig = if (releaseCfg.storeFile != null) {
+                releaseCfg
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -39,6 +95,12 @@ android {
     productFlavors {
         create("nofcm") { dimension = "push" }
         create("fcm") { dimension = "push" }
+    }
+
+    packaging {
+        jniLibs {
+            keepDebugSymbols += "**/*.so"
+        }
     }
 }
 
@@ -75,7 +137,6 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-// Hilt 2.61 ma kotlin-metadata-jvm ≤2.4; Kotlin 2.5 wymaga 2.5.0.
 configurations.configureEach {
     resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
 }

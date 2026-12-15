@@ -76,6 +76,8 @@ Odtworzenie: `gunzip -c plik.sql.gz | docker compose -f infra/docker-compose.yml
 
 Po pierwszym przygotowaniu VM kolejne wersje wdraża workflow `Deploy`. Uruchamia się sam, gdy workflow `CI` na gałęzi `main` zakończy się sukcesem. To samo wdrożenie można odpalić ręcznie: Actions → Deploy → Run workflow.
 
+**Backend kompiluje się na OCI**, nie na GitHub Actions. CI na Actions robi tylko szybki `cargo fmt` i zgodność wersji; `docker compose … --build` w `infra/deploy.sh` buduje obraz Rusta na VM. Clippy i `cargo test` są w osobnym workflow `Backend check` (ręcznie albo w nocy) i nie blokują Deploy.
+
 Na maszynie, gdy brakuje katalogu, workflow klonuje `main`. Potem zostaje `git pull --ff-only origin main` i `sh infra/deploy.sh` (przebudowa Compose i sprawdzenie `/health`). Plik `.env` jest tylko na serwerze i nie jest nadpisywany. Bez niego wdrożenie kończy się błędem zanim wstanie Docker.
 
 W repozytorium GitHub ustaw sekrety (Settings → Secrets and variables → Actions):
@@ -101,6 +103,8 @@ Migracje wykonują się przy starcie backendu.
 
 ## 6. Android
 
-Pakiet Androida to `pl.cksslavia.slavsztanga`. Plik `google-services.json` nie wchodzi do gita. Wklej go jako sekret Actions `GOOGLE_SERVICES_JSON`: wtedy CI buduje wariant `fcm`. Bez sekretu zostaje `nofcm`, bez powiadomień.
+Pakiet Androida to `pl.cksslavia.slavsztanga`. Plik `google-services.json` nie wchodzi do gita. Wklej go jako sekret Actions `GOOGLE_SERVICES_JSON`: wtedy CI i Release budują wariant `fcm`. Bez sekretu zostaje `nofcm`, bez powiadomień.
 
 Na VM w `.env` ustaw `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` i `FCM_PRIVATE_KEY` z klucza konta serwisowego Firebase (Firebase Admin). W haśle klucza zostaw znaki `\n` zamiast prawdziwych końców linii.
+
+Wersja platformy i wbudowany updater APK: [VERSIONING.md](VERSIONING.md). Release wymaga sekretów keystore (`ANDROID_KEYSTORE_*`), inaczej aktualizacje w aplikacji będą odrzucane przez Androida jako konflikt podpisu.

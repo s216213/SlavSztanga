@@ -40,8 +40,13 @@ cd android-app && gradle :app:testNofcmDebugUnitTest
 
 Test integracyjny API uruchamia się tylko wtedy, gdy `DATABASE_URL` zawiera słowo `test`.
 
+## Wersja
+
+Jedyna wersja platformy jest w [`VERSION.toml`](VERSION.toml). Po jej podniesieniu na `main` Actions robi tag `vX.Y.Z` i GitHub Release z podpisanym APK. Szczegóły: [docs/VERSIONING.md](docs/VERSIONING.md).
+
 ## Dokumentacja
 
 - [Architektura](docs/ARCHITEKTURA.md)
 - [API](docs/API.md)
 - [Wdrożenie na OCI](docs/deploy.md)
+- [Wersjonowanie i updater](docs/VERSIONING.md)

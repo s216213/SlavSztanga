@@ -7,41 +7,21 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: slavsztanga
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: slavsztanga_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U slavsztanga"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-    env:
-      DATABASE_URL: postgres://slavsztanga:test@localhost:5432/slavsztanga_test
-      JWT_SECRET: test-secret-test-secret-test-secret
-      SUPERADMIN_LOGIN: admin
-      SUPERADMIN_PASSWORD: AdminHaslo123
-      SUPERADMIN_NAME: Właściciel
-      SUPERADMIN_SEX: male
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@nightly
         with:
-          components: rustfmt, clippy
+          components: rustfmt
+      - name: Wersja platformy
+        run: |
+          V=$(node scripts/read-version.mjs version)
+          CARGO_V=$(sed -n 's/^version = "\(.*\)"/\1/p' backend/Cargo.toml | head -n1)
+          test "$V" = "$CARGO_V" || { echo "Cargo.toml ($CARGO_V) != VERSION.toml ($V)"; exit 1; }
       - name: fmt
         working-directory: backend
         run: cargo fmt --check
-      - name: clippy
-        working-directory: backend
-        run: cargo clippy --all-targets -- -D warnings
-      - name: test
-        working-directory: backend
-        run: cargo test
+      # Pełna kompilacja (clippy/testy/obraz Docker) jest na OCI w workflow Deploy.
+      # Actions tylko sprawdza format — żeby Deploy nie czekał na długi cargo build.
 
   web:
     runs-on: ubuntu-latest
@@ -60,6 +40,8 @@ jobs:
           cache-dependency-path: frontend-web/pnpm-lock.yaml
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
+      - name: Wersja do builda
+        run: echo "NEXT_PUBLIC_APP_VERSION=$(node ../scripts/read-version.mjs version)" >> "$GITHUB_ENV"
       - run: pnpm test
       - run: pnpm lint
       - run: pnpm build
@@ -89,13 +71,15 @@ jobs:
           fi
       - name: Testy i APK
         working-directory: android-app
+        env:
+          UPDATE_REPO: ${{ github.repository }}
         run: |
-          gradle :app:testNofcmDebugUnitTest
+          gradle :app:testNofcmDebugUnitTest -PUPDATE_REPO="$UPDATE_REPO"
           if [ -f app/google-services.json ]; then
-            gradle :app:assembleFcmDebug
+            gradle :app:assembleFcmDebug -PUPDATE_REPO="$UPDATE_REPO"
           else
             echo "Brak sekretu GOOGLE_SERVICES_JSON, buduję wariant nofcm."
-            gradle :app:assembleNofcmDebug
+            gradle :app:assembleNofcmDebug -PUPDATE_REPO="$UPDATE_REPO"
           fi
       - uses: actions/upload-artifact@v6
         with:

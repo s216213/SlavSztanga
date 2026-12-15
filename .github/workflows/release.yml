@@ -1,0 +1,129 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Wersja z VERSION.toml
+        id: ver
+        run: |
+          VERSION=$(node scripts/read-version.mjs version)
+          CODE=$(node scripts/read-version.mjs code)
+          TAG="v${VERSION}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Pomiń gdy tag już jest
+        if: steps.ver.outputs.exists == 'true'
+        run: echo "Tag ${{ steps.ver.outputs.tag }} już istnieje — bez nowego release."
+
+      - uses: actions/setup-java@v5
+        if: steps.ver.outputs.exists == 'false'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v4
+        if: steps.ver.outputs.exists == 'false'
+        with:
+          packages: platform-tools
+
+      - name: Platforma Android
+        if: steps.ver.outputs.exists == 'false'
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "build-tools;37.0.0"
+
+      - uses: gradle/actions/setup-gradle@v5
+        if: steps.ver.outputs.exists == 'false'
+        with:
+          gradle-version: "9.9.4"
+
+      - name: Keystore i Firebase
+        if: steps.ver.outputs.exists == 'false'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "Brak ANDROID_KEYSTORE_BASE64 — release APK wymaga stałego podpisu." >&2
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android-app/release.keystore
+          if [ -n "${GOOGLE_SERVICES_JSON}" ]; then
+            printf '%s\n' "$GOOGLE_SERVICES_JSON" > android-app/app/google-services.json
+            echo "FLAVOR=fcm" >> "$GITHUB_ENV"
+          else
+            echo "FLAVOR=nofcm" >> "$GITHUB_ENV"
+          fi
+
+      - name: Buduj podpisany APK
+        if: steps.ver.outputs.exists == 'false'
+        working-directory: android-app
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ github.workspace }}/android-app/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          UPDATE_REPO: ${{ github.repository }}
+          GITHUB_UPDATE_TOKEN: ${{ secrets.ANDROID_UPDATE_GITHUB_TOKEN }}
+        run: |
+          if [ "$FLAVOR" = "fcm" ]; then
+            gradle :app:assembleFcmRelease \
+              -PANDROID_KEYSTORE_FILE="$ANDROID_KEYSTORE_FILE" \
+              -PANDROID_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" \
+              -PANDROID_KEY_ALIAS="$ANDROID_KEY_ALIAS" \
+              -PANDROID_KEY_PASSWORD="$ANDROID_KEY_PASSWORD" \
+              -PUPDATE_REPO="$UPDATE_REPO" \
+              -PGITHUB_UPDATE_TOKEN="${GITHUB_UPDATE_TOKEN:-}"
+            APK=$(ls app/build/outputs/apk/fcm/release/*.apk | head -n 1)
+          else
+            gradle :app:assembleNofcmRelease \
+              -PANDROID_KEYSTORE_FILE="$ANDROID_KEYSTORE_FILE" \
+              -PANDROID_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" \
+              -PANDROID_KEY_ALIAS="$ANDROID_KEY_ALIAS" \
+              -PANDROID_KEY_PASSWORD="$ANDROID_KEY_PASSWORD" \
+              -PUPDATE_REPO="$UPDATE_REPO" \
+              -PGITHUB_UPDATE_TOKEN="${GITHUB_UPDATE_TOKEN:-}"
+            APK=$(ls app/build/outputs/apk/nofcm/release/*.apk | head -n 1)
+          fi
+          cp "$APK" "$GITHUB_WORKSPACE/slavsztanga.apk"
+
+      - name: Tag i GitHub Release
+        if: steps.ver.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${{ steps.ver.outputs.tag }}" -m "SlavSztanga ${{ steps.ver.outputs.version }}"
+          git push origin "${{ steps.ver.outputs.tag }}"
+          gh release create "${{ steps.ver.outputs.tag }}" \
+            slavsztanga.apk \
+            --title "SlavSztanga ${{ steps.ver.outputs.version }}" \
+            --notes "Wydanie platformy ${{ steps.ver.outputs.version }} (android_version_code=${{ steps.ver.outputs.code }}). APK podpisany tym samym keystore co poprzednie wydania — wymagane do aktualizacji w aplikacji."
