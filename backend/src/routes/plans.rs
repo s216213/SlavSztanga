@@ -513,6 +513,15 @@ async fn assign_plan(
         .await?;
         created += 1;
     }
+    crate::access::audit(
+        &state,
+        actor.id,
+        "assign",
+        "plan",
+        Some(plan_id),
+        serde_json::json!({"date": date, "assigned": created}),
+    )
+    .await?;
     Ok(Json(
         serde_json::json!({"assigned": created, "plan_id": plan_id}),
     ))
@@ -838,7 +847,7 @@ async fn create_athlete(
         },
     )
     .await?;
-    crate::accounts::ensure_athlete(
+    if let Err(err) = crate::accounts::ensure_athlete(
         &state,
         user.id,
         coach_id,
@@ -846,7 +855,16 @@ async fn create_athlete(
         body.weight_category,
         body.plan_visibility,
     )
-    .await?;
+    .await
+    {
+        dbq!(
+            execute,
+            pool & state.pool,
+            "delete from users where id = $1",
+            user.id
+        )?;
+        return Err(err);
+    }
     save_athlete_profile(
         &state,
         user.id,
@@ -912,6 +930,7 @@ async fn patch_athlete(
     } else {
         current.coach_id
     };
+    let visibility_change = body.plan_visibility.clone();
     crate::accounts::ensure_athlete(
         &state,
         id,
@@ -928,6 +947,17 @@ async fn patch_athlete(
         body.training_days.as_deref(),
     )
     .await?;
+    if let Some(visibility) = visibility_change {
+        crate::access::audit(
+            &state,
+            actor.id,
+            "update",
+            "visibility",
+            Some(id),
+            serde_json::json!({"plan_visibility": visibility}),
+        )
+        .await?;
+    }
     get_athlete(State(state), Ready(actor), Path(id)).await
 }
 
@@ -1218,7 +1248,7 @@ async fn list_assignments(
            join plans p on p.id = pa.plan_id
            join users u on u.id = pa.athlete_id
            where ($1::bool or p.coach_id = $2)
-             and ($3::bool or pa.archived_at is null)
+             and ($3::bool = (pa.archived_at is not null))
              and ($4::uuid is null or pa.athlete_id = $4)
              and ($5::uuid is null or pa.plan_id = $5)
            order by pa.assigned_date desc

@@ -5,7 +5,11 @@ import Link from "next/link";
 import { t } from "@/lib/i18n/pl";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-line bg-card p-5 ${className}`}>{children}</section>;
+  return (
+    <section className={`rounded-2xl border border-line bg-card p-5 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] ${className}`}>
+      {children}
+    </section>
+  );
 }
 
 export function PageTitle({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
@@ -59,7 +63,8 @@ export function Field({
   );
 }
 
-export const fieldClass = "min-h-11 rounded-xl border border-line bg-ink px-3 text-sm text-paper";
+export const fieldClass =
+  "min-h-11 rounded-xl border border-line bg-ink px-3 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)]";
 
 export function Banner({ kind, children }: { kind: "error" | "ok" | "warn"; children: ReactNode }) {
   const tone = {
@@ -122,7 +127,7 @@ export function Button({
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)] disabled:opacity-50 ${styles} ${className}`}
     >
       {children}
     </button>
@@ -191,6 +196,7 @@ const paths: Record<string, string> = {
   admin: "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z",
   users: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c.6-3 2.6-4.5 5-4.5S12.4 16 13 19",
   settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 12h2M18 12h2M12 4v2M12 18v2",
+  dev: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14",
   audit: "M6 4h12v16H6zM9 8h6M9 12h6M9 16h3",
   bell: "M6 16V10a6 6 0 1 1 12 0v6l1.5 2h-15zM10 19a2 2 0 0 0 4 0",
   search: "M11 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM15 15l4 4",

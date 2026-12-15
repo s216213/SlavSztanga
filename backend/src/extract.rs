@@ -8,6 +8,7 @@ use axum::{
     http::{header, request::Parts},
 };
 use std::net::SocketAddr;
+use uuid::Uuid;
 
 pub struct ValidatedJson<T>(pub T);
 
@@ -94,9 +95,24 @@ impl FromRequestParts<AppState> for Ready {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let Auth(actor) = Auth::from_request_parts(parts, state).await?;
+        let Auth(mut actor) = Auth::from_request_parts(parts, state).await?;
         if actor.must_change_password {
             return Err(AppError::PasswordChangeRequired);
+        }
+        if let Some(raw) = parts
+            .headers
+            .get("x-view-as")
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            if !actor.is_staff() {
+                return Err(AppError::Forbidden);
+            }
+            let athlete_id = Uuid::parse_str(raw)
+                .map_err(|_| AppError::validation("Niepoprawny podgląd zawodnika".into()))?;
+            crate::access::require_athlete(state, &actor, athlete_id).await?;
+            actor.preview_as = Some(athlete_id);
         }
         Ok(Self(actor))
     }

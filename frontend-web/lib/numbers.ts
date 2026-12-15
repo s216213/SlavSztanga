@@ -46,38 +46,13 @@ export function plCount(n: number, one: string, few: string, many: string) {
   return `${n} ${many}`;
 }
 
-export const weightCategories = [
-  "45",
-  "48",
-  "49",
-  "53",
-  "55",
-  "58",
-  "59",
-  "60",
-  "61",
-  "63",
-  "64",
-  "65",
-  "67",
-  "69",
-  "71",
-  "73",
-  "76",
-  "77",
-  "79",
-  "81",
-  "86",
-  "87",
-  "88",
-  "89",
-  "94",
-  "96",
-  "102",
-  "109",
-  "110",
-  "+86",
-  "+87",
-  "+109",
-  "+110",
-];
+export const categoriesBySex: Record<"male" | "female", string[]> = {
+  female: ["45", "49", "55", "59", "64", "71", "76", "81", "87", "+87"],
+  male: ["55", "61", "67", "73", "81", "89", "96", "102", "109", "+109"],
+};
+
+export function categoriesFor(sex: string) {
+  return sex === "female" ? categoriesBySex.female : categoriesBySex.male;
+}
+
+export const weightCategories = [...categoriesBySex.female, ...categoriesBySex.male];

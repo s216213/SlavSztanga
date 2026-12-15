@@ -6,12 +6,12 @@ import { FormEvent, useEffect, useState } from "react";
 import { AchievementsScreen } from "@/components/journal";
 import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, Stat, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
-import { todayIso } from "@/lib/format";
-import { t, visibilities } from "@/lib/i18n/pl";
-import { weightCategories } from "@/lib/numbers";
+import { formatKg, todayIso } from "@/lib/format";
+import { lifts, t, visibilities } from "@/lib/i18n/pl";
+import { categoriesFor } from "@/lib/numbers";
 import { writeView } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import type { Athlete, DashAthlete, Group } from "@/lib/types";
+import type { Athlete, DashAthlete, Group, RecordsView, WorkoutLog } from "@/lib/types";
 
 export function DashboardScreen() {
   const session = useSession();
@@ -69,7 +69,7 @@ export function DashboardScreen() {
             <div>
               <p className="text-base font-semibold">{row.display_name}</p>
               <p className="text-sm text-mute">
-                {row.has_plan ? t.hasPlan : t.noPlan}
+                {row.has_plan ? `${t.hasPlan}${row.exercise_count ? ` · ${row.exercise_count} ćw.` : ""}` : t.noPlan}
                 {" · "}
                 {row.logged ? t.logged : t.noLog}
                 {" · "}
@@ -127,12 +127,13 @@ export function NewAthleteScreen() {
   const router = useRouter();
   const [groups, setGroups] = useState<Group[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [password, setPassword] = useState<string | null>(null);
+  const [password, setPassword] = useState<{ login: string; value: string } | null>(null);
   const [form, setForm] = useState({
     login: "",
     display_name: "",
     sex: "male",
     weight_category: "",
+    birth_date: "",
     group_id: "",
     plan_visibility: "today_and_tomorrow_after_18",
   });
@@ -150,10 +151,20 @@ export function NewAthleteScreen() {
         body: JSON.stringify({
           ...form,
           weight_category: form.weight_category || null,
+          birth_date: form.birth_date || null,
           group_id: form.group_id || null,
         }),
       });
-      setPassword(created.temporary_password);
+      setPassword({ login: form.login, value: created.temporary_password });
+      setForm({
+        login: "",
+        display_name: "",
+        sex: "male",
+        weight_category: "",
+        birth_date: "",
+        group_id: "",
+        plan_visibility: "today_and_tomorrow_after_18",
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
     }
@@ -165,7 +176,14 @@ export function NewAthleteScreen() {
       {error ? <Banner kind="error">{error}</Banner> : null}
       {password ? (
         <Banner kind="ok">
-          {t.temporaryPassword}: {password}
+          Login: {password.login}. {t.temporaryPassword}: {password.value}{" "}
+          <button
+            type="button"
+            className="min-h-11 font-semibold underline"
+            onClick={() => void navigator.clipboard.writeText(`${password.login}\n${password.value}`)}
+          >
+            {t.copy}
+          </button>
         </Banner>
       ) : null}
       <Field label={t.login}>
@@ -175,15 +193,22 @@ export function NewAthleteScreen() {
         <input className={fieldClass} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
       </Field>
       <Field label={t.sex}>
-        <select className={fieldClass} value={form.sex} onChange={(e) => setForm({ ...form, sex: e.target.value })}>
+        <select
+          className={fieldClass}
+          value={form.sex}
+          onChange={(e) => setForm({ ...form, sex: e.target.value, weight_category: "" })}
+        >
           <option value="male">{t.male}</option>
           <option value="female">{t.female}</option>
         </select>
       </Field>
+      <Field label={t.birthDate}>
+        <input className={fieldClass} type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
+      </Field>
       <Field label={t.weightClass}>
         <select className={fieldClass} value={form.weight_category} onChange={(e) => setForm({ ...form, weight_category: e.target.value })}>
           <option value="">Wybierz</option>
-          {weightCategories.map((category) => (
+          {categoriesFor(form.sex).map((category) => (
             <option key={category} value={category}>
               {category} kg
             </option>
@@ -219,18 +244,93 @@ export function NewAthleteScreen() {
   );
 }
 
+function AthleteOverview({ id }: { id: string }) {
+  const [preview, setPreview] = useState<{
+    today: { plan: string | null; exercises: string[]; visible: boolean };
+    tomorrow: { plan: string | null; exercises: string[]; visible: boolean };
+  } | null>(null);
+  const [records, setRecords] = useState<RecordsView | null>(null);
+  const [logs, setLogs] = useState<WorkoutLog[]>([]);
+  const [present, setPresent] = useState<number | null>(null);
+  const [marks, setMarks] = useState<number | null>(null);
+
+  useEffect(() => {
+    api<{ today: { plan: string | null; exercises: string[]; visible: boolean }; tomorrow: { plan: string | null; exercises: string[]; visible: boolean } }>(
+      `/athletes/${id}/plan-preview`,
+    )
+      .then(setPreview)
+      .catch(() => setPreview(null));
+    api<RecordsView>(`/records?athlete_id=${id}`).then(setRecords).catch(() => setRecords(null));
+    api<WorkoutLog[]>(`/logs?athlete_id=${id}`).then(setLogs).catch(() => setLogs([]));
+    api<{ marks: { present: boolean }[] }>(`/attendance?athlete_id=${id}`)
+      .then((data) => {
+        setMarks(data.marks.length);
+        setPresent(data.marks.filter((mark) => mark.present).length);
+      })
+      .catch(() => {
+        setMarks(null);
+        setPresent(null);
+      });
+  }, [id]);
+
+  const comment = logs.find((log) => log.comments && log.comments.length > 0)?.comments?.at(-1);
+
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      <Card>
+        <p className="text-xs font-semibold tracking-wide text-faint uppercase">Dziś</p>
+        <p className="mt-1 font-semibold">{preview?.today.plan ?? "Brak planu"}</p>
+        <p className="text-sm text-mute">{preview?.today.exercises.join(" · ") || "Zawodnik nie zobaczy tu ćwiczeń."}</p>
+      </Card>
+      <Card>
+        <p className="text-xs font-semibold tracking-wide text-faint uppercase">Jutro</p>
+        <p className="mt-1 font-semibold">{preview?.tomorrow.plan ?? "Brak planu"}</p>
+        <p className="text-sm text-mute">
+          {preview?.tomorrow.visible ? "Widoczne" : "Ukryte do 18:00"}
+          {preview?.tomorrow.exercises.length ? ` · ${preview.tomorrow.exercises.join(" · ")}` : ""}
+        </p>
+      </Card>
+      <Card>
+        <p className="text-xs font-semibold tracking-wide text-faint uppercase">{t.sinclair}</p>
+        <p className="mt-1 text-3xl font-black">{formatKg(records?.current.sinclair)}</p>
+        <p className="text-sm text-mute">
+          {t.bodyWeight}: {formatKg(records?.current.body_weight_kg)} kg · {lifts.total}: {formatKg(records?.current.total)} kg
+        </p>
+      </Card>
+      <Card>
+        <p className="text-xs font-semibold tracking-wide text-faint uppercase">{t.attendance}</p>
+        <p className="mt-1 text-3xl font-black">{present == null || marks == null ? "—" : `${present}/${marks}`}</p>
+        <p className="text-sm text-mute">{comment ? `Ostatni komentarz: ${comment.body}` : "Brak komentarza trenera."}</p>
+      </Card>
+    </div>
+  );
+}
+
+function visibilityHint(value: string) {
+  if (value === "today_only") return "Zawodnik widzi tylko plan na dziś.";
+  if (value === "full_week") return "Zawodnik widzi plany na cały tydzień.";
+  return "Zawodnik widzi dziś, a jutro dopiero od 18:00.";
+}
+
 export function AthleteScreen({ id }: { id: string }) {
   const router = useRouter();
+  const session = useSession();
   const [athlete, setAthlete] = useState<Athlete | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [password, setPassword] = useState<string | null>(null);
   const [visibility, setVisibility] = useState("today_and_tomorrow_after_18");
+  const [sex, setSex] = useState("male");
+  const [birth, setBirth] = useState("");
+  const [category, setCategory] = useState("");
 
   useEffect(() => {
     api<Athlete>(`/athletes/${id}`)
       .then((row) => {
         setAthlete(row);
         setVisibility(row.plan_visibility);
+        setSex(row.sex === "female" ? "female" : "male");
+        setBirth(row.birth_date ?? "");
+        setCategory(row.weight_category ?? "");
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, [id]);
@@ -238,7 +338,12 @@ export function AthleteScreen({ id }: { id: string }) {
   async function save() {
     const row = await api<Athlete>(`/athletes/${id}`, {
       method: "PATCH",
-      body: JSON.stringify({ plan_visibility: visibility }),
+      body: JSON.stringify({
+        plan_visibility: visibility,
+        sex,
+        birth_date: birth || null,
+        weight_category: category || null,
+      }),
     });
     setAthlete(row);
   }
@@ -259,15 +364,32 @@ export function AthleteScreen({ id }: { id: string }) {
         </Banner>
       ) : null}
       <Card>
-        <Field label={t.visibility}>
-          <select className={fieldClass} value={visibility} onChange={(e) => setVisibility(e.target.value)}>
-            {Object.entries(visibilities).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t.sex}>
+            <select className={fieldClass} value={sex} onChange={(e) => { setSex(e.target.value); setCategory(""); }}>
+              <option value="male">{t.male}</option>
+              <option value="female">{t.female}</option>
+            </select>
+          </Field>
+          <Field label={t.birthDate}>
+            <input className={fieldClass} type="date" value={birth} onChange={(e) => setBirth(e.target.value)} />
+          </Field>
+          <Field label={t.weightClass}>
+            <select className={fieldClass} value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">—</option>
+              {categoriesFor(sex).map((item) => (
+                <option key={item} value={item}>{item} kg</option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t.visibility} hint={visibilityHint(visibility)}>
+            <select className={fieldClass} value={visibility} onChange={(e) => setVisibility(e.target.value)}>
+              {Object.entries(visibilities).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
+          </Field>
+        </div>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button onClick={() => void save()}>{t.save}</Button>
           <Button tone="line" onClick={() => void reset()}>
@@ -277,6 +399,7 @@ export function AthleteScreen({ id }: { id: string }) {
             tone="line"
             onClick={() => {
               writeView(id);
+              if (session.modes.includes("athlete")) session.setMode("athlete");
               router.push("/today");
             }}
           >
@@ -284,9 +407,12 @@ export function AthleteScreen({ id }: { id: string }) {
           </Button>
         </div>
       </Card>
-      <Link href={`/history?athlete=${id}`} className="text-mute">
-        {t.history}
-      </Link>
+      <AthleteOverview id={id} />
+      <div className="flex flex-wrap gap-3">
+        <Link href={`/history?athlete=${id}`} className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold">{t.history}</Link>
+        <Link href={`/records?athlete=${id}`} className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold">{t.records}</Link>
+        <Link href={`/progress?athlete=${id}`} className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold">{t.progress}</Link>
+      </div>
       <AchievementsScreen athleteId={id} />
     </div>
   );
@@ -300,6 +426,7 @@ type Mark = {
   excused?: boolean;
   note?: string;
   training_day?: boolean;
+  has_plan?: boolean;
 };
 
 type AttendanceStatus = "present" | "late" | "absent" | "excused";
@@ -413,7 +540,7 @@ export function AttendanceScreen() {
               <Initials name={mark.display_name} />
               <div>
                 <p className="text-lg font-semibold">{mark.display_name}</p>
-                {mark.training_day === false ? <p className="text-sm text-mute">{t.noTraining}</p> : null}
+                {mark.training_day === false && mark.has_plan !== true ? <p className="text-sm text-mute">Poza dniem treningowym</p> : null}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">

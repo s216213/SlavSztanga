@@ -17,6 +17,9 @@ async fn main() -> anyhow::Result<()> {
             if let Err(err) = slavsztanga::notify::reminder_tick(&background).await {
                 tracing::error!(error = %err, "tick przypomnień");
             }
+            if let Err(err) = slavsztanga::notify::tomorrow_tick(&background).await {
+                tracing::error!(error = %err, "tick jutrzejszego planu");
+            }
             tokio::time::sleep(Duration::from_secs(30)).await;
         }
     });

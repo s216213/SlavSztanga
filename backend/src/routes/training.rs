@@ -47,6 +47,7 @@ pub fn router() -> Router<AppState> {
         .route("/progress", get(progress))
         .route("/achievements", get(list_achievement_defs))
         .route("/athletes/{id}/achievements", get(athlete_achievements))
+        .route("/me/achievements", get(my_achievements))
         .route("/notifications", get(list_notifications))
         .route("/notifications/read", post(read_notifications))
         .route("/devices", post(register_device))
@@ -242,7 +243,8 @@ async fn schedule(
     if req_from > req_to {
         return Err(AppError::validation("Zakres dat jest odwrócony".into()));
     }
-    let restrict = query.as_athlete.unwrap_or(false) || !actor.is_staff();
+    let restrict =
+        actor.preview_as.is_some() || query.as_athlete.unwrap_or(false) || !actor.is_staff();
     let (from, to) = if restrict {
         let visibility = PlanVisibility::parse(&athlete.plan_visibility)
             .unwrap_or(PlanVisibility::TodayAndTomorrowAfter18);
@@ -428,9 +430,50 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
         }
     }
     let mut tx = state.pool.begin().await?;
-    let log_id: Uuid = dbq!(scalar_one, tx tx, r#"insert into workout_logs (athlete_id, session_date, assignment_id, wellbeing, notes, client_id)
-           values ($1, $2, $3, $4, $5, $6)
-           returning id"#, athlete_id, date, body.assignment_id, body.wellbeing, &log_notes, body.client_id)?;
+    let existing: Option<Uuid> = match body.assignment_id {
+        Some(assignment_id) => dbq!(
+            scalar_opt,
+            tx tx,
+            r#"select id from workout_logs
+               where athlete_id = $1 and session_date = $2 and assignment_id = $3
+               order by created_at desc limit 1"#,
+            athlete_id,
+            date,
+            assignment_id
+        )?,
+        None => None,
+    };
+    let log_id: Uuid = if let Some(existing) = existing {
+        dbq!(
+            execute,
+            tx tx,
+            "update workout_logs set wellbeing = $2, notes = $3 where id = $1",
+            existing,
+            body.wellbeing,
+            &log_notes
+        )?;
+        dbq!(
+            execute,
+            tx tx,
+            "delete from log_sets where log_id = $1",
+            existing
+        )?;
+        existing
+    } else {
+        dbq!(
+            scalar_one,
+            tx tx,
+            r#"insert into workout_logs (athlete_id, session_date, assignment_id, wellbeing, notes, client_id)
+               values ($1, $2, $3, $4, $5, $6)
+               returning id"#,
+            athlete_id,
+            date,
+            body.assignment_id,
+            body.wellbeing,
+            &log_notes,
+            body.client_id
+        )?
+    };
 
     let mut candidates: HashMap<String, Candidate> = HashMap::new();
     for set in &body.sets {
@@ -454,6 +497,9 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
         let Some(lift) = record_lift else {
             continue;
         };
+        if set.weight_kg < 15.0 {
+            continue;
+        }
         let previous = records::max_lift(&mut tx, athlete_id, &lift).await?;
         let heavier = previous.is_none_or(|kg| set.weight_kg > kg + 0.001);
         if !heavier {
@@ -587,6 +633,7 @@ async fn list_records(
             "deadlift": prs.get("deadlift"),
             "body_weight_kg": body,
             "sinclair": sinclair,
+            "sex": athlete.sex,
         },
         "history": history.into_iter().map(|(id, lift, weight_kg, achieved_on)| json!({
             "id": id, "lift": lift, "weight_kg": weight_kg, "achieved_on": achieved_on
@@ -941,9 +988,11 @@ async fn list_attendance(
             Option<bool>,
             Option<bool>,
             Option<String>,
-            String
+            String,
+            bool
         ),
-        r#"select a.user_id, u.display_name, att.present, att.late, att.excused, att.note, a.training_days
+        r#"select a.user_id, u.display_name, att.present, att.late, att.excused, att.note, a.training_days,
+                  exists(select 1 from plan_assignments pa where pa.athlete_id = a.user_id and pa.assigned_date = $3 and pa.archived_at is null) as has_plan
            from athletes a
            join users u on u.id = a.user_id
            left join attendance att on att.athlete_id = a.user_id and att.session_date = $3
@@ -957,7 +1006,7 @@ async fn list_attendance(
     Ok(Json(json!({
         "date": date,
         "weekday": weekday,
-        "marks": rows.into_iter().map(|(athlete_id, display_name, present, late, excused, note, training_days)| {
+        "marks": rows.into_iter().map(|(athlete_id, display_name, present, late, excused, note, training_days, has_plan)| {
             let training_day = training_days.split(',').any(|part| part.trim() == weekday.to_string());
             json!({
                 "athlete_id": athlete_id,
@@ -966,7 +1015,8 @@ async fn list_attendance(
                 "late": late.unwrap_or(false),
                 "excused": excused.unwrap_or(false),
                 "note": note.unwrap_or_default(),
-                "training_day": training_day,
+                "training_day": training_day || has_plan,
+                "has_plan": has_plan,
             })
         }).collect::<Vec<_>>()
     })))
@@ -1049,6 +1099,9 @@ async fn dashboard(
         DashRow,
         r#"select a.user_id, u.display_name,
                   exists(select 1 from plan_assignments pa where pa.athlete_id = a.user_id and pa.assigned_date = $3 and pa.archived_at is null) as has_plan,
+                  (select count(*) from plan_items pi
+                     join plan_assignments pa on pa.plan_id = pi.plan_id
+                     where pa.athlete_id = a.user_id and pa.assigned_date = $3 and pa.archived_at is null) as exercise_count,
                   exists(select 1 from workout_logs wl where wl.athlete_id = a.user_id and wl.session_date = $3) as logged,
                   att.present,
                   (select wl.wellbeing from workout_logs wl where wl.athlete_id = a.user_id and wl.session_date = $3 order by wl.created_at desc limit 1) as wellbeing
@@ -1071,6 +1124,7 @@ async fn dashboard(
             "athlete_id": row.user_id,
             "display_name": row.display_name,
             "has_plan": row.has_plan,
+            "exercise_count": row.exercise_count,
             "logged": row.logged,
             "present": row.present,
             "wellbeing": row.wellbeing,
@@ -1083,6 +1137,7 @@ struct DashRow {
     user_id: Uuid,
     display_name: String,
     has_plan: bool,
+    exercise_count: i64,
     logged: bool,
     present: Option<bool>,
     wellbeing: Option<i16>,
@@ -1115,11 +1170,11 @@ async fn progress(
         pool & state.pool,
         (NaiveDate, Option<i16>, Option<f64>),
         r#"select l.session_date, l.wellbeing,
-                  sum(case when s.skipped then 0 else s.reps * s.weight_kg end) as volume
+                  sum(case when s.skipped or s.success = false then 0 else s.reps * s.weight_kg end) as volume
            from workout_logs l
            left join log_sets s on s.log_id = l.id
            where l.athlete_id = $1
-           group by l.id
+           group by l.id, l.session_date, l.wellbeing
            order by l.session_date"#,
         athlete_id
     )?;
@@ -1157,12 +1212,29 @@ struct AchDef {
     sort_order: i32,
 }
 
+async fn my_achievements(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let id = resolve_athlete(&state, &actor, None).await?;
+    achievement_view(&state, &actor, id).await
+}
+
 async fn athlete_achievements(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, AppError> {
-    require_athlete(&state, &actor, id).await?;
+    achievement_view(&state, &actor, id).await
+}
+
+async fn achievement_view(
+    state: &AppState,
+    actor: &Actor,
+    id: Uuid,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_athlete(state, actor, id).await?;
+    let snap = notify::load_snapshot(state, id).await?;
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
@@ -1171,9 +1243,10 @@ async fn athlete_achievements(
             String,
             String,
             String,
+            sqlx::types::Json<serde_json::Value>,
             Option<chrono::DateTime<chrono::Utc>>,
         ),
-        r#"select a.id, a.name, a.description, a.category, aa.earned_at
+        r#"select a.id, a.name, a.description, a.category, a.rule, aa.earned_at
            from achievements a
            left join athlete_achievements aa
              on aa.achievement_id = a.id and aa.athlete_id = $1
@@ -1181,16 +1254,27 @@ async fn athlete_achievements(
            order by a.sort_order"#,
         id
     )?;
-    Ok(Json(json!({
-        "achievements": rows.into_iter().map(|(id, name, description, category, earned_at)| json!({
-            "id": id,
-            "name": name,
-            "description": description,
-            "category": category,
-            "earned": earned_at.is_some(),
-            "earned_at": earned_at,
-        })).collect::<Vec<_>>()
-    })))
+    let achievements = rows
+        .into_iter()
+        .map(|(id, name, description, category, rule, earned_at)| {
+            let parsed = serde_json::from_value::<crate::rules::AchievementRule>(rule.0.clone()).ok();
+            let (current, target) = parsed
+                .as_ref()
+                .map(|item| rules::rule_progress(item, &snap))
+                .unwrap_or((0.0, 1.0));
+            json!({
+                "id": id,
+                "name": name,
+                "description": description,
+                "category": category,
+                "earned": earned_at.is_some(),
+                "earned_at": earned_at,
+                "progress": current,
+                "target": target,
+            })
+        })
+        .collect::<Vec<_>>();
+    Ok(Json(json!({ "achievements": achievements })))
 }
 
 async fn list_notifications(
@@ -1341,6 +1425,10 @@ async fn resolve_athlete(
     actor: &Actor,
     requested: Option<Uuid>,
 ) -> Result<Uuid, AppError> {
+    if let Some(preview) = actor.preview_as {
+        require_athlete(state, actor, preview).await?;
+        return Ok(preview);
+    }
     match requested {
         Some(id) => {
             require_athlete(state, actor, id).await?;
@@ -1391,7 +1479,7 @@ fn resolve_load(
     }
     let basis = percent_basis.or(record_lift)?;
     let record = prs.get(basis)?;
-    Some(rules::round2(record * load_value / 100.0))
+    Some(rules::round_plate(record * load_value / 100.0))
 }
 
 async fn load_log(state: &AppState, id: Uuid) -> Result<LogDto, AppError> {
@@ -1480,6 +1568,8 @@ struct CommentBody {
 #[derive(Deserialize)]
 struct SearchQuery {
     q: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
 }
 
 async fn patch_record(
@@ -1708,10 +1798,37 @@ async fn search(
     } else {
         Vec::new()
     };
+    let from = query.from.as_deref().map(validate::date).transpose()?;
+    let to = query.to.as_deref().map(validate::date).transpose()?;
+    let logs = if actor.is_staff() {
+        dbq!(
+            fetch_all,
+            pool & state.pool,
+            (Uuid, String, NaiveDate),
+            r#"select l.id, u.display_name, l.session_date
+               from workout_logs l
+               join users u on u.id = l.athlete_id
+               join athletes a on a.user_id = l.athlete_id
+               where ($1::bool or a.coach_id = $2)
+                 and ($3::text is null or u.display_name ilike $3 escape '\')
+                 and ($4::date is null or l.session_date >= $4)
+                 and ($5::date is null or l.session_date <= $5)
+               order by l.session_date desc
+               limit 8"#,
+            actor.is_superadmin(),
+            actor.id,
+            pattern,
+            from,
+            to
+        )?
+    } else {
+        Vec::new()
+    };
     Ok(Json(json!({
-        "exercises": exercises.into_iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>(),
-        "athletes": athletes.into_iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>(),
-        "plans": plans.into_iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>(),
+        "exercises": exercises.into_iter().map(|(id, name)| json!({"id": id, "name": name, "kind": "exercise"})).collect::<Vec<_>>(),
+        "athletes": athletes.into_iter().map(|(id, name)| json!({"id": id, "name": name, "kind": "athlete"})).collect::<Vec<_>>(),
+        "plans": plans.into_iter().map(|(id, name)| json!({"id": id, "name": name, "kind": "plan"})).collect::<Vec<_>>(),
+        "logs": logs.into_iter().map(|(id, name, date)| json!({"id": id, "name": name, "date": date, "kind": "log"})).collect::<Vec<_>>(),
     })))
 }
 

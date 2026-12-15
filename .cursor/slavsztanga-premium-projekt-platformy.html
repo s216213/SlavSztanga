@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>SlavSztanga Premium — projekt platformy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Roboto:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07090c;--bg2:#0b0d10;--card:#12151a;--card2:#171b21;--line:#262c35;--line2:#323b47;
+  --ink:#f2f5f7;--muted:#9aa4b2;--faint:#6b7684;--lime:#d4f542;--lime-dim:rgba(212,245,66,.12);
+  --red:#ff4d4d;--red-dim:rgba(255,77,77,.12);--amber:#ffb224;--amber-dim:rgba(255,178,36,.12);
+  --blue:#4da3ff;--blue-dim:rgba(77,163,255,.12);--green:#3ddc84;--green-dim:rgba(61,220,132,.12);
+  --violet:#b18cff;--r:18px;--mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(900px 480px at 85% -10%,rgba(212,245,66,.09),transparent 60%),radial-gradient(700px 500px at -10% 30%,rgba(211,47,47,.07),transparent 60%)}
+a{color:inherit}
+button{font:inherit;cursor:pointer;min-height:38px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px;position:relative}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:.82em}
+/* nav */
+nav{position:sticky;top:0;z-index:50;background:rgba(7,9,12,.82);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;gap:14px;padding:10px 20px;max-width:1240px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:-.02em;white-space:nowrap}
+.logo-mark{width:34px;height:34px;border-radius:10px;background:var(--lime);color:#141a05;display:grid;place-items:center;font-size:18px;font-weight:900}
+.logo small{display:block;font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--lime);text-transform:uppercase}
+.nav-links{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none;padding:2px}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{padding:9px 13px;border-radius:999px;text-decoration:none;font-size:13.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.nav-links a:hover{color:var(--ink);background:var(--card2)}
+/* hero */
+.hero{padding:64px 0 40px}
+.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
+.eyebrow{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line2);background:rgba(18,21,26,.7);padding:7px 13px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 12px var(--lime)}
+h1{font-size:clamp(42px,6.4vw,76px);line-height:.98;letter-spacing:-.04em;margin:22px 0 18px;font-weight:900}
+h1 .lime{color:var(--lime)} h1 .red{color:#ff5252}
+.lead{font-size:clamp(16px,2vw,19px);line-height:1.6;color:var(--muted);max-width:620px;margin:0}
+.lead b{color:var(--ink)}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.btn{display:inline-flex;align-items:center;gap:9px;border-radius:999px;padding:13px 22px;font-weight:800;font-size:15px;text-decoration:none;border:1px solid transparent;transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn-lime{background:var(--lime);color:#141a05}
+.btn-ghost{background:rgba(18,21,26,.7);border-color:var(--line2);color:var(--ink)}
+.hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:44px}
+.stat{background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.stat b{font-size:30px;letter-spacing:-.03em;display:block}
+.stat span{color:var(--muted);font-size:13px;font-weight:600;line-height:1.4;display:block;margin-top:3px}
+.stat b em{font-style:normal;color:var(--lime)}
+/* hero duo preview */
+.duo{position:relative;min-height:440px}
+.duo-web{position:absolute;left:0;top:26px;width:78%;background:var(--bg2);border:1px solid var(--line2);border-radius:20px;padding:18px;box-shadow:0 30px 70px rgba(0,0,0,.55)}
+.duo-phone{position:absolute;right:0;bottom:0;width:196px;background:#F6F7F9;color:#14181d;border-radius:32px;border:6px solid #1c2129;padding:16px 14px;box-shadow:0 30px 70px rgba(0,0,0,.6);font-family:Roboto,sans-serif}
+.mini-label{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.duo-web .big{font-size:34px;font-weight:900;letter-spacing:-.03em;margin:6px 0 2px}
+.bar{height:8px;border-radius:99px;background:#222933;overflow:hidden;margin:12px 0}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#9fd41f,var(--lime))}
+.rowline{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+.rowline span{color:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:800;white-space:nowrap}
+.b-lime{background:var(--lime-dim);color:var(--lime)} .b-red{background:var(--red-dim);color:var(--red)}
+.b-amber{background:var(--amber-dim);color:var(--amber)} .b-blue{background:var(--blue-dim);color:var(--blue)}
+.b-green{background:var(--green-dim);color:var(--green)} .b-grey{background:#222933;color:var(--muted)}
+.b-violet{background:rgba(177,140,255,.13);color:var(--violet)}
+.duo-phone .ph-title{font-weight:900;font-size:17px;letter-spacing:-.01em}
+.duo-phone .ph-card{background:#fff;border-radius:14px;padding:12px;margin-top:10px;box-shadow:0 2px 10px rgba(20,24,29,.07)}
+.duo-phone .ph-red{color:#D32F2F;font-weight:900}
+.duo-phone .ph-btn{background:#D32F2F;color:#fff;text-align:center;border-radius:999px;padding:11px;font-weight:700;font-size:14px;margin-top:12px}
+/* sections */
+section{padding:56px 0 8px;scroll-margin-top:76px}
+.sec-head{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:26px}
+.sec-no{font-family:var(--mono);color:var(--lime);font-weight:600;font-size:14px;border:1px solid rgba(212,245,66,.35);background:var(--lime-dim);padding:6px 11px;border-radius:999px}
+h2{font-size:clamp(30px,4.4vw,46px);letter-spacing:-.035em;line-height:1.05;margin:0;font-weight:900}
+.sec-sub{color:var(--muted);line-height:1.6;max-width:760px;margin:10px 0 0;font-size:16px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)}
+.card{background:linear-gradient(165deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.card h3{margin:0 0 8px;font-size:18px;letter-spacing:-.02em}
+.card p{color:var(--muted);line-height:1.6;margin:0;font-size:14.5px}
+.card .ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:var(--lime-dim);margin-bottom:14px}
+ul.tight{margin:10px 0 0;padding:0;list-style:none}
+ul.tight li{color:var(--muted);font-size:14.5px;line-height:1.55;padding:7px 0 7px 24px;position:relative;border-top:1px dashed var(--line)}
+ul.tight li:first-child{border-top:0}
+ul.tight li::before{content:"";position:absolute;left:2px;top:14px;width:8px;height:8px;border-radius:3px;background:var(--lime)}
+ul.tight b{color:var(--ink)}
+.callout{border:1px solid rgba(212,245,66,.4);background:linear-gradient(140deg,rgba(212,245,66,.1),rgba(212,245,66,.02));border-radius:var(--r);padding:22px 24px}
+.callout.red{border-color:rgba(255,82,82,.4);background:linear-gradient(140deg,rgba(211,47,47,.14),rgba(211,47,47,.02))}
+.callout h3{margin:0 0 8px;font-size:19px;letter-spacing:-.02em}
+.callout p{margin:0;color:#c8d0da;line-height:1.65;font-size:15px}
+/* tokens */
+.swatch{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px}
+.chip{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.14);flex:none}
+.swatch b{display:block;font-size:14.5px}
+.swatch span{color:var(--muted);font-size:12.5px;font-family:var(--mono)}
+.swatch p{margin:2px 0 0;color:var(--faint);font-size:12.5px}
+.type-row{display:flex;align-items:baseline;gap:16px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.type-row:first-of-type{border-top:0}
+.type-row .tmeta{margin-left:auto;color:var(--faint);font-size:12.5px;font-family:var(--mono);text-align:right}
+/* components demo */
+.comp-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.btn-sm{border-radius:999px;padding:10px 18px;font-weight:800;font-size:14px;border:1px solid transparent}
+.btn-primary{background:var(--lime);color:#141a05}
+.btn-secondary{background:#1d232d;color:var(--ink);border-color:var(--line2)}
+.btn-danger{background:transparent;color:var(--red);border-color:rgba(255,77,77,.45)}
+.btn-red{background:#D32F2F;color:#fff;font-family:Roboto,sans-serif}
+.field{background:#0d1015;border:1px solid var(--line2);border-radius:12px;padding:12px 14px;color:var(--ink);font-size:14.5px;min-height:44px}
+.field.err{border-color:var(--red)}
+.field-hint{color:var(--red);font-size:12.5px;font-weight:600;margin-top:6px}
+.toast{display:flex;gap:12px;align-items:center;background:#1a2029;border:1px solid var(--line2);border-radius:14px;padding:14px 16px;box-shadow:0 18px 40px rgba(0,0,0,.45);font-size:14px}
+.toast b{color:var(--lime)}
+.skel{border-radius:10px;background:linear-gradient(100deg,#1a1f27 40%,#252c38 50%,#1a1f27 60%);background-size:200% 100%;animation:shimmer 1.6s infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}html{scroll-behavior:auto}}
+/* browser mock */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tab{border:1px solid var(--line2);background:var(--card);color:var(--muted);border-radius:999px;padding:11px 18px;font-weight:800;font-size:14px}
+.tab[aria-selected="true"]{background:var(--lime);color:#141a05;border-color:var(--lime)}
+.browser{background:var(--bg2);border:1px solid var(--line2);border-radius:22px;overflow:hidden;box-shadow:0 34px 80px rgba(0,0,0,.5)}
+.browser-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#0e1116;border-bottom:1px solid var(--line)}
+.dot{width:11px;height:11px;border-radius:50%}
+.url{flex:1;background:#161b22;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:12.5px;color:var(--muted);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mock{padding:22px}
+.mock-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.mock-top .mt-logo{font-weight:900;letter-spacing:-.02em}
+.mock-top .mt-logo em{font-style:normal;color:var(--lime)}
+.pillnav{display:flex;gap:4px;background:#12161d;border:1px solid var(--line);border-radius:999px;padding:4px;flex-wrap:wrap}
+.pillnav span{padding:7px 13px;border-radius:999px;font-size:13px;font-weight:700;color:var(--muted)}
+.pillnav span.on{background:var(--lime);color:#141a05}
+.avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(140deg,var(--lime),#7fae12);color:#141a05;display:grid;place-items:center;font-weight:900;font-size:14px;flex:none}
+.avatar.grey{background:linear-gradient(140deg,#3a4453,#232a35);color:#dbe2ea}
+.mock h4{margin:0;font-size:24px;letter-spacing:-.03em}
+.mock .sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.kpi b{font-size:27px;letter-spacing:-.03em;display:block}
+.kpi span{color:var(--muted);font-size:12.5px;font-weight:700}
+.kpi .delta{font-size:12px;font-weight:800;margin-top:5px;display:block}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h5{margin:0 0 12px;font-size:15px;letter-spacing:-.01em}
+.split{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+.split-eq{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.mrow:first-of-type{border-top:0}
+.mrow .who b{display:block;font-size:14.5px}
+.mrow .who span{color:var(--muted);font-size:12.5px}
+.mrow .right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.progress{height:7px;background:#222933;border-radius:99px;overflow:hidden;min-width:90px;flex:1}
+.progress i{display:block;height:100%;background:var(--lime);border-radius:99px}
+.progress.red i{background:#ff5252}.progress.blue i{background:var(--blue)}.progress.amber i{background:var(--amber)}
+.setgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+.setcell{background:#0d1015;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.setcell b{display:block;font-size:16px}
+.setcell span{color:var(--faint);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.setcell.hot{border-color:rgba(212,245,66,.55);background:var(--lime-dim)}
+.note{font-size:13px;color:var(--muted);line-height:1.6}
+.note b{color:var(--ink)}
+.spec{margin-top:16px}
+.spec li::before{background:var(--blue)}
+[hidden]{display:none!important}
+/* phones */
+.phones{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 18px}
+.phone-wrap{text-align:center}
+.phone{width:min(300px,100%);margin:0 auto;background:#F6F7F9;color:#14181d;border-radius:38px;border:7px solid #1c2129;padding:20px 16px 22px;font-family:Roboto,sans-serif;text-align:left;box-shadow:0 26px 60px rgba(0,0,0,.5);min-height:540px;display:flex;flex-direction:column}
+.phone .notch{width:96px;height:6px;border-radius:99px;background:#d7dce3;margin:0 auto 16px}
+.phone h4{margin:0;font-size:23px;font-weight:900;letter-spacing:-.02em}
+.phone .psub{color:#68727f;font-size:13.5px;margin-top:4px;line-height:1.5}
+.ph-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.ph-icons{display:flex;gap:6px}
+.ph-icons span{width:38px;height:38px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:16px;box-shadow:0 2px 8px rgba(20,24,29,.08)}
+.ph-icons span.on{background:#D32F2F;color:#fff}
+.seg{display:flex;background:#e8ebef;border-radius:999px;padding:4px;margin:14px 0}
+.seg span{flex:1;text-align:center;padding:9px;border-radius:999px;font-weight:700;font-size:14px;color:#68727f}
+.seg span.on{background:#fff;color:#14181d;box-shadow:0 2px 8px rgba(20,24,29,.12)}
+.pcard{background:#fff;border-radius:16px;padding:16px;margin-top:12px;box-shadow:0 3px 14px rgba(20,24,29,.07)}
+.pcard h5{margin:0;font-size:16.5px;font-weight:900}
+.pcard .meta{color:#68727f;font-size:13px;margin-top:3px;line-height:1.5}
+.pbtn{background:#D32F2F;color:#fff;text-align:center;border-radius:999px;padding:14px;font-weight:700;font-size:15px;margin-top:14px}
+.pbtn.ghost{background:#fff;color:#D32F2F;border:1.5px solid #f0c9c9}
+.pbtn.dark{background:#14181d}
+.pfield{border:1.5px solid #d7dce3;border-radius:14px;padding:14px;background:#fff;margin-top:12px;font-size:14.5px;color:#3c4652}
+.pfield b{color:#14181d}
+.setrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #eef1f4;font-size:14px}
+.setrow:first-of-type{border-top:0}
+.check{width:26px;height:26px;border-radius:8px;border:2px solid #cfd6de;display:grid;place-items:center;flex:none;font-size:14px;color:#fff}
+.check.done{background:#2e9e5b;border-color:#2e9e5b}
+.check.fail{background:#D32F2F;border-color:#D32F2F}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper span{width:36px;height:36px;border-radius:50%;background:#eef1f4;display:grid;place-items:center;font-weight:900;font-size:17px}
+.stepper b{font-size:19px;min-width:64px;text-align:center}
+.timer{font-size:52px;font-weight:900;letter-spacing:-.03em;text-align:center;margin:8px 0 2px}
+.rpe{display:flex;gap:6px;margin-top:10px}
+.rpe span{flex:1;text-align:center;padding:10px 0;border-radius:10px;background:#eef1f4;font-weight:800;font-size:13.5px;color:#68727f}
+.rpe span.on{background:#D32F2F;color:#fff}
+.phone-cap{margin-top:14px;font-weight:800;font-size:15px}
+.phone-cap span{display:block;color:var(--muted);font-weight:500;font-size:13.5px;margin-top:3px;line-height:1.5;max-width:300px;margin-left:auto;margin-right:auto}
+.locked{border:1.5px dashed #cfd6de;border-radius:16px;padding:20px;text-align:center;color:#68727f;margin-top:12px;background:#fff}
+.locked .big{font-size:30px}
+/* tables / rows */
+.trow{display:grid;grid-template-columns:1.3fr 2fr auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 18px;margin-bottom:9px}
+.trow b{font-size:15px}
+.trow p{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
+.trow .mono{color:var(--lime)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.filter{border:1px solid var(--line2);background:var(--card);color:var(--muted);border-radius:999px;padding:10px 17px;font-weight:800;font-size:13.5px}
+.filter[aria-pressed="true"]{background:var(--ink);color:#0b0d10;border-color:var(--ink)}
+/* architecture */
+.arch{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch}
+.arch-box{background:linear-gradient(165deg,var(--card2),var(--card));border:1px solid var(--line2);border-radius:16px;padding:18px}
+.arch-box h4{margin:0 0 6px;font-size:16px}
+.arch-box p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.6}
+.arch-arrow{display:grid;place-items:center;color:var(--lime);font-size:22px;font-weight:900}
+.arch-core{border-color:rgba(212,245,66,.5);background:linear-gradient(165deg,rgba(212,245,66,.1),var(--card))}
+/* acceptance */
+.acc{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.checklist{margin:0;padding:0;list-style:none}
+.checklist li{padding:11px 0 11px 36px;position:relative;color:var(--muted);line-height:1.6;font-size:14.5px;border-top:1px solid var(--line)}
+.checklist li:first-child{border-top:0}
+.checklist li::before{content:"✓";position:absolute;left:0;top:10px;width:24px;height:24px;border-radius:8px;background:var(--lime-dim);color:var(--lime);display:grid;place-items:center;font-weight:900;font-size:13px}
+.checklist b{color:var(--ink)}
+/* prompt */
+.prompt-box{background:#0a0d11;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
+.prompt-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.prompt-head b{font-size:15px}
+.prompt-head span{color:var(--muted);font-size:13px}
+.copy-btn{margin-left:auto;background:var(--lime);color:#141a05;border:0;border-radius:999px;padding:11px 20px;font-weight:900;font-size:14px}
+pre{margin:0;padding:20px;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:13px;line-height:1.75;color:#c8d0da;max-height:560px;overflow:auto}
+footer{padding:56px 0 70px;color:var(--faint);font-size:13.5px;line-height:1.7}
+footer .wrap{border-top:1px solid var(--line);padding-top:26px}
+@media(max-width:1020px){
+  .hero-grid{grid-template-columns:1fr}.duo{min-height:420px;max-width:560px}
+  .g4{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(2,1fr)}
+  .phones{grid-template-columns:repeat(2,1fr)}
+  .arch{grid-template-columns:1fr}.arch-arrow{transform:rotate(90deg);padding:2px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:680px){
+  .wrap{padding:0 16px}.hero{padding:40px 0 26px}
+  .g2,.g3,.acc,.split,.split-eq{grid-template-columns:1fr}
+  .hero-stats{grid-template-columns:repeat(2,1fr)}
+  .phones{grid-template-columns:1fr}
+  .trow{grid-template-columns:1fr;gap:6px}
+  .mock{padding:16px}.setgrid{grid-template-columns:repeat(3,1fr)}
+  .duo{min-height:400px}.duo-web{width:86%}.duo-phone{width:172px}
+  .logo small{display:none}
+  .nav-in{flex-wrap:wrap;padding:10px 16px 8px}
+  .nav-links{margin-left:0;width:100%;flex-wrap:wrap;overflow:visible}
+  .nav-links a{padding:8px 10px;font-size:13px}
+  section{padding-top:44px}
+}
+</style>
+</head>
+<body>
+<nav><div class="nav-in">
+  <div class="logo"><span class="logo-mark">S</span><span>SlavSztanga<small>Premium · projekt platformy</small></span></div>
+  <div class="nav-links">
+    <a href="#zasady">Zasady</a><a href="#design">Design system</a><a href="#web">Makiety web</a><a href="#mobile">Makiety mobile</a><a href="#funkcje">Funkcje</a><a href="#backend">Backend</a><a href="#akceptacja">Akceptacja</a><a href="#prompt">Prompt</a>
+  </div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <div class="hero-grid">
+    <div>
+      <span class="eyebrow"><i></i> Projekt docelowy · przełom 2026 / 2027</span>
+      <h1>Jeden produkt.<br><span class="lime">Web trenera.</span><br><span class="red">Mobile zawodnika.</span></h1>
+      <p class="lead">SlavSztanga ma wyglądać i działać jak <b>premium aplikacja sportowa</b>, a nie panel administracyjny. Ta przestrzeń układa cały wygląd, funkcje, aplikację mobilną, web i backend — i jest wzorem, z którego powstaje <b>jeden prompt dla Cursora</b> na całą platformę.</p>
+      <div class="hero-cta">
+        <a class="btn btn-lime" href="#web">Zobacz makiety web</a>
+        <a class="btn btn-ghost" href="#mobile">Zobacz makiety mobile</a>
+        <a class="btn btn-ghost" href="#prompt">Szkielet promptu ↓</a>
+      </div>
+    </div>
+    <div class="duo" aria-hidden="true">
+      <div class="duo-web">
+        <div class="mini-label">Panel trenera · dziś</div>
+        <div class="big num">12 zawodników</div>
+        <div style="color:var(--muted);font-size:13.5px">8 potwierdziło trening · 3 plany do wysłania</div>
+        <div class="bar"><i style="width:72%"></i></div>
+        <div class="rowline"><span>Realizacja planów w tym tygodniu</span><b class="num">72%</b></div>
+        <div class="rowline"><span>Nowe rekordy (7 dni)</span><span class="badge b-lime">+4 PR</span></div>
+        <div class="rowline"><span>Obecność Pn / Śr / Pt</span><b class="num">91%</b></div>
+      </div>
+      <div class="duo-phone">
+        <div class="mini-label" style="color:#98a2ae">Mój trening</div>
+        <div class="ph-title">Rwanie + przysiad</div>
+        <div class="ph-card">
+          <div style="font-size:13px;color:#68727f">Ciągi do rwania</div>
+          <div style="font-size:21px;font-weight:900">4 × 3 · <span class="ph-red">126 kg</span></div>
+          <div style="font-size:12.5px;color:#68727f">150% rekordu rwania (84 kg)</div>
+        </div>
+        <div class="ph-btn">Rozpocznij trening</div>
+      </div>
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div class="stat"><b>7<em> + </em>6</b><span>ekranów web i mobile opisanych makietami</span></div>
+    <div class="stat"><b>2</b><span>palety świadomie nieujednolicane: limonka i czerwień</span></div>
+    <div class="stat"><b>3</b><span>role: trener, zawodnik, superadmin</span></div>
+    <div class="stat"><b>0</b><span>tolerancji dla „NaN”, cichej walidacji i martwych przycisków</span></div>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+<section id="zasady">
+  <div class="sec-head"><span class="sec-no">01</span><div><h2>Zasady premium</h2>
+  <p class="sec-sub">Wygląd jest wymaganiem, nie opcją. Każda decyzja poniżej jest twarda — Cursor nie „interpretuje”, tylko wdraża. Dane na makietach są poglądowe, poza rekordami Jakuba (rwanie 84 kg, podrzut 98 kg).</p></div></div>
+  <div class="grid g3">
+    <div class="card"><div class="ico">◆</div><h3>Dwa charaktery, jeden produkt</h3><p>Web trenera: ciemny, limonkowy, gęsty informacyjnie. Mobile zawodnika: jasny Material 3, czerwony, duży i szybki jedną ręką na pomoście. Palet <b style="color:var(--ink)">nie ujednolicamy na siłę</b> — łączą je typografia liczb, ikony, nazewnictwo i jakość detali.</p></div>
+    <div class="card"><div class="ico">◐</div><h3>Głębia zamiast płaskości</h3><p>Warstwowe tła, subtelne gradienty i glass na sticky elementach, miękkie cienie tylko tam, gdzie coś faktycznie „wisi” nad treścią. Karty web bez ciężkich cieni — oddziela je ramka i ton.</p></div>
+    <div class="card"><div class="ico">↗</div><h3>Liczby są bohaterem</h3><p>Kilogramy, procenty, Sinclair i serie w dużej, tabularnej typografii. Wykresy tam, gdzie jest trend: masa ciała, rekordy, obecność, realizacja planu. Żadnych tabel tam, gdzie wystarczy wiersz z avatarem i badge’em.</p></div>
+    <div class="card"><div class="ico">✦</div><h3>Mikrointerakcje z sensem</h3><p>Hover i press w 120–200 ms, animowane przejścia ekranów, skeletony zamiast spinnerów, toast z „Cofnij” po każdej akcji destrukcyjnej, haptyka i dźwięk końca przerwy w aplikacji. Z poszanowaniem <span class="mono">prefers-reduced-motion</span>.</p></div>
+    <div class="card"><div class="ico">⬢</div><h3>Każdy stan zaprojektowany</h3><p>Ładowanie, pusty, błąd, offline, brak uprawnień, plan zablokowany do 18:00 — każdy ekran ma wszystkie stany. Pusty stan to zaproszenie do akcji, nie gołe „Brak danych”.</p></div>
+    <div class="card"><div class="ico">⚑</div><h3>Zero rozjazdów UI ↔ funkcje</h3><p>Każdy przycisk robi to, co obiecuje. Żadnych ukrytych funkcji, ślepych zaułków i dwóch stylów tego samego elementu. Jeśli funkcja istnieje w backendzie, ma wejście w UI — i odwrotnie.</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="callout"><h3>Web = centrum dowodzenia trenera</h3><p>Dashboard dnia, edytor planów, karta zawodnika 360°, słownik, obecność, ranking, admin. Sticky topbar z nawigacją pill, treść wykorzystuje szerokość desktopu, na telefonie reflow do jednej kolumny — bez poziomego scrolla.</p></div>
+    <div class="callout red"><h3>Mobile = narzędzie na pomoście</h3><p>Logowanie serii w 3 stuknięcia, wielkie cele dotykowe (min. 48 dp), timer przerwy, offline-first z kolejką synchronizacji, push o nowym planie. Zawodnik nie widzi administracji — widzi swój trening.</p></div>
+  </div>
+</section>
+
+<section id="design">
+  <div class="sec-head"><span class="sec-no">02</span><div><h2>System designu premium</h2>
+  <p class="sec-sub">Tokeny są kontraktem między webem a mobile. Te same nazwy semantyczne, różne wartości — dzięki temu komponenty zachowują się identycznie, a wyglądają jak przynależne do swojej platformy.</p></div></div>
+
+  <div class="grid g2">
+    <div>
+      <h3 style="margin:0 0 14px;font-size:19px">Web trenera — ciemny + limonka</h3>
+      <div class="grid" style="gap:9px">
+        <div class="swatch"><span class="chip" style="background:#0b0d10"></span><div><b>Tło aplikacji</b><span>#0B0D10</span><p>prawie czerń, delikatny gradient radialny</p></div></div>
+        <div class="swatch"><span class="chip" style="background:#12151a"></span><div><b>Karta / powierzchnia</b><span>#12151A</span><p>radius 16–18 px, bez ciężkiego cienia</p></div></div>
+        <div class="swatch"><span class="chip" style="background:#262c35"></span><div><b>Ramka</b><span>#262C35</span><p>1 px, separuje zamiast cienia</p></div></div>
+        <div class="swatch"><span class="chip" style="background:#d4f542"></span><div><b>Akcent / akcja główna</b><span>#D4F542</span><p>przyciski główne, aktywna nawigacja, progres</p></div></div>
+        <div class="swatch"><span class="chip" style="background:#ff4d4d"></span><div><b>Danger — tylko destrukcja</b><span>#FF4D4D</span><p>nigdy jako zwykły przycisk</p></div></div>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin:0 0 14px;font-size:19px">Mobile zawodnika — jasny Material 3 + czerwień</h3>
+      <div class="grid" style="gap:9px">
+        <div class="swatch"><span class="chip" style="background:#F6F7F9"></span><div><b>Tło aplikacji</b><span>#F6F7F9</span><p>jasne, czytelne w hali treningowej</p></div></div>
+        <div class="swatch"><span class="chip" style="background:#ffffff"></span><div><b>Karta</b><span>#FFFFFF</span><p>radius 16 dp, miękki cień</p></div></div>
+        <div class="swatch"><span class="chip" style="background:#D32F2F"></span><div><b>Primary / akcja główna</b><span>#D32F2F</span><p>przyciski pigułkowe, aktywne ikony</p></div></div>
+        <div class="swatch"><span class="chip" style="background:#2e9e5b"></span><div><b>Sukces / obecność</b><span>#2E9E5B</span><p>zaliczona seria, obecny, nowy PR</p></div></div>
+        <div class="swatch"><span class="chip" style="background:#14181d"></span><div><b>Tekst / liczby</b><span>#14181D</span><p>Roboto, wagi 400–900, liczby tabularne</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <h3>Typografia i rytm</h3>
+      <div class="type-row"><span style="font-size:34px;font-weight:900;letter-spacing:-.03em">98 kg podrzut</span><span class="tmeta">Display · Inter 900<br>−3% tracking</span></div>
+      <div class="type-row"><span style="font-size:22px;font-weight:800;letter-spacing:-.02em">Plan na dziś — piątek</span><span class="tmeta">Nagłówek · 22/800</span></div>
+      <div class="type-row"><span style="font-size:15.5px;color:#c8d0da">Serie, powtórzenia i obciążenie liczone z rekordu.</span><span class="tmeta">Body · 15.5/400–600</span></div>
+      <div class="type-row"><span style="font-family:Roboto,sans-serif;font-size:20px;font-weight:900">126 kg <span style="color:#ff5252">· 150%</span></span><span class="tmeta">Mobile · Roboto 900</span></div>
+      <ul class="tight">
+        <li><b>Skala odstępów 4 px:</b> 4 / 8 / 12 / 16 / 24 / 32 / 48. Karty web radius 16–18, mobile 16 dp, przyciski zawsze pigułkowe.</li>
+        <li><b>Cele dotykowe:</b> web min. 38 px, mobile min. 48 dp. Fokus widoczny, kontrast min. WCAG AA.</li>
+        <li><b>Ikony:</b> jeden zestaw liniowy (Lucide web / Material Symbols mobile), 20–24 px, nigdy emoji jako ikona.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Komponenty — żywe wzory</h3>
+      <div class="comp-row">
+        <button class="btn-sm btn-primary" type="button">Wyślij plan</button>
+        <button class="btn-sm btn-secondary" type="button">Podgląd</button>
+        <button class="btn-sm btn-danger" type="button">Archiwizuj</button>
+        <button class="btn-sm btn-red" type="button">Zaloguj serię</button>
+      </div>
+      <div class="comp-row">
+        <span class="badge b-lime">Plan wysłany</span><span class="badge b-amber">Jutro od 18:00</span>
+        <span class="badge b-red">Nieobecny</span><span class="badge b-blue">Offline · kolejka 3</span>
+        <span class="badge b-green">Nowy PR</span><span class="badge b-violet">Superadmin</span><span class="badge b-grey">Archiwum</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
+        <div><div class="field num">150% · z rwania</div><div style="color:var(--lime);font-size:12.5px;font-weight:700;margin-top:6px">= 126 kg przy rekordzie 84 kg</div></div>
+        <div><div class="field err num">abc</div><div class="field-hint">Wpisz liczbę, np. 85 albo 72,5</div></div>
+      </div>
+      <div class="toast" style="margin-top:14px"><span style="font-size:18px">✓</span><span>Plan na piątek wysłany do 12 zawodników.</span><b style="margin-left:auto;cursor:pointer">Cofnij</b></div>
+      <div style="display:grid;gap:9px;margin-top:14px" aria-hidden="true">
+        <div class="skel" style="height:16px;width:62%"></div>
+        <div class="skel" style="height:16px;width:88%"></div>
+        <div class="skel" style="height:16px;width:44%"></div>
+      </div>
+      <p style="margin-top:12px">Skeletony w kształcie docelowej treści, walidacja przy polu (nie „Błąd serwera”), przeliczenie procentu zawsze widoczne przed zapisem.</p>
+    </div>
+  </div>
+
+  <div class="grid g4" style="margin-top:14px">
+    <div class="card"><h3>Badge semantyczne</h3><p>5–6 tonacji, zawsze to samo znaczenie: limonka/zieleń = dobrze, bursztyn = czeka, czerwień = problem/destrukcja, błękit = informacja, fiolet = rola specjalna.</p></div>
+    <div class="card"><h3>Wykresy</h3><p>Sparkline w kartach, pełny wykres na karcie zawodnika: masa ciała, PR w czasie, Sinclair, frekwencja. Tooltip z datą i wartością, oś bez ozdobników.</p></div>
+    <div class="card"><h3>Motyw ciemny mobile</h3><p>Tokeny Material 3 mają wariant dark: tło #101216, karty #1A1E26, czerwień jaśniejsza #FF5252. Przełącznik w profilu + podążanie za systemem.</p></div>
+    <div class="card"><h3>Ruch</h3><p>200 ms ease-out na ekranach, sprężynka na checkboxie serii, licznik timera bez skakania cyfr. Nic nie animuje się „dla ozdoby” przy logowaniu serii.</p></div>
+  </div>
+</section>
+
+<section id="web">
+  <div class="sec-head"><span class="sec-no">03</span><div><h2>Makiety web — panel trenera</h2>
+  <p class="sec-sub">Siedem kluczowych ekranów w docelowym wyglądzie. Przełączaj zakładki — każda makieta ma pod spodem listę wymagań funkcjonalnych, które trafiają do promptu.</p></div></div>
+
+  <div class="tabs" role="tablist" aria-label="Ekrany web">
+    <button class="tab" role="tab" aria-selected="true" data-screen="dashboard" type="button">Dashboard</button>
+    <button class="tab" role="tab" aria-selected="false" data-screen="edytor" type="button">Edytor planów</button>
+    <button class="tab" role="tab" aria-selected="false" data-screen="karta" type="button">Karta zawodnika</button>
+    <button class="tab" role="tab" aria-selected="false" data-screen="slownik" type="button">Słownik</button>
+    <button class="tab" role="tab" aria-selected="false" data-screen="obecnosc" type="button">Obecność</button>
+    <button class="tab" role="tab" aria-selected="false" data-screen="ranking" type="button">Ranking</button>
+    <button class="tab" role="tab" aria-selected="false" data-screen="admin" type="button">Admin</button>
+  </div>
+
+  <div class="browser">
+    <div class="browser-bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="url">slav-sztanga.duckdns.org / panel trenera</span><span class="badge b-lime">makieta premium</span></div>
+
+    <!-- DASHBOARD -->
+    <div class="mock" data-panel="dashboard">
+      <div class="mock-top"><span class="mt-logo">Slav<em>Sztanga</em></span>
+        <span class="pillnav"><span class="on">Dashboard</span><span>Plany</span><span>Zawodnicy</span><span>Słownik</span><span>Obecność</span><span>Ranking</span></span>
+        <span style="margin-left:auto" class="avatar">JG</span></div>
+      <h4>Dzień dobry, Jakub</h4><div class="sub">Piątek · trening 15:00–18:00 · CKS Slavia Ruda Śląska</div>
+      <div class="kpis">
+        <div class="kpi"><span>Zawodnicy dziś</span><b class="num">12</b><span class="delta" style="color:var(--lime)">8 potwierdziło · 2 brak odp.</span></div>
+        <div class="kpi"><span>Plany do wysłania</span><b class="num">3</b><span class="delta" style="color:var(--amber)">jutro od 18:00</span></div>
+        <div class="kpi"><span>Realizacja tygodnia</span><b class="num">72%</b><span class="delta" style="color:var(--lime)">▲ 6 pkt vs poprz. tydz.</span></div>
+        <div class="kpi"><span>Nowe rekordy · 7 dni</span><b class="num">4</b><span class="delta" style="color:var(--lime)">ostatni: podrzut 98 kg</span></div>
+      </div>
+      <div class="split">
+        <div class="panel"><h5>Dzisiejszy trening — kto i co robi</h5>
+          <div class="mrow"><span class="avatar">JG</span><span class="who"><b>Jakub Gawron</b><span>Dwubój + siła · plan C</span></span><span class="right"><span class="badge b-green">Obecny</span><span class="badge b-lime">W trakcie 3/6</span></span></div>
+          <div class="mrow"><span class="avatar grey">ZA</span><span class="who"><b>Zawodnik A</b><span>Rwanie + przysiad · plan A</span></span><span class="right"><span class="badge b-green">Obecny</span><span class="badge b-grey">Nie zaczął</span></span></div>
+          <div class="mrow"><span class="avatar grey">ZB</span><span class="who"><b>Zawodnik B</b><span>Podrzut + przysiad przedni</span></span><span class="right"><span class="badge b-amber">Brak potwierdzenia</span></span></div>
+          <div class="mrow"><span class="avatar grey">ZC</span><span class="who"><b>Zawodnik C</b><span>—</span></span><span class="right"><span class="badge b-red">Nieobecny</span><span class="badge b-grey">zgł. choroba</span></span></div>
+        </div>
+        <div class="panel"><h5>Wymaga uwagi</h5>
+          <div class="mrow"><span>⚠</span><span class="who"><b>Brak masy ciała</b><span>2 zawodników — Sinclair się nie liczy</span></span><span class="right"><span class="badge b-amber">Uzupełnij</span></span></div>
+          <div class="mrow"><span>◐</span><span class="who"><b>Plan na jutro</b><span>widoczny od dziś 18:00</span></span><span class="right"><span class="badge b-blue">Podgląd</span></span></div>
+          <div class="mrow"><span>★</span><span class="who"><b>Osiągnięcie blisko</b><span>„100 treningów” — brakuje 2</span></span><span class="right"><span class="badge b-lime">98/100</span></span></div>
+          <button class="btn-sm btn-primary" type="button" style="margin-top:14px;width:100%">+ Nowy plan treningowy</button>
+        </div>
+      </div>
+      <ul class="tight spec">
+        <li><b>Dashboard dnia, nie statystyka dla statystyki:</b> kto dziś trenuje, co ma w planie, kto nie potwierdził, co wymaga reakcji trenera.</li>
+        <li><b>KPI klikalne</b> — każda karta prowadzi do przefiltrowanej listy. Skeletony przy ładowaniu, odświeżanie bez przeładowania strony.</li>
+        <li><b>Szybkie akcje:</b> nowy plan, dodaj zawodnika, oznacz obecność, wyślij przypomnienie push.</li>
+      </ul>
+    </div>
+
+    <!-- EDYTOR -->
+    <div class="mock" data-panel="edytor" hidden>
+      <div class="mock-top"><span class="mt-logo">Slav<em>Sztanga</em></span>
+        <span class="pillnav"><span>Dashboard</span><span class="on">Plany</span><span>Zawodnicy</span><span>Słownik</span><span>Obecność</span><span>Ranking</span></span>
+        <span style="margin-left:auto" class="avatar">JG</span></div>
+      <h4>Edytor planu — piątek, plan C</h4><div class="sub">Przypisany: Jakub Gawron · widoczny dziś, jutro od 18:00 · zapis automatyczny</div>
+      <div class="panel" style="margin-top:18px">
+        <div class="mrow"><span class="who"><b>1 · Rwanie</b><span>obciążenie % rekordu tego ćwiczenia</span></span><span class="right"><span class="badge b-lime">80% = 67 kg</span></span></div>
+        <div class="setgrid">
+          <div class="setcell"><span>Serie</span><b class="num">5</b></div>
+          <div class="setcell"><span>Powt.</span><b class="num">2</b></div>
+          <div class="setcell hot"><span>% rekordu</span><b class="num">80%</b></div>
+          <div class="setcell"><span>Źródło %</span><b>Rwanie</b></div>
+          <div class="setcell"><span>Przerwa</span><b class="num">2:00</b></div>
+        </div>
+        <div class="mrow" style="margin-top:14px"><span class="who"><b>2 · Ciągi do rwania</b><span>procent z <b style="color:var(--lime)">innego ćwiczenia</b> — klasyczny przypadek</span></span><span class="right"><span class="badge b-lime">150% rwania = 126 kg</span></span></div>
+        <div class="setgrid">
+          <div class="setcell"><span>Serie</span><b class="num">4</b></div>
+          <div class="setcell"><span>Powt.</span><b class="num">3</b></div>
+          <div class="setcell hot"><span>% rekordu</span><b class="num">150%</b></div>
+          <div class="setcell hot"><span>Źródło %</span><b>Rwanie</b></div>
+          <div class="setcell"><span>Przerwa</span><b class="num">2:30</b></div>
+        </div>
+        <div class="mrow" style="margin-top:14px"><span class="who"><b>3 · Przysiad tylny</b><span>obciążenie stałe w kg</span></span><span class="right"><span class="badge b-grey">5 × 5 · 110 kg</span></span></div>
+        <div class="comp-row" style="margin-top:16px">
+          <button class="btn-sm btn-primary" type="button">Wyślij do zawodnika</button>
+          <button class="btn-sm btn-secondary" type="button">Duplikuj na poniedziałek</button>
+          <button class="btn-sm btn-secondary" type="button">Szablon tygodnia Pn/Śr/Pt</button>
+          <button class="btn-sm btn-danger" type="button">Usuń plan</button>
+        </div>
+      </div>
+      <ul class="tight spec">
+        <li><b>Procent z innego ćwiczenia to funkcja pierwszej klasy:</b> wybór ćwiczenia źródłowego (domyślnie to samo), podgląd przeliczenia „150% rwania = 126 kg” przed zapisem i w dzienniku zawodnika.</li>
+        <li><b>Limity zależne od relacji:</b> to samo ćwiczenie 30–110% (ostrzeżenie powyżej 100%), inne ćwiczenie do 200%. Poza zakresem — błąd przy polu, nie cichy zapis.</li>
+        <li><b>Walidacja twarda:</b> serie/powtórzenia tylko liczby całkowite &gt; 0, kg z przecinkiem dziesiętnym, nigdy „NaN” w UI ani w bazie.</li>
+        <li><b>Drag &amp; drop kolejności ćwiczeń,</b> kopiowanie tygodnia, szablony, przypisanie do wielu zawodników naraz, historia zmian planu.</li>
+      </ul>
+    </div>
+
+    <!-- KARTA -->
+    <div class="mock" data-panel="karta" hidden>
+      <div class="mock-top"><span class="mt-logo">Slav<em>Sztanga</em></span>
+        <span class="pillnav"><span>Dashboard</span><span>Plany</span><span class="on">Zawodnicy</span><span>Słownik</span><span>Obecność</span><span>Ranking</span></span>
+        <span style="margin-left:auto" class="avatar">JG</span></div>
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <span class="avatar" style="width:58px;height:58px;font-size:20px">JG</span>
+        <div><h4>Jakub Gawron</h4><div class="sub">Trener + zawodnik · U20 M 65 kg · CKS Slavia Ruda Śląska</div></div>
+        <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><span class="badge b-violet">Trener</span><span class="badge b-lime">Sinclair 277,54</span><button class="btn-sm btn-secondary" type="button">Podgląd jako zawodnik</button></span>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>Rwanie PR</span><b class="num">84 kg</b><span class="delta" style="color:var(--muted)">05.07.2026</span></div>
+        <div class="kpi"><span>Podrzut PR</span><b class="num">98 kg</b><span class="delta" style="color:var(--muted)">05.07.2026</span></div>
+        <div class="kpi"><span>Dwubój</span><b class="num">182 kg</b><span class="delta" style="color:var(--lime)">cel 200 kg · brakuje 18</span></div>
+        <div class="kpi"><span>Frekwencja · 90 dni</span><b class="num">91%</b><span class="delta" style="color:var(--lime)">▲ 4 pkt</span></div>
+      </div>
+      <div class="split">
+        <div class="panel"><h5>Masa ciała i dwubój w czasie</h5>
+          <svg viewBox="0 0 520 150" width="100%" height="130" role="img" aria-label="Wykres poglądowy: masa ciała i dwubój rosną w czasie">
+            <defs><linearGradient id="fillg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4f542" stop-opacity=".35"/><stop offset="1" stop-color="#d4f542" stop-opacity="0"/></linearGradient></defs>
+            <path d="M10,118 L90,104 L170,108 L250,82 L330,86 L410,54 L510,38 L510,145 L10,145 Z" fill="url(#fillg)"/>
+            <path d="M10,118 L90,104 L170,108 L250,82 L330,86 L410,54 L510,38" fill="none" stroke="#d4f542" stroke-width="3" stroke-linecap="round"/>
+            <path d="M10,128 L90,122 L170,124 L250,114 L330,116 L410,106 L510,100" fill="none" stroke="#4da3ff" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>
+            <circle cx="510" cy="38" r="5" fill="#d4f542"/>
+          </svg>
+          <div class="note"><span style="color:var(--lime)">●</span> Dwubój (kg) &nbsp; <span style="color:var(--blue)">●</span> Masa ciała (kg) &nbsp;·&nbsp; tooltip z datą po najechaniu</div>
+        </div>
+        <div class="panel"><h5>Ostatnie treningi</h5>
+          <div class="mrow"><span class="who"><b>Piątek · plan C</b><span>realizacja 5/6 ćwiczeń</span></span><span class="right"><span class="progress" style="width:80px"><i style="width:83%"></i></span><b class="num">83%</b></span></div>
+          <div class="mrow"><span class="who"><b>Środa · plan B</b><span>podrzut 90 kg zaliczony</span></span><span class="right"><span class="progress" style="width:80px"><i style="width:100%"></i></span><b class="num">100%</b></span></div>
+          <div class="mrow"><span class="who"><b>Poniedziałek · plan A</b><span>notatka: „plecy zmęczone”</span></span><span class="right"><span class="progress amber" style="width:80px"><i style="width:64%"></i></span><b class="num">64%</b></span></div>
+          <div class="mrow"><span class="who"><b>Osiągnięcia</b><span>12 zdobytych · 3 w toku</span></span><span class="right"><span class="badge b-lime">Zobacz</span></span></div>
+        </div>
+      </div>
+      <ul class="tight spec">
+        <li><b>Karta 360°:</b> profil, rekordy z historią, masa ciała, Sinclair, plany, dziennik serii, obecność, osiągnięcia, notatki trenera — zakładki, nie jedna długa strona.</li>
+        <li><b>Podgląd jako zawodnik (impersonacja tylko-do-odczytu)</b> z wyraźnym bannerem i wpisem w audycie — trener widzi dokładnie to, co zawodnik, łącznie z blokadą planu do 18:00.</li>
+        <li><b>Braki danych wołają o uzupełnienie:</b> bez masy ciała / daty urodzenia / płci karta pokazuje, dlaczego Sinclair i ranking są puste.</li>
+      </ul>
+    </div>
+
+    <!-- SLOWNIK -->
+    <div class="mock" data-panel="slownik" hidden>
+      <div class="mock-top"><span class="mt-logo">Slav<em>Sztanga</em></span>
+        <span class="pillnav"><span>Dashboard</span><span>Plany</span><span>Zawodnicy</span><span class="on">Słownik</span><span>Obecność</span><span>Ranking</span></span>
+        <span style="margin-left:auto" class="avatar">JG</span></div>
+      <h4>Słownik ćwiczeń</h4><div class="sub">Nazwy wyłącznie po polsku · tagi partii mięśniowych zarządzalne przez trenera</div>
+      <div class="comp-row" style="margin-top:16px">
+        <span class="field" style="flex:1;min-width:200px;color:var(--muted)">Szukaj: np. „ciągi”…</span>
+        <span class="badge b-lime">Wszystkie</span><span class="badge b-grey">Nogi</span><span class="badge b-grey">Plecy</span><span class="badge b-grey">Barki</span><span class="badge b-grey">Klasyczne</span>
+        <button class="btn-sm btn-primary" type="button">+ Ćwiczenie</button>
+      </div>
+      <div class="panel">
+        <div class="mrow"><span class="who"><b>Rwanie</b><span>klasyczne · całe ciało</span></span><span class="right"><span class="badge b-lime">PR Jakuba 84 kg</span><span class="badge b-grey">użyte w 34 planach</span></span></div>
+        <div class="mrow"><span class="who"><b>Ciągi do rwania</b><span>plecy · nogi · % zwykle z rwania</span></span><span class="right"><span class="badge b-blue">źródło %: rwanie</span><span class="badge b-grey">użyte w 21 planach</span></span></div>
+        <div class="mrow"><span class="who"><b>Podrzut</b><span>klasyczne · barki · nogi</span></span><span class="right"><span class="badge b-lime">PR Jakuba 98 kg</span><span class="badge b-grey">użyte w 31 planach</span></span></div>
+        <div class="mrow"><span class="who"><b>Przysiad przedni</b><span>nogi · tułów</span></span><span class="right"><span class="badge b-grey">użyte w 18 planach</span></span></div>
+        <div class="mrow"><span class="who"><b>Wyciskanie żołnierskie</b><span>barki · triceps</span></span><span class="right"><span class="badge b-amber">brak tagu głównego</span></span></div>
+      </div>
+      <ul class="tight spec">
+        <li><b>Wyszukiwanie z polskimi znakami i bez nich</b> („ciagi” znajduje „ciągi”), filtry po tagach, sortowanie po użyciu.</li>
+        <li><b>Ćwiczenie w użyciu nie znika po cichu:</b> archiwizacja zamiast twardego usunięcia, ostrzeżenie z listą planów, które go używają.</li>
+        <li><b>Domyślne źródło procentu</b> per ćwiczenie (ciągi → rwanie) podpowiadane w edytorze planu.</li>
+      </ul>
+    </div>
+
+    <!-- OBECNOSC -->
+    <div class="mock" data-panel="obecnosc" hidden>
+      <div class="mock-top"><span class="mt-logo">Slav<em>Sztanga</em></span>
+        <span class="pillnav"><span>Dashboard</span><span>Plany</span><span>Zawodnicy</span><span>Słownik</span><span class="on">Obecność</span><span>Ranking</span></span>
+        <span style="margin-left:auto" class="avatar">JG</span></div>
+      <h4>Obecność — grudzień</h4><div class="sub">Treningi Pn / Śr / Pt 15:00–18:00 · oznaczanie jednym kliknięciem, korekta wstecz z audytem</div>
+      <div class="kpis">
+        <div class="kpi"><span>Frekwencja klubu</span><b class="num">88%</b><span class="delta" style="color:var(--lime)">▲ 3 pkt m/m</span></div>
+        <div class="kpi"><span>Najlepszy dzień</span><b>Piątek</b><span class="delta" style="color:var(--muted)">93% obecności</span></div>
+        <div class="kpi"><span>Seria bez nieobecności</span><b class="num">14</b><span class="delta" style="color:var(--lime)">Jakub Gawron</span></div>
+        <div class="kpi"><span>Do wyjaśnienia</span><b class="num">2</b><span class="delta" style="color:var(--amber)">nieobecności bez powodu</span></div>
+      </div>
+      <div class="panel">
+        <div class="mrow"><span class="avatar">JG</span><span class="who"><b>Jakub Gawron</b><span>ostatnie 12 treningów</span></span><span class="right"><span class="progress" style="width:110px"><i style="width:100%"></i></span><b class="num">100%</b><span class="badge b-green">Dziś obecny</span></span></div>
+        <div class="mrow"><span class="avatar grey">ZA</span><span class="who"><b>Zawodnik A</b><span>ostatnie 12 treningów</span></span><span class="right"><span class="progress" style="width:110px"><i style="width:83%"></i></span><b class="num">83%</b><span class="badge b-green">Dziś obecny</span></span></div>
+        <div class="mrow"><span class="avatar grey">ZB</span><span class="who"><b>Zawodnik B</b><span>ostatnie 12 treningów</span></span><span class="right"><span class="progress amber" style="width:110px"><i style="width:58%"></i></span><b class="num">58%</b><span class="badge b-amber">Brak potwierdzenia</span></span></div>
+        <div class="mrow"><span class="avatar grey">ZC</span><span class="who"><b>Zawodnik C</b><span>ostatnie 12 treningów</span></span><span class="right"><span class="progress red" style="width:110px"><i style="width:42%"></i></span><b class="num">42%</b><span class="badge b-red">Nieobecny · choroba</span></span></div>
+      </div>
+      <ul class="tight spec">
+        <li><b>Statystyki, nie tylko lista:</b> frekwencja per zawodnik / dzień tygodnia / miesiąc, serie, alert przy 2 nieobecnościach z rzędu.</li>
+        <li><b>Zawodnik zgłasza nieobecność z powodem</b> z aplikacji; trener widzi to przed treningiem, nie po.</li>
+        <li><b>Eksport miesiąca</b> (CSV/PDF) dla klubu — jeden klik, sensowne nazwy plików.</li>
+      </ul>
+    </div>
+
+    <!-- RANKING -->
+    <div class="mock" data-panel="ranking" hidden>
+      <div class="mock-top"><span class="mt-logo">Slav<em>Sztanga</em></span>
+        <span class="pillnav"><span>Dashboard</span><span>Plany</span><span>Zawodnicy</span><span>Słownik</span><span>Obecność</span><span class="on">Ranking</span></span>
+        <span style="margin-left:auto" class="avatar">JG</span></div>
+      <h4>Ranking Sinclair — klub</h4><div class="sub">Liczony z dwuboju, masy ciała, płci i kategorii · aktualizowany po każdym nowym PR</div>
+      <div class="panel" style="margin-top:18px">
+        <div class="mrow"><b style="font-size:20px;color:var(--lime)" class="num">1</b><span class="avatar">JG</span><span class="who"><b>Jakub Gawron</b><span>U20 M 65 kg · dwubój 182 kg (84 + 98)</span></span><span class="right"><b class="num" style="font-size:20px">277,54</b><span class="badge b-lime">pkt Sinclair</span></span></div>
+        <div class="mrow"><b style="font-size:20px" class="num">2</b><span class="avatar grey">ZA</span><span class="who"><b>Zawodnik A</b><span>dwubój 165 kg</span></span><span class="right"><b class="num" style="font-size:20px">251,10</b><span class="badge b-grey">−26,44</span></span></div>
+        <div class="mrow"><b style="font-size:20px" class="num">3</b><span class="avatar grey">ZB</span><span class="who"><b>Zawodnik B</b><span>dwubój 148 kg</span></span><span class="right"><b class="num" style="font-size:20px">228,73</b><span class="badge b-grey">−48,81</span></span></div>
+        <div class="mrow"><b style="font-size:20px;color:var(--faint)">—</b><span class="avatar grey">ZC</span><span class="who"><b>Zawodnik C</b><span>brak masy ciała i daty urodzenia</span></span><span class="right"><span class="badge b-amber">Uzupełnij profil, aby liczyć</span></span></div>
+      </div>
+      <ul class="tight spec">
+        <li><b>Nigdy gołe „—”:</b> brak wyniku zawsze z powodem i akcją naprawczą.</li>
+        <li><b>Filtry:</b> kategoria wiekowa, płeć, okres (sezon / wszech czasów), ruch w rankingu ▲▼.</li>
+        <li><b>Ten sam ranking w aplikacji mobilnej</b> — zawodnik widzi swoją pozycję i dystans do miejsca wyżej.</li>
+      </ul>
+    </div>
+
+    <!-- ADMIN -->
+    <div class="mock" data-panel="admin" hidden>
+      <div class="mock-top"><span class="mt-logo">Slav<em>Sztanga</em></span>
+        <span class="pillnav"><span>Dashboard</span><span>Plany</span><span>Zawodnicy</span><span>Słownik</span><span>Obecność</span><span>Ranking</span><span class="on">Admin</span></span>
+        <span style="margin-left:auto" class="avatar">JG</span></div>
+      <h4>Administracja</h4><div class="sub">Konta zakłada trener · hasło tymczasowe z wymuszoną zmianą · wszystko w audycie</div>
+      <div class="split-eq" style="margin-top:18px">
+        <div class="panel"><h5>Konta</h5>
+          <div class="mrow"><span class="avatar">JG</span><span class="who"><b>Jakub Gawron</b><span>jakub · trener + zawodnik</span></span><span class="right"><span class="badge b-violet">Superadmin</span></span></div>
+          <div class="mrow"><span class="avatar grey">ZA</span><span class="who"><b>Zawodnik A</b><span>zawodnik · plan dziś + jutro 18:00</span></span><span class="right"><span class="badge b-green">Aktywny</span></span></div>
+          <div class="mrow"><span class="avatar grey">ZB</span><span class="who"><b>Zawodnik B</b><span>zawodnik · tylko dziś</span></span><span class="right"><span class="badge b-amber">Hasło tymczasowe</span></span></div>
+          <div class="mrow"><span class="avatar grey">T</span><span class="who"><b>Konto testowe</b><span>zablokowane po audycie</span></span><span class="right"><span class="badge b-red">Usuń z danymi</span></span></div>
+          <button class="btn-sm btn-primary" type="button" style="margin-top:12px">+ Nowe konto zawodnika</button>
+        </div>
+        <div class="panel"><h5>Ustawienia platformy</h5>
+          <div class="mrow"><span class="who"><b>Widoczność planu</b><span>domyślnie dziś + jutro od 18:00, per zawodnik</span></span><span class="right"><span class="badge b-lime">18:00</span></span></div>
+          <div class="mrow"><span class="who"><b>Powiadomienia push</b><span>nowy plan, przypomnienie, PR kolegi</span></span><span class="right"><span class="badge b-green">Włączone</span></span></div>
+          <div class="mrow"><span class="who"><b>Archiwum</b><span>usunięte plany, ćwiczenia, konta — przywracalne 30 dni</span></span><span class="right"><span class="badge b-grey">7 pozycji</span></span></div>
+          <div class="mrow"><span class="who"><b>Dziennik audytu</b><span>kto, co, kiedy — też impersonacja</span></span><span class="right"><span class="badge b-blue">Zobacz</span></span></div>
+          <div class="mrow"><span class="who"><b>Kopia zapasowa</b><span>automatyczna, codzienna, test odtworzenia</span></span><span class="right"><span class="badge b-green">Dziś 03:00 ✓</span></span></div>
+        </div>
+      </div>
+      <ul class="tight spec">
+        <li><b>Usuwanie istnieje wszędzie</b> (konta, plany, tagi, osiągnięcia, rekordy) — miękkie, z archiwum i „Cofnij”, twarde dopiero z archiwum po potwierdzeniu.</li>
+        <li><b>Hasło tymczasowe pokazuje, czyje to konto</b>, znika po skopiowaniu i wymusza zmianę przy pierwszym logowaniu.</li>
+        <li><b>Superadmin ≠ trener:</b> osobna rola, osobne uprawnienia, każde działanie w audycie.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="mobile">
+  <div class="sec-head"><span class="sec-no">04</span><div><h2>Makiety mobile — aplikacja zawodnika</h2>
+  <p class="sec-sub">Android (Kotlin Compose, Material 3) w ramie telefonu: jasne tło, białe karty, czerwony primary, Roboto, nawigacja górna z ikonami. Premium znaczy tu: szybkość, wielkie liczby, zero tarcia między seriami.</p></div></div>
+
+  <div class="phones">
+    <!-- LOGOWANIE -->
+    <div class="phone-wrap"><div class="phone">
+      <div class="notch"></div>
+      <div style="text-align:center;margin-top:26px">
+        <div style="width:72px;height:72px;border-radius:22px;background:#D32F2F;color:#fff;display:grid;place-items:center;font-size:34px;font-weight:900;margin:0 auto;box-shadow:0 16px 34px rgba(211,47,47,.35)">S</div>
+        <h4 style="margin-top:18px;font-size:28px">SlavSztanga</h4>
+        <div class="psub">Twój dziennik dwuboju olimpijskiego</div>
+      </div>
+      <div class="pfield">Login<br><b>jakub.gawron</b></div>
+      <div class="pfield">Hasło<br><b>••••••••••</b></div>
+      <div class="pbtn">Zaloguj się</div>
+      <div style="text-align:center;color:#68727f;font-size:13.5px;margin-top:16px;line-height:1.6">Konto zakłada trener.<br>Nie masz konta? Zapytaj na treningu.</div>
+      <div style="margin-top:auto;text-align:center;color:#98a2ae;font-size:12px">Logowanie biometryczne po pierwszym razie</div>
+    </div><div class="phone-cap">Logowanie<span>Bez rejestracji publicznej. Błąd loginu przy polu, hasło tymczasowe wymusza zmianę, potem biometria.</span></div></div>
+
+    <!-- MÓJ TRENING -->
+    <div class="phone-wrap"><div class="phone">
+      <div class="notch"></div>
+      <div class="ph-top"><div><div style="color:#98a2ae;font-size:12px;font-weight:700;letter-spacing:.08em">PIĄTEK · 15:00</div><h4>Mój trening</h4></div>
+        <div class="ph-icons"><span class="on" title="Rekordy">★</span><span title="Obecność">✓</span><span title="Profil">◉</span></div></div>
+      <div class="seg"><span class="on">Dziś</span><span>Jutro · od 18:00</span></div>
+      <div class="pcard" style="border:2px solid #f3c1c1">
+        <div style="display:flex;justify-content:space-between;align-items:center"><h5>Dwubój + siła</h5><span style="background:#fdecec;color:#D32F2F;font-weight:800;font-size:12px;padding:4px 10px;border-radius:999px">PLAN C</span></div>
+        <div class="meta">6 ćwiczeń · ok. 90 min · trener: Jakub</div>
+        <div style="height:8px;background:#eef1f4;border-radius:99px;margin-top:12px;overflow:hidden"><i style="display:block;height:100%;width:0;background:#D32F2F"></i></div>
+      </div>
+      <div class="pcard"><h5>1 · Rwanie</h5><div class="meta">5 × 2 · 80% rekordu = <b style="color:#14181d">67 kg</b></div></div>
+      <div class="pcard"><h5>2 · Ciągi do rwania</h5><div class="meta">4 × 3 · 150% rwania = <b style="color:#D32F2F">126 kg</b></div></div>
+      <div class="pcard"><h5>3 · Przysiad tylny</h5><div class="meta">5 × 5 · 110 kg</div></div>
+      <div class="pbtn" style="margin-top:auto">Rozpocznij trening</div>
+    </div><div class="phone-cap">Mój trening — Dziś / Jutro<span>Zakładka „Jutro” zablokowana do 18:00 z czytelnym komunikatem i odliczaniem, nie pustym ekranem.</span></div></div>
+
+    <!-- LOGOWANIE SERII -->
+    <div class="phone-wrap"><div class="phone">
+      <div class="notch"></div>
+      <div class="ph-top"><div><div style="color:#98a2ae;font-size:12px;font-weight:700;letter-spacing:.08em">ĆWICZENIE 2 / 6</div><h4>Ciągi do rwania</h4></div>
+        <div class="ph-icons"><span>✕</span></div></div>
+      <div class="meta" style="color:#68727f;font-size:13.5px">Plan: 4 × 3 · 150% rwania = 126 kg</div>
+      <div class="pcard">
+        <div class="setrow"><span class="check done">✓</span><span><b>Seria 1</b><br><span style="color:#68727f;font-size:12.5px">3 powt. · RPE 7</span></span><b style="margin-left:auto;font-size:17px">126 kg</b></div>
+        <div class="setrow"><span class="check done">✓</span><span><b>Seria 2</b><br><span style="color:#68727f;font-size:12.5px">3 powt. · RPE 8</span></span><b style="margin-left:auto;font-size:17px">126 kg</b></div>
+        <div class="setrow"><span class="check fail">✕</span><span><b>Seria 3</b><br><span style="color:#D32F2F;font-size:12.5px">2/3 powt. · niezaliczona</span></span><b style="margin-left:auto;font-size:17px">126 kg</b></div>
+      </div>
+      <div class="pcard">
+        <div style="text-align:center;color:#68727f;font-size:13px;font-weight:700">SERIA 4 · CIĘŻAR</div>
+        <div class="stepper" style="justify-content:center;margin-top:10px"><span>−</span><b>126 kg</b><span>+</span></div>
+        <div style="text-align:center;color:#68727f;font-size:13px;font-weight:700;margin-top:14px">RPE — JAK CIĘŻKO BYŁO?</div>
+        <div class="rpe"><span>6</span><span>7</span><span class="on">8</span><span>9</span><span>10</span></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <div class="pbtn ghost" style="flex:1;margin-top:0">Nie zaliczona</div>
+        <div class="pbtn" style="flex:1.4;margin-top:0">Zalicz serię ✓</div>
+      </div>
+      <div style="text-align:center;color:#98a2ae;font-size:12.5px;margin-top:12px">Zapis offline · zsynchronizuje się sam</div>
+    </div><div class="phone-cap">Logowanie serii<span>Ciężar, powtórzenia, sukces/porażka, RPE i notatka. Stepper co 1 / 2,5 kg, haptyka, działa bez sieci.</span></div></div>
+
+    <!-- TIMER / PRZERWA -->
+    <div class="phone-wrap"><div class="phone">
+      <div class="notch"></div>
+      <div style="text-align:center;margin-top:18px">
+        <div style="color:#98a2ae;font-size:12px;font-weight:700;letter-spacing:.1em">PRZERWA PO SERII 2</div>
+        <div class="timer num">1:47</div>
+        <div class="psub">Następna: seria 3 · 126 kg</div>
+      </div>
+      <svg viewBox="0 0 200 200" width="190" height="190" style="margin:18px auto 0;display:block" role="img" aria-label="Pierścień odliczania przerwy">
+        <circle cx="100" cy="100" r="84" fill="none" stroke="#e8ebef" stroke-width="14"/>
+        <circle cx="100" cy="100" r="84" fill="none" stroke="#D32F2F" stroke-width="14" stroke-linecap="round" stroke-dasharray="528" stroke-dashoffset="150" transform="rotate(-90 100 100)"/>
+        <text x="100" y="96" text-anchor="middle" font-family="Roboto" font-weight="900" font-size="30" fill="#14181d">72%</text>
+        <text x="100" y="120" text-anchor="middle" font-family="Roboto" font-size="13" fill="#68727f">gotowości</text>
+      </svg>
+      <div style="display:flex;gap:10px;margin-top:22px">
+        <div class="pbtn ghost" style="flex:1;margin-top:0">+30 s</div>
+        <div class="pbtn dark" style="flex:1.4;margin-top:0">Pomiń przerwę</div>
+      </div>
+      <div class="pcard" style="margin-top:16px"><h5>Notatka do serii</h5><div class="meta">„Chwyt pewny, plecy trzymają.” — trener zobaczy ją przy planie.</div></div>
+      <div style="margin-top:auto;text-align:center;color:#98a2ae;font-size:12.5px">Dźwięk + wibracja na koniec · działa przy zgaszonym ekranie</div>
+    </div><div class="phone-cap">Timer przerwy<span>Automatyczny po zaliczeniu serii, długość z planu. Powiadomienie lokalne, nie wymaga sieci.</span></div></div>
+
+    <!-- REKORDY -->
+    <div class="phone-wrap"><div class="phone">
+      <div class="notch"></div>
+      <div class="ph-top"><h4>Rekordy</h4><div class="ph-icons"><span class="on">★</span><span>✓</span><span>◉</span></div></div>
+      <div class="pcard" style="background:#14181d;color:#fff">
+        <div style="color:#98a2ae;font-size:12px;font-weight:700;letter-spacing:.08em">DWUBÓJ</div>
+        <div style="font-size:44px;font-weight:900;letter-spacing:-.03em">182 kg</div>
+        <div style="color:#c8d0da;font-size:13.5px">Rwanie 84 + podrzut 98 · Sinclair <b style="color:#fff">277,54</b></div>
+        <div style="height:8px;background:#2a313c;border-radius:99px;margin-top:14px;overflow:hidden"><i style="display:block;height:100%;width:91%;background:#ff5252;border-radius:99px"></i></div>
+        <div style="color:#c8d0da;font-size:12.5px;margin-top:8px">Cel 200 kg — brakuje 18 kg (91%)</div>
+      </div>
+      <div class="pcard"><div class="setrow"><span><b>Rwanie</b><br><span style="color:#68727f;font-size:12.5px">PR 05.07.2026 · historia 9 wpisów</span></span><b style="margin-left:auto;font-size:19px">84 kg</b></div>
+        <div class="setrow"><span><b>Podrzut</b><br><span style="color:#68727f;font-size:12.5px">PR 05.07.2026 · historia 11 wpisów</span></span><b style="margin-left:auto;font-size:19px">98 kg</b></div>
+        <div class="setrow"><span><b>Masa ciała</b><br><span style="color:#68727f;font-size:12.5px">kategoria 65 kg · trend −0,4 kg / 30 dni</span></span><b style="margin-left:auto;font-size:19px">64,8 kg</b></div></div>
+      <div class="pbtn" style="margin-top:auto">+ Dodaj rekord / masę ciała</div>
+    </div><div class="phone-cap">Rekordy i Sinclair<span>Karta Dwubój na górze, historia każdego PR, masa ciała z trendem. Nowy PR = celebracja, nie suchy zapis.</span></div></div>
+
+    <!-- OBECNOŚĆ + PROFIL -->
+    <div class="phone-wrap"><div class="phone">
+      <div class="notch"></div>
+      <div class="ph-top"><h4>Obecność i profil</h4><div class="ph-icons"><span>★</span><span class="on">✓</span><span>◉</span></div></div>
+      <div class="pcard" style="display:flex;gap:14px;align-items:center">
+        <span style="width:54px;height:54px;border-radius:50%;background:#D32F2F;color:#fff;display:grid;place-items:center;font-weight:900;font-size:19px;flex:none">JG</span>
+        <div><h5>Jakub Gawron</h5><div class="meta">U20 M 65 kg · trener + zawodnik<br>Plan: dziś + jutro od 18:00</div></div>
+      </div>
+      <div class="pcard">
+        <h5>Grudzień · frekwencja 100%</h5>
+        <div style="display:flex;gap:7px;margin-top:12px;flex-wrap:wrap">
+          <span style="width:38px;height:38px;border-radius:12px;background:#e6f4ec;color:#2e9e5b;display:grid;place-items:center;font-weight:900">✓</span>
+          <span style="width:38px;height:38px;border-radius:12px;background:#e6f4ec;color:#2e9e5b;display:grid;place-items:center;font-weight:900">✓</span>
+          <span style="width:38px;height:38px;border-radius:12px;background:#e6f4ec;color:#2e9e5b;display:grid;place-items:center;font-weight:900">✓</span>
+          <span style="width:38px;height:38px;border-radius:12px;background:#D32F2F;color:#fff;display:grid;place-items:center;font-weight:900">Dziś</span>
+          <span style="width:38px;height:38px;border-radius:12px;background:#eef1f4;color:#98a2ae;display:grid;place-items:center;font-weight:900">Pn</span>
+          <span style="width:38px;height:38px;border-radius:12px;background:#eef1f4;color:#98a2ae;display:grid;place-items:center;font-weight:900">Śr</span>
+        </div>
+        <div class="meta" style="margin-top:12px">Seria: 14 treningów z rzędu · ranking klubu: <b style="color:#14181d">#1 Sinclair</b></div>
+      </div>
+      <div class="pcard"><h5>Osiągnięcia</h5>
+        <div class="setrow"><span>★ <b>100 treningów</b></span><span style="margin-left:auto;color:#68727f" class="num">98/100</span></div>
+        <div style="height:7px;background:#eef1f4;border-radius:99px;overflow:hidden"><i style="display:block;height:100%;width:98%;background:#D32F2F"></i></div>
+        <div class="setrow"><span>★ <b>Dwubój 200 kg</b></span><span style="margin-left:auto;color:#68727f" class="num">182/200</span></div>
+        <div style="height:7px;background:#eef1f4;border-radius:99px;overflow:hidden"><i style="display:block;height:100%;width:91%;background:#D32F2F"></i></div>
+      </div>
+      <div class="pbtn ghost" style="margin-top:auto">Zgłoś nieobecność</div>
+    </div><div class="phone-cap">Obecność, profil, osiągnięcia<span>Frekwencja i serie motywują, osiągnięcia mają pasek postępu, nieobecność zgłaszana z powodem do trenera.</span></div></div>
+  </div>
+
+  <div class="grid g3" style="margin-top:30px">
+    <div class="card"><h3>Offline-first</h3><p>Plan na dziś pobrany rano działa bez sieci. Serie lądują w lokalnej kolejce z identyfikatorem idempotencji i synchronizują się same — konflikt rozstrzyga serwer, użytkownik widzi status „zapisano / czeka”.</p></div>
+    <div class="card"><h3>Push, który ma sens</h3><p>Nowy plan, plan na jutro odblokowany (18:00), przypomnienie o treningu, nowy PR kolegi z klubu, komentarz trenera. Każdy typ wyłączalny osobno. FCM, deep link prosto do ekranu.</p></div>
+    <div class="card"><h3>Premium w detalach</h3><p>Skeletony, animowane przejścia, haptyka przy zaliczeniu serii, celebracja PR, motyw ciemny z tokenów, dynamiczne kolory Material You jako opcja — nie kosztem czytelności.</p></div>
+  </div>
+</section>
+
+<section id="funkcje">
+  <div class="sec-head"><span class="sec-no">05</span><div><h2>Mapa funkcji</h2>
+  <p class="sec-sub">Pełny zakres platformy z priorytetami. Filtruj po roli — tak samo ma być ułożony prompt dla Cursora: najpierw P0 (bez tego nie ma produktu), potem P1, na końcu P2.</p></div></div>
+  <div class="filters" role="group" aria-label="Filtr ról">
+    <button class="filter" type="button" data-filter="all" aria-pressed="true">Wszystkie</button>
+    <button class="filter" type="button" data-filter="trener" aria-pressed="false">Trener</button>
+    <button class="filter" type="button" data-filter="zawodnik" aria-pressed="false">Zawodnik</button>
+    <button class="filter" type="button" data-filter="superadmin" aria-pressed="false">Superadmin</button>
+    <button class="filter" type="button" data-filter="system" aria-pressed="false">System</button>
+  </div>
+  <div id="feature-list">
+    <div class="trow" data-roles="trener superadmin"><b>Konta i role</b><p>Trener zakłada konta zawodników, hasło tymczasowe + wymuszona zmiana, blokada, reset hasła, rola trener+zawodnik w jednej osobie, superadmin osobno.</p><span class="badge b-red">P0</span></div>
+    <div class="trow" data-roles="trener"><b>Edytor planów</b><p>Serie / powtórzenia / obciążenie kg albo % rekordu, procent z innego ćwiczenia (ciągi 150% rwania), szablony tygodnia Pn/Śr/Pt, kopiowanie, przypisanie wielu zawodnikom.</p><span class="badge b-red">P0</span></div>
+    <div class="trow" data-roles="trener zawodnik system"><b>Widoczność planu</b><p>Dziś + jutro od 18:00 domyślnie, ustawiana per zawodnik. Przed godziną plan zablokowany z komunikatem, nie ukryty bez śladu.</p><span class="badge b-red">P0</span></div>
+    <div class="trow" data-roles="zawodnik"><b>Dziennik serii</b><p>Ciężar, powtórzenia, sukces/porażka, RPE, notatka, timer przerwy. Offline z kolejką synchronizacji w aplikacji.</p><span class="badge b-red">P0</span></div>
+    <div class="trow" data-roles="zawodnik trener"><b>Rekordy i masa ciała</b><p>PR z historią per ćwiczenie, masa ciała z trendem, automatyczne wykrycie nowego PR z dziennika.</p><span class="badge b-red">P0</span></div>
+    <div class="trow" data-roles="system trener zawodnik"><b>Sinclair i ranking</b><p>Liczenie z dwuboju, masy, płci i kategorii; brak danych = powód + akcja, nigdy gołe „—”.</p><span class="badge b-red">P0</span></div>
+    <div class="trow" data-roles="trener superadmin system"><b>Usuwanie i archiwum</b><p>Każda encja usuwalna miękko, archiwum z przywracaniem, twarde usunięcie tylko z archiwum. Toast z „Cofnij”.</p><span class="badge b-red">P0</span></div>
+    <div class="trow" data-roles="system"><b>Walidacja i toasty</b><p>Błędy przy polach po polsku, duplikaty i zakresy wychwytywane przed zapisem, potwierdzenie każdej akcji. Zero „NaN” i „Błąd serwera”.</p><span class="badge b-red">P0</span></div>
+    <div class="trow" data-roles="trener"><b>Słownik ćwiczeń</b><p>Nazwy wyłącznie po polsku, tagi partii mięśniowych, wyszukiwanie bez znaków diakrytycznych, domyślne źródło procentu.</p><span class="badge b-amber">P1</span></div>
+    <div class="trow" data-roles="trener zawodnik"><b>Obecność ze statystykami</b><p>Oznaczanie, zgłaszanie nieobecności z powodem, frekwencja, serie, alerty, eksport miesiąca.</p><span class="badge b-amber">P1</span></div>
+    <div class="trow" data-roles="trener"><b>Karta zawodnika 360°</b><p>Profil, rekordy, wykresy, plany, dziennik, obecność, osiągnięcia, notatki — w zakładkach.</p><span class="badge b-amber">P1</span></div>
+    <div class="trow" data-roles="trener superadmin"><b>Podgląd jako zawodnik</b><p>Impersonacja tylko-do-odczytu z bannerem i audytem — trener widzi dokładnie ekran zawodnika.</p><span class="badge b-amber">P1</span></div>
+    <div class="trow" data-roles="zawodnik trener system"><b>Osiągnięcia z postępem</b><p>Kreator reguł dla trenera (np. 100 treningów, dwubój 200 kg), pasek postępu u zawodnika, celebracja zdobycia.</p><span class="badge b-amber">P1</span></div>
+    <div class="trow" data-roles="zawodnik system"><b>Powiadomienia push</b><p>Nowy plan, odblokowanie jutra o 18:00, przypomnienia, PR kolegi. FCM + deep linki, ustawienia per typ.</p><span class="badge b-amber">P1</span></div>
+    <div class="trow" data-roles="trener system"><b>Dashboard i analityka</b><p>Dzień trenera, realizacja planów, trendy klubu, zawodnicy wymagający uwagi.</p><span class="badge b-blue">P2</span></div>
+    <div class="trow" data-roles="superadmin system"><b>Audyt, kopie, monitoring</b><p>Dziennik audytu, automatyczne kopie bazy z testem odtworzenia, health-check, alerty błędów.</p><span class="badge b-blue">P2</span></div>
+  </div>
+</section>
+
+<section id="backend">
+  <div class="sec-head"><span class="sec-no">06</span><div><h2>Architektura backendu</h2>
+  <p class="sec-sub">Stack bez zmian — Rust nightly + Axum + SQLx + PostgreSQL, Next.js web, Kotlin Compose Android, Docker + Caddy na OCI. Premium dotyczy też tego, czego nie widać: walidacji, bezpieczeństwa i niezawodności.</p></div></div>
+
+  <div class="arch">
+    <div class="arch-box"><h4>Klient web — Next.js</h4><p>Panel trenera i superadmina. SSR tam, gdzie pomaga, tokeny designu jako CSS variables, komponenty 1:1 z systemem designu, skeletony i optimistic UI z rollbackiem.</p></div>
+    <div class="arch-arrow">⇄</div>
+    <div class="arch-box arch-core"><h4>API — Rust · Axum · SQLx</h4><p>REST <span class="mono">/api/v1</span>, walidacja na granicy (typy + zakresy), RBAC per endpoint, audyt każdej mutacji, idempotencja zapisów z mobile, migracje wersjonowane.</p></div>
+    <div class="arch-arrow">⇄</div>
+    <div class="arch-box"><h4>PostgreSQL + FCM</h4><p>Baza jako jedyne źródło prawdy, ograniczenia CHECK na liczbach (koniec „NaN” w bazie), push przez FCM, kopie codzienne poza maszynę.</p></div>
+  </div>
+  <div class="arch" style="margin-top:10px">
+    <div class="arch-box"><h4>Klient Android — Kotlin Compose</h4><p>Material 3, Room jako cache offline, kolejka synchronizacji, WorkManager, timer lokalny, biometria, motyw jasny/ciemny z tokenów.</p></div>
+    <div class="arch-arrow">⇄</div>
+    <div class="arch-box"><h4>Reguły domenowe w jednym miejscu</h4><p>Widoczność planu 18:00, przeliczanie % (też z innego ćwiczenia), Sinclair, wykrywanie PR, osiągnięcia — liczone na serwerze, klient tylko wyświetla.</p></div>
+    <div class="arch-arrow">⇄</div>
+    <div class="arch-box"><h4>OCI · Docker · Caddy</h4><p>HTTPS automatyczny, health-checki kontenerów, logi strukturalne, jeden skrypt wdrożenia, rollback do poprzedniego obrazu.</p></div>
+  </div>
+
+  <div class="grid g2" style="margin-top:22px">
+    <div class="card">
+      <h3>Moduły API (kontrakt)</h3>
+      <ul class="tight">
+        <li><span class="mono">POST /auth/login · /auth/refresh · /auth/change-password</span> — sesje z rotacją refresh tokenów</li>
+        <li><span class="mono">/users</span> — konta, role, blokady, reset hasła, widoczność planu per zawodnik</li>
+        <li><span class="mono">/exercises · /tags</span> — słownik PL, tagi, domyślne źródło %</li>
+        <li><span class="mono">/plans · /plans/{id}/assign</span> — edytor, szablony, przypisania, reguła 18:00 po stronie serwera</li>
+        <li><span class="mono">/logs</span> — dziennik serii, zapis idempotentny (<span class="mono">client_uuid</span>), batch sync z offline</li>
+        <li><span class="mono">/records · /body-mass · /ranking</span> — PR z historią, masa, Sinclair</li>
+        <li><span class="mono">/attendance · /achievements · /notifications</span></li>
+        <li><span class="mono">/admin/audit · /admin/archive · /admin/impersonate</span> — tylko superadmin/trener wg uprawnień</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Model danych — encje</h3>
+      <ul class="tight">
+        <li><b>users</b> — rola, płeć, data urodzenia, kategoria, masa startowa, ustawienia widoczności</li>
+        <li><b>exercises + tags</b> — nazwa PL, tagi partii, domyślne źródło procentu, archiwum</li>
+        <li><b>plans + plan_items</b> — serie, powtórzenia, obciążenie: <span class="mono">kg</span> albo <span class="mono">percent + source_exercise_id</span></li>
+        <li><b>set_logs</b> — ciężar, powtórzenia, sukces, RPE, notatka, czas, <span class="mono">client_uuid</span></li>
+        <li><b>records</b> — PR z historią i źródłem (ręczny / z dziennika)</li>
+        <li><b>attendance, achievements + progress, push_tokens, audit_log, archive</b></li>
+        <li><b>Ograniczenia w bazie:</b> serie/powtórzenia &gt; 0, procent 30–200 zależnie od relacji, kg &gt; 0 — CHECK, nie tylko UI</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card"><h3>Bezpieczeństwo</h3><ul class="tight">
+      <li>Hasła <b>Argon2id</b>, rate-limit logowania, blokada po próbach</li>
+      <li>RBAC na każdym endpoincie — zawodnik nie zobaczy cudzego planu nawet po zmianie ID</li>
+      <li>Impersonacja tylko-do-odczytu, banner + audyt</li>
+      <li>Sekrety poza repo, HTTPS wszędzie, nagłówki bezpieczeństwa w Caddy</li>
+    </ul></div>
+    <div class="card"><h3>Niezawodność</h3><ul class="tight">
+      <li>Migracje SQLx wersjonowane, testowane na kopii bazy</li>
+      <li>Kopie codzienne + <b>test odtworzenia</b>, nie tylko „backup się robi”</li>
+      <li>Health-check i logi strukturalne, alert przy 5xx</li>
+      <li>CI: testy, clippy, build APK Androida jako artefakt</li>
+    </ul></div>
+    <div class="card"><h3>Wydajność odczuwalna</h3><ul class="tight">
+      <li>Odpowiedzi API &lt; 200 ms dla typowych list (indeksy, paginacja)</li>
+      <li>Skeletony i optimistic UI — akcja widać od razu</li>
+      <li>Mobile: plan dnia z cache, synchronizacja w tle</li>
+      <li>Obrazy/avatarzy skompresowane, fonty z <span class="mono">display=swap</span></li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="akceptacja">
+  <div class="sec-head"><span class="sec-no">07</span><div><h2>Kryteria akceptacji</h2>
+  <p class="sec-sub">„Gotowe” znaczy: wszystkie punkty poniżej przechodzą na żywej platformie i w aplikacji, a zrzuty ekranów wyglądają jak makiety z tej przestrzeni. Bez tego wdrożenie nie jest zaliczone.</p></div></div>
+  <div class="acc">
+    <div class="card"><h3>Wygląd premium</h3><ul class="checklist">
+      <li><b>Web:</b> tło #0B0D10, karty #12151A, ramki #262C35, limonka #D4F542, Inter, sticky topbar pill, radius 16–18 — na każdym ekranie, bez wyjątków „starego UI”.</li>
+      <li><b>Mobile:</b> jasny Material 3 #F6F7F9, białe karty, czerwień #D32F2F, Roboto, nawigacja górna z ikonami, motyw ciemny z tokenów.</li>
+      <li>Każdy ekran ma stany: <b>ładowanie (skeleton), pusty, błąd, offline</b> — zaprojektowane, nie domyślne.</li>
+      <li>Ikony z jednego zestawu, wykresy tam, gdzie jest trend, avatary z inicjałami, badge semantyczne.</li>
+      <li>Telefon i desktop bez poziomego scrolla; cele dotykowe min. 38 px web / 48 dp mobile; kontrast AA.</li>
+    </ul></div>
+    <div class="card"><h3>Funkcje — scenariusze testowe</h3><ul class="checklist">
+      <li>Ciągi do rwania <b>150% rekordu rwania</b> zapisują się i pokazują <b>126 kg</b> przy PR 84 kg — w edytorze, w aplikacji i w dzienniku.</li>
+      <li>Serie „-5”, powtórzenia „abc”, procent 250% — <b>błąd przy polu po polsku</b>, nic się nie zapisuje, nigdzie nie ma „NaN”.</li>
+      <li>Plan na jutro przed 18:00 zablokowany z komunikatem; po 18:00 widoczny; ustawienie per zawodnik działa.</li>
+      <li>Logowanie serii offline → po powrocie sieci synchronizuje się raz, bez duplikatów.</li>
+      <li>Usunięcie konta/planu/tagu/rekordu działa, ląduje w archiwum, „Cofnij” przywraca.</li>
+      <li>Ranking liczy Sinclair; zawodnik bez masy ciała widzi powód i akcję, nie „—”.</li>
+    </ul></div>
+    <div class="card"><h3>Bezpieczeństwo i dane</h3><ul class="checklist">
+      <li>Zawodnik nie otworzy cudzego planu/dziennika po zmianie ID w adresie ani w API.</li>
+      <li>Hasło tymczasowe wymusza zmianę; reset i blokada działają; próby logowania limitowane.</li>
+      <li>Impersonacja tylko-do-odczytu, z bannerem i wpisem w audycie.</li>
+      <li>Kopia bazy odtwarza się na czystej maszynie — sprawdzone, nie zakładane.</li>
+    </ul></div>
+    <div class="card"><h3>Proces oddania</h3><ul class="checklist">
+      <li>Cursor oddaje <b>zrzuty wszystkich ekranów web i mobile</b> do akceptacji właściciela przed uznaniem za gotowe.</li>
+      <li>APK z CI instaluje się i łączy z produkcyjnym API; wersja widoczna w profilu aplikacji.</li>
+      <li>Dane testowe z audytów posprzątane (archiwum/usunięcie), prawdziwe dane nietknięte.</li>
+      <li>Lista zmian po polsku: co naprawione (P0), co dodane (P1/P2), co świadomie odłożone.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="prompt">
+  <div class="sec-head"><span class="sec-no">08</span><div><h2>Szkielet promptu dla Cursora</h2>
+  <p class="sec-sub">Cała ta przestrzeń przepisana na jeden prompt roboczy. Kopiuj i dawaj Cursorowi razem z linkiem do repo — sekcje odpowiadają rozdziałom powyżej.</p></div></div>
+  <div class="prompt-box">
+    <div class="prompt-head"><b>Prompt — SlavSztanga Premium (web + mobile + backend)</b><span>repo: github.com/s216213/SlavSztanga</span>
+      <button class="copy-btn" id="copy-prompt" type="button">Kopiuj prompt</button></div>
+    <pre id="prompt-text">ZADANIE: Przebuduj platformę SlavSztanga (dziennik dwuboju olimpijskiego)
+do poziomu premium 2026/2027 — web, aplikację Android i backend.
+Stack bez zmian: Rust nightly + Axum + SQLx + PostgreSQL, Next.js,
+Kotlin Compose, Docker + Caddy na OCI. Wygląd jest wymaganiem, nie opcją.
+
+1) SYSTEM DESIGNU (tokeny = kontrakt)
+- Web trenera: tło #0B0D10, karty #12151A, ramki #262C35, akcent limonka
+  #D4F542 (akcje główne i aktywna nawigacja), Inter, sticky topbar
+  z nawigacją pill, karty radius 16-18px, badge semantyczne.
+  Czerwień TYLKO danger/błędy.
+- Mobile zawodnika: jasny Material 3, tło #F6F7F9, białe karty 16dp,
+  primary czerwień #D32F2F (zieleń tylko sukces/obecność), Roboto,
+  nawigacja górna z ikonami Rekordy/Obecność/Profil, przyciski pigułkowe.
+- Palet web/mobile NIE ujednolicać. Wspólne: nazwy tokenów, ikony,
+  liczby tabularne, stany (skeleton/pusty/błąd/offline) na każdym ekranie.
+
+2) WEB — EKRANY DO PRZEBUDOWY
+Dashboard dnia trenera (KPI klikalne, kto dziś trenuje, wymaga uwagi),
+edytor planów, karta zawodnika 360° (zakładki, wykresy masy/PR/Sinclair),
+słownik ćwiczeń (nazwy wyłącznie PL, tagi partii, szukanie bez diakrytyków),
+obecność ze statystykami i eksportem, ranking Sinclair, admin
+(konta, archiwum, audyt, ustawienia widoczności).
+
+3) MOBILE — EKRANY DO PRZEBUDOWY
+Logowanie (biometria po 1. razie), Mój trening Dziś/Jutro,
+logowanie serii (ciężar/powt./sukces/RPE/notatka, stepper, haptyka),
+timer przerwy, rekordy z kartą Dwubój i historią PR, obecność,
+profil, osiągnięcia z paskiem postępu. Offline-first: Room + kolejka
+synchronizacji z client_uuid, status zapisu widoczny dla zawodnika.
+
+4) FUNKCJE P0 (bez tego nie ma produktu)
+- Konta trener/zawodnik/superadmin; konta zakłada trener; hasło
+  tymczasowe z wymuszoną zmianą; trener+zawodnik w jednej osobie.
+- Edytor planów: serie/powt./obciążenie kg LUB % rekordu. Procent może
+  odnosić się do INNEGO ćwiczenia (np. ciągi do rwania 150% maxa rwania
+  = 126 kg przy PR 84 kg) — wybór źródła + podgląd przeliczenia wszędzie.
+  Limity: to samo ćwiczenie 30-110% (ostrzeżenie >100%), inne do 200%.
+- Widoczność planu: dziś + jutro od 18:00, per zawodnik, reguła na serwerze.
+- Dziennik serii end-to-end (też offline), rekordy z historią, masa ciała,
+  Sinclair i ranking (brak danych = powód + akcja, nigdy gołe "-").
+- Usuwanie/archiwum KAŻDEJ encji + toast z "Cofnij".
+- Walidacja przy polach po polsku; zero "NaN", zero "Błąd serwera",
+  zero cichych zapisów i martwych przycisków.
+
+5) FUNKCJE P1/P2
+Słownik z tagami i domyślnym źródłem %, obecność ze statystykami
+i zgłaszaniem nieobecności, podgląd jako zawodnik (tylko odczyt,
+banner + audyt), osiągnięcia z kreatorem reguł i postępem,
+push FCM (nowy plan, jutro od 18:00, przypomnienia) z deep linkami,
+dashboard/analityka, audyt, kopie bazy z testem odtworzenia.
+
+6) BACKEND
+REST /api/v1, walidacja na granicy + CHECK w bazie (serie/powt. > 0,
+% 30-200, kg > 0), RBAC per endpoint, Argon2id, rotacja refresh tokenów,
+rate-limit logowania, audyt mutacji, migracje SQLx, idempotencja
+zapisów z mobile, CI z testami i artefaktem APK.
+
+7) AKCEPTACJA
+- Scenariusze: ciągi 150% rwania = 126 kg; "abc"/"-5"/250% odrzucone
+  przy polu; jutro zablokowane przed 18:00; offline sync bez duplikatów;
+  usuwanie + Cofnij; ranking z powodem braku wyniku.
+- Zrzuty WSZYSTKICH ekranów web i mobile do akceptacji właściciela.
+- Dane testowe posprzątane, lista zmian po polsku (P0/P1/P2/odłożone).</pre>
+  </div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card"><h3>Kolejność prac</h3><p>Najpierw P0 backend + walidacja, równolegle design system web i mobile, potem ekrany wg makiet, na końcu P1/P2 i zrzuty do akceptacji.</p></div>
+    <div class="card"><h3>Czego nie robić</h3><p>Nie ujednolicać palet, nie zmieniać stacku, nie usuwać danych produkcyjnych, nie oddawać „działa u mnie” bez zrzutów i scenariuszy testowych.</p></div>
+    <div class="card"><h3>Po wdrożeniu</h3><p>Retest całej platformy punkt po punkcie wg rozdziału 07 — web jako superadmin/trener, mobile jako zawodnik, łącznie z offline i regułą 18:00.</p></div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap">
+  SlavSztanga Premium — projekt platformy · wzór wyglądu, funkcji i architektury do przepisania na prompt dla Cursora.
+  Platforma: slav-sztanga.duckdns.org · repo: github.com/s216213/SlavSztanga · dane na makietach poglądowe (poza rekordami Jakuba: rwanie 84 kg, podrzut 98 kg, dwubój 182 kg, Sinclair 277,54).
+</div></footer>
+
+<script>
+(function(){
+  // Web mockup tabs
+  var tabs = document.querySelectorAll('.tab[data-screen]');
+  var panels = document.querySelectorAll('[data-panel]');
+  tabs.forEach(function(tab){
+    tab.addEventListener('click', function(){
+      tabs.forEach(function(t){ t.setAttribute('aria-selected','false'); });
+      tab.setAttribute('aria-selected','true');
+      panels.forEach(function(p){ p.hidden = p.getAttribute('data-panel') !== tab.getAttribute('data-screen'); });
+    });
+  });
+  // Feature filter
+  var filters = document.querySelectorAll('.filter[data-filter]');
+  var rows = document.querySelectorAll('#feature-list .trow');
+  filters.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      filters.forEach(function(b){ b.setAttribute('aria-pressed','false'); });
+      btn.setAttribute('aria-pressed','true');
+      var f = btn.getAttribute('data-filter');
+      rows.forEach(function(row){
+        var roles = (row.getAttribute('data-roles') || '').split(' ');
+        row.style.display = (f === 'all' || roles.indexOf(f) !== -1) ? '' : 'none';
+      });
+    });
+  });
+  // Copy prompt
+  var copyBtn = document.getElementById('copy-prompt');
+  var promptText = document.getElementById('prompt-text');
+  copyBtn.addEventListener('click', function(){
+    var text = promptText.textContent;
+    function done(){ copyBtn.textContent = 'Skopiowano ✓'; setTimeout(function(){ copyBtn.textContent = 'Kopiuj prompt'; }, 2200); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch(e) { copyBtn.textContent = 'Zaznacz tekst ręcznie'; }
+      document.body.removeChild(ta);
+    }
+  });
+})();
+</script>
+</body>
+</html>

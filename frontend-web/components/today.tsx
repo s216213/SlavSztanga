@@ -36,6 +36,8 @@ export function TodayScreen() {
   const [earned, setEarned] = useState<Earned[]>([]);
   const [pending, setPending] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [restLeft, setRestLeft] = useState<number | null>(null);
 
   useEffect(() => {
     const today = todayIso();
@@ -77,8 +79,15 @@ export function TodayScreen() {
     );
   }
 
+  useEffect(() => {
+    if (restLeft == null) return;
+    if (restLeft <= 0) return;
+    const timer = window.setTimeout(() => setRestLeft((value) => (value == null ? null : value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [restLeft]);
+
   async function save() {
-    const session = schedule?.sessions[0];
+    const session = schedule?.sessions.find((item) => item.date === todayIso());
     if (!session) return;
     setSaving(true);
     setError(null);
@@ -115,9 +124,10 @@ export function TodayScreen() {
           sets,
         }),
       });
-      setCandidates(result.pr_candidates);
+      setCandidates(result.pr_candidates.filter((item) => item.weight_kg >= 15));
       setEarned(result.achievements);
-      setInfo(t.saved);
+      setSaved(true);
+      setInfo("Zapisano. Możesz poprawić serie i zapisać jeszcze raz — wpis się zaktualizuje.");
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
     } finally {
@@ -218,12 +228,30 @@ export function TodayScreen() {
                     >
                       −2,5
                     </Button>
-                    <span className="min-w-20 text-center text-2xl font-semibold">{formatKg(set.weight)}</span>
+                    <input
+                      aria-label={t.kg}
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      inputMode="decimal"
+                      className="min-h-11 w-24 rounded-xl border border-line bg-ink px-2 text-center text-lg font-semibold text-paper"
+                      value={set.weight}
+                      onChange={(event) => {
+                        const parsed = Number(event.target.value.replace(",", "."));
+                        if (Number.isFinite(parsed)) patchSet(itemIndex, setIndex, { weight: parsed });
+                      }}
+                    />
                     <Button
                       tone="line"
                       onClick={() => patchSet(itemIndex, setIndex, { weight: adjustKg(set.weight, 1) })}
                     >
                       +2,5
+                    </Button>
+                    <Button
+                      tone={set.success ? "accent" : "line"}
+                      onClick={() => patchSet(itemIndex, setIndex, { success: !set.success })}
+                    >
+                      {set.success ? t.success : t.failed}
                     </Button>
                     <label className="text-sm text-mute">
                       {t.reps}
@@ -246,6 +274,16 @@ export function TodayScreen() {
                   </div>
                 ))}
               </div>
+              {draft.item.rest_seconds > 0 ? (
+                <div className="mt-3">
+                  <Button
+                    tone="line"
+                    onClick={() => setRestLeft(draft.item.rest_seconds)}
+                  >
+                    {restLeft != null && restLeft > 0 ? `Przerwa ${restLeft} s` : `Przerwa ${draft.item.rest_seconds} s`}
+                  </Button>
+                </div>
+              ) : null}
             </Card>
           ))}
           <Card>
@@ -272,8 +310,9 @@ export function TodayScreen() {
               />
             </label>
             <div className="mt-4">
+              {error ? <div className="mt-3"><Banner kind="error">{error}</Banner></div> : null}
               <Button disabled={saving} onClick={() => void save()}>
-                {t.save}
+                {saving ? t.loading : saved ? "Zapisano — popraw" : t.save}
               </Button>
             </div>
           </Card>

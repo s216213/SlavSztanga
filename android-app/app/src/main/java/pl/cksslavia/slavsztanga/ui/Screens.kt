@@ -6,6 +6,7 @@ import android.media.ToneGenerator
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -420,7 +422,10 @@ class TodayViewModel @Inject constructor(
 private fun loadLine(item: ScheduleItem): String {
     val load = if (item.loadType == "percent") {
         val base = item.sourceName?.let { "${item.loadValue.toInt()}% $it" } ?: "${item.loadValue.toInt()}% 1RM"
-        val kg = item.resolvedKg?.let { " = $it kg" }.orEmpty()
+        val kg = item.resolvedKg?.let { value ->
+            val text = if (value % 1.0 == 0.0) value.toInt().toString() else String.format(java.util.Locale.US, "%.1f", value)
+            " = $text kg"
+        }.orEmpty()
         base + kg
     } else {
         "${item.loadValue} kg"
@@ -671,6 +676,8 @@ fun TodayScreen(
 @HiltViewModel
 class ListViewModel @Inject constructor(private val api: SlavApi) : ViewModel() {
     var logs by mutableStateOf<List<WorkoutLog>>(emptyList())
+    var medals by mutableStateOf<List<Medal>>(emptyList())
+    var volumes by mutableStateOf<List<ProgressSession>>(emptyList())
     var records by mutableStateOf<RecordsView?>(null)
     var ranking by mutableStateOf<List<RankRow>>(emptyList())
     var body by mutableStateOf("")
@@ -679,6 +686,8 @@ class ListViewModel @Inject constructor(private val api: SlavApi) : ViewModel() 
     fun loadLogs() = viewModelScope.launch { runCatching { api.logs() }.onSuccess { logs = it } }
     fun loadRecords() = viewModelScope.launch { runCatching { api.records() }.onSuccess { records = it } }
     fun loadRanking() = viewModelScope.launch { runCatching { api.ranking() }.onSuccess { ranking = it.rows } }
+    fun loadMedals() = viewModelScope.launch { runCatching { api.achievements() }.onSuccess { medals = it.achievements } }
+    fun loadProgress() = viewModelScope.launch { runCatching { api.progress() }.onSuccess { volumes = it.sessions } }
 
     fun saveBody() {
         val kg = body.replace(',', '.').toDoubleOrNull() ?: return
@@ -697,7 +706,11 @@ fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (model.logs.isEmpty()) {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Text("Brak danych", modifier = Modifier.padding(24.dp), fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Brak wpisów", fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                        Text("Zapisz dzisiejszy trening, a historia pojawi się tutaj.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Wróć do treningu") }
+                    }
                 }
             }
             model.logs.forEach { log ->
@@ -820,6 +833,8 @@ fun ProfileScreen(
     onBack: () -> Unit,
     onHistory: () -> Unit,
     onRanking: () -> Unit,
+    onAchievements: () -> Unit,
+    onProgress: () -> Unit,
     model: ProfileViewModel = hiltViewModel(),
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Profil", onBack) }) { padding ->
@@ -830,8 +845,10 @@ fun ProfileScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,
             )
-            OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth().height(40.dp), shape = Pill) { Text("Historia") }
-            OutlinedButton(onClick = onRanking, modifier = Modifier.fillMaxWidth().height(40.dp), shape = Pill) { Text("Ranking") }
+            OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Historia") }
+            OutlinedButton(onClick = onRanking, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Ranking") }
+            OutlinedButton(onClick = onAchievements, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Osiągnięcia") }
+            OutlinedButton(onClick = onProgress, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Postępy") }
             model.updateMessage?.let { Text(it, color = if (it.contains("nie powiodła")) MaterialTheme.colorScheme.error else successColor()) }
             OutlinedButton(
                 onClick = { model.checkAndInstall() },
@@ -886,6 +903,63 @@ class ProfileViewModel @Inject constructor(
 }
 
 @Composable
+fun AchievementsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { model.loadMedals() }
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Osiągnięcia", onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (model.medals.isEmpty()) {
+                Text("Brak medali", fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                Text("Pojawią się, gdy zapiszesz trening albo rekord.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            model.medals.forEach { medal ->
+                val target = if (medal.target <= 0.0) 1.0 else medal.target
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (medal.earned) "Medal · ${medal.name}" else medal.name, fontWeight = FontWeight.Bold)
+                        Text(medal.description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                        LinearProgressIndicator(
+                            progress = { (medal.progress / target).toFloat().coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { model.loadProgress() }
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Postępy", onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Objętość treningów", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            if (model.volumes.isEmpty()) {
+                Text("Brak danych. Zapisz trening, żeby zobaczyć wykres.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                val max = model.volumes.maxOf { it.volumeKg }.coerceAtLeast(1.0)
+                Canvas(Modifier.fillMaxWidth().height(180.dp)) {
+                    val step = size.width / model.volumes.size.coerceAtLeast(1)
+                    val points = model.volumes.mapIndexed { index, row ->
+                        androidx.compose.ui.geometry.Offset(
+                            step * index + step / 2f,
+                            size.height - (row.volumeKg / max).toFloat() * (size.height - 8f),
+                        )
+                    }
+                    for (index in 1 until points.size) {
+                        drawLine(androidx.compose.ui.graphics.Color(0xFFD32F2F), points[index - 1], points[index], strokeWidth = 6f)
+                    }
+                }
+                model.volumes.takeLast(6).forEach { row ->
+                    Text("${row.date} · ${row.volumeKg.toInt()} kg", fontSize = 14.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun Home() {
     val nav = rememberNavController()
     NavHost(nav, startDestination = "today", modifier = Modifier.fillMaxSize()) {
@@ -904,8 +978,12 @@ fun Home() {
                 onBack = { nav.popBackStack() },
                 onHistory = { nav.navigate("history") },
                 onRanking = { nav.navigate("ranking") },
+                onAchievements = { nav.navigate("achievements") },
+                onProgress = { nav.navigate("progress") },
             )
         }
+        composable("achievements") { AchievementsScreen(onBack = { nav.popBackStack() }) }
+        composable("progress") { ProgressScreen(onBack = { nav.popBackStack() }) }
         composable("attendance") { AttendanceScreen(onBack = { nav.popBackStack() }) }
     }
 }

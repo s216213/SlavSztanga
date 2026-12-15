@@ -20,10 +20,21 @@ import { useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
 import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
-import { todayIso } from "@/lib/format";
+import { formatKg, shiftDate, todayIso } from "@/lib/format";
 import { categories, t } from "@/lib/i18n/pl";
 import { parseKg, parsePercent, parsePositiveInt } from "@/lib/numbers";
-import type { Athlete, Exercise, Group, Plan } from "@/lib/types";
+import type { Athlete, Exercise, Group, Plan, RecordsView } from "@/lib/types";
+
+function planHidden(visibility: string, date: string) {
+  const today = todayIso();
+  if (visibility === "full_week" || date === today) return false;
+  if (visibility === "today_only") return true;
+  if (date !== shiftDate(today, 1)) return true;
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", hourCycle: "h23" }).format(new Date()),
+  );
+  return hour < 18;
+}
 
 type Draft = {
   key: string;
@@ -57,16 +68,28 @@ function fromPlan(plan: Plan): Draft[] {
   }));
 }
 
+function previewKg(draft: Draft, exercises: Exercise[], prs: Record<string, number> | null) {
+  if (!prs || draft.load_type !== "percent") return null;
+  const percent = Number(draft.load_value.replace(",", "."));
+  const source = exercises.find((exercise) => exercise.id === draft.percent_exercise_id);
+  const lift = source?.record_lift;
+  if (!lift || prs[lift] == null || !Number.isFinite(percent)) return "Brak rekordu tego boju u wybranego zawodnika";
+  const kg = Math.round(((prs[lift] * percent) / 100) / 2.5) * 2.5;
+  return `= ${formatKg(kg)} kg`;
+}
+
 function SortableRow({
   draft,
   exercises,
   errors,
+  preview,
   onChange,
   onRemove,
 }: {
   draft: Draft;
   exercises: Exercise[];
   errors: Record<string, string>;
+  preview: string | null;
   onChange: (patch: Partial<Draft>) => void;
   onRemove: () => void;
 }) {
@@ -104,6 +127,7 @@ function SortableRow({
         </Field>
         <Field label={draft.load_type === "percent" ? "%" : t.kg} error={errors.load}>
           <input className={fieldClass} inputMode="decimal" value={draft.load_value} onChange={(e) => onChange({ load_value: e.target.value })} />
+          {preview ? <span className="text-sm font-semibold text-accent-text">{preview}</span> : null}
         </Field>
         {draft.load_type === "percent" ? (
           <Field label={t.sourceExercise}>
@@ -139,6 +163,7 @@ export function PlanEditor({ id }: { id: string }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [picked, setPicked] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  const [prs, setPrs] = useState<Record<string, number> | null>(null);
   const [groupId, setGroupId] = useState("");
   const [date, setDate] = useState(todayIso);
   const [error, setError] = useState<string | null>(null);
@@ -146,6 +171,25 @@ export function PlanEditor({ id }: { id: string }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, Record<string, string>>>({});
   const feedback = useFeedback();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const athleteKey = selected.join(",");
+
+  useEffect(() => {
+    if (selected.length !== 1) {
+      setPrs(null);
+      return;
+    }
+    const athleteId = selected[0];
+    api<RecordsView>(`/records?athlete_id=${athleteId}`)
+      .then((data) => {
+        const next: Record<string, number> = {};
+        for (const key of ["snatch", "clean_and_jerk", "back_squat", "front_squat", "deadlift"] as const) {
+          const value = data.current[key];
+          if (value != null) next[key] = value;
+        }
+        setPrs(next);
+      })
+      .catch(() => setPrs(null));
+  }, [athleteKey]);
 
   useEffect(() => {
     let live = true;
@@ -256,6 +300,7 @@ export function PlanEditor({ id }: { id: string }) {
       setError("Wskaż zawodnika albo grupę");
       return;
     }
+    const hidden = athletes.filter((athlete) => selected.includes(athlete.user_id) && planHidden(athlete.plan_visibility, date));
     try {
       const result = await api<{ assigned: number }>(`/plans/${id}/assign`, {
         method: "POST",
@@ -265,7 +310,10 @@ export function PlanEditor({ id }: { id: string }) {
           group_id: groupId || null,
         }),
       });
-      setInfo(`Przypisano: ${result.assigned}`);
+      const warn = hidden.length
+        ? ` Plan jest ukryty dla: ${hidden.map((athlete) => athlete.display_name).join(", ")}.`
+        : "";
+      setInfo(`Przypisano: ${result.assigned}.${warn}`);
       feedback.toast(`Przypisano: ${result.assigned}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
@@ -336,6 +384,7 @@ export function PlanEditor({ id }: { id: string }) {
                 key={draft.key}
                 draft={draft}
                 exercises={exercises}
+                preview={previewKg(draft, exercises, prs)}
                 errors={fieldErrors[draft.key] ?? {}}
                 onChange={(patch) =>
                   setItems((current) => current.map((item) => (item.key === draft.key ? { ...item, ...patch } : item)))

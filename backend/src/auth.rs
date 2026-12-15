@@ -22,6 +22,8 @@ pub struct Actor {
     pub must_change_password: bool,
     pub blocked: bool,
     pub session_version: i32,
+    /// Konto, które personel ogląda w trybie tylko do odczytu.
+    pub preview_as: Option<Uuid>,
 }
 
 impl Actor {
@@ -46,6 +48,7 @@ impl From<&UserRow> for Actor {
             must_change_password: row.must_change_password,
             blocked: row.blocked,
             session_version: row.session_version,
+            preview_as: None,
         }
     }
 }

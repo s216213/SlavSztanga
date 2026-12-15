@@ -30,6 +30,7 @@ export const t = {
   admin: "Platforma",
   users: "Konta",
   settings: "Ustawienia",
+  devTools: "Dev tools",
   audit: "Audyt",
   coach: "Trener",
   athlete: "Zawodnik",

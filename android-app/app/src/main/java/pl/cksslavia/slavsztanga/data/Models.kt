@@ -115,6 +115,24 @@ data class RankResponse(val rows: List<RankRow>)
 
 data class WorkoutLog(val id: String, val date: String, val notes: String)
 
+data class Medal(
+    val id: String,
+    val name: String,
+    val description: String,
+    val earned: Boolean,
+    val progress: Double = 0.0,
+    val target: Double = 1.0,
+)
+
+data class MedalList(val achievements: List<Medal> = emptyList())
+
+data class ProgressSession(
+    val date: String,
+    @SerializedName("volume_kg") val volumeKg: Double = 0.0,
+)
+
+data class ProgressView(val sessions: List<ProgressSession> = emptyList())
+
 data class AttendanceMark(
     val date: String,
     val present: Boolean,

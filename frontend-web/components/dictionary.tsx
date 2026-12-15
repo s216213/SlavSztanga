@@ -1,12 +1,14 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { useFeedback } from "@/components/feedback";
 import { Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { categories, lifts, t } from "@/lib/i18n/pl";
 import type { Exercise, Tag } from "@/lib/types";
 
 export function DictionaryScreen() {
+  const feedback = useFeedback();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [tagIds, setTagIds] = useState<string[]>([]);
@@ -67,7 +69,10 @@ export function DictionaryScreen() {
   }
 
   async function archive(id: string) {
+    const ok = await feedback.confirm("Zarchiwizować to ćwiczenie?");
+    if (!ok) return;
     await api(`/exercises/${id}/archive`, { method: "POST" });
+    feedback.toast("Zarchiwizowano", () => void api(`/exercises/${id}/restore`, { method: "POST" }).then(() => reload()));
     await reload();
   }
 
@@ -118,9 +123,9 @@ export function DictionaryScreen() {
       {exercises && exercises.length === 0 ? (
         <Empty title={t.noResults} text="Żadne ćwiczenie nie pasuje do wyszukiwania. Zmień frazę albo wyczyść filtr tagów." />
       ) : null}
-      <div className="grid gap-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {exercises?.map((exercise) => (
-          <Card key={exercise.id}>
+          <Card key={exercise.id} className="p-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xl font-semibold">{exercise.name}</p>

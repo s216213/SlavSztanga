@@ -31,7 +31,7 @@ Nagłówek: `Authorization: Bearer <access>`. Web wysyła ciasteczko (`credentia
 - odznaki: `/achievements`, `/athletes/{id}/achievements`
 - powiadomienia: `/notifications`, `/notifications/read`, WebSocket `/ws`
 - urządzenia: `/devices`
-- superadmin: `/admin/users`, `/admin/audit`, `/admin/stats`, `/admin/settings`, `/admin/achievements`, `/admin/export`
+- superadmin: `/admin/users`, `/admin/audit`, `/admin/stats`, `/admin/settings`, `/admin/achievements`, `/admin/export`, `/admin/devices`, `/admin/notifications/test`
 - zdrowie procesu: `GET /health` (poza prefiksem)
 
 Harmonogram zawodnika przycina daty po stronie serwera. Trener widzi pełny zakres, chyba że wyśle `as_athlete=true`.

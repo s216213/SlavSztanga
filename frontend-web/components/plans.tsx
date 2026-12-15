@@ -3,14 +3,33 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import { useFeedback } from "@/components/feedback";
 import { Badge, Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { shiftDate, todayIso, weekdayPl } from "@/lib/format";
 import { t } from "@/lib/i18n/pl";
 import type { Athlete, Group, Plan, PlanListItem, WeekTemplate } from "@/lib/types";
 
+const weekdays = [
+  ["1", "Poniedziałek"],
+  ["2", "Wtorek"],
+  ["3", "Środa"],
+  ["4", "Czwartek"],
+  ["5", "Piątek"],
+  ["6", "Sobota"],
+  ["7", "Niedziela"],
+] as const;
+
+function mondayOf(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const day = new Date(y, (m ?? 1) - 1, d ?? 1).getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  return shiftDate(iso, diff);
+}
+
 export function PlansScreen() {
   const router = useRouter();
+  const feedback = useFeedback();
   const [plans, setPlans] = useState<PlanListItem[] | null>(null);
   const [templates, setTemplates] = useState<WeekTemplate[]>([]);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
@@ -20,7 +39,7 @@ export function PlansScreen() {
   const [assignments, setAssignments] = useState<{ id: string; plan_name: string; athlete_id: string; display_name: string; date: string }[]>([]);
   const [name, setName] = useState("");
   const [templateName, setTemplateName] = useState("Tydzień A");
-  const [days, setDays] = useState({ "1": "", "3": "", "5": "" });
+  const [days, setDays] = useState<Record<string, string>>({ "1": "", "2": "", "3": "", "4": "", "5": "", "6": "", "7": "" });
   const [error, setError] = useState<string | null>(null);
 
   function reload() {
@@ -79,7 +98,8 @@ export function PlansScreen() {
       method: "POST",
       body: JSON.stringify({
         name: templateName,
-        days: (["1", "3", "5"] as const)
+        days: weekdays
+          .map(([weekday]) => weekday)
           .filter((weekday) => days[weekday])
           .map((weekday) => ({ weekday: Number(weekday), plan_id: days[weekday] })),
       }),
@@ -148,6 +168,21 @@ export function PlansScreen() {
                 <Badge tone="good">Przypisany</Badge>
               </div>
               <p className="text-sm text-mute">{row.display_name}</p>
+              <Button
+                tone="line"
+                onClick={() => {
+                  void feedback.confirm("Zarchiwizować to przypisanie?").then(async (ok) => {
+                    if (!ok) return;
+                    await api(`/assignments/${row.id}`, { method: "DELETE" });
+                    feedback.toast("Zarchiwizowano", () =>
+                      void api(`/assignments/${row.id}/restore`, { method: "POST" }).then(() => reload()),
+                    );
+                    await reload();
+                  });
+                }}
+              >
+                {t.archive}
+              </Button>
             </Card>
           ))}
       </div>
@@ -159,10 +194,27 @@ export function PlansScreen() {
       </form>
       <div className="grid gap-3">
         {dayPlans.map((plan) => (
-          <Link key={plan.id} href={`/plans/${plan.id}`} className="rounded-2xl border border-line bg-card p-5">
-            <p className="text-xl font-semibold">{plan.name}</p>
-            <p className="text-mute">{plan.item_count} ćwiczeń</p>
-          </Link>
+          <div key={plan.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-5">
+            <Link href={`/plans/${plan.id}`}>
+              <p className="text-xl font-semibold">{plan.name}</p>
+              <p className="text-mute">{plan.item_count} ćwiczeń</p>
+            </Link>
+            <Button
+              tone="line"
+              onClick={() => {
+                void feedback.confirm(`Zarchiwizować plan ${plan.name}?`).then(async (ok) => {
+                  if (!ok) return;
+                  await api(`/plans/${plan.id}`, { method: "DELETE" });
+                  feedback.toast("Zarchiwizowano", () =>
+                    void api(`/plans/${plan.id}/restore`, { method: "POST" }).then(() => reload()),
+                  );
+                  await reload();
+                });
+              }}
+            >
+              {t.archive}
+            </Button>
+          </div>
         ))}
       </div>
       <Card>
@@ -171,13 +223,7 @@ export function PlansScreen() {
           <Field label={t.name}>
             <input className={fieldClass} value={templateName} onChange={(e) => setTemplateName(e.target.value)} />
           </Field>
-          {(
-            [
-              ["1", t.monday],
-              ["3", t.wednesday],
-              ["5", t.friday],
-            ] as const
-          ).map(([weekday, label]) => (
+          {weekdays.map(([weekday, label]) => (
             <Field key={weekday} label={label}>
               <select className={fieldClass} value={days[weekday]} onChange={(e) => setDays({ ...days, [weekday]: e.target.value })}>
                 <option value="">—</option>
@@ -216,7 +262,7 @@ function TemplateAssign({
   groups: Group[];
   onAssign: (id: string, weekStart: string, athleteId: string, groupId: string) => Promise<void>;
 }) {
-  const [weekStart, setWeekStart] = useState(todayIso());
+  const [weekStart, setWeekStart] = useState(() => mondayOf(todayIso()));
   const [athleteId, setAthleteId] = useState("");
   const [groupId, setGroupId] = useState("");
   const [info, setInfo] = useState<string | null>(null);
@@ -226,7 +272,7 @@ function TemplateAssign({
       <p className="mb-3 text-mute">{template.days.map((day) => day.plan_name).join(" · ")}</p>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Poniedziałek tygodnia">
-          <input className={fieldClass} type="date" value={weekStart} onChange={(e) => setWeekStart(e.target.value)} />
+          <input className={fieldClass} type="date" value={weekStart} onChange={(e) => setWeekStart(mondayOf(e.target.value))} />
         </Field>
         <Field label={t.athlete}>
           <select className={fieldClass} value={athleteId} onChange={(e) => setAthleteId(e.target.value)}>

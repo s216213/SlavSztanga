@@ -459,6 +459,16 @@ paths:
       summary: Eksport danych
       responses:
         "200": { description: JSON }
+  /admin/devices:
+    get:
+      summary: Konta z aplikacją Android
+      responses:
+        "200": { description: Lista odbiorców testu }
+  /admin/notifications/test:
+    post:
+      summary: Testowe powiadomienie push na Androida
+      responses:
+        "200": { description: Liczba telefonów, które przyjęły wiadomość }
 components:
   parameters:
     Id:

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Icon } from "@/components/ui";
 import { api, readAccess, readView, writeView, wsUrl } from "@/lib/api";
 import { modes, t } from "@/lib/i18n/pl";
@@ -33,6 +33,7 @@ const links: Record<Mode, { href: string; label: string; icon: string }[]> = {
     { href: "/dictionary", label: t.dictionary, icon: "dictionary" },
     { href: "/admin/achievements", label: t.achievements, icon: "achievements" },
     { href: "/admin/settings", label: t.settings, icon: "settings" },
+    { href: "/admin/dev", label: t.devTools, icon: "dev" },
     { href: "/admin/audit", label: t.audit, icon: "audit" },
     { href: "/archive", label: t.archiveList, icon: "history" },
   ],
@@ -46,14 +47,15 @@ function NavLinks({
   pathname: string;
 }) {
   return (
-    <nav aria-label="Główne" className="flex min-w-0 gap-1 overflow-x-auto">
+    <nav aria-label="Główne" className="flex w-full flex-wrap gap-1">
       {items.map((item) => {
         const active = pathname === item.href || (item.href !== "/admin" && pathname.startsWith(`${item.href}/`));
         return (
           <Link
             key={item.href}
             href={item.href}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-semibold ${active ? "bg-accent text-on-accent" : "text-paper"}`}
+            aria-current={active ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold ${active ? "bg-accent text-on-accent" : "text-paper"}`}
           >
             <Icon name={item.icon} />
             {item.label}
@@ -133,69 +135,79 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const nav = links[session.mode];
   const role = modes[session.mode] ?? session.mode;
 
+  function search(event: FormEvent) {
+    event.preventDefault();
+    if (query.trim()) router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+  }
+
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 border-b border-line bg-ink/80 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3 md:gap-3">
-          <Link href={homePath(session.mode)} className="shrink-0 text-lg font-black tracking-[-0.02em]">
-            {t.app}
-            <span className="text-accent">.</span>
-          </Link>
-          <span className="hidden shrink-0 text-xs font-semibold tracking-wide text-mute uppercase sm:inline">{role}</span>
-          <div className="order-last w-full min-w-0 md:order-none md:w-auto md:flex-1">
-            <NavLinks items={nav} pathname={pathname} />
+      <header className="sticky top-0 z-40 overflow-x-hidden border-b border-line bg-ink/80 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={homePath(session.mode)} className="text-lg font-black tracking-[-0.02em]">
+              {t.app}
+              <span className="text-accent">.</span>
+            </Link>
+            <span className="text-xs font-semibold tracking-wide text-mute uppercase">{role}</span>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              <form className="hidden lg:block" onSubmit={search}>
+                <label className="sr-only" htmlFor="global-search">
+                  {t.search}
+                </label>
+                <input
+                  id="global-search"
+                  className="min-h-11 w-44 rounded-xl border border-line bg-ink px-3 text-sm"
+                  placeholder={t.search}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </form>
+              <Link href="/notifications" className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-paper" aria-label={t.notifications}>
+                <Icon name="bell" />
+                {unread > 0 ? <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-accent" /> : null}
+              </Link>
+              {session.modes.length > 1 ? (
+                <label>
+                  <span className="sr-only">Widok</span>
+                  <select
+                    className="min-h-11 rounded-full border border-line bg-ink px-3 text-sm text-paper"
+                    value={session.mode}
+                    onChange={(event) => {
+                      const next = event.target.value as Mode;
+                      session.setMode(next);
+                      router.push(homePath(next));
+                    }}
+                  >
+                    {session.modes.map((item) => (
+                      <option key={item} value={item}>
+                        {modes[item]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <button type="button" className="min-h-11 rounded-full px-3 text-sm font-semibold" onClick={toggleTheme}>
+                {theme === "light" ? t.dark : t.light}
+              </button>
+              <button type="button" className="min-h-11 rounded-full border border-line px-3 text-sm font-semibold" onClick={() => void session.logout()}>
+                {t.signOut}
+              </button>
+            </div>
           </div>
-          <form
-            className="hidden shrink-0 lg:block"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (query.trim()) router.push(`/search?q=${encodeURIComponent(query.trim())}`);
-            }}
-          >
-            <label className="sr-only" htmlFor="global-search">
+          <form className="lg:hidden" onSubmit={search}>
+            <label className="sr-only" htmlFor="global-search-mobile">
               {t.search}
             </label>
             <input
-              id="global-search"
-              className="min-h-11 w-36 rounded-xl border border-line bg-ink px-3 text-sm"
+              id="global-search-mobile"
+              className="min-h-11 w-full rounded-xl border border-line bg-ink px-3 text-sm"
               placeholder={t.search}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
           </form>
-          <Link href="/search" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-paper lg:hidden" aria-label={t.search}>
-            <Icon name="search" />
-          </Link>
-          <Link href="/notifications" className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-paper" aria-label={t.notifications}>
-            <Icon name="bell" />
-            {unread > 0 ? <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-accent" /> : null}
-          </Link>
-          {session.modes.length > 1 ? (
-            <label className="shrink-0">
-              <span className="sr-only">Widok</span>
-              <select
-                className="min-h-11 rounded-full border border-line bg-ink px-3 text-sm text-paper"
-                value={session.mode}
-                onChange={(event) => {
-                  const next = event.target.value as Mode;
-                  session.setMode(next);
-                  router.push(homePath(next));
-                }}
-              >
-                {session.modes.map((item) => (
-                  <option key={item} value={item}>
-                    {modes[item]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <button type="button" className="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold" onClick={toggleTheme}>
-            {theme === "light" ? t.dark : t.light}
-          </button>
-          <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-3 text-sm font-semibold" onClick={() => void session.logout()}>
-            {t.signOut}
-          </button>
+          <NavLinks items={nav} pathname={pathname} />
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl px-4 py-6">
@@ -208,7 +220,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               onClick={() => {
                 writeView(null);
                 setViewAs(null);
-                router.push("/athletes");
+                const back = session.modes.includes("coach") ? "coach" : "admin";
+                session.setMode(back);
+                router.push(homePath(back));
               }}
             >
               Zakończ

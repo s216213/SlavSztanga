@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
+import { LineChart } from "@/components/charts";
 import { Banner, Button, Card, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { api, apiOrigin } from "@/lib/api";
@@ -9,7 +10,13 @@ import { readAccess } from "@/lib/api";
 import { t, visibilities } from "@/lib/i18n/pl";
 import type { User } from "@/lib/types";
 
-type Stats = { users: number; athletes: number; logs: number; exercises: number };
+type Stats = {
+  users: number;
+  athletes: number;
+  logs: number;
+  exercises: number;
+  series?: { date: string; logs: number; present: number }[];
+};
 type AuditEntry = {
   id: string;
   actor_login: string | null;
@@ -35,6 +42,10 @@ function auditLabel(action: string) {
     block: "Blokada",
     unblock: "Odblokowanie",
     reset_password: "Reset hasła",
+    assign: "Przypisanie",
+    import: "Import",
+    export: "Eksport",
+    test_push: "Test powiadomienia",
   };
   return labels[action] ?? action;
 }
@@ -46,6 +57,10 @@ function entityLabel(entity: string) {
     achievement: "osiągnięcie",
     settings: "ustawienia",
     tag: "tag",
+    plan: "plan",
+    visibility: "widoczność",
+    test_data: "dane testowe",
+    platform: "platforma",
   };
   return labels[entity] ?? entity;
 }
@@ -84,6 +99,14 @@ export function AdminHome() {
           </Card>
         ))}
       </div>
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <Card>
+          <LineChart points={(stats.series ?? []).map((row) => ({ x: row.date, y: row.logs }))} label="Wpisy dziennika, 14 dni" />
+        </Card>
+        <Card>
+          <LineChart points={(stats.series ?? []).map((row) => ({ x: row.date, y: row.present }))} label="Obecni, 14 dni" />
+        </Card>
+      </div>
     </div>
   );
 }
@@ -96,7 +119,8 @@ export function UsersScreen() {
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [password, setPassword] = useState<{ login: string; value: string } | null>(null);
   const [query, setQuery] = useState("");
-  const [form, setForm] = useState({ login: "", display_name: "", role: "coach", sex: "male" });
+  const [form, setForm] = useState({ login: "", display_name: "", role: "coach", sex: "male", coach_id: "" });
+  const [coaches, setCoaches] = useState<User[]>([]);
 
   function reload(nextQuery = query) {
     const params = new URLSearchParams();
@@ -107,6 +131,12 @@ export function UsersScreen() {
     api<{ users: User[] }>("/admin/users")
       .then((data) => setUsers(data.users))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
+    Promise.all([
+      api<{ users: User[] }>("/admin/users?role=coach"),
+      api<{ users: User[] }>("/admin/users?role=superadmin"),
+    ])
+      .then(([coachRows, adminRows]) => setCoaches([...coachRows.users, ...adminRows.users]))
+      .catch(() => setCoaches([]));
   }, []);
 
   async function create(event: FormEvent) {
@@ -116,21 +146,29 @@ export function UsersScreen() {
       setFieldError("Uzupełnij login i imię. Pusty formularz nie zostanie zapisany.");
       return;
     }
+    if (form.role === "athlete" && !form.coach_id) {
+      setFieldError("Wybierz trenera zawodnika.");
+      return;
+    }
     setFieldError(null);
     try {
       const created = await api<{ temporary_password: string; user: User }>("/admin/users", {
         method: "POST",
         body: JSON.stringify({
-          ...form,
-          has_athlete_profile: form.role === "athlete" || form.role === "superadmin",
+          login: form.login,
+          display_name: form.display_name,
+          role: form.role,
+          sex: form.sex,
+          coach_id: form.role === "athlete" ? form.coach_id : undefined,
+          has_athlete_profile: form.role === "athlete",
         }),
       });
       setPassword({ login: created.user?.login ?? form.login, value: created.temporary_password });
-      setForm({ login: "", display_name: "", role: "coach", sex: "male" });
+      setForm({ login: "", display_name: "", role: "coach", sex: "male", coach_id: "" });
       feedback.toast("Konto utworzone");
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+      setFieldError(err instanceof Error ? err.message : t.error);
     }
   }
 
@@ -178,7 +216,7 @@ export function UsersScreen() {
     const ok = await feedback.confirm(`Zarchiwizować konto ${user.login}?`);
     if (!ok) return;
     await api(`/admin/users/${user.id}/archive`, { method: "POST" });
-    feedback.toast(t.removed, () => void api(`/admin/users/${user.id}/restore`, { method: "POST" }).then(() => reload()));
+    feedback.toast("Zarchiwizowano", () => void api(`/admin/users/${user.id}/restore`, { method: "POST" }).then(() => reload()));
     await reload();
   }
 
@@ -202,8 +240,7 @@ export function UsersScreen() {
           </button>
         </Banner>
       ) : null}
-      {fieldError ? <Banner kind="error">{fieldError}</Banner> : null}
-      <form onSubmit={create} className="grid gap-3 rounded-2xl border border-line bg-card p-5">
+      <form onSubmit={create} className="grid max-w-xl gap-3 rounded-2xl border border-line bg-card p-5">
         <Field label={t.login} error={fieldError && !form.login.trim() ? "Podaj login" : null}>
           <input className={fieldClass} value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} />
         </Field>
@@ -217,6 +254,19 @@ export function UsersScreen() {
             <option value="superadmin">{t.modeAdmin}</option>
           </select>
         </Field>
+        {form.role === "athlete" ? (
+          <Field label={t.coach} error={fieldError && !form.coach_id ? "Wybierz trenera" : null}>
+            <select className={fieldClass} value={form.coach_id} onChange={(e) => setForm({ ...form, coach_id: e.target.value })}>
+              <option value="">Wybierz trenera</option>
+              {coaches.map((coach) => (
+                <option key={coach.id} value={coach.id}>
+                  {coach.display_name} ({coach.login})
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
+        {fieldError ? <Banner kind="error">{fieldError}</Banner> : null}
         <Button type="submit">{t.add}</Button>
       </form>
       <Field label={t.search}>
@@ -267,11 +317,14 @@ export function UsersScreen() {
 export function AchievementAdmin() {
   const [rows, setRows] = useState<AchievementDef[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ruleError, setRuleError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
     description: "",
     category: "rekordy",
-    rule: '{"type":"snatch_kg","threshold":110}',
+    kind: "snatch_kg",
+    threshold: "80",
   });
   useEffect(() => {
     api<{ achievements: AchievementDef[] }>("/admin/achievements")
@@ -281,18 +334,44 @@ export function AchievementAdmin() {
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    await api("/admin/achievements", {
-      method: "POST",
-      body: JSON.stringify({
-        name: form.name,
-        description: form.description,
-        category: form.category,
-        rule: JSON.parse(form.rule) as unknown,
-        active: true,
-      }),
-    });
-    const data = await api<{ achievements: AchievementDef[] }>("/admin/achievements");
-    setRows(data.achievements);
+    setRuleError(null);
+    const bare = form.kind === "first_session" || form.kind === "first_record" || form.kind === "full_week";
+    const amount = Number(form.threshold.replace(",", "."));
+    if (!bare && (!Number.isFinite(amount) || amount <= 0)) {
+      setRuleError("Podaj próg większy od zera.");
+      return;
+    }
+    const rule =
+      form.kind === "first_session" || form.kind === "first_record" || form.kind === "full_week"
+        ? { type: form.kind }
+        : form.kind === "streak" || form.kind === "sessions"
+          ? { type: form.kind, count: amount }
+          : form.kind === "sinclair"
+            ? { type: form.kind, points: amount }
+            : { type: form.kind, threshold: amount };
+    try {
+      await api(editing ? `/admin/achievements/${editing}` : "/admin/achievements", {
+        method: editing ? "PATCH" : "POST",
+        body: JSON.stringify({
+          name: form.name,
+          description: form.description,
+          category: form.category,
+          rule,
+          active: true,
+        }),
+      });
+      setEditing(null);
+      const data = await api<{ achievements: AchievementDef[] }>("/admin/achievements");
+      setRows(data.achievements);
+      setForm({ name: "", description: "", category: form.category, kind: form.kind, threshold: form.threshold });
+    } catch (err) {
+      setRuleError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  async function remove(row: AchievementDef) {
+    await api(`/admin/achievements/${row.id}`, { method: "DELETE" });
+    setRows((current) => current?.filter((item) => item.id !== row.id) ?? null);
   }
 
   async function toggle(row: AchievementDef) {
@@ -308,26 +387,66 @@ export function AchievementAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle title={t.achievements} />
-      <form onSubmit={create} className="grid gap-3">
+      <form onSubmit={create} className="grid max-w-xl gap-3">
         <Field label={t.name}>
           <input className={fieldClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
         <Field label={t.description}>
           <input className={fieldClass} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </Field>
-        <Field label="Reguła JSON">
-          <textarea className={`${fieldClass} min-h-24 py-3`} value={form.rule} onChange={(e) => setForm({ ...form, rule: e.target.value })} />
+        <Field label="Warunek" error={ruleError}>
+          <select className={fieldClass} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+            <option value="snatch_kg">Rwanie, kg</option>
+            <option value="clean_and_jerk_kg">Podrzut, kg</option>
+            <option value="total_kg">Dwubój, kg</option>
+            <option value="sinclair">Sinclair, punkty</option>
+            <option value="streak">Seria obecności</option>
+            <option value="sessions">Liczba treningów</option>
+            <option value="first_session">Pierwszy trening</option>
+            <option value="first_record">Pierwszy rekord</option>
+            <option value="full_week">Pełny tydzień obecności</option>
+          </select>
         </Field>
-        <Button type="submit">{t.add}</Button>
+        {form.kind === "first_session" || form.kind === "first_record" || form.kind === "full_week" ? null : (
+          <Field label="Próg">
+            <input className={fieldClass} inputMode="decimal" value={form.threshold} onChange={(e) => setForm({ ...form, threshold: e.target.value })} />
+          </Field>
+        )}
+        <Button type="submit">{editing ? t.save : t.add}</Button>
       </form>
       {rows.map((row) => (
         <Card key={row.id} className={row.active ? "" : "opacity-50"}>
           <p className="font-semibold">{row.name}</p>
           <p className="text-mute">{row.description}</p>
           <pre className="mt-2 overflow-auto text-xs text-mute">{JSON.stringify(row.rule)}</pre>
-          <Button tone="line" onClick={() => void toggle(row)}>
-            {row.active ? "Wyłącz" : "Włącz"}
-          </Button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button tone="line" onClick={() => void toggle(row)}>
+              {row.active ? "Wyłącz" : "Włącz"}
+            </Button>
+            <Button
+              tone="line"
+              onClick={() => {
+                setForm({
+                  name: row.name,
+                  description: row.description,
+                  category: row.category,
+                  kind: String((row.rule as { type?: string }).type ?? "snatch_kg"),
+                  threshold: String(
+                    (row.rule as { threshold?: number; count?: number; points?: number }).threshold ??
+                      (row.rule as { count?: number }).count ??
+                      (row.rule as { points?: number }).points ??
+                      "",
+                  ),
+                });
+                setEditing(row.id);
+              }}
+            >
+              Edytuj
+            </Button>
+            <Button tone="danger" onClick={() => void remove(row)}>
+              {t.archive}
+            </Button>
+          </div>
         </Card>
       ))}
     </div>
@@ -373,6 +492,7 @@ export function SettingsScreen() {
   if (error) return <Banner kind="error">{error}</Banner>;
   if (!values) return <Pending />;
   return (
+    <>
     <form onSubmit={save} className="flex flex-col gap-4">
       <PageTitle title={t.settings} hint="Eksport zawiera konta, słownik i liczbę wpisów. Hasła nie są w pliku." />
       {info ? <Banner kind="ok">{info}</Banner> : null}
@@ -419,12 +539,197 @@ export function SettingsScreen() {
         </Button>
       </div>
     </form>
+    <ImportCatalog />
+    </>
+  );
+}
+
+function ImportCatalog() {
+  const [csv, setCsv] = useState("");
+  const [description, setDescription] = useState("Import słownika ćwiczeń");
+  const [info, setInfo] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setInfo(null);
+    try {
+      const result = await api<{ imported: number; description: string }>("/admin/import", {
+        method: "POST",
+        body: JSON.stringify({ csv, description }),
+      });
+      setInfo(`Dodano ${result.imported}. ${result.description}`);
+      setCsv("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  return (
+    <form onSubmit={send} className="mt-6 flex max-w-xl flex-col gap-3">
+      <h2 className="text-lg font-extrabold">Import CSV</h2>
+      <p className="text-sm text-mute">
+        Każdy wiersz: nazwa,kategoria,boj. Kategorie to klucze słownika, na przykład rwanie albo akcesoria. Boj może być pusty. Istniejące nazwy zostają.
+      </p>
+      {error ? <Banner kind="error">{error}</Banner> : null}
+      {info ? <Banner kind="ok">{info}</Banner> : null}
+      <Field label="Opis importu">
+        <input className={fieldClass} value={description} onChange={(e) => setDescription(e.target.value)} />
+      </Field>
+      <Field label="CSV">
+        <textarea className={`${fieldClass} min-h-28 py-3`} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={"nazwa,kategoria,boj\nCiągi rwaniowe,rwanie,snatch"} />
+      </Field>
+      <Button type="submit">Importuj</Button>
+    </form>
+  );
+}
+
+export function DevToolsScreen() {
+  const [info, setInfo] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function cleanup() {
+    setError(null);
+    try {
+      const result = await api<{ plans: number; assignments: number; tags: number; achievements: number }>("/admin/cleanup-test", {
+        method: "POST",
+        body: "{}",
+      });
+      setInfo(`Zarchiwizowano plany: ${result.plans}, przypisania: ${result.assignments}, tagi: ${result.tags}, osiągnięcia: ${result.achievements}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageTitle title={t.devTools} hint="Narzędzia superadmina. Sprzątanie dotyczy tylko nazwanych wpisów z audytu TEST." />
+      {error ? <Banner kind="error">{error}</Banner> : null}
+      {info ? <Banner kind="ok">{info}</Banner> : null}
+      <PushTest />
+      <Card>
+        <h2 className="text-lg font-extrabold">Dane TEST z audytu</h2>
+        <p className="mt-1 text-sm text-mute">
+          Archiwizuje wyłącznie plany TEST Plan Audyt, jego kopię i TEST Retest Plan, tagi TEST-tag-audyt i TEST-tag-retest oraz osiągnięcie TEST.
+        </p>
+        <Button className="mt-4" tone="danger" onClick={() => void cleanup()}>
+          Archiwizuj te wpisy
+        </Button>
+      </Card>
+    </div>
+  );
+}
+
+type PushTarget = {
+  id: string;
+  login: string;
+  display_name: string;
+  devices: number;
+};
+
+type PushResult = {
+  fcm: boolean;
+  devices: number;
+  accepted: number;
+  failed: boolean;
+};
+
+function phoneCount(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (count === 1) return "1 telefon";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} telefony`;
+  return `${count} telefonów`;
+}
+
+function PushTest() {
+  const [targets, setTargets] = useState<PushTarget[] | null>(null);
+  const [userId, setUserId] = useState("");
+  const [title, setTitle] = useState("Test powiadomienia");
+  const [text, setText] = useState("Wiadomość testowa ze SlavSztanga.");
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    api<{ targets: PushTarget[] }>("/admin/devices")
+      .then((data) => {
+        setTargets(data.targets);
+        setUserId(data.targets[0]?.id ?? "");
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
+  }, []);
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setInfo(null);
+    setPending(true);
+    try {
+      const result = await api<PushResult>("/admin/notifications/test", {
+        method: "POST",
+        body: JSON.stringify({ user_id: userId, title, body: text }),
+      });
+      if (!result.fcm) {
+        setError("Serwer nie wysyła powiadomień push.");
+      } else if (result.accepted < 1) {
+        setError("Telefon nie przyjął powiadomienia. Otwórz aplikację Android i spróbuj ponownie.");
+      } else if (result.accepted < result.devices) {
+        setInfo(`Wysłano na ${phoneCount(result.accepted)} z ${result.devices}.`);
+      } else {
+        setInfo(`Wysłano na ${phoneCount(result.accepted)}.`);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t.error);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Card>
+      <h2 className="text-lg font-extrabold">Test powiadomienia na Androidzie</h2>
+      <p className="mt-1 text-sm text-mute">
+        Wiadomość trafia na telefony z aplikacją, zalogowane na wybrane konto. Telefon musi pozwolić na powiadomienia.
+      </p>
+      {error ? <div className="mt-3"><Banner kind="error">{error}</Banner></div> : null}
+      {info ? <div className="mt-3"><Banner kind="ok">{info}</Banner></div> : null}
+      {targets === null && !error ? <div className="mt-4"><Pending /></div> : null}
+      {targets && targets.length === 0 ? (
+        <p className="mt-4 text-sm text-mute">Żaden telefon nie jest jeszcze zarejestrowany. Otwórz aplikację Android i zaloguj się.</p>
+      ) : null}
+      {targets && targets.length > 0 ? (
+        <form onSubmit={send} className="mt-4 flex flex-col gap-4">
+          <Field label="Konto">
+            <select className={fieldClass} value={userId} onChange={(e) => setUserId(e.target.value)}>
+              {targets.map((target) => (
+                <option key={target.id} value={target.id}>
+                  {target.display_name} ({target.login}) · {phoneCount(target.devices)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Tytuł">
+            <input className={fieldClass} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+          <Field label="Treść">
+            <textarea className={fieldClass} value={text} maxLength={500} rows={3} onChange={(e) => setText(e.target.value)} />
+          </Field>
+          <Button type="submit" disabled={pending || !userId}>
+            {pending ? t.loading : "Wyślij test"}
+          </Button>
+        </form>
+      ) : null}
+    </Card>
   );
 }
 
 export function AuditScreen() {
   const [rows, setRows] = useState<AuditEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [action, setAction] = useState("");
+  const [entity, setEntity] = useState("");
   useEffect(() => {
     api<{ entries: AuditEntry[] }>("/admin/audit")
       .then((data) => setRows(data.entries))
@@ -432,11 +737,32 @@ export function AuditScreen() {
   }, []);
   if (error) return <Banner kind="error">{error}</Banner>;
   if (!rows) return <Pending />;
+  const visible = rows.filter((row) => (action ? row.action === action : true) && (entity ? row.entity === entity : true));
+  const actions = [...new Set(rows.map((row) => row.action))];
+  const entities = [...new Set(rows.map((row) => row.entity))];
   return (
     <div>
       <PageTitle title={t.audit} />
+      <div className="mb-4 flex max-w-xl flex-wrap gap-3">
+        <Field label="Zdarzenie">
+          <select className={fieldClass} value={action} onChange={(e) => setAction(e.target.value)}>
+            <option value="">Wszystkie</option>
+            {actions.map((item) => (
+              <option key={item} value={item}>{auditLabel(item)}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Obiekt">
+          <select className={fieldClass} value={entity} onChange={(e) => setEntity(e.target.value)}>
+            <option value="">Wszystkie</option>
+            {entities.map((item) => (
+              <option key={item} value={item}>{entityLabel(item)}</option>
+            ))}
+          </select>
+        </Field>
+      </div>
       <div className="grid gap-2">
-        {rows.map((row) => (
+        {visible.map((row) => (
           <p key={row.id} className="text-mute">
             {new Date(row.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })} · {row.actor_login ?? "system"} ·{" "}
             {auditLabel(row.action)} · {entityLabel(row.entity)}

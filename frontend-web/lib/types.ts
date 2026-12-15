@@ -140,6 +140,13 @@ export type LogSet = {
   notes: string;
 };
 
+export type LogComment = {
+  id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+};
+
 export type WorkoutLog = {
   id: string;
   athlete_id: string;
@@ -148,6 +155,7 @@ export type WorkoutLog = {
   wellbeing: number | null;
   notes: string;
   sets: LogSet[];
+  comments?: LogComment[];
 };
 
 export type PrCandidate = {
@@ -176,6 +184,7 @@ export type RecordsView = {
     deadlift: number | null;
     body_weight_kg: number | null;
     sinclair: number | null;
+    sex?: string | null;
   };
   history: { id: string; lift: string; weight_kg: number; achieved_on: string }[];
 };
@@ -184,6 +193,7 @@ export type DashAthlete = {
   athlete_id: string;
   display_name: string;
   has_plan: boolean;
+  exercise_count?: number;
   logged: boolean;
   present: boolean | null;
   wellbeing: number | null;
@@ -208,6 +218,8 @@ export type AchievementView = {
   category: string;
   earned: boolean;
   earned_at: string | null;
+  progress?: number;
+  target?: number;
 };
 
 export type Note = {

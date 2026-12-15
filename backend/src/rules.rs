@@ -102,6 +102,11 @@ pub fn round2(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
 
+/// Najbliższa wielokrotność 2,5 kg — tak ładuje się sztangę.
+pub fn round_plate(value: f64) -> f64 {
+    round2((value / 2.5).round() * 2.5)
+}
+
 pub fn round3(value: f64) -> f64 {
     (value * 1000.0).round() / 1000.0
 }
@@ -184,6 +189,22 @@ pub fn rule_met(rule: &AchievementRule, snap: &AthleteSnapshot) -> bool {
         AchievementRule::FirstSession => snap.session_count >= 1,
         AchievementRule::FirstRecord => snap.has_record,
         AchievementRule::FullWeek => snap.full_week,
+    }
+}
+
+pub fn rule_progress(rule: &AchievementRule, snap: &AthleteSnapshot) -> (f64, f64) {
+    match rule {
+        AchievementRule::SnatchKg { threshold } => (snap.snatch_kg.unwrap_or(0.0), *threshold),
+        AchievementRule::CleanAndJerkKg { threshold } => {
+            (snap.clean_and_jerk_kg.unwrap_or(0.0), *threshold)
+        }
+        AchievementRule::TotalKg { threshold } => (snap.total_kg.unwrap_or(0.0), *threshold),
+        AchievementRule::Streak { count } => (snap.streak as f64, *count as f64),
+        AchievementRule::Sessions { count } => (snap.session_count as f64, *count as f64),
+        AchievementRule::Sinclair { points } => (snap.sinclair.unwrap_or(0.0), *points),
+        AchievementRule::FirstSession => (if snap.session_count > 0 { 1.0 } else { 0.0 }, 1.0),
+        AchievementRule::FirstRecord => (if snap.has_record { 1.0 } else { 0.0 }, 1.0),
+        AchievementRule::FullWeek => (if snap.full_week { 1.0 } else { 0.0 }, 1.0),
     }
 }
 

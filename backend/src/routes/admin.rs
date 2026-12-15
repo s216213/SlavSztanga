@@ -38,6 +38,10 @@ pub fn router() -> Router<AppState> {
             post(restore_achievement),
         )
         .route("/admin/export", get(export))
+        .route("/admin/import", post(import_catalog))
+        .route("/admin/cleanup-test", post(cleanup_test))
+        .route("/admin/devices", get(list_devices))
+        .route("/admin/notifications/test", post(test_notification))
         .route("/settings", get(public_settings))
         .route("/settings/reminders", axum::routing::patch(patch_reminders))
 }
@@ -215,6 +219,9 @@ async fn create_user(
     require_admin(&actor)?;
     let password = body.password.unwrap_or_else(generate_password);
     let has_athlete = body.has_athlete_profile.unwrap_or(body.role == "athlete");
+    if has_athlete && body.role == "athlete" && body.coach_id.is_none() {
+        return Err(AppError::validation("Wybierz trenera zawodnika.".into()));
+    }
     let user = accounts::create_user(
         &state,
         NewAccount {
@@ -230,7 +237,7 @@ async fn create_user(
     .await?;
     if has_athlete {
         let coach_id = body.coach_id.unwrap_or(user.id);
-        accounts::ensure_athlete(
+        if let Err(err) = accounts::ensure_athlete(
             &state,
             user.id,
             coach_id,
@@ -238,7 +245,16 @@ async fn create_user(
             body.weight_category,
             body.plan_visibility,
         )
-        .await?;
+        .await
+        {
+            dbq!(
+                execute,
+                pool & state.pool,
+                "delete from users where id = $1",
+                user.id
+            )?;
+            return Err(err);
+        }
     }
     crate::access::audit(
         &state,
@@ -509,11 +525,30 @@ async fn stats(
         pool & state.pool,
         "select count(*) from exercises where archived_at is null"
     )?;
+    let since = rules::warsaw_now().date_naive() - chrono::Duration::days(13);
+    let series = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (chrono::NaiveDate, i64, i64),
+        r#"select d.session_date,
+                  (select count(*) from workout_logs l where l.session_date = d.session_date),
+                  (select count(*) from attendance a where a.session_date = d.session_date and a.present)
+           from (
+             select session_date from workout_logs where session_date >= $1
+             union
+             select session_date from attendance where session_date >= $1
+           ) d
+           order by d.session_date"#,
+        since
+    )?;
     Ok(Json(json!({
         "users": users,
         "athletes": athletes,
         "logs": logs,
         "exercises": exercises,
+        "series": series.into_iter().map(|(date, logs, present)| json!({
+            "date": date, "logs": logs, "present": present
+        })).collect::<Vec<_>>(),
     })))
 }
 
@@ -837,6 +872,158 @@ async fn restore_achievement(
     Ok(Json(json!({"ok": true})))
 }
 
+#[derive(Deserialize)]
+struct ImportExercise {
+    name: String,
+    category: String,
+    record_lift: Option<String>,
+    description: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ImportBody {
+    description: Option<String>,
+    csv: Option<String>,
+    exercises: Option<Vec<ImportExercise>>,
+}
+
+async fn import_catalog(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    ValidatedJson(body): ValidatedJson<ImportBody>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let mut rows = body.exercises.unwrap_or_default();
+    if let Some(csv) = body.csv.as_deref() {
+        rows.extend(parse_exercise_csv(csv)?);
+    }
+    if rows.is_empty() {
+        return Err(AppError::validation(
+            "Podaj ćwiczenia w JSON albo CSV: nazwa,kategoria,boj".into(),
+        ));
+    }
+    let mut imported = 0_i64;
+    for row in rows {
+        let name = validate::trimmed(&row.name, 2, 80, "Nazwa")?;
+        let category = validate::category(&row.category)?;
+        let record = match row.record_lift.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            Some(value) => Some(validate::record_lift(value)?),
+            None => None,
+        };
+        let description = validate::notes(row.description.as_deref().unwrap_or(""))?;
+        let inserted = dbq!(
+            execute,
+            pool & state.pool,
+            r#"insert into exercises (name, description, category, record_lift, created_by)
+               select $1, $2, $3, $4, $5
+               where not exists (
+                 select 1 from exercises where lower(name) = lower($1) and archived_at is null
+               )"#,
+            name,
+            description,
+            category,
+            record,
+            actor.id
+        )?;
+        imported += inserted.rows_affected() as i64;
+    }
+    crate::access::audit(
+        &state,
+        actor.id,
+        "import",
+        "exercise",
+        None,
+        json!({"imported": imported, "description": body.description.unwrap_or_default()}),
+    )
+    .await?;
+    Ok(Json(json!({
+        "imported": imported,
+        "description": "Dodane zostały tylko nowe ćwiczenia. Istniejące nazwy zostały pominięte.",
+    })))
+}
+
+fn parse_exercise_csv(csv: &str) -> Result<Vec<ImportExercise>, AppError> {
+    let mut rows = Vec::new();
+    for (index, line) in csv.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if index == 0 && line.to_lowercase().starts_with("nazwa") {
+            continue;
+        }
+        let parts: Vec<&str> = line.split(',').map(str::trim).collect();
+        if parts.len() < 2 {
+            return Err(AppError::validation(
+                format!("Wiersz {}: nazwa,kategoria,boj", index + 1),
+            ));
+        }
+        rows.push(ImportExercise {
+            name: parts[0].to_string(),
+            category: parts[1].to_string(),
+            record_lift: parts.get(2).filter(|v| !v.is_empty()).map(|v| (*v).to_string()),
+            description: None,
+        });
+    }
+    Ok(rows)
+}
+
+async fn cleanup_test(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let plans = dbq!(
+        execute,
+        pool & state.pool,
+        r#"update plans set archived_at = now()
+           where archived_at is null
+             and name in ('TEST Plan Audyt', 'TEST Plan Audyt (kopia)', 'TEST Retest Plan')"#,
+    )?;
+    let assignments = dbq!(
+        execute,
+        pool & state.pool,
+        r#"update plan_assignments set archived_at = now()
+           where archived_at is null
+             and plan_id in (
+               select id from plans
+               where name in ('TEST Plan Audyt', 'TEST Plan Audyt (kopia)', 'TEST Retest Plan')
+             )"#,
+    )?;
+    let tags = dbq!(
+        execute,
+        pool & state.pool,
+        r#"update tags set archived_at = now()
+           where archived_at is null and name in ('TEST-tag-audyt', 'TEST-tag-retest')"#,
+    )?;
+    let achievements = dbq!(
+        execute,
+        pool & state.pool,
+        r#"update achievements set archived_at = now(), active = false
+           where archived_at is null and name = 'TEST'"#,
+    )?;
+    crate::access::audit(
+        &state,
+        actor.id,
+        "archive",
+        "test_data",
+        None,
+        json!({
+            "plans": plans.rows_affected(),
+            "assignments": assignments.rows_affected(),
+            "tags": tags.rows_affected(),
+            "achievements": achievements.rows_affected(),
+        }),
+    )
+    .await?;
+    Ok(Json(json!({
+        "plans": plans.rows_affected(),
+        "assignments": assignments.rows_affected(),
+        "tags": tags.rows_affected(),
+        "achievements": achievements.rows_affected(),
+    })))
+}
+
 fn parse_rule(value: &Value) -> Result<AchievementRule, AppError> {
     serde_json::from_value(value.clone())
         .map_err(|_| AppError::validation("Niepoprawna reguła osiągnięcia".into()))
@@ -877,4 +1064,134 @@ async fn export(
         "log_count": logs,
         "settings": load_settings(&state).await?,
     })))
+}
+
+#[derive(sqlx::FromRow)]
+struct DeviceTarget {
+    id: Uuid,
+    login: String,
+    display_name: String,
+    devices: i64,
+}
+
+async fn list_devices(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        DeviceTarget,
+        r#"select u.id, u.login, u.display_name, count(d.token) as devices
+           from users u
+           join device_tokens d on d.user_id = u.id and d.platform = 'android'
+           where u.archived_at is null and u.blocked = false
+           group by u.id, u.login, u.display_name
+           order by u.display_name"#,
+    )?;
+    Ok(Json(json!({
+        "targets": rows.into_iter().map(|row| json!({
+            "id": row.id,
+            "login": row.login,
+            "display_name": row.display_name,
+            "devices": row.devices,
+        })).collect::<Vec<_>>()
+    })))
+}
+
+#[derive(Deserialize)]
+struct TestPushBody {
+    user_id: Uuid,
+    title: Option<String>,
+    body: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct UserGate {
+    blocked: bool,
+    archived_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+async fn test_notification(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    ValidatedJson(body): ValidatedJson<TestPushBody>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    if !crate::notify::fcm_configured(&state) {
+        return Err(AppError::validation(
+            "Powiadomienia push nie są włączone na serwerze.".into(),
+        ));
+    }
+    let gate = dbq!(
+        fetch_optional,
+        pool & state.pool,
+        UserGate,
+        "select blocked, archived_at from users where id = $1",
+        body.user_id
+    )?;
+    let Some(gate) = gate else {
+        return Err(AppError::NotFound);
+    };
+    if gate.blocked {
+        return Err(AppError::validation(
+            "Konto jest zablokowane i nie dostanie powiadomienia.".into(),
+        ));
+    }
+    if gate.archived_at.is_some() {
+        return Err(AppError::validation(
+            "Konto jest w archiwum i nie dostanie powiadomienia.".into(),
+        ));
+    }
+    let devices: i64 = dbq!(
+        scalar_one,
+        pool & state.pool,
+        "select count(*) from device_tokens where user_id = $1 and platform = 'android'",
+        body.user_id
+    )?;
+    if devices == 0 {
+        return Err(AppError::validation(
+            "To konto nie ma zarejestrowanej aplikacji Android. Otwórz ją na telefonie i zaloguj się.".into(),
+        ));
+    }
+    let title = optional_text(body.title.as_deref(), 1, 80, "Tytuł")?
+        .unwrap_or_else(|| "Test powiadomienia".into());
+    let message = optional_text(body.body.as_deref(), 1, 500, "Treść")?
+        .unwrap_or_else(|| "Wiadomość testowa ze SlavSztanga.".into());
+    let (id, stats) =
+        crate::notify::deliver(&state, body.user_id, "test", &title, &message).await?;
+    crate::access::audit(
+        &state,
+        actor.id,
+        "test_push",
+        "user",
+        Some(body.user_id),
+        json!({
+            "title": title,
+            "devices": stats.devices,
+            "accepted": stats.accepted,
+        }),
+    )
+    .await?;
+    Ok(Json(json!({
+        "id": id,
+        "user_id": body.user_id,
+        "fcm": stats.fcm,
+        "devices": stats.devices,
+        "accepted": stats.accepted,
+        "failed": stats.failed,
+    })))
+}
+
+fn optional_text(
+    value: Option<&str>,
+    min: usize,
+    max: usize,
+    label: &str,
+) -> Result<Option<String>, AppError> {
+    let Some(raw) = value.map(str::trim).filter(|text| !text.is_empty()) else {
+        return Ok(None);
+    };
+    Ok(Some(validate::trimmed(raw, min, max, label)?))
 }

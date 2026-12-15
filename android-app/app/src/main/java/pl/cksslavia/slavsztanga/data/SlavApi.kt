@@ -40,6 +40,12 @@ interface SlavApi {
     @GET("api/v1/logs")
     suspend fun logs(): List<WorkoutLog>
 
+    @GET("api/v1/me/achievements")
+    suspend fun achievements(): MedalList
+
+    @GET("api/v1/progress")
+    suspend fun progress(): ProgressView
+
     @GET("api/v1/attendance/me")
     suspend fun attendance(): AttendanceMe
 

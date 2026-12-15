@@ -15,6 +15,22 @@ pub struct Earned {
     pub description: String,
 }
 
+#[derive(Debug, Clone)]
+pub struct PushStats {
+    pub fcm: bool,
+    pub devices: i64,
+    pub accepted: i64,
+    pub failed: bool,
+}
+
+pub fn fcm_configured(state: &AppState) -> bool {
+    let filled =
+        |value: &Option<String>| value.as_deref().is_some_and(|raw| !raw.trim().is_empty());
+    filled(&state.config.fcm_project_id)
+        && filled(&state.config.fcm_client_email)
+        && filled(&state.config.fcm_private_key)
+}
+
 pub async fn notify_user(
     state: &AppState,
     user_id: Uuid,
@@ -22,6 +38,16 @@ pub async fn notify_user(
     title: &str,
     body: &str,
 ) -> Result<Uuid, AppError> {
+    Ok(deliver(state, user_id, kind, title, body).await?.0)
+}
+
+pub async fn deliver(
+    state: &AppState,
+    user_id: Uuid,
+    kind: &str,
+    title: &str,
+    body: &str,
+) -> Result<(Uuid, PushStats), AppError> {
     let id: Uuid = dbq!(
         scalar_one,
         pool & state.pool,
@@ -43,10 +69,8 @@ pub async fn notify_user(
             "body": body,
         }),
     );
-    if let Err(err) = push_user(state, user_id, title, body, kind).await {
-        tracing::warn!(error = %err, "push FCM nie został wysłany");
-    }
-    Ok(id)
+    let stats = push_user(state, user_id, title, body, kind).await?;
+    Ok((id, stats))
 }
 
 pub async fn evaluate(state: &AppState, athlete_id: Uuid) -> Result<Vec<Earned>, AppError> {
@@ -130,7 +154,7 @@ pub async fn evaluate(state: &AppState, athlete_id: Uuid) -> Result<Vec<Earned>,
     Ok(earned)
 }
 
-async fn load_snapshot(state: &AppState, athlete_id: Uuid) -> Result<AthleteSnapshot, AppError> {
+pub async fn load_snapshot(state: &AppState, athlete_id: Uuid) -> Result<AthleteSnapshot, AppError> {
     let lifts = dbq!(
         fetch_all,
         pool & state.pool,
@@ -254,6 +278,42 @@ pub async fn reminder_tick(state: &AppState) -> Result<(), AppError> {
     Ok(())
 }
 
+pub async fn tomorrow_tick(state: &AppState) -> Result<(), AppError> {
+    let now = rules::warsaw_now();
+    if now.hour() < 18 {
+        return Ok(());
+    }
+    let tomorrow = now.date_naive() + chrono::Duration::days(1);
+    let label = tomorrow.format("%Y-%m-%d").to_string();
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String),
+        r#"select a.user_id, p.name
+           from athletes a
+           join plan_assignments pa on pa.athlete_id = a.user_id and pa.assigned_date = $1 and pa.archived_at is null
+           join plans p on p.id = pa.plan_id
+           where a.plan_visibility <> 'today_only'
+             and not exists (
+               select 1 from notifications n
+               where n.user_id = a.user_id and n.kind = 'plan_tomorrow' and n.body like $2
+             )"#,
+        tomorrow,
+        format!("%{label}%")
+    )?;
+    for (athlete_id, plan) in rows {
+        notify_user(
+            state,
+            athlete_id,
+            "plan_tomorrow",
+            "Jutrzejszy plan",
+            &format!("{plan} · {label}"),
+        )
+        .await?;
+    }
+    Ok(())
+}
+
 async fn setting_value(state: &AppState, key: &str) -> Option<Value> {
     dbq!(
         scalar_opt,
@@ -286,37 +346,75 @@ async fn push_user(
     title: &str,
     body: &str,
     kind: &str,
-) -> Result<(), AppError> {
-    let Some(token) = fcm_access_token(state).await? else {
-        return Ok(());
-    };
+) -> Result<PushStats, AppError> {
     let devices: Vec<String> = dbq!(
         scalar_all,
         pool & state.pool,
-        "select token from device_tokens where user_id = $1",
+        "select token from device_tokens where user_id = $1 and platform = 'android'",
         user_id
     )?;
+    let device_count = i64::try_from(devices.len()).unwrap_or(i64::MAX);
+    if !fcm_configured(state) {
+        return Ok(PushStats {
+            fcm: false,
+            devices: device_count,
+            accepted: 0,
+            failed: false,
+        });
+    }
+    let token = match fcm_access_token(state).await {
+        Ok(Some(token)) => token,
+        Ok(None) => {
+            return Ok(PushStats {
+                fcm: false,
+                devices: device_count,
+                accepted: 0,
+                failed: false,
+            });
+        }
+        Err(err) => {
+            tracing::warn!(error = %err, "push FCM nie został wysłany");
+            return Ok(PushStats {
+                fcm: true,
+                devices: device_count,
+                accepted: 0,
+                failed: true,
+            });
+        }
+    };
     let project = state.config.fcm_project_id.clone().unwrap_or_default();
+    let mut accepted = 0i64;
+    let mut failed = false;
     for device in devices {
         let url = format!("https://fcm.googleapis.com/v1/projects/{project}/messages:send");
         let payload = json!({
             "message": {
                 "token": device,
                 "notification": { "title": title, "body": body },
-                "data": { "kind": kind }
+                "data": { "kind": kind, "title": title, "body": body },
+                "android": { "priority": "HIGH" }
             }
         });
-        let response = state
+        let response = match state
             .http
             .post(url)
             .bearer_auth(&token)
             .json(&payload)
             .send()
             .await
-            .map_err(AppError::internal)?;
+        {
+            Ok(response) => response,
+            Err(err) => {
+                tracing::warn!(error = %err, "push FCM nie został wysłany");
+                failed = true;
+                continue;
+            }
+        };
         if response.status().is_success() {
+            accepted += 1;
             continue;
         }
+        failed = true;
         let text = response.text().await.unwrap_or_default();
         if text.contains("UNREGISTERED") || text.contains("NOT_FOUND") {
             dbq!(
@@ -329,7 +427,12 @@ async fn push_user(
             tracing::warn!(body = %text, "FCM odrzucił wiadomość");
         }
     }
-    Ok(())
+    Ok(PushStats {
+        fcm: true,
+        devices: device_count,
+        accepted,
+        failed,
+    })
 }
 
 async fn fcm_access_token(state: &AppState) -> Result<Option<String>, AppError> {

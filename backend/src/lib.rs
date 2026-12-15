@@ -19,6 +19,8 @@ use crate::state::AppState;
 
 pub async fn bootstrap(config: Config) -> anyhow::Result<(AppState, axum::Router)> {
     let pool = state::connect(&config).await?;
+    // Raz na wersję pliku. Zastosowane migracje są w _sqlx_migrations i nie lecą drugi raz.
+    // Pliki dopisują kolumny i tabele; nie kasują treningów, kont ani planów.
     match &pool {
         state::Db::Pg(pool) => {
             sqlx::migrate!("./migrations").run(pool).await?;
@@ -27,6 +29,7 @@ pub async fn bootstrap(config: Config) -> anyhow::Result<(AppState, axum::Router
             sqlx::migrate!("./migrations_sqlite").run(pool).await?;
         }
     }
+    tracing::info!("schemat bazy jest aktualny");
     seed::run(&pool, &config).await?;
     let app_state = AppState::new(pool, config).await;
     let router = routes::router(app_state.clone());
