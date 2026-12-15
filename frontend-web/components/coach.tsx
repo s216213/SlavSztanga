@@ -319,10 +319,17 @@ export function AttendanceScreen() {
   const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
-    setMarks(null);
+    let live = true;
     api<{ marks: Mark[] }>(`/attendance?date=${date}`)
-      .then((data) => setMarks(data.marks))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
+      .then((data) => {
+        if (live) setMarks(data.marks);
+      })
+      .catch((err: unknown) => {
+        if (live) setError(err instanceof Error ? err.message : t.error);
+      });
+    return () => {
+      live = false;
+    };
   }, [date]);
 
   function setStatus(id: string, status: AttendanceStatus) {
@@ -376,7 +383,16 @@ export function AttendanceScreen() {
       {error ? <Banner kind="error">{error}</Banner> : null}
       {info ? <Banner kind="ok">{info}</Banner> : null}
       <Field label={t.date}>
-        <input className={fieldClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <input
+          className={fieldClass}
+          type="date"
+          value={date}
+          onChange={(e) => {
+            setDate(e.target.value);
+            setMarks(null);
+            setInfo(null);
+          }}
+        />
       </Field>
       {marks ? (
         <div className="flex flex-wrap gap-2">
