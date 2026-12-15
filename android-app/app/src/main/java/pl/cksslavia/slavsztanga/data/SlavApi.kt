@@ -1,6 +1,7 @@
 package pl.cksslavia.slavsztanga.data
 
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Query
@@ -31,8 +32,17 @@ interface SlavApi {
     @POST("api/v1/records/confirm")
     suspend fun confirm(@Body body: ConfirmBody): LogWrite
 
+    @GET("api/v1/me")
+    suspend fun me(): MeView
+
+    @GET("api/v1/body-weight")
+    suspend fun bodyWeights(): BodyWeightList
+
     @POST("api/v1/body-weight")
     suspend fun bodyWeight(@Body body: WeightBody)
+
+    @DELETE("api/v1/body-weight")
+    suspend fun deleteBodyWeight(@Query("recorded_on") recordedOn: String)
 
     @GET("api/v1/ranking")
     suspend fun ranking(): RankResponse

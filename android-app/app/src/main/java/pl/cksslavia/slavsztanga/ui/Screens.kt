@@ -28,6 +28,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -40,19 +41,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -90,8 +104,10 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -119,12 +135,14 @@ import kotlinx.coroutines.launch
 import pl.cksslavia.slavsztanga.BuildConfig
 import kotlinx.coroutines.delay
 import pl.cksslavia.slavsztanga.data.AttendanceMark
+import pl.cksslavia.slavsztanga.data.BodyWeightEntry
 import pl.cksslavia.slavsztanga.data.AttendanceMe
 import pl.cksslavia.slavsztanga.update.AppUpdater
 import pl.cksslavia.slavsztanga.data.ConfirmBody
 import pl.cksslavia.slavsztanga.data.DeviceBody
 import pl.cksslavia.slavsztanga.data.LoginBody
 import pl.cksslavia.slavsztanga.data.Medal
+import pl.cksslavia.slavsztanga.data.MeView
 import pl.cksslavia.slavsztanga.data.ProgressRecord
 import pl.cksslavia.slavsztanga.data.ProgressSession
 import pl.cksslavia.slavsztanga.data.NewLog
@@ -271,6 +289,50 @@ private fun kgText(value: Double?): String {
     if (value == null) return "—"
     return if (value % 1.0 == 0.0) "${value.toInt()} kg"
     else String.format(Locale("pl"), "%.1f kg", value)
+}
+
+private fun decimalText(value: Double?, digits: Int = 2): String =
+    value?.let { String.format(Locale("pl"), "%.${digits}f", it) } ?: "—"
+
+private fun polishDate(raw: String?): String {
+    if (raw.isNullOrBlank()) return "—"
+    return runCatching {
+        LocalDate.parse(raw).format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("pl")))
+    }.getOrDefault(raw)
+}
+
+private fun shortPolishDate(raw: String?): String {
+    if (raw.isNullOrBlank()) return "—"
+    return runCatching {
+        LocalDate.parse(raw).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale("pl")))
+    }.getOrDefault(raw)
+}
+
+@Composable
+private fun InfoChip(text: String, emphasized: Boolean = false) {
+    Surface(
+        shape = Pill,
+        color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, subtitle: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        if (!subtitle.isNullOrBlank()) {
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        }
+    }
 }
 
 /**
@@ -1301,9 +1363,13 @@ class ListViewModel @Inject constructor(private val api: SlavApi) : ViewModel() 
     var volumes by mutableStateOf<List<ProgressSession>>(emptyList())
     var progressRecords by mutableStateOf<List<ProgressRecord>>(emptyList())
     var records by mutableStateOf<RecordsView?>(null)
+    var bodyEntries by mutableStateOf<List<BodyWeightEntry>>(emptyList())
     var ranking by mutableStateOf<List<RankRow>>(emptyList())
     var body by mutableStateOf("")
     var info by mutableStateOf<String?>(null)
+    var recordsError by mutableStateOf<String?>(null)
+    var savingBody by mutableStateOf(false)
+    var deletingBodyDate by mutableStateOf<String?>(null)
     // true tylko do pierwszego wyniku; ekrany pokazują wtedy skeleton
     // zamiast mylącego stanu pustego („Brak wpisów" przed wczytaniem).
     var loading by mutableStateOf(true)
@@ -1316,7 +1382,11 @@ class ListViewModel @Inject constructor(private val api: SlavApi) : ViewModel() 
 
     fun loadRecords() = viewModelScope.launch {
         loading = true
-        runCatching { api.records() }.onSuccess { records = it }
+        recordsError = null
+        val recordsResult = runCatching { api.records() }
+        recordsResult.onSuccess { records = it }
+            .onFailure { recordsError = "Nie udało się wczytać rekordów. Sprawdź połączenie i spróbuj ponownie." }
+        runCatching { api.bodyWeights() }.onSuccess { bodyEntries = it.entries.sortedBy { entry -> entry.recordedOn } }
         loading = false
     }
 
@@ -1342,15 +1412,38 @@ class ListViewModel @Inject constructor(private val api: SlavApi) : ViewModel() 
     }
 
     fun saveBody() {
+        if (savingBody) return
         val kg = parseKg(body)
         if (kg == null || kg !in 20.0..300.0) {
             info = "Nie zapisano: wpisz masę ciała w kg (np. 64,5)."
             return
         }
         viewModelScope.launch {
+            savingBody = true
+            info = null
             runCatching { api.bodyWeight(WeightBody(kg, LocalDate.now().toString())) }
-                .onSuccess { info = "Zapisano."; loadRecords() }
-                .onFailure { info = "Nie udało się zapisać" }
+                .onSuccess {
+                    info = "Zapisano masę ciała."
+                    body = ""
+                    loadRecords()
+                }
+                .onFailure { info = "Nie udało się zapisać masy ciała. Spróbuj ponownie." }
+            savingBody = false
+        }
+    }
+
+    fun deleteBody(entry: BodyWeightEntry) {
+        if (deletingBodyDate != null) return
+        viewModelScope.launch {
+            deletingBodyDate = entry.recordedOn
+            info = null
+            runCatching { api.deleteBodyWeight(entry.recordedOn) }
+                .onSuccess {
+                    info = "Usunięto wpis masy ciała."
+                    loadRecords()
+                }
+                .onFailure { info = "Nie udało się usunąć wpisu masy ciała." }
+            deletingBodyDate = null
         }
     }
 }
@@ -1394,57 +1487,425 @@ fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
 }
 
 @Composable
+private fun LiftRecordCard(
+    title: String,
+    value: Double?,
+    achievedOn: String?,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        modifier = modifier,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Icon(
+                    Icons.Filled.EmojiEvents,
+                    contentDescription = null,
+                    tint = if (value == null) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            AnimatedKgText(value, fontSize = 30.sp)
+            Text(
+                if (value == null) "Brak rekordu" else "Rekord z ${polishDate(achievedOn)}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+@Composable
 fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { model.loadRecords() }
-    val current = model.records?.current
+    LaunchedEffect(Unit) { model.loadRecords() }
+    val records = model.records
+    val current = records?.current
+    val history = records?.history.orEmpty().filterNot { it.archived }
+    val latestSnatch = history.filter { it.lift == "snatch" }.maxByOrNull { it.achievedOn }
+    val latestCleanAndJerk = history.filter { it.lift == "clean_and_jerk" }.maxByOrNull { it.achievedOn }
+    val hasAnyRecord = current?.total != null || history.isNotEmpty()
+    val totalTrend = remember(history) {
+        var bestSnatch: Double? = null
+        var bestCleanAndJerk: Double? = null
+        history.sortedBy { it.achievedOn }.mapNotNull { row ->
+            when (row.lift) {
+                "snatch" -> bestSnatch = maxOf(bestSnatch ?: row.weightKg, row.weightKg)
+                "clean_and_jerk" -> bestCleanAndJerk = maxOf(bestCleanAndJerk ?: row.weightKg, row.weightKg)
+            }
+            val snatch = bestSnatch
+            val cleanAndJerk = bestCleanAndJerk
+            if (snatch != null && cleanAndJerk != null) snatch + cleanAndJerk else null
+        }
+    }
+    val bodyEntries = model.bodyEntries.sortedBy { it.recordedOn }
+    val latestBody = bodyEntries.lastOrNull()
+    val previousBody = bodyEntries.dropLast(1).lastOrNull()
+    val bodyDelta = if (latestBody != null && previousBody != null) {
+        latestBody.weightKg - previousBody.weightKg
+    } else {
+        null
+    }
+
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Rekordy życiowe", onBack) }) { padding ->
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (model.loading && model.records == null) {
-                SkeletonBlock(150.dp)
-                SkeletonBlock(72.dp)
-                SkeletonBlock(72.dp)
+            if (model.loading && records == null) {
+                SkeletonBlock(190.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.weight(1f)) { SkeletonBlock(132.dp) }
+                    Box(Modifier.weight(1f)) { SkeletonBlock(132.dp) }
+                }
+                SkeletonBlock(180.dp)
+                SkeletonBlock(220.dp)
             } else {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Dwubój", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Rwanie", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        AnimatedKgText(current?.snatch, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Podrzut", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        AnimatedKgText(current?.cleanAndJerk, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Suma", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        AnimatedKgText(current?.total, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
-                    }
-                    Text("Sinclair  ${current?.sinclair ?: "—"}", color = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-            }
-            }
-            model.info?.let { Text(it, color = if (it.startsWith("Nie")) MaterialTheme.colorScheme.error else successColor()) }
-            model.records?.history.orEmpty().forEach { row ->
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(kgText(row.weightKg), fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                        Text("${liftLabel(row.lift)} · ${row.achievedOn}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                model.recordsError?.let { error ->
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Nie udało się wczytać danych", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                            OutlinedButton(onClick = { model.loadRecords() }, shape = Pill, modifier = Modifier.height(42.dp)) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Spróbuj ponownie")
+                            }
+                        }
                     }
                 }
+
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        Modifier.background(
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                                    MaterialTheme.colorScheme.surface,
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                ),
+                            ),
+                        ),
+                    ) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        "DWUBÓJ",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                    )
+                                    Text("Suma rwania i podrzutu", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                }
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                                    Icon(
+                                        Icons.Filled.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(11.dp).size(26.dp),
+                                    )
+                                }
+                            }
+                            AnimatedKgText(current?.total, fontSize = 46.sp, fontWeight = FontWeight.ExtraBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                InfoChip("Sinclair ${decimalText(current?.sinclair)}", emphasized = current?.sinclair != null)
+                                InfoChip("Masa ${kgText(current?.bodyWeightKg ?: latestBody?.weightKg)}")
+                            }
+                            Text(
+                                when {
+                                    current?.sinclair != null ->
+                                        "Sinclair porównuje dwubój z uwzględnieniem masy ciała i płci — im wyższy, tym lepszy wynik względny."
+                                    current?.total == null ->
+                                        "Po zapisaniu pierwszych rekordów zobaczysz tutaj sumę dwuboju i wynik Sinclair."
+                                    current.bodyWeightKg == null ->
+                                        "Dodaj masę ciała poniżej, aby obliczyć wynik Sinclair."
+                                    else -> "Uzupełnij płeć w profilu zawodnika, aby obliczyć wynik Sinclair."
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
+
+                if (!hasAnyRecord) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Icon(
+                                    Icons.Filled.FitnessCenter,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(14.dp).size(30.dp),
+                                )
+                            }
+                            Text("Brak rekordów", fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                            Text(
+                                "Rekordy pojawią się po zalogowaniu treningu i potwierdzeniu najlepszych podejść.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 14.sp,
+                            )
+                            Button(onClick = onBack, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+                                Text("Wróć do treningu")
+                            }
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LiftRecordCard("Rwanie", current?.snatch, latestSnatch?.achievedOn, Modifier.weight(1f))
+                    LiftRecordCard("Podrzut", current?.cleanAndJerk, latestCleanAndJerk?.achievedOn, Modifier.weight(1f))
+                }
+
+                val otherRecords = listOfNotNull(
+                    current?.backSquat?.let { "Przysiad tylny" to it },
+                    current?.frontSquat?.let { "Przysiad przedni" to it },
+                    current?.deadlift?.let { "Martwy ciąg" to it },
+                )
+                if (otherRecords.isNotEmpty()) {
+                    SectionTitle("Pozostałe rekordy")
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            otherRecords.forEachIndexed { index, (label, value) ->
+                                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 13.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(label, fontWeight = FontWeight.Medium)
+                                    Text(kgText(value), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle("Trend dwuboju", "Najlepsza suma osiągana na kolejnych etapach historii")
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (totalTrend.size >= 2) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Początek ${kgText(totalTrend.first())}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                Text("Teraz ${kgText(totalTrend.last())}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+                            }
+                            MiniLineChart(
+                                values = totalTrend,
+                                chartDescription = "Trend dwuboju od ${kgText(totalTrend.first())} do ${kgText(totalTrend.last())}",
+                                scaleFromZero = false,
+                            )
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    "Wykres pojawi się, gdy historia będzie zawierała co najmniej dwa etapy dwuboju.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle("Historia rekordów", if (history.isEmpty()) null else "Ostatnie potwierdzone wyniki")
+                if (history.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            "Historia jest jeszcze pusta.",
+                            modifier = Modifier.padding(18.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            history.take(12).forEachIndexed { index, row ->
+                                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                                        Icon(
+                                            Icons.Filled.EmojiEvents,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(8.dp).size(20.dp),
+                                        )
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(liftLabel(row.lift), fontWeight = FontWeight.Bold)
+                                        Text(shortPolishDate(row.achievedOn), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                    }
+                                    Text(kgText(row.weightKg), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                SectionTitle("Masa ciała", "Aktualna masa wpływa na wynik Sinclair")
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Ostatni pomiar", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                Text(kgText(latestBody?.weightKg ?: current?.bodyWeightKg), fontWeight = FontWeight.ExtraBold, fontSize = 28.sp)
+                                Text(
+                                    latestBody?.let { polishDate(it.recordedOn) } ?: "Brak zapisanej masy",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                            bodyDelta?.let { delta ->
+                                InfoChip(
+                                    when {
+                                        delta > 0 -> "+${decimalText(delta, 1)} kg"
+                                        delta < 0 -> "${decimalText(delta, 1)} kg"
+                                        else -> "Bez zmiany"
+                                    },
+                                    emphasized = true,
+                                )
+                            }
+                        }
+                        if (bodyEntries.size >= 2) {
+                            MiniLineChart(
+                                values = bodyEntries.map { it.weightKg },
+                                chartDescription = "Historia masy ciała od ${kgText(bodyEntries.first().weightKg)} do ${kgText(bodyEntries.last().weightKg)}",
+                                scaleFromZero = false,
+                            )
+                        }
+                        model.info?.let { message ->
+                            Text(
+                                message,
+                                color = if (message.startsWith("Nie")) MaterialTheme.colorScheme.error else successColor(),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                            )
+                        }
+                        OutlinedTextField(
+                            model.body,
+                            { model.body = sanitizeDecimalInput(it) },
+                            label = { Text("Nowa masa ciała (kg)") },
+                            placeholder = { Text("np. 64,5") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
+                            enabled = !model.savingBody,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { model.saveBody() }),
+                        )
+                        Button(
+                            onClick = { model.saveBody() },
+                            enabled = !model.savingBody,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = Pill,
+                        ) {
+                            if (model.savingBody) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                                Spacer(Modifier.width(10.dp))
+                                Text("Zapisywanie…")
+                            } else {
+                                Icon(Icons.Filled.MonitorWeight, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Zapisz masę")
+                            }
+                        }
+                        if (bodyEntries.isNotEmpty()) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                            Text("Ostatnie wpisy", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            bodyEntries.asReversed().take(5).forEach { entry ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(kgText(entry.weightKg), fontWeight = FontWeight.Bold)
+                                        Text(shortPolishDate(entry.recordedOn), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                    }
+                                    IconButton(
+                                        onClick = { model.deleteBody(entry) },
+                                        enabled = model.deletingBodyDate == null,
+                                        modifier = Modifier.size(44.dp),
+                                    ) {
+                                        if (model.deletingBodyDate == entry.recordedOn) {
+                                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Icon(
+                                                Icons.Filled.Delete,
+                                                contentDescription = "Usuń wpis masy z ${shortPolishDate(entry.recordedOn)}",
+                                                tint = MaterialTheme.colorScheme.error,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
             }
-            OutlinedTextField(
-                model.body,
-                { model.body = sanitizeDecimalInput(it) },
-                label = { Text("Masa ciała (kg)") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(5.dp),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            )
-            Button(onClick = { model.saveBody() }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Zapisz") }
         }
     }
 }
@@ -1548,6 +2009,78 @@ class AttendanceViewModel @Inject constructor(private val api: SlavApi) : ViewMo
 }
 
 @Composable
+private fun ProfileMenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+    trailingText: String? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = when {
+                danger -> MaterialTheme.colorScheme.primaryContainer
+                else -> MaterialTheme.colorScheme.surfaceVariant
+            },
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = when {
+                    !enabled -> MaterialTheme.colorScheme.outline
+                    danger -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.primary
+                },
+                modifier = Modifier.padding(9.dp).size(22.dp),
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                color = when {
+                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                    danger -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+            )
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        }
+        if (trailingText != null) {
+            Text(trailingText, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+        Icon(
+            Icons.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+@Composable
+private fun ProfileMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, maxLines = 1)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+@Composable
 fun ProfileScreen(
     onBack: () -> Unit,
     onChangePassword: () -> Unit,
@@ -1557,30 +2090,208 @@ fun ProfileScreen(
     onProgress: () -> Unit,
     model: ProfileViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(Unit) { model.load() }
+    val me = model.me
+    val athlete = me?.athlete
+    val displayName = me?.user?.displayName?.takeIf { it.isNotBlank() } ?: athlete?.displayName?.takeIf { it.isNotBlank() } ?: "Zawodnik"
+    val initials = displayName.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
+        .joinToString("") { it.first().uppercase() }.ifBlank { "Z" }
+    val roleLabel = when (me?.user?.role) {
+        "superadmin" -> if (me.user.hasAthleteProfile) "Superadmin i zawodnik" else "Superadmin"
+        "coach" -> if (me.user.hasAthleteProfile) "Trener i zawodnik" else "Trener"
+        "athlete" -> "Zawodnik"
+        else -> "Konto zawodnika"
+    }
+    val visibilityLabel = when (athlete?.planVisibility) {
+        "today_only" -> "Plan widoczny tylko na dziś."
+        "full_week" -> "Plan widoczny na cały tydzień."
+        else -> "Plan na jutro pojawia się po 18:00."
+    }
+    val attendance = model.attendance
+    val marks = attendance?.marks.orEmpty()
+    val attendancePercent = if (marks.isEmpty()) null else {
+        (marks.count { it.present } * 100.0 / marks.size).toInt()
+    }
+
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Profil", onBack) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Konto zawodnika", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(
-                "Plan na jutro pojawia się po 18:00. Wersja ${BuildConfig.VERSION_NAME}.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
-            )
-            OutlinedButton(onClick = onChangePassword, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Zmień hasło") }
-            OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Historia") }
-            OutlinedButton(onClick = onRanking, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Ranking") }
-            OutlinedButton(onClick = onAchievements, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Osiągnięcia") }
-            OutlinedButton(onClick = onProgress, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Postępy") }
-            model.updateMessage?.let { Text(it, color = if (it.contains("nie powiodła")) MaterialTheme.colorScheme.error else successColor()) }
-            OutlinedButton(
-                onClick = { model.checkAndInstall() },
-                enabled = !model.updating,
-                modifier = Modifier.fillMaxWidth().height(40.dp),
-                shape = Pill,
-            ) {
-                Text(if (model.updating) "Aktualizacja…" else "Sprawdź aktualizację")
-            }
-            Button(onClick = { model.session.clear() }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) {
-                Text("Wyloguj się", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (model.loading && me == null) {
+                SkeletonBlock(150.dp)
+                SkeletonBlock(92.dp)
+                SkeletonBlock(250.dp)
+                SkeletonBlock(170.dp)
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        Modifier.background(
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                                    MaterialTheme.colorScheme.surface,
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                ),
+                            ),
+                        ),
+                    ) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                                    Text(
+                                        initials,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 24.sp,
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 15.dp),
+                                    )
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(displayName, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
+                                    me?.user?.login?.takeIf { it.isNotBlank() }?.let { login ->
+                                        Text("@$login", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                                    }
+                                    Text(roleLabel, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                athlete?.weightCategory?.takeIf { it.isNotBlank() }?.let { category ->
+                                    InfoChip("Kategoria $category kg", emphasized = true)
+                                }
+                                model.records?.current?.bodyWeightKg?.let { body ->
+                                    InfoChip("Masa ${kgText(body)}")
+                                }
+                                athlete?.groupName?.takeIf { it.isNotBlank() }?.let { group ->
+                                    InfoChip(group)
+                                }
+                            }
+                            if (model.loadError != null) {
+                                Text(
+                                    model.loadError.orEmpty(),
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            ProfileMetric("Dwubój", kgText(model.records?.current?.total), Modifier.weight(1f))
+                            Box(Modifier.width(1.dp).height(46.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)))
+                            ProfileMetric("Sinclair", decimalText(model.records?.current?.sinclair), Modifier.weight(1f))
+                            Box(Modifier.width(1.dp).height(46.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)))
+                            ProfileMetric(
+                                "Seria",
+                                attendance?.streak?.let { "$it" } ?: "—",
+                                Modifier.weight(1f),
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Frekwencja", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                            Text(
+                                attendancePercent?.let { "$it%" } ?: "Brak danych",
+                                fontWeight = FontWeight.Bold,
+                                color = if (attendancePercent == null) MaterialTheme.colorScheme.onSurfaceVariant else successColor(),
+                            )
+                        }
+                    }
+                }
+
+                SectionTitle("Trening", "Twoje wyniki, historia i rywalizacja")
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        ProfileMenuRow(Icons.Filled.History, "Historia", "Zapisane treningi i komentarze trenera", onHistory)
+                        HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        ProfileMenuRow(Icons.Filled.TrendingUp, "Postępy", "Obciążenie, rekordy i trend dwuboju", onProgress)
+                        HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        ProfileMenuRow(Icons.Filled.EmojiEvents, "Osiągnięcia", "Medale i postępy do kolejnych celów", onAchievements)
+                        HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        ProfileMenuRow(Icons.Filled.Leaderboard, "Ranking", "Porównanie dwuboju i Sinclair", onRanking)
+                    }
+                }
+
+                SectionTitle("Konto", "Bezpieczeństwo i aplikacja")
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        ProfileMenuRow(Icons.Filled.Lock, "Zmień hasło", "Ustaw nowe hasło do konta", onChangePassword)
+                        HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        ProfileMenuRow(
+                            icon = Icons.Filled.Update,
+                            title = if (model.updating) "Aktualizacja…" else "Sprawdź aktualizację",
+                            subtitle = "Pobierz najnowszą wersję aplikacji",
+                            onClick = { model.checkAndInstall() },
+                            enabled = !model.updating,
+                            trailingText = BuildConfig.VERSION_NAME,
+                        )
+                    }
+                }
+                model.updateMessage?.let { message ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            message,
+                            modifier = Modifier.padding(14.dp),
+                            color = if (message.contains("nie powiodła")) MaterialTheme.colorScheme.error else successColor(),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    ProfileMenuRow(
+                        icon = Icons.Filled.Logout,
+                        title = "Wyloguj się",
+                        subtitle = "Zakończ sesję na tym urządzeniu",
+                        onClick = { model.session.clear() },
+                        danger = true,
+                    )
+                }
+
+                Text(
+                    "$visibilityLabel Wersja ${BuildConfig.VERSION_NAME}.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                Spacer(Modifier.height(4.dp))
             }
         }
     }
@@ -1589,11 +2300,30 @@ fun ProfileScreen(
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     val session: SessionStore,
+    private val api: SlavApi,
     private val updater: AppUpdater,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
+    var me by mutableStateOf<MeView?>(null)
+    var records by mutableStateOf<RecordsView?>(null)
+    var attendance by mutableStateOf<AttendanceMe?>(null)
+    var loading by mutableStateOf(true)
+    var loadError by mutableStateOf<String?>(null)
     var updateMessage by mutableStateOf<String?>(null)
     var updating by mutableStateOf(false)
+
+    fun load() {
+        viewModelScope.launch {
+            loading = true
+            loadError = null
+            val meResult = runCatching { api.me() }
+            meResult.onSuccess { me = it }
+                .onFailure { loadError = "Nie udało się wczytać danych profilu." }
+            runCatching { api.records() }.onSuccess { records = it }
+            runCatching { api.attendance() }.onSuccess { attendance = it }
+            loading = false
+        }
+    }
 
     fun checkAndInstall() {
         viewModelScope.launch {

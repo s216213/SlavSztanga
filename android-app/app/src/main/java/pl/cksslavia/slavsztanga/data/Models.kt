@@ -97,6 +97,7 @@ data class RecordsCurrent(
     val deadlift: Double?,
     @SerializedName("body_weight_kg") val bodyWeightKg: Double?,
     val sinclair: Double?,
+    val sex: String? = null,
 )
 
 data class RecordHistory(
@@ -104,6 +105,7 @@ data class RecordHistory(
     val lift: String,
     @SerializedName("weight_kg") val weightKg: Double,
     @SerializedName("achieved_on") val achievedOn: String,
+    val archived: Boolean = false,
 )
 
 data class RecordsView(val current: RecordsCurrent, val history: List<RecordHistory>)
@@ -177,3 +179,38 @@ data class WeightBody(
 data class DeviceBody(val token: String, val platform: String = "android")
 
 data class ConfirmBody(@SerializedName("log_set_id") val logSetId: String)
+
+
+data class MeUser(
+    val id: String,
+    val login: String,
+    @SerializedName("display_name") val displayName: String,
+    val role: String,
+    val sex: String? = null,
+    @SerializedName("has_athlete_profile") val hasAthleteProfile: Boolean = false,
+)
+
+data class MeAthlete(
+    @SerializedName("user_id") val userId: String,
+    @SerializedName("weight_category") val weightCategory: String? = null,
+    @SerializedName("plan_visibility") val planVisibility: String = "today_and_tomorrow_after_18",
+    @SerializedName("display_name") val displayName: String = "",
+    val login: String = "",
+    val sex: String? = null,
+    @SerializedName("group_name") val groupName: String? = null,
+    @SerializedName("birth_date") val birthDate: String? = null,
+    @SerializedName("training_days") val trainingDays: String = "",
+)
+
+data class MeView(
+    val user: MeUser,
+    val athlete: MeAthlete? = null,
+    val modes: List<String> = emptyList(),
+)
+
+data class BodyWeightEntry(
+    @SerializedName("recorded_on") val recordedOn: String,
+    @SerializedName("weight_kg") val weightKg: Double,
+)
+
+data class BodyWeightList(val entries: List<BodyWeightEntry> = emptyList())
