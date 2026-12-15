@@ -1,0 +1,183 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { api } from "@/lib/api";
+import { categories, lifts, t } from "@/lib/i18n/pl";
+import type { Exercise, Tag } from "@/lib/types";
+
+export function DictionaryScreen() {
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const [tagIds, setTagIds] = useState<string[]>([]);
+  const [exercises, setExercises] = useState<Exercise[] | null>(null);
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState({
+    name: "",
+    description: "",
+    category: "akcesoria",
+    video_url: "",
+    record_lift: "",
+  });
+  const [tagName, setTagName] = useState("");
+
+  function reload(nextQuery = query, nextCategory = category, nextTags = tagIds) {
+    const params = new URLSearchParams();
+    if (nextQuery) params.set("q", nextQuery);
+    if (nextCategory) params.set("category", nextCategory);
+    if (nextTags.length) params.set("tags", nextTags.join(","));
+    return Promise.all([api<Exercise[]>(`/exercises?${params}`), api<Tag[]>("/tags")]).then(
+      ([nextExercises, nextTagList]) => {
+        setExercises(nextExercises);
+        setTags(nextTagList);
+      },
+    );
+  }
+
+  useEffect(() => {
+    void Promise.all([api<Exercise[]>("/exercises"), api<Tag[]>("/tags")])
+      .then(([nextExercises, nextTagList]) => {
+        setExercises(nextExercises);
+        setTags(nextTagList);
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
+  }, []);
+
+  async function createExercise(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    try {
+      await api("/exercises", {
+        method: "POST",
+        body: JSON.stringify({
+          name: form.name,
+          description: form.description,
+          category: form.category,
+          video_url: form.video_url || null,
+          record_lift: form.record_lift || null,
+          tag_ids: tagIds,
+        }),
+      });
+      setForm({ ...form, name: "", description: "", video_url: "" });
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  async function archive(id: string) {
+    await api(`/exercises/${id}/archive`, { method: "POST" });
+    await reload();
+  }
+
+  async function addTag(event: FormEvent) {
+    event.preventDefault();
+    await api("/tags", { method: "POST", body: JSON.stringify({ name: tagName }) });
+    setTagName("");
+    await reload();
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageTitle title={t.dictionary} />
+      {error ? <Banner kind="error">{error}</Banner> : null}
+      <div className="flex flex-wrap gap-3">
+        <Field label={t.search}>
+          <input className={fieldClass} value={query} onChange={(e) => setQuery(e.target.value)} />
+        </Field>
+        <Field label={t.category}>
+          <select className={fieldClass} value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">Wszystkie</option>
+            {Object.entries(categories).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Button onClick={() => void reload()}>{t.search}</Button>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {tags.map((tag) => {
+          const on = tagIds.includes(tag.id);
+          return (
+            <button
+              key={tag.id}
+              type="button"
+              aria-pressed={on}
+              className={`rounded-full px-3 py-2 ${on ? "bg-accent text-white" : "border border-line"}`}
+              onClick={() => setTagIds((current) => (on ? current.filter((id) => id !== tag.id) : [...current, tag.id]))}
+            >
+              {tag.name}
+            </button>
+          );
+        })}
+      </div>
+      {!exercises ? <Pending /> : null}
+      <div className="grid gap-3">
+        {exercises?.map((exercise) => (
+          <Card key={exercise.id}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xl font-semibold">{exercise.name}</p>
+                <p className="text-mute">
+                  {categories[exercise.category] ?? exercise.category}
+                  {exercise.record_lift ? ` · ${lifts[exercise.record_lift] ?? exercise.record_lift}` : ""}
+                </p>
+                {exercise.description ? <p className="mt-2">{exercise.description}</p> : null}
+                <p className="mt-2 text-sm text-mute">{exercise.tags.map((tag) => tag.name).join(" · ")}</p>
+              </div>
+              <Button tone="line" onClick={() => void archive(exercise.id)}>
+                {t.archive}
+              </Button>
+            </div>
+          </Card>
+        ))}
+      </div>
+      <Card>
+        <h2 className="mb-3 text-xl font-semibold">Nowe ćwiczenie</h2>
+        <form onSubmit={createExercise} className="grid gap-3">
+          <Field label={t.name}>
+            <input className={fieldClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Field label={t.description}>
+            <textarea className={`${fieldClass} min-h-24 py-3`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          </Field>
+          <Field label={t.category}>
+            <select className={fieldClass} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+              {Object.entries(categories).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t.video}>
+            <input className={fieldClass} value={form.video_url} onChange={(e) => setForm({ ...form, video_url: e.target.value })} />
+          </Field>
+          <Field label="Rekord">
+            <select className={fieldClass} value={form.record_lift} onChange={(e) => setForm({ ...form, record_lift: e.target.value })}>
+              <option value="">Brak</option>
+              {Object.entries(lifts)
+                .filter(([key]) => key !== "total")
+                .map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <p className="text-sm text-mute">Zaznaczone tagi powyżej zostaną przypisane.</p>
+          <Button type="submit">{t.add}</Button>
+        </form>
+      </Card>
+      <form onSubmit={addTag} className="flex flex-wrap items-end gap-3">
+        <Field label="Nowy tag">
+          <input className={fieldClass} value={tagName} onChange={(e) => setTagName(e.target.value)} />
+        </Field>
+        <Button type="submit">{t.add}</Button>
+      </form>
+    </div>
+  );
+}

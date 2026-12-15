@@ -1,0 +1,498 @@
+openapi: 3.0.3
+info:
+  title: SlavSztanga
+  version: 0.1.0
+  description: Dziennik treningowy dwuboju olimpijskiego.
+servers:
+  - url: /api/v1
+paths:
+  /auth/login:
+    post:
+      summary: Logowanie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login: { type: string }
+                password: { type: string }
+      responses:
+        "200":
+          description: Sesja
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /auth/refresh:
+    post:
+      summary: Odświeżenie tokenu
+      responses:
+        "200":
+          description: Nowa sesja
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+  /auth/logout:
+    post:
+      summary: Wylogowanie
+      responses:
+        "200": { description: OK }
+  /auth/change-password:
+    post:
+      summary: Zmiana hasła
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string }
+      responses:
+        "200":
+          description: Nowa sesja
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+  /me:
+    get:
+      summary: Bieżący użytkownik
+      responses:
+        "200": { description: Profil }
+  /exercises:
+    get:
+      summary: Słownik
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: tags
+          schema: { type: string }
+      responses:
+        "200": { description: Lista ćwiczeń }
+    post:
+      summary: Nowe ćwiczenie
+      responses:
+        "200": { description: Ćwiczenie }
+  /exercises/{id}:
+    get:
+      summary: Ćwiczenie
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Ćwiczenie }
+    patch:
+      summary: Edycja ćwiczenia
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Ćwiczenie }
+  /exercises/{id}/archive:
+    post:
+      summary: Archiwizacja ćwiczenia
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: OK }
+  /tags:
+    get:
+      summary: Tagi
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Nowy tag
+      responses:
+        "200": { description: Tag }
+  /tags/{id}:
+    patch:
+      summary: Edycja tagu
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Tag }
+    delete:
+      summary: Archiwizacja tagu
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: OK }
+  /plans:
+    get:
+      summary: Plany trenera
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Nowy plan
+      responses:
+        "200": { description: Plan }
+  /plans/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: Plan
+      responses:
+        "200": { description: Plan }
+    patch:
+      summary: Zmiana planu
+      responses:
+        "200": { description: Plan }
+    delete:
+      summary: Archiwizacja planu
+      responses:
+        "200": { description: OK }
+  /plans/{id}/items:
+    put:
+      summary: Podmiana ćwiczeń planu
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Plan }
+  /plans/{id}/copy:
+    post:
+      summary: Kopia planu
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Plan }
+  /plans/{id}/assign:
+    post:
+      summary: Przypisanie planu na dzień
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Liczba przypisań }
+  /week-templates:
+    get:
+      summary: Szablony tygodnia
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Nowy szablon
+      responses:
+        "200": { description: Identyfikator }
+  /week-templates/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Zmiana szablonu
+      responses:
+        "200": { description: OK }
+    delete:
+      summary: Usunięcie szablonu
+      responses:
+        "200": { description: OK }
+  /week-templates/{id}/copy:
+    post:
+      summary: Kopia szablonu
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Identyfikator }
+  /week-templates/{id}/assign:
+    post:
+      summary: Przypisanie tygodnia od poniedziałku
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Liczba przypisań }
+  /groups:
+    get:
+      summary: Grupy
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Nowa grupa
+      responses:
+        "200": { description: Grupa }
+  /groups/{id}:
+    patch:
+      summary: Zmiana nazwy grupy
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Grupa }
+  /athletes:
+    get:
+      summary: Zawodnicy trenera
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Konto zawodnika
+      responses:
+        "200": { description: Użytkownik i hasło tymczasowe }
+  /athletes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: Zawodnik
+      responses:
+        "200": { description: Profil }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      summary: Zmiana profilu
+      responses:
+        "200": { description: Profil }
+  /athletes/{id}/reset-password:
+    post:
+      summary: Reset hasła zawodnika
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Hasło tymczasowe }
+  /schedule:
+    get:
+      summary: Plan widoczny zawodnikowi
+      parameters:
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+        - in: query
+          name: athlete_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: as_athlete
+          schema: { type: boolean }
+      responses:
+        "200": { description: Sesje albo komunikat Brak zajęć }
+  /logs:
+    get:
+      summary: Historia
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Zapis treningu
+      responses:
+        "200": { description: Wpis, kandydaci na rekord i odznaki }
+  /logs/{id}:
+    get:
+      summary: Wpis
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Wpis }
+  /sync:
+    post:
+      summary: Paczka wpisów offline
+      responses:
+        "200": { description: Wynik każdej pozycji }
+  /records:
+    get:
+      summary: Rekordy i Sinclair
+      responses:
+        "200": { description: Bieżące i historia }
+    post:
+      summary: Ręczny rekord
+      responses:
+        "200": { description: Czy zapisano }
+  /records/confirm:
+    post:
+      summary: Potwierdzenie rekordu z serii
+      responses:
+        "200": { description: Bój i odznaki }
+  /body-weight:
+    get:
+      summary: Masa ciała
+      responses:
+        "200": { description: Wpisy }
+    post:
+      summary: Masa ciała na dzień
+      responses:
+        "200": { description: OK }
+  /ranking:
+    get:
+      summary: Ranking grupy według Sinclaira
+      responses:
+        "200": { description: Wiersze }
+  /attendance:
+    get:
+      summary: Obecność
+      responses:
+        "200": { description: Znaczniki }
+    put:
+      summary: Oznaczenie obecności
+      responses:
+        "200": { description: OK }
+  /attendance/me:
+    get:
+      summary: Frekwencja i seria
+      responses:
+        "200": { description: Seria i znaczniki }
+  /dashboard:
+    get:
+      summary: Dzień trenera
+      responses:
+        "200": { description: Zawodnicy }
+  /progress:
+    get:
+      summary: Serie do wykresów
+      responses:
+        "200": { description: Masa, rekordy, objętość }
+  /achievements:
+    get:
+      summary: Definicje odznak
+      responses:
+        "200": { description: Lista }
+  /athletes/{id}/achievements:
+    get:
+      summary: Odznaki zawodnika
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Lista }
+  /notifications:
+    get:
+      summary: Powiadomienia
+      responses:
+        "200": { description: Lista }
+  /notifications/read:
+    post:
+      summary: Oznaczenie jako przeczytane
+      responses:
+        "200": { description: OK }
+  /devices:
+    post:
+      summary: Token FCM
+      responses:
+        "200": { description: OK }
+  /ws:
+    get:
+      summary: WebSocket powiadomień
+      parameters:
+        - in: query
+          name: access_token
+          schema: { type: string }
+      responses:
+        "101": { description: Przełączenie protokołu }
+  /admin/users:
+    get:
+      summary: Konta
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Nowe konto
+      responses:
+        "200": { description: Użytkownik i hasło }
+  /admin/users/{id}:
+    patch:
+      summary: Rola i profil
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Użytkownik }
+  /admin/users/{id}/block:
+    post:
+      summary: Blokada
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: OK }
+  /admin/users/{id}/reset-password:
+    post:
+      summary: Reset hasła
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Hasło tymczasowe }
+  /admin/audit:
+    get:
+      summary: Audyt
+      responses:
+        "200": { description: Wpisy }
+  /admin/stats:
+    get:
+      summary: Liczniki
+      responses:
+        "200": { description: Statystyki }
+  /admin/settings:
+    get:
+      summary: Ustawienia
+      responses:
+        "200": { description: Mapa }
+    patch:
+      summary: Zapis ustawień
+      responses:
+        "200": { description: Mapa }
+  /settings:
+    get:
+      summary: Ustawienia dla zalogowanych
+      responses:
+        "200": { description: Mapa }
+  /settings/reminders:
+    patch:
+      summary: Godzina przypomnienia
+      responses:
+        "200": { description: Mapa }
+  /admin/achievements:
+    get:
+      summary: Definicje odznak
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Nowa odznaka
+      responses:
+        "200": { description: Identyfikator }
+  /admin/achievements/{id}:
+    patch:
+      summary: Zmiana odznaki
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: OK }
+  /admin/export:
+    get:
+      summary: Eksport danych
+      responses:
+        "200": { description: JSON }
+components:
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Error:
+      description: Błąd
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+              code: { type: string }
+  schemas:
+    Session:
+      type: object
+      required: [access_token, refresh_token, expires_in, must_change_password, user]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        expires_in: { type: integer }
+        must_change_password: { type: boolean }
+        user:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            login: { type: string }
+            display_name: { type: string }
+            role: { type: string }
+            has_athlete_profile: { type: boolean }
+            must_change_password: { type: boolean }
+            blocked: { type: boolean }

@@ -1,0 +1,124 @@
+package pl.cksslavia.slavsztanga.data
+
+import com.google.gson.annotations.SerializedName
+
+data class LoginBody(val login: String, val password: String)
+
+data class PasswordBody(
+    @SerializedName("current_password") val currentPassword: String,
+    @SerializedName("new_password") val newPassword: String,
+)
+
+data class UserDto(
+    val id: String,
+    val login: String,
+    @SerializedName("display_name") val displayName: String,
+    @SerializedName("must_change_password") val mustChangePassword: Boolean,
+)
+
+data class SessionDto(
+    @SerializedName("access_token") val accessToken: String,
+    @SerializedName("refresh_token") val refreshToken: String,
+    @SerializedName("must_change_password") val mustChangePassword: Boolean,
+    val user: UserDto,
+)
+
+data class ScheduleItem(
+    @SerializedName("item_id") val itemId: String,
+    @SerializedName("exercise_id") val exerciseId: String,
+    @SerializedName("exercise_name") val exerciseName: String,
+    val sets: Int,
+    val reps: Int,
+    @SerializedName("load_type") val loadType: String,
+    @SerializedName("load_value") val loadValue: Double,
+    @SerializedName("resolved_kg") val resolvedKg: Double?,
+    val notes: String,
+)
+
+data class ScheduleSession(
+    @SerializedName("assignment_id") val assignmentId: String,
+    val date: String,
+    @SerializedName("plan_name") val planName: String,
+    @SerializedName("plan_notes") val planNotes: String,
+    val items: List<ScheduleItem>,
+)
+
+data class ScheduleOut(
+    @SerializedName("empty_message") val emptyMessage: String?,
+    val sessions: List<ScheduleSession>,
+)
+
+data class NewSet(
+    @SerializedName("exercise_id") val exerciseId: String,
+    @SerializedName("set_index") val setIndex: Int,
+    val reps: Int,
+    @SerializedName("weight_kg") val weightKg: Double,
+    val rpe: Double?,
+    val skipped: Boolean,
+)
+
+data class NewLog(
+    @SerializedName("client_id") val clientId: String,
+    val date: String,
+    @SerializedName("assignment_id") val assignmentId: String?,
+    val wellbeing: Int?,
+    val notes: String?,
+    val sets: List<NewSet>,
+)
+
+data class SyncBody(val logs: List<NewLog>)
+
+data class PrCandidate(
+    val lift: String,
+    @SerializedName("weight_kg") val weightKg: Double,
+    @SerializedName("log_set_id") val logSetId: String,
+)
+
+data class Earned(val id: String, val name: String, val description: String)
+
+data class LogWrite(
+    @SerializedName("pr_candidates") val prCandidates: List<PrCandidate>?,
+    val achievements: List<Earned>?,
+)
+
+data class RecordsCurrent(
+    val snatch: Double?,
+    @SerializedName("clean_and_jerk") val cleanAndJerk: Double?,
+    val total: Double?,
+    @SerializedName("back_squat") val backSquat: Double?,
+    @SerializedName("front_squat") val frontSquat: Double?,
+    val deadlift: Double?,
+    @SerializedName("body_weight_kg") val bodyWeightKg: Double?,
+    val sinclair: Double?,
+)
+
+data class RecordHistory(
+    val id: String,
+    val lift: String,
+    @SerializedName("weight_kg") val weightKg: Double,
+    @SerializedName("achieved_on") val achievedOn: String,
+)
+
+data class RecordsView(val current: RecordsCurrent, val history: List<RecordHistory>)
+
+data class RankRow(
+    val rank: Int,
+    @SerializedName("display_name") val displayName: String,
+    val sinclair: Double?,
+    val total: Double?,
+)
+
+data class RankResponse(val rows: List<RankRow>)
+
+data class WorkoutLog(val id: String, val date: String, val notes: String)
+
+data class AttendanceMe(val streak: Int)
+
+data class WeightBody(
+    @SerializedName("weight_kg") val weightKg: Double,
+    @SerializedName("recorded_on") val recordedOn: String,
+)
+
+data class DeviceBody(val token: String, val platform: String = "android")
+
+data class ConfirmBody(@SerializedName("log_set_id") val logSetId: String)

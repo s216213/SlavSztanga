@@ -1,0 +1,303 @@
+use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveTime, TimeZone, Weekday};
+use chrono_tz::Europe::Warsaw;
+use chrono_tz::Tz;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+/// Współczynniki Sinclaira na cykl 1 stycznia 2025 – 31 grudnia 2028
+/// (Alberta Weightlifting Association, Rev 1.0, marzec 2025; tabele PZPC).
+pub const MEN_A: f64 = 0.700767819;
+pub const MEN_B: f64 = 201.159;
+pub const WOMEN_A: f64 = 0.674107991;
+pub const WOMEN_B: f64 = 163.918;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sex {
+    Male,
+    Female,
+}
+
+impl Sex {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "male" => Some(Self::Male),
+            "female" => Some(Self::Female),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlanVisibility {
+    TodayOnly,
+    TodayAndTomorrowAfter18,
+    FullWeek,
+}
+
+impl PlanVisibility {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "today_only" => Some(Self::TodayOnly),
+            "today_and_tomorrow_after_18" => Some(Self::TodayAndTomorrowAfter18),
+            "full_week" => Some(Self::FullWeek),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::TodayOnly => "today_only",
+            Self::TodayAndTomorrowAfter18 => "today_and_tomorrow_after_18",
+            Self::FullWeek => "full_week",
+        }
+    }
+}
+
+pub fn warsaw_now() -> DateTime<Tz> {
+    chrono::Utc::now().with_timezone(&Warsaw)
+}
+
+pub fn visible_range(visibility: PlanVisibility, now: DateTime<Tz>) -> (NaiveDate, NaiveDate) {
+    let today = now.date_naive();
+    match visibility {
+        PlanVisibility::TodayOnly => (today, today),
+        PlanVisibility::TodayAndTomorrowAfter18 => {
+            let unlock = NaiveTime::from_hms_opt(18, 0, 0).expect("18:00");
+            if now.time() >= unlock {
+                (today, today + Duration::days(1))
+            } else {
+                (today, today)
+            }
+        }
+        PlanVisibility::FullWeek => {
+            let offset = i64::from(today.weekday().num_days_from_monday());
+            let start = today - Duration::days(offset);
+            (start, start + Duration::days(6))
+        }
+    }
+}
+
+pub fn date_is_visible(visibility: PlanVisibility, now: DateTime<Tz>, date: NaiveDate) -> bool {
+    let (start, end) = visible_range(visibility, now);
+    date >= start && date <= end
+}
+
+pub fn sinclair_coefficient(body_weight_kg: f64, sex: Sex) -> f64 {
+    let (a, b) = match sex {
+        Sex::Male => (MEN_A, MEN_B),
+        Sex::Female => (WOMEN_A, WOMEN_B),
+    };
+    if body_weight_kg <= 0.0 || body_weight_kg >= b {
+        return 1.0;
+    }
+    let x = (body_weight_kg / b).log10();
+    10f64.powf(a * x * x)
+}
+
+pub fn sinclair_total(total_kg: f64, body_weight_kg: f64, sex: Sex) -> f64 {
+    round3(total_kg * sinclair_coefficient(body_weight_kg, sex))
+}
+
+pub fn round2(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+pub fn round3(value: f64) -> f64 {
+    (value * 1000.0).round() / 1000.0
+}
+
+pub fn is_training_day(date: NaiveDate) -> bool {
+    matches!(date.weekday(), Weekday::Mon | Weekday::Wed | Weekday::Fri)
+}
+
+pub fn attendance_streak(today: NaiveDate, marks: &HashMap<NaiveDate, bool>) -> i64 {
+    let mut streak = 0_i64;
+    let mut cursor = today;
+    for _ in 0..400 {
+        if is_training_day(cursor) {
+            match marks.get(&cursor).copied() {
+                Some(true) => streak += 1,
+                Some(false) => return streak,
+                None if cursor == today => {}
+                None => return streak,
+            }
+        }
+        cursor -= Duration::days(1);
+    }
+    streak
+}
+
+pub fn has_full_week(marks: &HashMap<NaiveDate, bool>) -> bool {
+    let mut mondays = Vec::new();
+    for date in marks.keys() {
+        let offset = i64::from(date.weekday().num_days_from_monday());
+        let monday = *date - Duration::days(offset);
+        if !mondays.contains(&monday) {
+            mondays.push(monday);
+        }
+    }
+    mondays.into_iter().any(|monday| {
+        let wednesday = monday + Duration::days(2);
+        let friday = monday + Duration::days(4);
+        marks.get(&monday) == Some(&true)
+            && marks.get(&wednesday) == Some(&true)
+            && marks.get(&friday) == Some(&true)
+    })
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum AchievementRule {
+    SnatchKg { threshold: f64 },
+    CleanAndJerkKg { threshold: f64 },
+    TotalKg { threshold: f64 },
+    Streak { count: i64 },
+    Sessions { count: i64 },
+    Sinclair { points: f64 },
+    FirstSession,
+    FirstRecord,
+    FullWeek,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct AthleteSnapshot {
+    pub snatch_kg: Option<f64>,
+    pub clean_and_jerk_kg: Option<f64>,
+    pub total_kg: Option<f64>,
+    pub sinclair: Option<f64>,
+    pub session_count: i64,
+    pub streak: i64,
+    pub full_week: bool,
+    pub has_record: bool,
+}
+
+pub fn rule_met(rule: &AchievementRule, snap: &AthleteSnapshot) -> bool {
+    match rule {
+        AchievementRule::SnatchKg { threshold } => at_least(snap.snatch_kg, *threshold),
+        AchievementRule::CleanAndJerkKg { threshold } => {
+            at_least(snap.clean_and_jerk_kg, *threshold)
+        }
+        AchievementRule::TotalKg { threshold } => at_least(snap.total_kg, *threshold),
+        AchievementRule::Streak { count } => snap.streak >= *count,
+        AchievementRule::Sessions { count } => snap.session_count >= *count,
+        AchievementRule::Sinclair { points } => at_least(snap.sinclair, *points),
+        AchievementRule::FirstSession => snap.session_count >= 1,
+        AchievementRule::FirstRecord => snap.has_record,
+        AchievementRule::FullWeek => snap.full_week,
+    }
+}
+
+fn at_least(value: Option<f64>, threshold: f64) -> bool {
+    value.is_some_and(|v| v + 1e-6 >= threshold)
+}
+
+pub fn at_warsaw(y: i32, m: u32, d: u32, hh: u32, mm: u32) -> DateTime<Tz> {
+    match Warsaw.with_ymd_and_hms(y, m, d, hh, mm, 0) {
+        chrono::LocalResult::Single(dt) => dt,
+        other => panic!("niepoprawna data warszawska: {other:?}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sinclair_matches_published_tables() {
+        let men_81 = sinclair_coefficient(81.0, Sex::Male);
+        assert!((men_81 - 1.286375).abs() < 0.00002, "{men_81}");
+        let men_32 = sinclair_coefficient(32.0, Sex::Male);
+        assert!((men_32 - 2.796968).abs() < 0.00002, "{men_32}");
+        let women_28 = sinclair_coefficient(28.0, Sex::Female);
+        assert!((women_28 - 2.494911).abs() < 0.00002, "{women_28}");
+        assert!((sinclair_coefficient(MEN_B, Sex::Male) - 1.0).abs() < f64::EPSILON);
+        assert!((sinclair_coefficient(MEN_B + 10.0, Sex::Male) - 1.0).abs() < f64::EPSILON);
+        let total = sinclair_total(250.0, 81.0, Sex::Male);
+        assert!((total - round3(250.0 * men_81)).abs() < 0.001);
+    }
+
+    #[test]
+    fn plan_visibility_uses_warsaw_evening() {
+        let before = at_warsaw(2026, 12, 14, 17, 59);
+        let after = at_warsaw(2026, 12, 14, 18, 0);
+        let today = NaiveDate::from_ymd_opt(2026, 12, 14).unwrap();
+        let tomorrow = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        let vis = PlanVisibility::TodayAndTomorrowAfter18;
+        assert!(!date_is_visible(vis, before, tomorrow));
+        assert!(date_is_visible(vis, before, today));
+        assert!(date_is_visible(vis, after, tomorrow));
+        assert!(!date_is_visible(vis, after, tomorrow + Duration::days(1)));
+
+        let (start, end) = visible_range(PlanVisibility::FullWeek, before);
+        assert_eq!(start, NaiveDate::from_ymd_opt(2026, 12, 14).unwrap());
+        assert_eq!(end, NaiveDate::from_ymd_opt(2026, 12, 20).unwrap());
+
+        assert!(!date_is_visible(PlanVisibility::TodayOnly, after, tomorrow));
+    }
+
+    #[test]
+    fn streak_skips_unmarked_today_and_stops_on_absence() {
+        let monday = NaiveDate::from_ymd_opt(2026, 12, 14).unwrap();
+        let friday = monday - Duration::days(3);
+        let wednesday = monday - Duration::days(5);
+        let mut marks = HashMap::new();
+        marks.insert(friday, true);
+        marks.insert(wednesday, true);
+        assert_eq!(attendance_streak(monday, &marks), 2);
+
+        marks.insert(monday, true);
+        marks.insert(wednesday, false);
+        assert_eq!(attendance_streak(monday, &marks), 2);
+    }
+
+    #[test]
+    fn full_week_requires_mon_wed_fri() {
+        let monday = NaiveDate::from_ymd_opt(2026, 12, 14).unwrap();
+        let mut marks = HashMap::new();
+        marks.insert(monday, true);
+        marks.insert(monday + Duration::days(2), true);
+        assert!(!has_full_week(&marks));
+        marks.insert(monday + Duration::days(4), true);
+        assert!(has_full_week(&marks));
+    }
+
+    #[test]
+    fn achievement_rules_match_snapshot() {
+        let snap = AthleteSnapshot {
+            snatch_kg: Some(80.0),
+            clean_and_jerk_kg: Some(100.0),
+            total_kg: Some(180.0),
+            sinclair: Some(230.0),
+            session_count: 12,
+            streak: 10,
+            full_week: true,
+            has_record: true,
+        };
+        assert!(rule_met(
+            &AchievementRule::SnatchKg { threshold: 80.0 },
+            &snap
+        ));
+        assert!(!rule_met(
+            &AchievementRule::SnatchKg { threshold: 90.0 },
+            &snap
+        ));
+        assert!(rule_met(
+            &AchievementRule::TotalKg { threshold: 180.0 },
+            &snap
+        ));
+        assert!(rule_met(&AchievementRule::Streak { count: 10 }, &snap));
+        assert!(!rule_met(&AchievementRule::Streak { count: 25 }, &snap));
+        assert!(rule_met(
+            &AchievementRule::Sinclair { points: 225.0 },
+            &snap
+        ));
+        assert!(rule_met(&AchievementRule::FirstSession, &snap));
+        assert!(rule_met(&AchievementRule::FirstRecord, &snap));
+        assert!(rule_met(&AchievementRule::FullWeek, &snap));
+        assert!(rule_met(
+            &AchievementRule::CleanAndJerkKg { threshold: 100.0 },
+            &snap
+        ));
+        assert!(rule_met(&AchievementRule::Sessions { count: 10 }, &snap));
+    }
+}

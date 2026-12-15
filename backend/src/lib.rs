@@ -1,0 +1,34 @@
+#[macro_use]
+pub mod pg;
+pub mod access;
+pub mod accounts;
+pub mod auth;
+pub mod config;
+pub mod error;
+pub mod extract;
+pub mod notify;
+pub mod records;
+pub mod routes;
+pub mod rules;
+pub mod seed;
+pub mod state;
+pub mod validate;
+
+use crate::config::Config;
+use crate::state::AppState;
+
+pub async fn bootstrap(config: Config) -> anyhow::Result<(AppState, axum::Router)> {
+    let pool = state::connect(&config).await?;
+    match &pool {
+        state::Db::Pg(pool) => {
+            sqlx::migrate!("./migrations").run(pool).await?;
+        }
+        state::Db::Sqlite(pool) => {
+            sqlx::migrate!("./migrations_sqlite").run(pool).await?;
+        }
+    }
+    seed::run(&pool, &config).await?;
+    let app_state = AppState::new(pool, config).await;
+    let router = routes::router(app_state.clone());
+    Ok((app_state, router))
+}

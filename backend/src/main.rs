@@ -1,0 +1,31 @@
+use std::time::Duration;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "slavsztanga=info,tower_http=info".into()),
+        )
+        .init();
+    let config = slavsztanga::config::Config::from_env()?;
+    let (state, app) = slavsztanga::bootstrap(config).await?;
+    let bind = state.config.bind.clone();
+    let background = state.clone();
+    tokio::spawn(async move {
+        loop {
+            if let Err(err) = slavsztanga::notify::reminder_tick(&background).await {
+                tracing::error!(error = %err, "tick przypomnień");
+            }
+            tokio::time::sleep(Duration::from_secs(30)).await;
+        }
+    });
+    let listener = tokio::net::TcpListener::bind(&bind).await?;
+    tracing::info!("SlavSztanga nasłuchuje na {bind}");
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await?;
+    Ok(())
+}

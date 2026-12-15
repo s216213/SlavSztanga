@@ -1,0 +1,258 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Banner, Button, Card, Empty, PageTitle, Pending } from "@/components/ui";
+import { api } from "@/lib/api";
+import { adjustKg, formatKg, shiftDate, todayIso, weekdayPl } from "@/lib/format";
+import { lifts, t } from "@/lib/i18n/pl";
+import type { Earned, LogWrite, PrCandidate, Schedule, ScheduleItem } from "@/lib/types";
+
+type SetDraft = { reps: number; weight: number; rpe: string };
+type ItemDraft = { item: ScheduleItem; sets: SetDraft[]; skipped: boolean };
+
+function draftsFrom(items: ScheduleItem[]): ItemDraft[] {
+  return items.map((item) => ({
+    item,
+    skipped: false,
+    sets: Array.from({ length: item.sets }, () => ({
+      reps: item.reps,
+      weight: item.resolved_kg ?? (item.load_type === "kg" ? item.load_value : 0),
+      rpe: "",
+    })),
+  }));
+}
+
+export function TodayScreen() {
+  const [schedule, setSchedule] = useState<Schedule | null>(null);
+  const [drafts, setDrafts] = useState<ItemDraft[]>([]);
+  const [wellbeing, setWellbeing] = useState(3);
+  const [notes, setNotes] = useState("");
+  const [streak, setStreak] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<PrCandidate[]>([]);
+  const [earned, setEarned] = useState<Earned[]>([]);
+  const [pending, setPending] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const today = todayIso();
+    const from = shiftDate(today, -6);
+    const to = shiftDate(today, 7);
+    let live = true;
+    Promise.all([
+      api<Schedule>(`/schedule?from=${from}&to=${to}&as_athlete=true`),
+      api<{ streak: number }>("/attendance/me"),
+    ])
+      .then(([plan, attendance]) => {
+        if (!live) return;
+        setSchedule(plan);
+        setDrafts(draftsFrom(plan.sessions[0]?.items ?? []));
+        setStreak(attendance.streak);
+        setPending(false);
+      })
+      .catch((err: unknown) => {
+        if (!live) return;
+        setError(err instanceof Error ? err.message : t.error);
+        setPending(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  function patchSet(itemIndex: number, setIndex: number, patch: Partial<SetDraft>) {
+    setDrafts((current) =>
+      current.map((draft, index) =>
+        index === itemIndex
+          ? {
+              ...draft,
+              sets: draft.sets.map((set, inner) => (inner === setIndex ? { ...set, ...patch } : set)),
+            }
+          : draft,
+      ),
+    );
+  }
+
+  async function save() {
+    const session = schedule?.sessions[0];
+    if (!session) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const sets = drafts.flatMap((draft) =>
+        draft.sets.map((set, index) => ({
+          exercise_id: draft.item.exercise_id,
+          set_index: index + 1,
+          reps: draft.skipped ? 0 : set.reps,
+          weight_kg: set.weight,
+          rpe: set.rpe ? Number(set.rpe) : null,
+          skipped: draft.skipped,
+          notes: "",
+        })),
+      );
+      const result = await api<LogWrite>("/logs", {
+        method: "POST",
+        body: JSON.stringify({
+          date: session.date,
+          assignment_id: session.assignment_id,
+          wellbeing,
+          notes,
+          sets,
+        }),
+      });
+      setCandidates(result.pr_candidates);
+      setEarned(result.achievements);
+      setInfo(t.saved);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirm(candidate: PrCandidate) {
+    const result = await api<{ achievements: Earned[] }>("/records/confirm", {
+      method: "POST",
+      body: JSON.stringify({ log_set_id: candidate.log_set_id }),
+    });
+    setCandidates((current) => current.filter((item) => item.log_set_id !== candidate.log_set_id));
+    setEarned((current) => [...current, ...result.achievements]);
+  }
+
+  if (pending) return <Pending />;
+  const session = schedule?.sessions[0];
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageTitle title={t.today} hint={session ? weekdayPl(session.date) : undefined} />
+      {streak != null ? (
+        <p className="text-mute">
+          {t.streak}: <span className="text-paper">{streak}</span>
+        </p>
+      ) : null}
+      {error ? <Banner kind="error">{error}</Banner> : null}
+      {info ? <Banner kind="ok">{info}</Banner> : null}
+      {earned.map((item) => (
+        <Banner key={item.id} kind="ok">
+          {item.name}. {item.description}
+        </Banner>
+      ))}
+      {candidates.map((candidate) => (
+        <Card key={candidate.log_set_id}>
+          <p>
+            {lifts[candidate.lift] ?? candidate.lift}: {formatKg(candidate.weight_kg)} kg
+          </p>
+          <Button onClick={() => void confirm(candidate)}>{t.confirmPr}</Button>
+        </Card>
+      ))}
+      {!session ? <Card><Empty text={schedule?.empty_message ?? t.empty} /></Card> : null}
+      {session ? (
+        <>
+          <Card>
+            <h2 className="text-2xl font-semibold">{session.plan_name}</h2>
+            {session.plan_notes ? <p className="mt-2 text-mute">{session.plan_notes}</p> : null}
+          </Card>
+          {drafts.map((draft, itemIndex) => (
+            <Card key={draft.item.item_id}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-xl font-semibold">{draft.item.exercise_name}</h3>
+                  <p className="text-mute">
+                    {draft.item.sets} × {draft.item.reps}
+                    {draft.item.load_type === "percent"
+                      ? ` · ${draft.item.load_value}%`
+                      : ` · ${formatKg(draft.item.load_value)} kg`}
+                    {draft.item.resolved_kg != null ? ` → ${formatKg(draft.item.resolved_kg)} kg` : ""}
+                  </p>
+                  {draft.item.notes ? <p className="mt-1 text-sm text-mute">{draft.item.notes}</p> : null}
+                </div>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={draft.skipped}
+                    onChange={(event) =>
+                      setDrafts((current) =>
+                        current.map((row, index) =>
+                          index === itemIndex ? { ...row, skipped: event.target.checked } : row,
+                        ),
+                      )
+                    }
+                  />
+                  {t.skip}
+                </label>
+              </div>
+              <div className="mt-4 flex flex-col gap-3">
+                {draft.sets.map((set, setIndex) => (
+                  <div key={setIndex} className="flex flex-wrap items-center gap-2">
+                    <span className="w-8 text-mute">{setIndex + 1}</span>
+                    <Button
+                      tone="line"
+                      onClick={() => patchSet(itemIndex, setIndex, { weight: adjustKg(set.weight, -1) })}
+                    >
+                      −2,5
+                    </Button>
+                    <span className="min-w-20 text-center text-2xl font-semibold">{formatKg(set.weight)}</span>
+                    <Button
+                      tone="line"
+                      onClick={() => patchSet(itemIndex, setIndex, { weight: adjustKg(set.weight, 1) })}
+                    >
+                      +2,5
+                    </Button>
+                    <label className="text-sm text-mute">
+                      {t.reps}
+                      <input
+                        className="ml-2 w-16 rounded-xl border border-line bg-ink px-2 py-2 text-paper"
+                        inputMode="numeric"
+                        value={set.reps}
+                        onChange={(event) => patchSet(itemIndex, setIndex, { reps: Number(event.target.value) })}
+                      />
+                    </label>
+                    <label className="text-sm text-mute">
+                      {t.rpe}
+                      <input
+                        className="ml-2 w-16 rounded-xl border border-line bg-ink px-2 py-2 text-paper"
+                        inputMode="decimal"
+                        value={set.rpe}
+                        onChange={(event) => patchSet(itemIndex, setIndex, { rpe: event.target.value })}
+                      />
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ))}
+          <Card>
+            <p className="mb-2 text-mute">{t.wellbeing}</p>
+            <div className="flex gap-2">
+              {[1, 2, 3, 4, 5].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={wellbeing === value}
+                  className={`min-h-12 min-w-12 rounded-2xl ${wellbeing === value ? "bg-accent text-white" : "border border-line"}`}
+                  onClick={() => setWellbeing(value)}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+            <label className="mt-4 flex flex-col gap-1 text-sm text-mute">
+              {t.note}
+              <textarea
+                className="min-h-24 rounded-2xl border border-line bg-ink p-3 text-paper"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+              />
+            </label>
+            <div className="mt-4">
+              <Button disabled={saving} onClick={() => void save()}>
+                {t.save}
+              </Button>
+            </div>
+          </Card>
+        </>
+      ) : null}
+    </div>
+  );
+}

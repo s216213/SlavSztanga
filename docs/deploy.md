@@ -1,0 +1,96 @@
+# Wdrożenie na Oracle Cloud
+
+Cel: jedna maszyna Ampere A1 (2 OCPU, 12 GB RAM, 200 GB dysku), Ubuntu, Docker Compose, Caddy i HTTPS. Z internetu otwarte są tylko porty 22, 80 i 443.
+
+## 1. Sieć w OCI
+
+1. Utwórz VCN z podsiecią publiczną.
+2. W liście bezpieczeństwa ingress zostaw TCP 22, 80 i 443 ze źródła `0.0.0.0/0`.
+3. Nie dodawaj 5432 ani 6379.
+4. Utwórz instancję VM.Standard.A1.Flex, obraz Ubuntu 24.04 aarch64, klucz SSH.
+
+## 2. Maszyna
+
+```bash
+sudo apt update && sudo apt install -y docker.io docker-compose-v2 git curl
+sudo usermod -aG docker "$USER"
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+```
+
+Wyloguj się i wejdź ponownie, żeby grupa `docker` zadziałała.
+
+## 3. Aplikacja
+
+```bash
+git clone <adres-repozytorium> slavsztanga
+cd slavsztanga
+cp .env.example .env
+```
+
+W `.env` ustaw:
+
+- `POSTGRES_PASSWORD` i to samo hasło w `DATABASE_URL` (`@db:5432`)
+- `JWT_SECRET` o długości co najmniej 32 znaków
+- `SUPERADMIN_PASSWORD` (litera i cyfra, min. 10 znaków)
+- `DOMAIN` na własną domenę, rekord A na publiczny adres VM
+- `CORS_ORIGINS=https://twoja-domena`
+- `COOKIE_SECURE=true`
+- `TRUST_PROXY=true`
+- `REDIS_URL=redis://redis:6379`
+
+`NEXT_PUBLIC_API_URL` zostaw puste. Przeglądarka woła API pod tą samą domeną.
+
+```bash
+docker compose -f infra/docker-compose.yml --env-file .env up -d --build
+```
+
+Caddy sam pobierze certyfikat Let's Encrypt, gdy port 80 jest osiągalny i domena wskazuje na VM.
+
+## 4. Kopia bazy
+
+```bash
+sudo tee /etc/cron.daily/slavsztanga-backup >/dev/null <<'EOF'
+#!/bin/sh
+mkdir -p /var/backups/slavsztanga
+docker compose -f /home/ubuntu/slavsztanga/infra/docker-compose.yml exec -T db \
+  pg_dump -U slavsztanga slavsztanga | gzip > /var/backups/slavsztanga/$(date +%F).sql.gz
+find /var/backups/slavsztanga -mtime +14 -delete
+EOF
+sudo chmod +x /etc/cron.daily/slavsztanga-backup
+```
+
+Odtworzenie: `gunzip -c plik.sql.gz | docker compose -f infra/docker-compose.yml exec -T db psql -U slavsztanga slavsztanga`.
+
+## 5. Wdrożenie z GitHuba
+
+Po pierwszym przygotowaniu VM kolejne wersje wdraża workflow `Deploy`. Uruchamia się sam, gdy workflow `CI` na gałęzi `main` zakończy się sukcesem. To samo wdrożenie można odpalić ręcznie: Actions → Deploy → Run workflow.
+
+Na maszynie zostaje `git pull --ff-only origin main`, potem `sh infra/deploy.sh` (przebudowa Compose i sprawdzenie `/health`). Plik `.env` jest tylko na serwerze i nie jest nadpisywany.
+
+W repozytorium GitHub ustaw sekrety (Settings → Secrets and variables → Actions):
+
+| Sekret | Wartość |
+| --- | --- |
+| `DEPLOY_HOST` | publiczny adres VM |
+| `DEPLOY_USER` | użytkownik SSH, na przykład `ubuntu` |
+| `DEPLOY_SSH_KEY` | prywatny klucz SSH, cały plik razem z liniami BEGIN i END |
+| `DEPLOY_PATH` | opcjonalnie katalog klonu; domyślnie `$HOME/slavsztanga` |
+| `DEPLOY_PORT` | opcjonalnie port SSH; domyślnie 22 |
+
+`git pull` na VM musi przejść bez pytania o hasło. Repozytorium publiczne wystarcza. Przy prywatnym zapisz na maszynie klucz deploy albo inny dostęp tylko do odczytu.
+
+Ręczne wdrożenie z katalogu na serwerze, gdy Actions nie jest jeszcze podpięty:
+
+```bash
+git pull --ff-only origin main
+sh infra/deploy.sh
+```
+
+Migracje wykonują się przy starcie backendu.
+
+## 6. Android
+
+Wariant CI `nofcm` nie wymaga Firebase. Na telefonach z powiadomieniami zbuduj wariant `fcm` z `google-services.json` i uzupełnij `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` w `.env`.

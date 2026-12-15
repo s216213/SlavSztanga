@@ -1,0 +1,694 @@
+use crate::accounts::{self, NewAccount};
+use crate::auth::{self, generate_password};
+use crate::error::AppError;
+use crate::extract::Ready;
+use crate::rules::{self, AchievementRule};
+use crate::state::{AppState, UserDto, UserRow};
+use crate::validate;
+use axum::{
+    Json, Router,
+    extract::{Path, Query, State},
+    routing::{get, post},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/admin/users", get(list_users).post(create_user))
+        .route("/admin/users/{id}", axum::routing::patch(patch_user))
+        .route("/admin/users/{id}/block", post(block_user))
+        .route("/admin/users/{id}/reset-password", post(reset_password))
+        .route("/admin/audit", get(audit))
+        .route("/admin/stats", get(stats))
+        .route("/admin/settings", get(admin_settings).patch(patch_settings))
+        .route(
+            "/admin/achievements",
+            get(list_achievements).post(create_achievement),
+        )
+        .route(
+            "/admin/achievements/{id}",
+            axum::routing::patch(patch_achievement),
+        )
+        .route("/admin/export", get(export))
+        .route("/settings", get(public_settings))
+        .route("/settings/reminders", axum::routing::patch(patch_reminders))
+}
+
+fn require_admin(actor: &crate::auth::Actor) -> Result<(), AppError> {
+    if actor.is_superadmin() {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden)
+    }
+}
+
+const SETTING_KEYS: &[&str] = &[
+    "platform_name",
+    "club_name",
+    "club_url",
+    "training_start",
+    "training_end",
+    "reminder_enabled",
+    "reminder_hour",
+    "reminder_minute",
+    "default_plan_visibility",
+];
+
+#[derive(Deserialize)]
+struct UserQuery {
+    q: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct NewUser {
+    login: String,
+    display_name: String,
+    password: Option<String>,
+    role: String,
+    sex: Option<String>,
+    has_athlete_profile: Option<bool>,
+    coach_id: Option<Uuid>,
+    group_id: Option<Uuid>,
+    weight_category: Option<String>,
+    plan_visibility: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PatchUser {
+    display_name: Option<String>,
+    role: Option<String>,
+    sex: Option<Option<String>>,
+    blocked: Option<bool>,
+    has_athlete_profile: Option<bool>,
+    coach_id: Option<Uuid>,
+    group_id: Option<Uuid>,
+    weight_category: Option<String>,
+    plan_visibility: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct BlockBody {
+    blocked: bool,
+}
+
+#[derive(Deserialize)]
+struct SettingsBody {
+    values: std::collections::HashMap<String, Value>,
+}
+
+#[derive(Deserialize)]
+struct ReminderBody {
+    enabled: Option<bool>,
+    hour: Option<i64>,
+    minute: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct NewAchievement {
+    name: String,
+    description: String,
+    category: String,
+    rule: Value,
+    active: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct PatchAchievement {
+    name: Option<String>,
+    description: Option<String>,
+    category: Option<String>,
+    rule: Option<Value>,
+    active: Option<bool>,
+}
+
+async fn list_users(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Query(query): Query<UserQuery>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let pattern = query
+        .q
+        .as_deref()
+        .map(str::trim)
+        .filter(|q| !q.is_empty())
+        .map(validate::like_contains);
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        UserRow,
+        r#"select id, login, password_hash, display_name, role, sex,
+                  must_change_password, blocked, session_version, has_athlete_profile
+           from users
+           where ($1::text is null or login ilike $1 escape '\' or display_name ilike $1 escape '\')
+           order by display_name"#,
+        pattern
+    )?;
+    Ok(Json(json!({
+        "users": rows.iter().map(UserDto::from).collect::<Vec<_>>()
+    })))
+}
+
+async fn create_user(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Json(body): Json<NewUser>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let password = body.password.unwrap_or_else(generate_password);
+    let has_athlete = body.has_athlete_profile.unwrap_or(body.role == "athlete");
+    let user = accounts::create_user(
+        &state,
+        NewAccount {
+            login: body.login,
+            display_name: body.display_name,
+            password: password.clone(),
+            role: body.role.clone(),
+            sex: body.sex,
+            must_change_password: true,
+            has_athlete_profile: has_athlete,
+        },
+    )
+    .await?;
+    if has_athlete {
+        let coach_id = body.coach_id.unwrap_or(user.id);
+        accounts::ensure_athlete(
+            &state,
+            user.id,
+            coach_id,
+            body.group_id,
+            body.weight_category,
+            body.plan_visibility,
+        )
+        .await?;
+    }
+    crate::access::audit(
+        &state,
+        actor.id,
+        "create",
+        "user",
+        Some(user.id),
+        json!({"role": body.role}),
+    )
+    .await?;
+    Ok(Json(json!({
+        "user": UserDto::from(&user),
+        "temporary_password": password,
+    })))
+}
+
+async fn patch_user(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    Json(body): Json<PatchUser>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let user = auth::load_user_by_id(&state, id)
+        .await
+        .map_err(|_| AppError::NotFound)?;
+    if let Some(name) = body.display_name {
+        let name = validate::trimmed(&name, 2, 80, "Imię i nazwisko")?;
+        dbq!(
+            execute,
+            pool & state.pool,
+            "update users set display_name = $2, updated_at = now() where id = $1",
+            id,
+            name
+        )?;
+    }
+    if let Some(role) = body.role {
+        if !matches!(role.as_str(), "superadmin" | "coach" | "athlete") {
+            return Err(AppError::validation("Nieznana rola".into()));
+        }
+        if user.id == actor.id && role != "superadmin" {
+            return Err(AppError::validation(
+                "Nie można odebrać sobie roli superadmina".into(),
+            ));
+        }
+        dbq!(
+            execute,
+            pool & state.pool,
+            "update users set role = $2, updated_at = now() where id = $1",
+            id,
+            role
+        )?;
+    }
+    if let Some(sex) = body.sex {
+        if let Some(sex) = &sex {
+            if sex != "male" && sex != "female" {
+                return Err(AppError::validation("Płeć: male albo female".into()));
+            }
+        }
+        dbq!(
+            execute,
+            pool & state.pool,
+            "update users set sex = $2, updated_at = now() where id = $1",
+            id,
+            sex
+        )?;
+    }
+    if let Some(blocked) = body.blocked {
+        apply_block(&state, &actor, id, blocked).await?;
+    }
+    let has_athlete = body.has_athlete_profile.unwrap_or(user.has_athlete_profile);
+    if has_athlete {
+        accounts::ensure_athlete(
+            &state,
+            id,
+            body.coach_id.unwrap_or(id),
+            body.group_id,
+            body.weight_category,
+            body.plan_visibility,
+        )
+        .await?;
+    }
+    crate::access::audit(&state, actor.id, "update", "user", Some(id), json!({})).await?;
+    let fresh = auth::load_user_by_id(&state, id).await?;
+    Ok(Json(json!({"user": UserDto::from(&fresh)})))
+}
+
+async fn block_user(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    Json(body): Json<BlockBody>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    apply_block(&state, &actor, id, body.blocked).await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn apply_block(
+    state: &AppState,
+    actor: &crate::auth::Actor,
+    id: Uuid,
+    blocked: bool,
+) -> Result<(), AppError> {
+    if id == actor.id && blocked {
+        return Err(AppError::validation(
+            "Nie można zablokować własnego konta".into(),
+        ));
+    }
+    let updated = dbq!(
+        execute,
+        pool & state.pool,
+        r#"update users
+           set blocked = $2, session_version = session_version + 1, updated_at = now()
+           where id = $1"#,
+        id,
+        blocked
+    )?;
+    if updated.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    auth::revoke_all(state, id).await?;
+    crate::access::audit(
+        state,
+        actor.id,
+        if blocked { "block" } else { "unblock" },
+        "user",
+        Some(id),
+        json!({}),
+    )
+    .await?;
+    Ok(())
+}
+
+async fn reset_password(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let _ = auth::load_user_by_id(&state, id)
+        .await
+        .map_err(|_| AppError::NotFound)?;
+    let password = generate_password();
+    accounts::set_password(&state, id, &password, true).await?;
+    crate::access::audit(
+        &state,
+        actor.id,
+        "reset_password",
+        "user",
+        Some(id),
+        json!({}),
+    )
+    .await?;
+    Ok(Json(json!({"temporary_password": password})))
+}
+
+#[derive(Deserialize)]
+struct AuditQuery {
+    limit: Option<i64>,
+}
+
+async fn audit(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Query(query): Query<AuditQuery>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let limit = query.limit.unwrap_or(100).clamp(1, 500);
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        AuditRow,
+        r#"select a.id, a.actor_id, u.login as actor_login, a.action, a.entity, a.entity_id, a.details, a.created_at
+           from audit_log a
+           left join users u on u.id = a.actor_id
+           order by a.created_at desc
+           limit $1"#,
+        limit
+    )?;
+    Ok(Json(json!({"entries": rows})))
+}
+
+#[derive(serde::Serialize, sqlx::FromRow)]
+struct AuditRow {
+    id: Uuid,
+    actor_id: Option<Uuid>,
+    actor_login: Option<String>,
+    action: String,
+    entity: String,
+    entity_id: Option<Uuid>,
+    details: sqlx::types::Json<Value>,
+    created_at: chrono::DateTime<chrono::Utc>,
+}
+
+async fn stats(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let users: i64 = dbq!(scalar_one, pool & state.pool, "select count(*) from users")?;
+    let athletes: i64 = dbq!(
+        scalar_one,
+        pool & state.pool,
+        "select count(*) from athletes"
+    )?;
+    let logs: i64 = dbq!(
+        scalar_one,
+        pool & state.pool,
+        "select count(*) from workout_logs"
+    )?;
+    let exercises: i64 = dbq!(
+        scalar_one,
+        pool & state.pool,
+        "select count(*) from exercises where archived_at is null"
+    )?;
+    Ok(Json(json!({
+        "users": users,
+        "athletes": athletes,
+        "logs": logs,
+        "exercises": exercises,
+    })))
+}
+
+async fn admin_settings(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    Ok(Json(load_settings(&state).await?))
+}
+
+async fn public_settings(
+    State(state): State<AppState>,
+    Ready(_actor): Ready,
+) -> Result<Json<Value>, AppError> {
+    Ok(Json(load_settings(&state).await?))
+}
+
+async fn load_settings(state: &AppState) -> Result<Value, AppError> {
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (String, sqlx::types::Json<Value>),
+        "select key, value from platform_settings order by key"
+    )?;
+    let mut map = serde_json::Map::new();
+    for (key, value) in rows {
+        map.insert(key, value.0);
+    }
+    Ok(Value::Object(map))
+}
+
+async fn patch_settings(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Json(body): Json<SettingsBody>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    save_settings(&state, &body.values).await?;
+    crate::access::audit(
+        &state,
+        actor.id,
+        "update",
+        "settings",
+        None,
+        json!({"keys": body.values.keys().collect::<Vec<_>>()}),
+    )
+    .await?;
+    Ok(Json(load_settings(&state).await?))
+}
+
+async fn patch_reminders(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Json(body): Json<ReminderBody>,
+) -> Result<Json<Value>, AppError> {
+    crate::access::require_staff(&actor)?;
+    let mut values = std::collections::HashMap::new();
+    if let Some(enabled) = body.enabled {
+        values.insert("reminder_enabled".into(), json!(enabled));
+    }
+    if let Some(hour) = body.hour {
+        if !(0..=23).contains(&hour) {
+            return Err(AppError::validation("Godzina przypomnienia: 0–23".into()));
+        }
+        values.insert("reminder_hour".into(), json!(hour));
+    }
+    if let Some(minute) = body.minute {
+        if !(0..=59).contains(&minute) {
+            return Err(AppError::validation("Minuta przypomnienia: 0–59".into()));
+        }
+        values.insert("reminder_minute".into(), json!(minute));
+    }
+    save_settings(&state, &values).await?;
+    if actor.is_superadmin() {
+        crate::access::audit(
+            &state,
+            actor.id,
+            "update",
+            "settings",
+            None,
+            json!({"reminders": true}),
+        )
+        .await?;
+    }
+    Ok(Json(load_settings(&state).await?))
+}
+
+async fn save_settings(
+    state: &AppState,
+    values: &std::collections::HashMap<String, Value>,
+) -> Result<(), AppError> {
+    for (key, value) in values {
+        if !SETTING_KEYS.contains(&key.as_str()) {
+            return Err(AppError::validation(format!("Nieznane ustawienie {key}")));
+        }
+        if key == "default_plan_visibility" {
+            let Some(raw) = value.as_str() else {
+                return Err(AppError::validation(
+                    "Widoczność planu musi być tekstem".into(),
+                ));
+            };
+            if rules::PlanVisibility::parse(raw).is_none() {
+                return Err(AppError::validation("Nieznana widoczność planu".into()));
+            }
+        }
+        if key == "club_url" {
+            if let Some(url) = value.as_str() {
+                validate::https_url(url)?;
+            }
+        }
+        dbq!(
+            execute,
+            pool & state.pool,
+            r#"insert into platform_settings (key, value) values ($1, $2)
+               on conflict (key) do update set value = excluded.value"#,
+            key,
+            sqlx::types::Json(value)
+        )?;
+    }
+    Ok(())
+}
+
+async fn list_achievements(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        AchRow,
+        r#"select id, name, description, category, rule, active, sort_order from achievements order by sort_order"#
+    )?;
+    Ok(Json(json!({"achievements": rows})))
+}
+
+#[derive(serde::Serialize, sqlx::FromRow)]
+struct AchRow {
+    id: Uuid,
+    name: String,
+    description: String,
+    category: String,
+    rule: sqlx::types::Json<Value>,
+    active: bool,
+    sort_order: i32,
+}
+
+async fn create_achievement(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Json(body): Json<NewAchievement>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let name = validate::trimmed(&body.name, 2, 80, "Nazwa")?;
+    let description = validate::notes(&body.description)?;
+    let category = validate::trimmed(&body.category, 2, 40, "Kategoria")?;
+    parse_rule(&body.rule)?;
+    let sort: i32 = dbq!(
+        scalar_one,
+        pool & state.pool,
+        "select coalesce(max(sort_order), 0) + 1 from achievements"
+    )?;
+    let id: Uuid = dbq!(
+        scalar_one,
+        pool & state.pool,
+        r#"insert into achievements (name, description, category, rule, active, sort_order)
+           values ($1, $2, $3, $4, $5, $6) returning id"#,
+        &name,
+        description,
+        category,
+        &body.rule,
+        body.active.unwrap_or(true),
+        sort
+    )?;
+    crate::access::audit(
+        &state,
+        actor.id,
+        "create",
+        "achievement",
+        Some(id),
+        json!({"name": name}),
+    )
+    .await?;
+    Ok(Json(json!({"id": id})))
+}
+
+async fn patch_achievement(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    Json(body): Json<PatchAchievement>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let exists: Option<Uuid> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        "select id from achievements where id = $1",
+        id
+    )?;
+    if exists.is_none() {
+        return Err(AppError::NotFound);
+    }
+    if let Some(rule) = &body.rule {
+        parse_rule(rule)?;
+    }
+    let name = match body.name {
+        Some(value) => Some(validate::trimmed(&value, 2, 80, "Nazwa")?),
+        None => None,
+    };
+    let description = match body.description {
+        Some(value) => Some(validate::notes(&value)?),
+        None => None,
+    };
+    let category = match body.category {
+        Some(value) => Some(validate::trimmed(&value, 2, 40, "Kategoria")?),
+        None => None,
+    };
+    dbq!(
+        execute,
+        pool & state.pool,
+        r#"update achievements set
+             name = coalesce($2, name),
+             description = coalesce($3, description),
+             category = coalesce($4, category),
+             rule = coalesce($5, rule),
+             active = coalesce($6, active)
+           where id = $1"#,
+        id,
+        name,
+        description,
+        category,
+        sqlx::types::Json(body.rule),
+        body.active
+    )?;
+    crate::access::audit(
+        &state,
+        actor.id,
+        "update",
+        "achievement",
+        Some(id),
+        json!({}),
+    )
+    .await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+fn parse_rule(value: &Value) -> Result<AchievementRule, AppError> {
+    serde_json::from_value(value.clone())
+        .map_err(|_| AppError::validation("Niepoprawna reguła osiągnięcia".into()))
+}
+
+async fn export(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let users = dbq!(
+        fetch_all,
+        pool & state.pool,
+        UserRow,
+        r#"select id, login, '' as password_hash, display_name, role, sex,
+                  must_change_password, blocked, session_version, has_athlete_profile
+           from users order by login"#
+    )?;
+    let exercises = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String, String, Option<String>),
+        "select id, name, category, record_lift from exercises order by name"
+    )?;
+    let logs: i64 = dbq!(
+        scalar_one,
+        pool & state.pool,
+        "select count(*) from workout_logs"
+    )?;
+    crate::access::audit(&state, actor.id, "export", "platform", None, json!({})).await?;
+    Ok(Json(json!({
+        "platform": "SlavSztanga",
+        "exported_at": chrono::Utc::now(),
+        "users": users.iter().map(UserDto::from).collect::<Vec<_>>(),
+        "exercises": exercises.into_iter().map(|(id, name, category, record_lift)| json!({
+            "id": id, "name": name, "category": category, "record_lift": record_lift
+        })).collect::<Vec<_>>(),
+        "log_count": logs,
+        "settings": load_settings(&state).await?,
+    })))
+}

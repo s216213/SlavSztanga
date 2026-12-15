@@ -1,0 +1,88 @@
+import type { Session } from "./types";
+
+const ACCESS_KEY = "slavsztanga.access";
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function apiOrigin() {
+  const raw = process.env.NEXT_PUBLIC_API_URL;
+  if (!raw) return "";
+  return raw.replace(/\/$/, "");
+}
+
+let memoryToken: string | null = null;
+
+export function readAccess() {
+  if (memoryToken) return memoryToken;
+  if (typeof window === "undefined") return null;
+  memoryToken = sessionStorage.getItem(ACCESS_KEY);
+  return memoryToken;
+}
+
+export function writeAccess(token: string | null) {
+  memoryToken = token;
+  if (typeof window === "undefined") return;
+  if (token) sessionStorage.setItem(ACCESS_KEY, token);
+  else sessionStorage.removeItem(ACCESS_KEY);
+  window.dispatchEvent(new Event("slavsztanga-auth"));
+}
+
+export async function tryRefresh() {
+  const response = await fetch(`${apiOrigin()}/api/v1/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!response.ok) {
+    writeAccess(null);
+    return false;
+  }
+  const data = (await response.json()) as Session;
+  writeAccess(data.access_token);
+  return true;
+}
+
+export async function api<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const headers = new Headers(init.headers);
+  const token = readAccess();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const response = await fetch(`${apiOrigin()}/api/v1${path}`, {
+    ...init,
+    headers,
+    credentials: "include",
+  });
+  if (response.status === 401 && retry && path !== "/auth/login") {
+    const refreshed = await tryRefresh();
+    if (refreshed) return api<T>(path, init, false);
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      error?: string;
+      code?: string;
+    } | null;
+    throw new ApiError(body?.error ?? "Błąd serwera", response.status, body?.code);
+  }
+  const text = await response.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
+}
+
+export function wsUrl(token: string) {
+  const origin = apiOrigin() || window.location.origin;
+  const url = new URL(origin);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  url.pathname = "/api/v1/ws";
+  url.search = `access_token=${encodeURIComponent(token)}`;
+  return url.toString();
+}
