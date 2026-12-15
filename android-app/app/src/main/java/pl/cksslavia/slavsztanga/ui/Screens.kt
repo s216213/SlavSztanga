@@ -188,6 +188,7 @@ class LoginViewModel @Inject constructor(
             } catch (e: retrofit2.HttpException) {
                 error = when (e.code()) {
                     401, 403 -> "Błędny login lub hasło"
+                    429 -> "Za dużo prób logowania z tej sieci. Odczekaj minutę."
                     else -> "Nie udało się zalogować (${e.code()})"
                 }
             } catch (_: java.io.IOException) {

@@ -61,8 +61,8 @@ async fn login(
     ClientIp(ip): ClientIp,
     ValidatedJson(body): ValidatedJson<LoginBody>,
 ) -> Result<impl IntoResponse, AppError> {
-    state::allow_login(&state, &ip).await?;
     let login = body.login.trim().to_lowercase();
+    state::allow_login(&state, &ip, &login).await?;
     let Some(user) = auth::load_user_by_login(&state, &login).await? else {
         return Err(AppError::InvalidCredentials);
     };

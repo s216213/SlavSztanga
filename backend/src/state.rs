@@ -214,39 +214,64 @@ pub fn modes_for(role: &str, has_athlete_profile: bool) -> Vec<&'static str> {
     }
 }
 
-pub async fn allow_login(state: &AppState, ip: &str) -> Result<(), crate::error::AppError> {
+pub async fn allow_login(
+    state: &AppState,
+    ip: &str,
+    login: &str,
+) -> Result<(), crate::error::AppError> {
     use crate::error::AppError;
+    let per_account = state.config.login_limit.max(1);
+    let per_network = per_account.saturating_mul(12).max(per_account);
+    let account = format!("acct:{}", login_bucket(login));
+    let network = format!("ip:{ip}");
     if let Some(redis) = &state.redis {
         let mut conn = redis.clone();
-        let key = format!("login_rl:{ip}");
-        let count: Result<i64, _> = redis::cmd("INCR").arg(&key).query_async(&mut conn).await;
-        match count {
-            Ok(count) => {
-                if count == 1 {
-                    let _: Result<i64, _> = redis::cmd("EXPIRE")
-                        .arg(&key)
-                        .arg(60_i64)
-                        .query_async(&mut conn)
-                        .await;
-                }
-                if count > i64::from(state.config.login_limit) {
-                    return Err(AppError::RateLimited);
-                }
-                return Ok(());
-            }
-            Err(err) => {
+        match (
+            redis_slot(&mut conn, &format!("login_rl:{account}"), per_account).await,
+            redis_slot(&mut conn, &format!("login_rl:{network}"), per_network).await,
+        ) {
+            (Ok(true), Ok(true)) => return Ok(()),
+            (Ok(_), Ok(_)) => return Err(AppError::RateLimited),
+            (Err(err), _) | (_, Err(err)) => {
                 tracing::warn!(error = %err, "limit logowania spadł na pamięć");
             }
         }
     }
-    if state
-        .limiter
-        .allow(ip, state.config.login_limit, Duration::from_secs(60))
+    let window = Duration::from_secs(60);
+    if state.limiter.allow(&account, per_account, window)
+        && state.limiter.allow(&network, per_network, window)
     {
         Ok(())
     } else {
         Err(AppError::RateLimited)
     }
+}
+
+fn login_bucket(login: &str) -> String {
+    let mut bucket = String::new();
+    for ch in login.chars().take(80) {
+        if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-') {
+            bucket.push(ch.to_ascii_lowercase());
+        }
+    }
+    if bucket.is_empty() {
+        bucket.push('_');
+    }
+    bucket
+}
+
+async fn redis_slot(
+    conn: &mut ConnectionManager,
+    key: &str,
+    limit: u32,
+) -> Result<bool, redis::RedisError> {
+    let count: i64 = redis::cmd("INCR").arg(key).query_async(conn).await?;
+    let _: Result<bool, _> = redis::cmd("EXPIRE")
+        .arg(key)
+        .arg(60_i64)
+        .query_async(conn)
+        .await;
+    Ok(count <= i64::from(limit))
 }
 
 pub async fn cache_get(state: &AppState, key: &str) -> Option<String> {
