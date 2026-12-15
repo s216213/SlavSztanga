@@ -260,6 +260,7 @@ async fn own_plan(
 #[derive(Deserialize)]
 struct PlanQuery {
     archived: Option<bool>,
+    include_archived: Option<bool>,
 }
 
 async fn list_plans(
@@ -268,6 +269,7 @@ async fn list_plans(
     Query(query): Query<PlanQuery>,
 ) -> Result<Json<Vec<PlanListItem>>, AppError> {
     require_staff(&actor)?;
+    let filter = crate::access::ArchiveFilter::resolve(query.archived, query.include_archived);
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
@@ -283,11 +285,12 @@ async fn list_plans(
                   (select count(*) from plan_items i where i.plan_id = p.id)
            from plans p
            where ($1::bool or p.coach_id = $2)
-             and ($3::bool = (p.archived_at is not null))
+             and (($3::bool and p.archived_at is null) or ($4::bool and p.archived_at is not null))
            order by p.updated_at desc"#,
         actor.is_superadmin(),
         actor.id,
-        query.archived.unwrap_or(false)
+        filter.show_active,
+        filter.show_archived
     )?;
     Ok(Json(
         rows.into_iter()
@@ -314,15 +317,26 @@ async fn create_plan(
     let name = validate::trimmed(&body.name, 2, 120, "Nazwa planu")?;
     let kind = plan_kind(body.kind.as_deref().unwrap_or("day"))?;
     let notes = notes(body.notes.as_deref().unwrap_or(""))?;
+    let mut tx = state.pool.begin().await?;
     let id: Uuid = dbq!(
         scalar_one,
-        pool & state.pool,
+        tx tx,
         r#"insert into plans (coach_id, name, kind, notes) values ($1, $2, $3, $4) returning id"#,
         actor.id,
-        name,
-        kind,
+        &name,
+        &kind,
         notes
     )?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "create",
+        "plan",
+        Some(id),
+        serde_json::json!({"name": name, "kind": kind}),
+    )
+    .await?;
+    tx.commit().await?;
     load_plan(&state, id).await.map(Json)
 }
 
@@ -356,9 +370,10 @@ async fn patch_plan(
         Some(value) => Some(plan_kind(&value)?),
         None => None,
     };
+    let mut tx = state.pool.begin().await?;
     dbq!(
         execute,
-        pool & state.pool,
+        tx tx,
         r#"update plans set
              name = coalesce($2, name),
              notes = coalesce($3, notes),
@@ -370,6 +385,16 @@ async fn patch_plan(
         notes,
         kind
     )?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "update",
+        "plan",
+        Some(id),
+        serde_json::json!({}),
+    )
+    .await?;
+    tx.commit().await?;
     load_plan(&state, id).await.map(Json)
 }
 
@@ -380,12 +405,18 @@ async fn archive_plan(
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     own_plan(&state, &actor, id).await?;
-    dbq!(
-        execute,
-        pool & state.pool,
-        "update plans set archived_at = now(), updated_at = now() where id = $1",
-        id
-    )?;
+    let mut tx = state.pool.begin().await?;
+    dbq!(execute, tx tx, "update plans set archived_at = now(), updated_at = now() where id = $1", id)?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "archive",
+        "plan",
+        Some(id),
+        serde_json::json!({}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -396,12 +427,18 @@ async fn restore_plan(
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     own_plan(&state, &actor, id).await?;
-    dbq!(
-        execute,
-        pool & state.pool,
-        "update plans set archived_at = null, updated_at = now() where id = $1",
-        id
-    )?;
+    let mut tx = state.pool.begin().await?;
+    dbq!(execute, tx tx, "update plans set archived_at = null, updated_at = now() where id = $1", id)?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "restore",
+        "plan",
+        Some(id),
+        serde_json::json!({}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -444,6 +481,15 @@ async fn replace_items(
                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)"#, id, item.exercise_id, i32::try_from(index).unwrap_or(0), item.sets, item.reps, &item.load_type, crate::rules::round2(item.load_value), basis.as_deref(), item.rest_seconds.unwrap_or(0), notes(item.notes.as_deref().unwrap_or(""))?, item.percent_exercise_id, tempo, complex, loads)?;
     }
     dbq!(execute, tx tx, "update plans set updated_at = now() where id = $1", id)?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "update_items",
+        "plan",
+        Some(id),
+        serde_json::json!({"items": body.items.len()}),
+    )
+    .await?;
     tx.commit().await?;
     load_plan(&state, id).await.map(Json)
 }
@@ -460,7 +506,18 @@ async fn copy_plan(
         Some(value) => validate::trimmed(&value, 2, 120, "Nazwa planu")?,
         None => format!("{} (kopia)", source.name),
     };
-    let new_id = duplicate_plan(&state, &source, actor.id, &name, "day").await?;
+    let mut tx = state.pool.begin().await?;
+    let new_id = duplicate_plan_tx(&mut tx, &source, actor.id, &name, "day").await?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "copy",
+        "plan",
+        Some(new_id),
+        serde_json::json!({"source_id": id, "name": name}),
+    )
+    .await?;
+    tx.commit().await?;
     load_plan(&state, new_id).await.map(Json)
 }
 
@@ -472,18 +529,26 @@ async fn assign_plan(
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     let plan = own_plan(&state, &actor, id).await?;
+    if plan.archived_at.is_some() {
+        return Err(AppError::validation(
+            "Plan jest w archiwum — przywróć go przed przypisaniem".into(),
+        ));
+    }
     let date = validate::date(&body.date)?;
+    // Zawodników rozwiązujemy przed zapisem: błąd nie zostawia kopii planu
+    // ani części przypisań.
+    let athletes = resolve_athletes(&state, &actor, &body.athlete_ids, body.group_id).await?;
+    let mut tx = state.pool.begin().await?;
     let plan_id = if plan.kind == "template" {
-        duplicate_plan(&state, &plan, actor.id, &plan.name, "day").await?
+        duplicate_plan_tx(&mut tx, &plan, actor.id, &plan.name, "day").await?
     } else {
         plan.id
     };
-    let athletes = resolve_athletes(&state, &actor, &body.athlete_ids, body.group_id).await?;
-    let mut created = 0_i64;
+    let mut created: Vec<(Uuid, Uuid)> = Vec::new();
     for athlete_id in athletes {
         let exists: Option<Uuid> = dbq!(
             scalar_opt,
-            pool & state.pool,
+            tx tx,
             r#"select id from plan_assignments
                where plan_id = $1 and athlete_id = $2 and assigned_date = $3 and archived_at is null"#,
             plan_id,
@@ -493,37 +558,44 @@ async fn assign_plan(
         if exists.is_some() {
             continue;
         }
-        dbq!(
-            execute,
-            pool & state.pool,
+        let assignment_id: Uuid = dbq!(
+            scalar_one,
+            tx tx,
             r#"insert into plan_assignments (plan_id, athlete_id, assigned_date, group_id)
-               values ($1, $2, $3, $4)"#,
+               values ($1, $2, $3, $4) returning id"#,
             plan_id,
             athlete_id,
             date,
             body.group_id
         )?;
-        notify::notify_user(
-            &state,
-            athlete_id,
-            "plan",
-            "Nowy plan",
-            &format!("{} · {}", plan.name, date.format("%Y-%m-%d")),
-        )
-        .await?;
-        created += 1;
+        created.push((athlete_id, assignment_id));
     }
-    crate::access::audit(
-        &state,
+    crate::access::audit_tx(
+        &mut tx,
         actor.id,
         "assign",
         "plan",
         Some(plan_id),
-        serde_json::json!({"date": date, "assigned": created}),
+        serde_json::json!({"date": date, "assigned": created.len()}),
     )
     .await?;
+    tx.commit().await?;
+    for (athlete_id, assignment_id) in &created {
+        if let Err(err) = notify::notify_user(
+            &state,
+            *athlete_id,
+            "plan",
+            "Nowy plan",
+            &format!("{} · {}", plan.name, date.format("%Y-%m-%d")),
+            Some(notify::EntityRef::plan_assignment(*assignment_id, date)),
+        )
+        .await
+        {
+            tracing::warn!(error = %err, "powiadomienie o planie nie wyszło");
+        }
+    }
     Ok(Json(
-        serde_json::json!({"assigned": created, "plan_id": plan_id}),
+        serde_json::json!({"assigned": created.len(), "plan_id": plan_id}),
     ))
 }
 
@@ -557,14 +629,26 @@ async fn create_template(
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     let name = validate::trimmed(&body.name, 2, 80, "Nazwa szablonu")?;
+    validate_template_days(&body.days)?;
+    let mut tx = state.pool.begin().await?;
     let id: Uuid = dbq!(
         scalar_one,
-        pool & state.pool,
+        tx tx,
         "insert into week_templates (coach_id, name) values ($1, $2) returning id",
         actor.id,
-        name
+        &name
     )?;
-    save_template_days(&state, &actor, id, &body.days).await?;
+    save_template_days_tx(&mut tx, &actor, id, &body.days).await?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "create",
+        "week_template",
+        Some(id),
+        serde_json::json!({"name": name, "days": body.days.len()}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"id": id})))
 }
 
@@ -577,14 +661,27 @@ async fn patch_template(
     require_staff(&actor)?;
     require_template(&state, &actor, id).await?;
     let name = validate::trimmed(&body.name, 2, 80, "Nazwa szablonu")?;
+    validate_template_days(&body.days)?;
+    // Nazwa i dni w jednej transakcji: błąd nie niszczy poprzedniego szablonu.
+    let mut tx = state.pool.begin().await?;
     dbq!(
         execute,
-        pool & state.pool,
+        tx tx,
         "update week_templates set name = $2 where id = $1",
         id,
-        name
+        &name
     )?;
-    save_template_days(&state, &actor, id, &body.days).await?;
+    save_template_days_tx(&mut tx, &actor, id, &body.days).await?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "update",
+        "week_template",
+        Some(id),
+        serde_json::json!({"name": name, "days": body.days.len()}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -595,12 +692,18 @@ async fn delete_template(
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     require_template(&state, &actor, id).await?;
-    dbq!(
-        execute,
-        pool & state.pool,
-        "delete from week_templates where id = $1",
-        id
-    )?;
+    let mut tx = state.pool.begin().await?;
+    dbq!(execute, tx tx, "delete from week_templates where id = $1", id)?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "delete",
+        "week_template",
+        Some(id),
+        serde_json::json!({}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -611,38 +714,52 @@ async fn copy_template(
     ValidatedJson(body): ValidatedJson<CopyBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
-    let (coach_id, name) = require_template(&state, &actor, id).await?;
-    let _ = coach_id;
+    let (_coach_id, name) = require_template(&state, &actor, id).await?;
     let copy_name = match body.name {
         Some(value) => validate::trimmed(&value, 2, 80, "Nazwa szablonu")?,
         None => format!("{name} (kopia)"),
     };
-    let new_id: Uuid = dbq!(
-        scalar_one,
-        pool & state.pool,
-        "insert into week_templates (coach_id, name) values ($1, $2) returning id",
-        actor.id,
-        copy_name
-    )?;
     let days = dbq!(
         fetch_all,
         pool & state.pool,
         (i32, Uuid),
-        "select weekday, plan_id from week_template_days where template_id = $1",
+        "select weekday, plan_id from week_template_days where template_id = $1 order by weekday",
         id
     )?;
+    let mut sources = Vec::new();
     for (weekday, plan_id) in days {
-        let source = own_plan(&state, &actor, plan_id).await?;
-        let copied = duplicate_plan(&state, &source, actor.id, &source.name, &source.kind).await?;
+        sources.push((weekday, own_plan(&state, &actor, plan_id).await?));
+    }
+    let mut tx = state.pool.begin().await?;
+    let new_id: Uuid = dbq!(
+        scalar_one,
+        tx tx,
+        "insert into week_templates (coach_id, name) values ($1, $2) returning id",
+        actor.id,
+        &copy_name
+    )?;
+    for (weekday, source) in &sources {
+        let copied =
+            duplicate_plan_tx(&mut tx, source, actor.id, &source.name, &source.kind).await?;
         dbq!(
             execute,
-            pool & state.pool,
+            tx tx,
             "insert into week_template_days (template_id, weekday, plan_id) values ($1, $2, $3)",
             new_id,
             weekday,
             copied
         )?;
     }
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "copy",
+        "week_template",
+        Some(new_id),
+        serde_json::json!({"source_id": id, "name": copy_name}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"id": new_id})))
 }
 
@@ -664,45 +781,75 @@ async fn assign_template(
         fetch_all,
         pool & state.pool,
         (i32, Uuid),
-        "select weekday, plan_id from week_template_days where template_id = $1",
+        "select weekday, plan_id from week_template_days where template_id = $1 order by weekday",
         id
     )?;
+    if days.is_empty() {
+        return Err(AppError::validation("Szablon nie ma żadnego dnia".into()));
+    }
     let athletes = resolve_athletes(&state, &actor, &body.athlete_ids, body.group_id).await?;
-    let mut created = 0_i64;
+    let mut plans = Vec::new();
     for (weekday, plan_id) in days {
         let plan = own_plan(&state, &actor, plan_id).await?;
+        if plan.archived_at.is_some() {
+            return Err(AppError::validation(format!(
+                "Plan „{}” z szablonu jest w archiwum",
+                plan.name
+            )));
+        }
+        plans.push((weekday, plan));
+    }
+    let mut tx = state.pool.begin().await?;
+    let mut created: Vec<(Uuid, Uuid, NaiveDate, String)> = Vec::new();
+    for (weekday, plan) in &plans {
         let date = start + Duration::days(i64::from(weekday - 1));
-        let snapshot = duplicate_plan(
-            &state,
-            &plan,
+        let snapshot = duplicate_plan_tx(
+            &mut tx,
+            plan,
             actor.id,
             &format!("{} · {}", plan.name, date.format("%Y-%m-%d")),
             "day",
         )
         .await?;
         for athlete_id in &athletes {
-            dbq!(
-                execute,
-                pool & state.pool,
+            let assignment_id: Uuid = dbq!(
+                scalar_one,
+                tx tx,
                 r#"insert into plan_assignments (plan_id, athlete_id, assigned_date, group_id)
-                   values ($1, $2, $3, $4)"#,
+                   values ($1, $2, $3, $4) returning id"#,
                 snapshot,
                 athlete_id,
                 date,
                 body.group_id
             )?;
-            notify::notify_user(
-                &state,
-                *athlete_id,
-                "plan",
-                "Nowy plan",
-                &format!("{} · {}", plan.name, date.format("%Y-%m-%d")),
-            )
-            .await?;
-            created += 1;
+            created.push((*athlete_id, assignment_id, date, plan.name.clone()));
         }
     }
-    Ok(Json(serde_json::json!({"assigned": created})))
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "assign",
+        "week_template",
+        Some(id),
+        serde_json::json!({"week_start": start, "assigned": created.len()}),
+    )
+    .await?;
+    tx.commit().await?;
+    for (athlete_id, assignment_id, date, plan_name) in &created {
+        if let Err(err) = notify::notify_user(
+            &state,
+            *athlete_id,
+            "plan",
+            "Nowy plan",
+            &format!("{plan_name} · {}", date.format("%Y-%m-%d")),
+            Some(notify::EntityRef::plan_assignment(*assignment_id, *date)),
+        )
+        .await
+        {
+            tracing::warn!(error = %err, "powiadomienie o planie nie wyszło");
+        }
+    }
+    Ok(Json(serde_json::json!({"assigned": created.len()})))
 }
 
 async fn list_groups(
@@ -742,13 +889,24 @@ async fn create_group(
         return Err(AppError::NotFound);
     }
     let name = validate::trimmed(&body.name, 2, 80, "Nazwa grupy")?;
+    let mut tx = state.pool.begin().await?;
     let id: Uuid = dbq!(
         scalar_one,
-        pool & state.pool,
+        tx tx,
         "insert into groups (coach_id, name) values ($1, $2) returning id",
         coach_id,
         &name
     )?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "create",
+        "group",
+        Some(id),
+        serde_json::json!({"name": name, "coach_id": coach_id}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(
         serde_json::json!({"id": id, "name": name, "coach_id": coach_id}),
     ))
@@ -774,13 +932,24 @@ async fn patch_group(
         return Err(AppError::NotFound);
     }
     let name = validate::trimmed(&body.name, 2, 80, "Nazwa grupy")?;
+    let mut tx = state.pool.begin().await?;
     dbq!(
         execute,
-        pool & state.pool,
+        tx tx,
         "update groups set name = $2 where id = $1",
         id,
         &name
     )?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "update",
+        "group",
+        Some(id),
+        serde_json::json!({"name": name}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"id": id, "name": name})))
 }
 
@@ -834,7 +1003,11 @@ async fn create_athlete(
         Some(value) => value,
         None => crate::auth::generate_password(),
     };
-    let user = crate::accounts::create_user(
+    // Profil walidujemy przed założeniem konta; konto, profil i audyt
+    // powstają potem w jednej transakcji.
+    let birth_date = parse_birth_date(body.birth_date.as_deref())?;
+    let training_days = parse_training_days(body.training_days.as_deref())?;
+    let user = crate::accounts::create_account(
         &state,
         crate::accounts::NewAccount {
             login: body.login,
@@ -845,44 +1018,17 @@ async fn create_athlete(
             must_change_password: true,
             has_athlete_profile: true,
         },
+        Some(crate::accounts::AthleteSetup {
+            coach_id: Some(coach_id),
+            group_id: body.group_id,
+            weight_category: body.weight_category,
+            plan_visibility: body.plan_visibility,
+            birth_date,
+            training_days,
+        }),
+        Some((actor.id, serde_json::json!({"role": "athlete"}))),
     )
     .await?;
-    if let Err(err) = crate::accounts::ensure_athlete(
-        &state,
-        user.id,
-        coach_id,
-        body.group_id,
-        body.weight_category,
-        body.plan_visibility,
-    )
-    .await
-    {
-        dbq!(
-            execute,
-            pool & state.pool,
-            "delete from users where id = $1",
-            user.id
-        )?;
-        return Err(err);
-    }
-    save_athlete_profile(
-        &state,
-        user.id,
-        body.birth_date.as_deref(),
-        body.training_days.as_deref(),
-    )
-    .await?;
-    if actor.is_superadmin() {
-        crate::access::audit(
-            &state,
-            actor.id,
-            "create",
-            "user",
-            Some(user.id),
-            serde_json::json!({"role": "athlete"}),
-        )
-        .await?;
-    }
     Ok(Json(CreatedAthlete {
         user: crate::state::UserDto::from(&user),
         temporary_password: password,
@@ -903,36 +1049,47 @@ async fn patch_athlete(
     } else {
         require_staff(&actor)?;
     }
-    if let Some(name) = body.display_name {
-        let name = validate::trimmed(&name, 2, 80, "Imię i nazwisko")?;
-        dbq!(
-            execute,
-            pool & state.pool,
-            "update users set display_name = $2, updated_at = now() where id = $1",
-            id,
-            name
-        )?;
-    }
-    if let Some(sex) = body.sex {
+    let name = match body.display_name {
+        Some(value) => Some(validate::trimmed(&value, 2, 80, "Imię i nazwisko")?),
+        None => None,
+    };
+    if let Some(sex) = &body.sex {
         if sex != "male" && sex != "female" {
             return Err(AppError::validation("Płeć: male albo female".into()));
         }
-        dbq!(
-            execute,
-            pool & state.pool,
-            "update users set sex = $2, updated_at = now() where id = $1",
-            id,
-            sex
-        )?;
     }
+    let birth_date = match body.birth_date.as_deref() {
+        Some(raw) => Some(parse_birth_date(Some(raw))?),
+        None => None,
+    };
+    let training_days = parse_training_days(body.training_days.as_deref())?;
     let coach_id = if actor.is_superadmin() {
         body.coach_id.unwrap_or(current.coach_id)
     } else {
         current.coach_id
     };
     let visibility_change = body.plan_visibility.clone();
-    crate::accounts::ensure_athlete(
-        &state,
+    let mut tx = state.pool.begin().await?;
+    if let Some(name) = name {
+        dbq!(
+            execute,
+            tx tx,
+            "update users set display_name = $2, updated_at = now() where id = $1",
+            id,
+            name
+        )?;
+    }
+    if let Some(sex) = body.sex {
+        dbq!(
+            execute,
+            tx tx,
+            "update users set sex = $2, updated_at = now() where id = $1",
+            id,
+            sex
+        )?;
+    }
+    crate::accounts::ensure_athlete_tx(
+        &mut tx,
         id,
         coach_id,
         body.group_id.or(current.group_id),
@@ -940,58 +1097,32 @@ async fn patch_athlete(
         body.plan_visibility.or(Some(current.plan_visibility)),
     )
     .await?;
-    save_athlete_profile(
-        &state,
-        id,
-        body.birth_date.as_deref(),
-        body.training_days.as_deref(),
+    crate::accounts::save_profile_tx(&mut tx, id, birth_date, training_days).await?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "update",
+        "athlete",
+        Some(id),
+        serde_json::json!({"plan_visibility": visibility_change}),
     )
     .await?;
-    if let Some(visibility) = visibility_change {
-        crate::access::audit(
-            &state,
-            actor.id,
-            "update",
-            "visibility",
-            Some(id),
-            serde_json::json!({"plan_visibility": visibility}),
-        )
-        .await?;
-    }
+    tx.commit().await?;
     get_athlete(State(state), Ready(actor), Path(id)).await
 }
 
-async fn save_athlete_profile(
-    state: &AppState,
-    id: Uuid,
-    birth_date: Option<&str>,
-    training_days: Option<&str>,
-) -> Result<(), AppError> {
-    if let Some(raw) = birth_date {
-        let date = if raw.trim().is_empty() {
-            None
-        } else {
-            Some(validate::date(raw)?)
-        };
-        dbq!(
-            execute,
-            pool & state.pool,
-            "update athletes set birth_date = $2, updated_at = now() where user_id = $1",
-            id,
-            date
-        )?;
+fn parse_birth_date(raw: Option<&str>) -> Result<Option<NaiveDate>, AppError> {
+    match raw {
+        Some(raw) if !raw.trim().is_empty() => Ok(Some(validate::date(raw)?)),
+        _ => Ok(None),
     }
-    if let Some(raw) = training_days {
-        let days = validate::training_days(raw)?;
-        dbq!(
-            execute,
-            pool & state.pool,
-            "update athletes set training_days = $2, updated_at = now() where user_id = $1",
-            id,
-            days
-        )?;
+}
+
+fn parse_training_days(raw: Option<&str>) -> Result<Option<String>, AppError> {
+    match raw {
+        Some(raw) => Ok(Some(validate::training_days(raw)?)),
+        None => Ok(None),
     }
-    Ok(())
 }
 
 async fn reset_athlete_password(
@@ -1003,17 +1134,15 @@ async fn reset_athlete_password(
     crate::access::require_athlete(&state, &actor, id).await?;
     let password = crate::auth::generate_password();
     crate::accounts::set_password(&state, id, &password, true).await?;
-    if actor.is_superadmin() {
-        crate::access::audit(
-            &state,
-            actor.id,
-            "reset_password",
-            "user",
-            Some(id),
-            serde_json::json!({}),
-        )
-        .await?;
-    }
+    crate::access::audit(
+        &state,
+        actor.id,
+        "reset_password",
+        "user",
+        Some(id),
+        serde_json::json!({}),
+    )
+    .await?;
     Ok(Json(serde_json::json!({"temporary_password": password})))
 }
 
@@ -1072,14 +1201,13 @@ async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, AppError> {
     })
 }
 
-async fn duplicate_plan(
-    state: &AppState,
+async fn duplicate_plan_tx(
+    tx: &mut crate::pg::Tx<'_>,
     source: &PlanRow,
     coach_id: Uuid,
     name: &str,
     kind: &str,
 ) -> Result<Uuid, AppError> {
-    let mut tx = state.pool.begin().await?;
     let id: Uuid = dbq!(scalar_one, tx tx, r#"insert into plans (coach_id, name, kind, notes)
            values ($1, $2, $3, $4) returning id"#, coach_id, name, kind, &source.notes)?;
     dbq!(execute, tx tx, r#"insert into plan_items
@@ -1088,7 +1216,6 @@ async fn duplicate_plan(
            select $2, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
                   percent_exercise_id, tempo, complex_key, set_loads
            from plan_items where plan_id = $1"#, source.id, id)?;
-    tx.commit().await?;
     Ok(id)
 }
 
@@ -1151,33 +1278,66 @@ async fn require_template(
     }
 }
 
-async fn save_template_days(
-    state: &AppState,
+/// Szablon tygodnia: 1–7 dni, każdy dzień tygodnia co najwyżej raz.
+fn validate_template_days(days: &[TemplateDayIn]) -> Result<(), AppError> {
+    if days.is_empty() || days.len() > 7 {
+        return Err(AppError::validation(
+            "Szablon tygodnia ma od 1 do 7 dni".into(),
+        ));
+    }
+    let mut seen = [false; 8];
+    for day in days {
+        if !(1..=7).contains(&day.weekday) {
+            return Err(AppError::validation(
+                "Dzień szablonu to liczba 1 (poniedziałek) – 7 (niedziela)".into(),
+            ));
+        }
+        if seen[day.weekday as usize] {
+            return Err(AppError::validation(
+                "Ten sam dzień tygodnia występuje w szablonie dwa razy".into(),
+            ));
+        }
+        seen[day.weekday as usize] = true;
+    }
+    Ok(())
+}
+
+async fn save_template_days_tx(
+    tx: &mut crate::pg::Tx<'_>,
     actor: &crate::auth::Actor,
     template_id: Uuid,
     days: &[TemplateDayIn],
 ) -> Result<(), AppError> {
-    if days.len() > 3 {
-        return Err(AppError::validation(
-            "Szablon tygodnia obejmuje poniedziałek, środę i piątek".into(),
-        ));
+    validate_template_days(days)?;
+    // Najpierw sprawdzamy wszystkie plany, dopiero potem kasujemy stare dni;
+    // całość w transakcji wywołującego, więc błąd niczego nie niszczy.
+    for day in days {
+        let coach: Option<Uuid> = dbq!(
+            scalar_opt,
+            tx tx,
+            "select coach_id from plans where id = $1 and archived_at is null",
+            day.plan_id
+        )?;
+        match coach {
+            Some(coach) if actor.is_superadmin() || coach == actor.id => {}
+            _ => {
+                return Err(AppError::validation(
+                    "Plan dnia szablonu nie istnieje, jest w archiwum albo należy do innego trenera"
+                        .into(),
+                ));
+            }
+        }
     }
     dbq!(
         execute,
-        pool & state.pool,
+        tx tx,
         "delete from week_template_days where template_id = $1",
         template_id
     )?;
     for day in days {
-        if !matches!(day.weekday, 1 | 3 | 5) {
-            return Err(AppError::validation(
-                "Dzień szablonu to 1 (pon), 3 (śr) albo 5 (pt)".into(),
-            ));
-        }
-        own_plan(state, actor, day.plan_id).await?;
         dbq!(
             execute,
-            pool & state.pool,
+            tx tx,
             "insert into week_template_days (template_id, weekday, plan_id) values ($1, $2, $3)",
             template_id,
             day.weekday,
@@ -1210,6 +1370,7 @@ async fn template_days(state: &AppState, id: Uuid) -> Result<Vec<serde_json::Val
 #[derive(Deserialize)]
 struct AssignmentQuery {
     archived: Option<bool>,
+    include_archived: Option<bool>,
     athlete_id: Option<Uuid>,
     plan_id: Option<Uuid>,
 }
@@ -1231,6 +1392,7 @@ async fn list_assignments(
     Query(query): Query<AssignmentQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
+    let filter = crate::access::ArchiveFilter::resolve(query.archived, query.include_archived);
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
@@ -1248,14 +1410,15 @@ async fn list_assignments(
            join plans p on p.id = pa.plan_id
            join users u on u.id = pa.athlete_id
            where ($1::bool or p.coach_id = $2)
-             and ($3::bool = (pa.archived_at is not null))
-             and ($4::uuid is null or pa.athlete_id = $4)
-             and ($5::uuid is null or pa.plan_id = $5)
+             and (($3::bool and pa.archived_at is null) or ($4::bool and pa.archived_at is not null))
+             and ($5::uuid is null or pa.athlete_id = $5)
+             and ($6::uuid is null or pa.plan_id = $6)
            order by pa.assigned_date desc
            limit 400"#,
         actor.is_superadmin(),
         actor.id,
-        query.archived.unwrap_or(false),
+        filter.show_active,
+        filter.show_archived,
         query.athlete_id,
         query.plan_id
     )?;
@@ -1306,13 +1469,24 @@ async fn patch_assignment(
     require_staff(&actor)?;
     own_assignment(&state, &actor, id).await?;
     let date = validate::date(&body.date)?;
+    let mut tx = state.pool.begin().await?;
     dbq!(
         execute,
-        pool & state.pool,
+        tx tx,
         "update plan_assignments set assigned_date = $2 where id = $1",
         id,
         date
     )?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "update",
+        "plan_assignment",
+        Some(id),
+        serde_json::json!({"date": date}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -1323,12 +1497,18 @@ async fn archive_assignment(
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     own_assignment(&state, &actor, id).await?;
-    dbq!(
-        execute,
-        pool & state.pool,
-        "update plan_assignments set archived_at = now() where id = $1",
-        id
-    )?;
+    let mut tx = state.pool.begin().await?;
+    dbq!(execute, tx tx, "update plan_assignments set archived_at = now() where id = $1", id)?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "archive",
+        "plan_assignment",
+        Some(id),
+        serde_json::json!({}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -1339,12 +1519,18 @@ async fn restore_assignment(
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     own_assignment(&state, &actor, id).await?;
-    dbq!(
-        execute,
-        pool & state.pool,
-        "update plan_assignments set archived_at = null where id = $1",
-        id
-    )?;
+    let mut tx = state.pool.begin().await?;
+    dbq!(execute, tx tx, "update plan_assignments set archived_at = null where id = $1", id)?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "restore",
+        "plan_assignment",
+        Some(id),
+        serde_json::json!({}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -1357,15 +1543,16 @@ async fn copy_week(
     let start = validate::date(&body.from)?;
     let end = start + Duration::days(6);
     let athletes = resolve_athletes(&state, &actor, &body.athlete_ids, None).await?;
+    let mut tx = state.pool.begin().await?;
     let mut copied = 0_i64;
-    for athlete_id in athletes {
+    for athlete_id in &athletes {
         let rows = dbq!(
             fetch_all,
-            pool & state.pool,
+            tx tx,
             (Uuid, NaiveDate, Option<Uuid>),
             r#"select pa.plan_id, pa.assigned_date, pa.group_id
                from plan_assignments pa
-               join plans p on p.id = pa.plan_id
+               join plans p on p.id = pa.plan_id and p.archived_at is null
                where pa.athlete_id = $1 and pa.archived_at is null
                  and pa.assigned_date between $2 and $3
                  and ($4::bool or p.coach_id = $5)"#,
@@ -1379,7 +1566,7 @@ async fn copy_week(
             let next = date + Duration::days(7);
             let exists: Option<Uuid> = dbq!(
                 scalar_opt,
-                pool & state.pool,
+                tx tx,
                 r#"select id from plan_assignments
                    where plan_id = $1 and athlete_id = $2 and assigned_date = $3 and archived_at is null"#,
                 plan_id,
@@ -1391,7 +1578,7 @@ async fn copy_week(
             }
             dbq!(
                 execute,
-                pool & state.pool,
+                tx tx,
                 r#"insert into plan_assignments (plan_id, athlete_id, assigned_date, group_id)
                    values ($1, $2, $3, $4)"#,
                 plan_id,
@@ -1402,6 +1589,16 @@ async fn copy_week(
             copied += 1;
         }
     }
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "copy_week",
+        "plan_assignment",
+        None,
+        serde_json::json!({"from": start, "athletes": athletes.len(), "copied": copied}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(Json(serde_json::json!({"copied": copied})))
 }
 
@@ -1510,4 +1707,35 @@ async fn resolve_basis(
         }
     }
     Ok(item.percent_basis.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{TemplateDayIn, validate_template_days};
+    use uuid::Uuid;
+
+    fn days(weekdays: &[i32]) -> Vec<TemplateDayIn> {
+        weekdays
+            .iter()
+            .map(|weekday| TemplateDayIn {
+                weekday: *weekday,
+                plan_id: Uuid::new_v4(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn template_accepts_any_one_to_seven_days() {
+        assert!(validate_template_days(&days(&[2])).is_ok());
+        assert!(validate_template_days(&days(&[1, 2, 3, 4, 5, 6, 7])).is_ok());
+        assert!(validate_template_days(&days(&[6, 7])).is_ok());
+    }
+
+    #[test]
+    fn template_rejects_empty_duplicate_and_out_of_range() {
+        assert!(validate_template_days(&days(&[])).is_err());
+        assert!(validate_template_days(&days(&[1, 1])).is_err());
+        assert!(validate_template_days(&days(&[0])).is_err());
+        assert!(validate_template_days(&days(&[8])).is_err());
+    }
 }

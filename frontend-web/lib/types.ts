@@ -197,6 +197,11 @@ export type DashAthlete = {
   logged: boolean;
   present: boolean | null;
   wellbeing: number | null;
+  status?: "not_started" | "in_progress" | "finished" | "absent" | "no_plan";
+  sets_planned?: number;
+  sets_done?: number;
+  volume_kg?: number;
+  week_load?: { date: string; volume_kg: number }[];
 };
 
 export type RankRow = {
@@ -227,6 +232,9 @@ export type Note = {
   kind: string;
   title: string;
   body: string;
+  entity_type?: string | null;
+  entity_id?: string | null;
+  deep_link?: string | null;
   read_at: string | null;
   created_at: string;
 };

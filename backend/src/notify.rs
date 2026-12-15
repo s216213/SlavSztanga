@@ -31,14 +31,65 @@ pub fn fcm_configured(state: &AppState) -> bool {
         && filled(&state.config.fcm_private_key)
 }
 
+/// Encja, której dotyczy powiadomienie, wraz z deep linkiem do widoku.
+#[derive(Debug, Clone)]
+pub struct EntityRef {
+    pub entity_type: &'static str,
+    pub entity_id: Option<Uuid>,
+    pub deep_link: String,
+}
+
+impl EntityRef {
+    pub fn plan_assignment(assignment_id: Uuid, date: NaiveDate) -> Self {
+        Self {
+            entity_type: "plan_assignment",
+            entity_id: Some(assignment_id),
+            deep_link: format!("/today?date={}", date.format("%Y-%m-%d")),
+        }
+    }
+
+    pub fn workout_log(log_id: Uuid) -> Self {
+        Self {
+            entity_type: "workout_log",
+            entity_id: Some(log_id),
+            deep_link: format!("/history/{log_id}"),
+        }
+    }
+
+    pub fn achievement(achievement_id: Uuid) -> Self {
+        Self {
+            entity_type: "achievement",
+            entity_id: Some(achievement_id),
+            deep_link: "/achievements".into(),
+        }
+    }
+
+    pub fn athlete(athlete_id: Uuid) -> Self {
+        Self {
+            entity_type: "athlete",
+            entity_id: Some(athlete_id),
+            deep_link: format!("/athletes/{athlete_id}"),
+        }
+    }
+
+    pub fn schedule(date: NaiveDate) -> Self {
+        Self {
+            entity_type: "schedule",
+            entity_id: None,
+            deep_link: format!("/today?date={}", date.format("%Y-%m-%d")),
+        }
+    }
+}
+
 pub async fn notify_user(
     state: &AppState,
     user_id: Uuid,
     kind: &str,
     title: &str,
     body: &str,
+    entity: Option<EntityRef>,
 ) -> Result<Uuid, AppError> {
-    Ok(deliver(state, user_id, kind, title, body).await?.0)
+    Ok(deliver(state, user_id, kind, title, body, entity).await?.0)
 }
 
 pub async fn deliver(
@@ -47,17 +98,29 @@ pub async fn deliver(
     kind: &str,
     title: &str,
     body: &str,
+    entity: Option<EntityRef>,
 ) -> Result<(Uuid, PushStats), AppError> {
+    let (entity_type, entity_id, deep_link) = match &entity {
+        Some(entity) => (
+            Some(entity.entity_type),
+            entity.entity_id,
+            Some(entity.deep_link.clone()),
+        ),
+        None => (None, None, None),
+    };
     let id: Uuid = dbq!(
         scalar_one,
         pool & state.pool,
-        r#"insert into notifications (user_id, kind, title, body)
-           values ($1, $2, $3, $4)
+        r#"insert into notifications (user_id, kind, title, body, entity_type, entity_id, deep_link)
+           values ($1, $2, $3, $4, $5, $6, $7)
            returning id"#,
         user_id,
         kind,
         title,
-        body
+        body,
+        entity_type,
+        entity_id,
+        deep_link
     )?;
     state.ws.send(
         user_id,
@@ -67,9 +130,12 @@ pub async fn deliver(
             "kind": kind,
             "title": title,
             "body": body,
+            "entity_type": entity_type,
+            "entity_id": entity_id,
+            "deep_link": deep_link,
         }),
     );
-    let stats = push_user(state, user_id, title, body, kind).await?;
+    let stats = push_user(state, user_id, title, body, kind, entity.as_ref()).await?;
     Ok((id, stats))
 }
 
@@ -124,6 +190,7 @@ pub async fn evaluate(state: &AppState, athlete_id: Uuid) -> Result<Vec<Earned>,
             "achievement",
             "Nowe osiągnięcie",
             &row.name,
+            Some(EntityRef::achievement(row.id)),
         )
         .await?;
         if let Some(coach_id) = coach_id {
@@ -141,6 +208,7 @@ pub async fn evaluate(state: &AppState, athlete_id: Uuid) -> Result<Vec<Earned>,
                     "achievement",
                     "Osiągnięcie zawodnika",
                     &format!("{name}: {}", row.name),
+                    Some(EntityRef::achievement(row.id)),
                 )
                 .await?;
             }
@@ -242,11 +310,14 @@ pub async fn reminder_tick(state: &AppState) -> Result<(), AppError> {
     }
     let today: NaiveDate = now.date_naive();
     let athletes = dbq!(
-        scalar_all,
+        fetch_all,
         pool & state.pool,
-        r#"select distinct a.user_id
+        (Uuid, Uuid),
+        r#"select distinct a.user_id, pa.id
            from athletes a
            join plan_assignments pa on pa.athlete_id = a.user_id and pa.assigned_date = $1
+             and pa.archived_at is null
+           join plans p on p.id = pa.plan_id and p.archived_at is null
            where not exists (
                select 1 from workout_logs wl
                where wl.athlete_id = a.user_id and wl.session_date = $1
@@ -261,13 +332,14 @@ pub async fn reminder_tick(state: &AppState) -> Result<(), AppError> {
            )"#,
         today
     )?;
-    for athlete_id in athletes {
+    for (athlete_id, assignment_id) in athletes {
         notify_user(
             state,
             athlete_id,
             "reminder",
             "Brak wpisu",
             "Po dzisiejszym treningu nie ma jeszcze dziennika.",
+            Some(EntityRef::plan_assignment(assignment_id, today)),
         )
         .await?;
         dbq!(
@@ -291,11 +363,11 @@ pub async fn tomorrow_tick(state: &AppState) -> Result<(), AppError> {
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
-        (Uuid, String),
-        r#"select a.user_id, p.name
+        (Uuid, Uuid, String),
+        r#"select a.user_id, pa.id, p.name
            from athletes a
            join plan_assignments pa on pa.athlete_id = a.user_id and pa.assigned_date = $1 and pa.archived_at is null
-           join plans p on p.id = pa.plan_id
+           join plans p on p.id = pa.plan_id and p.archived_at is null
            where a.plan_visibility <> 'today_only'
              and not exists (
                select 1 from notifications n
@@ -304,13 +376,14 @@ pub async fn tomorrow_tick(state: &AppState) -> Result<(), AppError> {
         tomorrow,
         format!("%{label}%")
     )?;
-    for (athlete_id, plan) in rows {
+    for (athlete_id, assignment_id, plan) in rows {
         notify_user(
             state,
             athlete_id,
             "plan_tomorrow",
             "Jutrzejszy plan",
             &format!("{plan} · {label}"),
+            Some(EntityRef::plan_assignment(assignment_id, tomorrow)),
         )
         .await?;
     }
@@ -349,6 +422,7 @@ async fn push_user(
     title: &str,
     body: &str,
     kind: &str,
+    entity: Option<&EntityRef>,
 ) -> Result<PushStats, AppError> {
     let devices: Vec<String> = dbq!(
         scalar_all,
@@ -394,7 +468,14 @@ async fn push_user(
             "message": {
                 "token": device,
                 "notification": { "title": title, "body": body },
-                "data": { "kind": kind, "title": title, "body": body },
+                "data": {
+                    "kind": kind,
+                    "title": title,
+                    "body": body,
+                    "entity_type": entity.map(|e| e.entity_type).unwrap_or_default(),
+                    "entity_id": entity.and_then(|e| e.entity_id).map(|id| id.to_string()).unwrap_or_default(),
+                    "deep_link": entity.map(|e| e.deep_link.clone()).unwrap_or_default(),
+                },
                 "android": { "priority": "HIGH" }
             }
         });
@@ -524,4 +605,26 @@ struct LiftMax {
 struct MarkRow {
     session_date: NaiveDate,
     present: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::EntityRef;
+    use chrono::NaiveDate;
+    use uuid::Uuid;
+
+    #[test]
+    fn deep_links_point_at_views() {
+        let date = NaiveDate::from_ymd_opt(2026, 12, 15).expect("data");
+        let id = Uuid::new_v4();
+        assert_eq!(
+            EntityRef::plan_assignment(id, date).deep_link,
+            "/today?date=2026-12-15"
+        );
+        assert_eq!(
+            EntityRef::workout_log(id).deep_link,
+            format!("/history/{id}")
+        );
+        assert_eq!(EntityRef::achievement(id).entity_type, "achievement");
+    }
 }

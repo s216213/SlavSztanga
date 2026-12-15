@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n/pl";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-line bg-card p-5 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] ${className}`}>
+    <section className={`rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-5 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-shadow hover:shadow-[0_20px_48px_-28px_rgba(0,0,0,0.85)] ${className}`}>
       {children}
     </section>
   );
@@ -127,7 +127,7 @@ export function Button({
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)] disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold outline-none transition-all duration-150 hover:-translate-y-px active:translate-y-0 focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)] disabled:opacity-50 ${styles} ${className}`}
     >
       {children}
     </button>
@@ -161,8 +161,10 @@ export function Empty({
 export function Pending() {
   return (
     <div className="grid gap-3" aria-busy="true" aria-label={t.loading}>
-      <div className="h-24 animate-pulse rounded-2xl bg-line/50" />
-      <div className="h-24 animate-pulse rounded-2xl bg-line/40" />
+      <div className="skeleton h-10 w-56 rounded-xl" />
+      <div className="skeleton h-24 rounded-2xl" />
+      <div className="skeleton h-24 rounded-2xl" />
+      <div className="skeleton h-24 rounded-2xl" />
     </div>
   );
 }

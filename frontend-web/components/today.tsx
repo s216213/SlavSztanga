@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Banner, Button, Card, Empty, PageTitle, Pending } from "@/components/ui";
-import { api } from "@/lib/api";
+import { AnimatedNumber, ConfettiBurst, Medal } from "@/components/premium";
+import { api, readView } from "@/lib/api";
+import { parseKg } from "@/lib/numbers";
 import { adjustKg, formatKg, shiftDate, todayIso, weekdayPl } from "@/lib/format";
 import { lifts, t } from "@/lib/i18n/pl";
 import type { Earned, LogWrite, PrCandidate, Schedule, ScheduleItem } from "@/lib/types";
 
-type SetDraft = { reps: string; weight: number; rpe: string; success: boolean; note: string };
+type SetDraft = { reps: string; weight: string; rpe: string; success: boolean; note: string };
 type ItemDraft = { item: ScheduleItem; sets: SetDraft[]; skipped: boolean };
 
 function draftsFrom(items: ScheduleItem[]): ItemDraft[] {
@@ -16,7 +18,7 @@ function draftsFrom(items: ScheduleItem[]): ItemDraft[] {
     skipped: false,
     sets: Array.from({ length: item.sets }, () => ({
       reps: String(item.reps),
-      weight: item.resolved_kg ?? (item.load_type === "kg" ? item.load_value : 0),
+      weight: String(item.resolved_kg ?? (item.load_type === "kg" ? item.load_value : "")).replace(".", ","),
       rpe: "",
       success: true,
       note: "",
@@ -33,11 +35,13 @@ export function TodayScreen() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<PrCandidate[]>([]);
+  const [celebrate, setCelebrate] = useState(false);
   const [earned, setEarned] = useState<Earned[]>([]);
   const [pending, setPending] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [restLeft, setRestLeft] = useState<number | null>(null);
+  const [rest, setRest] = useState<{ itemId: string; left: number } | null>(null);
+  const readOnly = typeof window !== "undefined" && readView() != null;
 
   useEffect(() => {
     const today = todayIso();
@@ -80,11 +84,28 @@ export function TodayScreen() {
   }
 
   useEffect(() => {
-    if (restLeft == null) return;
-    if (restLeft <= 0) return;
-    const timer = window.setTimeout(() => setRestLeft((value) => (value == null ? null : value - 1)), 1000);
+    if (rest == null) return;
+    if (rest.left <= 0) {
+      navigator.vibrate?.([200, 100, 200]);
+      try {
+        const ctx = new AudioContext();
+        const osc = ctx.createOscillator();
+        osc.frequency.value = 880;
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      } catch {
+        /* dźwięk jest dodatkiem, wibracja zostaje */
+      }
+      const done = window.setTimeout(() => setRest(null), 4000);
+      return () => window.clearTimeout(done);
+    }
+    const timer = window.setTimeout(
+      () => setRest((value) => (value == null ? null : { ...value, left: value.left - 1 })),
+      1000,
+    );
     return () => window.clearTimeout(timer);
-  }, [restLeft]);
+  }, [rest]);
 
   async function save() {
     const session = schedule?.sessions.find((item) => item.date === todayIso());
@@ -99,6 +120,12 @@ export function TodayScreen() {
           setSaving(false);
           return;
         }
+        const kg = parseKg(set.weight, "Ciężar", 0, 500);
+        if ("error" in kg) {
+          setError(`${draft.item.exercise_name}: ${kg.error}.`);
+          setSaving(false);
+          return;
+        }
       }
     }
     try {
@@ -107,7 +134,7 @@ export function TodayScreen() {
           exercise_id: draft.item.exercise_id,
           set_index: index + 1,
           reps: draft.skipped ? 0 : Number(set.reps),
-          weight_kg: set.weight,
+          weight_kg: Number(set.weight.replace(",", ".")),
           rpe: set.rpe ? Number(set.rpe) : null,
           skipped: draft.skipped,
           success: set.success && !draft.skipped,
@@ -136,12 +163,18 @@ export function TodayScreen() {
   }
 
   async function confirm(candidate: PrCandidate) {
-    const result = await api<{ achievements: Earned[] }>("/records/confirm", {
-      method: "POST",
-      body: JSON.stringify({ log_set_id: candidate.log_set_id }),
-    });
-    setCandidates((current) => current.filter((item) => item.log_set_id !== candidate.log_set_id));
-    setEarned((current) => [...current, ...result.achievements]);
+    try {
+      const result = await api<{ achievements: Earned[] }>("/records/confirm", {
+        method: "POST",
+        body: JSON.stringify({ log_set_id: candidate.log_set_id }),
+      });
+      setCandidates((current) => current.filter((item) => item.log_set_id !== candidate.log_set_id));
+      setCelebrate(true);
+      window.setTimeout(() => setCelebrate(false), 2800);
+      setEarned((current) => [...current, ...result.achievements]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   if (pending) return <Pending />;
@@ -150,6 +183,7 @@ export function TodayScreen() {
 
   return (
     <div className="flex flex-col gap-5">
+      <ConfettiBurst active={celebrate} />
       <PageTitle title={t.today} hint={session ? weekdayPl(session.date) : undefined} />
       {streak != null ? (
         <p className="text-mute">
@@ -165,8 +199,10 @@ export function TodayScreen() {
       ))}
       {candidates.map((candidate) => (
         <Card key={candidate.log_set_id}>
-          <p>
-            {lifts[candidate.lift] ?? candidate.lift}: {formatKg(candidate.weight_kg)} kg
+          <p className="flex items-center gap-2 text-lg font-bold">
+            <Medal place={1} />
+            Nowy rekord — {lifts[candidate.lift] ?? candidate.lift}:{" "}
+            <AnimatedNumber value={candidate.weight_kg} suffix=" kg" />
           </p>
           <Button onClick={() => void confirm(candidate)}>{t.confirmPr}</Button>
         </Card>
@@ -202,6 +238,11 @@ export function TodayScreen() {
                       : ` · ${formatKg(draft.item.load_value)} kg`}
                   </p>
                   {draft.item.notes ? <p className="mt-1 text-sm text-mute">{draft.item.notes}</p> : null}
+                  {draft.item.load_type === "percent" && draft.item.resolved_kg == null ? (
+                    <p className="mt-1 text-sm text-warn">
+                      Brak rekordu ćwiczenia źródłowego — ciężar wpisz ręcznie.
+                    </p>
+                  ) : null}
                 </div>
                 <label className="flex items-center gap-2 text-sm">
                   <input
@@ -224,26 +265,32 @@ export function TodayScreen() {
                     <span className="w-8 text-mute">{setIndex + 1}</span>
                     <Button
                       tone="line"
-                      onClick={() => patchSet(itemIndex, setIndex, { weight: adjustKg(set.weight, -1) })}
+                      disabled={readOnly}
+                      onClick={() =>
+                        patchSet(itemIndex, setIndex, {
+                          weight: String(adjustKg(Number(set.weight.replace(",", ".")) || 0, -1)).replace(".", ","),
+                        })
+                      }
                     >
                       −2,5
                     </Button>
                     <input
                       aria-label={t.kg}
-                      type="number"
-                      min={0}
-                      step={0.5}
                       inputMode="decimal"
+                      placeholder="kg"
+                      disabled={readOnly}
                       className="min-h-11 w-24 rounded-xl border border-line bg-ink px-2 text-center text-lg font-semibold text-paper"
                       value={set.weight}
-                      onChange={(event) => {
-                        const parsed = Number(event.target.value.replace(",", "."));
-                        if (Number.isFinite(parsed)) patchSet(itemIndex, setIndex, { weight: parsed });
-                      }}
+                      onChange={(event) => patchSet(itemIndex, setIndex, { weight: event.target.value })}
                     />
                     <Button
                       tone="line"
-                      onClick={() => patchSet(itemIndex, setIndex, { weight: adjustKg(set.weight, 1) })}
+                      disabled={readOnly}
+                      onClick={() =>
+                        patchSet(itemIndex, setIndex, {
+                          weight: String(adjustKg(Number(set.weight.replace(",", ".")) || 0, 1)).replace(".", ","),
+                        })
+                      }
                     >
                       +2,5
                     </Button>
@@ -271,16 +318,34 @@ export function TodayScreen() {
                         onChange={(event) => patchSet(itemIndex, setIndex, { rpe: event.target.value })}
                       />
                     </label>
+                    <input
+                      aria-label="Notatka do serii"
+                      placeholder="Notatka"
+                      disabled={readOnly}
+                      className="min-h-11 w-32 rounded-xl border border-line bg-ink px-2 text-sm text-paper"
+                      value={set.note}
+                      onChange={(event) => patchSet(itemIndex, setIndex, { note: event.target.value })}
+                    />
                   </div>
                 ))}
               </div>
               {draft.item.rest_seconds > 0 ? (
                 <div className="mt-3">
                   <Button
-                    tone="line"
-                    onClick={() => setRestLeft(draft.item.rest_seconds)}
+                    tone={rest?.itemId === draft.item.item_id && rest.left <= 0 ? "accent" : "line"}
+                    onClick={() =>
+                      setRest(
+                        rest?.itemId === draft.item.item_id
+                          ? null
+                          : { itemId: draft.item.item_id, left: draft.item.rest_seconds },
+                      )
+                    }
                   >
-                    {restLeft != null && restLeft > 0 ? `Przerwa ${restLeft} s` : `Przerwa ${draft.item.rest_seconds} s`}
+                    {rest?.itemId === draft.item.item_id
+                      ? rest.left > 0
+                        ? `Przerwa ${rest.left} s — stop`
+                        : "Koniec przerwy!"
+                      : `Przerwa ${draft.item.rest_seconds} s`}
                   </Button>
                 </div>
               ) : null}
@@ -311,8 +376,8 @@ export function TodayScreen() {
             </label>
             <div className="mt-4">
               {error ? <div className="mt-3"><Banner kind="error">{error}</Banner></div> : null}
-              <Button disabled={saving} onClick={() => void save()}>
-                {saving ? t.loading : saved ? "Zapisano — popraw" : t.save}
+              <Button disabled={saving || readOnly} onClick={() => void save()}>
+                {readOnly ? "Podgląd — tylko odczyt" : saving ? t.loading : saved ? "Zapisano — popraw" : t.save}
               </Button>
             </div>
           </Card>

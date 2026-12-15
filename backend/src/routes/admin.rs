@@ -3,7 +3,7 @@ use crate::auth::{self, generate_password};
 use crate::error::AppError;
 use crate::extract::{Ready, ValidatedJson};
 use crate::rules::{self, AchievementRule};
-use crate::state::{AppState, UserDto, UserRow};
+use crate::state::{AppState, UserDto};
 use crate::validate;
 use axum::{
     Json, Router,
@@ -22,6 +22,10 @@ pub fn router() -> Router<AppState> {
         .route("/admin/users/{id}/archive", post(archive_user))
         .route("/admin/users/{id}/restore", post(restore_user))
         .route("/admin/users/{id}/reset-password", post(reset_password))
+        .route(
+            "/admin/users/{id}/temporary-password",
+            get(temporary_password),
+        )
         .route("/admin/audit", get(audit))
         .route("/admin/stats", get(stats))
         .route("/admin/settings", get(admin_settings).patch(patch_settings))
@@ -71,6 +75,7 @@ struct UserQuery {
     q: Option<String>,
     role: Option<String>,
     archived: Option<bool>,
+    include_archived: Option<bool>,
     limit: Option<i64>,
     offset: Option<i64>,
 }
@@ -151,17 +156,18 @@ async fn list_users(
         .map(validate::like_contains);
     let limit = query.limit.unwrap_or(50).clamp(1, 100);
     let offset = query.offset.unwrap_or(0).max(0);
-    let archived = query.archived.unwrap_or(false);
+    let filter = crate::access::ArchiveFilter::resolve(query.archived, query.include_archived);
     let role = query.role.filter(|role| !role.is_empty());
     let total: i64 = dbq!(
         scalar_one,
         pool & state.pool,
         r#"select count(*) from users
            where ($1::text is null or login ilike $1 escape '\' or display_name ilike $1 escape '\')
-             and ($2::bool = (archived_at is not null))
-             and ($3::text is null or role = $3)"#,
+             and (($2::bool and archived_at is null) or ($3::bool and archived_at is not null))
+             and ($4::text is null or role = $4)"#,
         pattern,
-        archived,
+        filter.show_active,
+        filter.show_archived,
         role
     )?;
     let rows = dbq!(
@@ -172,12 +178,13 @@ async fn list_users(
                   must_change_password, blocked, has_athlete_profile, archived_at
            from users
            where ($1::text is null or login ilike $1 escape '\' or display_name ilike $1 escape '\')
-             and ($2::bool = (archived_at is not null))
-             and ($3::text is null or role = $3)
+             and (($2::bool and archived_at is null) or ($3::bool and archived_at is not null))
+             and ($4::text is null or role = $4)
            order by display_name
-           limit $4 offset $5"#,
+           limit $5 offset $6"#,
         pattern,
-        archived,
+        filter.show_active,
+        filter.show_archived,
         role,
         limit,
         offset
@@ -222,7 +229,15 @@ async fn create_user(
     if has_athlete && body.role == "athlete" && body.coach_id.is_none() {
         return Err(AppError::validation("Wybierz trenera zawodnika.".into()));
     }
-    let user = accounts::create_user(
+    let athlete = has_athlete.then_some(accounts::AthleteSetup {
+        coach_id: body.coach_id,
+        group_id: body.group_id,
+        weight_category: body.weight_category,
+        plan_visibility: body.plan_visibility,
+        birth_date: None,
+        training_days: None,
+    });
+    let user = accounts::create_account(
         &state,
         NewAccount {
             login: body.login,
@@ -233,36 +248,8 @@ async fn create_user(
             must_change_password: true,
             has_athlete_profile: has_athlete,
         },
-    )
-    .await?;
-    if has_athlete {
-        let coach_id = body.coach_id.unwrap_or(user.id);
-        if let Err(err) = accounts::ensure_athlete(
-            &state,
-            user.id,
-            coach_id,
-            body.group_id,
-            body.weight_category,
-            body.plan_visibility,
-        )
-        .await
-        {
-            dbq!(
-                execute,
-                pool & state.pool,
-                "delete from users where id = $1",
-                user.id
-            )?;
-            return Err(err);
-        }
-    }
-    crate::access::audit(
-        &state,
-        actor.id,
-        "create",
-        "user",
-        Some(user.id),
-        json!({"role": body.role}),
+        athlete,
+        Some((actor.id, json!({"role": body.role}))),
     )
     .await?;
     Ok(Json(json!({
@@ -281,17 +268,13 @@ async fn patch_user(
     let user = auth::load_user_by_id(&state, id)
         .await
         .map_err(|_| AppError::NotFound)?;
-    if let Some(name) = body.display_name {
-        let name = validate::trimmed(&name, 2, 80, "Imię i nazwisko")?;
-        dbq!(
-            execute,
-            pool & state.pool,
-            "update users set display_name = $2, updated_at = now() where id = $1",
-            id,
-            name
-        )?;
-    }
-    if let Some(role) = body.role {
+    // Walidacja wszystkiego przed pierwszą zmianą, potem jedna transakcja:
+    // błąd nie zostawia konta w połowie zaktualizowanego.
+    let name = match body.display_name {
+        Some(value) => Some(validate::trimmed(&value, 2, 80, "Imię i nazwisko")?),
+        None => None,
+    };
+    if let Some(role) = &body.role {
         if !matches!(role.as_str(), "superadmin" | "coach" | "athlete") {
             return Err(AppError::validation("Nieznana rola".into()));
         }
@@ -300,35 +283,60 @@ async fn patch_user(
                 "Nie można odebrać sobie roli superadmina".into(),
             ));
         }
+    }
+    if let Some(Some(sex)) = &body.sex {
+        if sex != "male" && sex != "female" {
+            return Err(AppError::validation("Płeć: male albo female".into()));
+        }
+    }
+    if body.blocked == Some(true) && id == actor.id {
+        return Err(AppError::validation(
+            "Nie można zablokować własnego konta".into(),
+        ));
+    }
+    let has_athlete = body.has_athlete_profile.unwrap_or(user.has_athlete_profile);
+    let mut tx = state.pool.begin().await?;
+    if let Some(name) = name {
         dbq!(
             execute,
-            pool & state.pool,
+            tx tx,
+            "update users set display_name = $2, updated_at = now() where id = $1",
+            id,
+            name
+        )?;
+    }
+    if let Some(role) = body.role {
+        dbq!(
+            execute,
+            tx tx,
             "update users set role = $2, updated_at = now() where id = $1",
             id,
             role
         )?;
     }
     if let Some(sex) = body.sex {
-        if let Some(sex) = &sex {
-            if sex != "male" && sex != "female" {
-                return Err(AppError::validation("Płeć: male albo female".into()));
-            }
-        }
         dbq!(
             execute,
-            pool & state.pool,
+            tx tx,
             "update users set sex = $2, updated_at = now() where id = $1",
             id,
             sex
         )?;
     }
     if let Some(blocked) = body.blocked {
-        apply_block(&state, &actor, id, blocked).await?;
+        dbq!(
+            execute,
+            tx tx,
+            r#"update users
+               set blocked = $2, session_version = session_version + 1, updated_at = now()
+               where id = $1"#,
+            id,
+            blocked
+        )?;
     }
-    let has_athlete = body.has_athlete_profile.unwrap_or(user.has_athlete_profile);
     if has_athlete {
-        accounts::ensure_athlete(
-            &state,
+        accounts::ensure_athlete_tx(
+            &mut tx,
             id,
             body.coach_id.unwrap_or(id),
             body.group_id,
@@ -337,7 +345,11 @@ async fn patch_user(
         )
         .await?;
     }
-    crate::access::audit(&state, actor.id, "update", "user", Some(id), json!({})).await?;
+    crate::access::audit_tx(&mut tx, actor.id, "update", "user", Some(id), json!({})).await?;
+    tx.commit().await?;
+    if body.blocked.is_some() {
+        auth::revoke_all(&state, id).await?;
+    }
     let fresh = auth::load_user_by_id(&state, id).await?;
     Ok(Json(json!({"user": UserDto::from(&fresh)})))
 }
@@ -414,6 +426,48 @@ async fn reset_password(
     ))
 }
 
+/// Podejrzenie hasła tymczasowego — tylko superadmin, tylko do pierwszego
+/// logowania użytkownika. Każde podejrzenie ląduje w audycie.
+async fn temporary_password(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let row = dbq!(
+        fetch_optional,
+        pool & state.pool,
+        (bool, Option<String>, String),
+        "select must_change_password, temp_password_enc, login from users where id = $1",
+        id
+    )?
+    .ok_or(AppError::NotFound)?;
+    let (must_change, stored, login) = row;
+    if !must_change {
+        return Err(AppError::validation(
+            "Użytkownik ustawił już własne hasło — hasło tymczasowe nie istnieje".into(),
+        ));
+    }
+    let Some(stored) = stored else {
+        return Err(AppError::validation(
+            "Brak zapisanego hasła tymczasowego dla tego konta (utworzone przed tą funkcją?) — zresetuj hasło".into(),
+        ));
+    };
+    let password = crate::temp_password::decrypt(&state.config, &stored)?;
+    crate::access::audit(
+        &state,
+        actor.id,
+        "view_temporary_password",
+        "user",
+        Some(id),
+        json!({"login": login}),
+    )
+    .await?;
+    Ok(Json(
+        json!({"temporary_password": password, "login": login}),
+    ))
+}
+
 async fn archive_user(
     State(state): State<AppState>,
     Ready(actor): Ready,
@@ -463,6 +517,7 @@ async fn restore_user(
 #[derive(Deserialize)]
 struct AuditQuery {
     limit: Option<i64>,
+    offset: Option<i64>,
 }
 
 async fn audit(
@@ -472,6 +527,7 @@ async fn audit(
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
     let limit = query.limit.unwrap_or(100).clamp(1, 500);
+    let offset = query.offset.unwrap_or(0).clamp(0, 100_000);
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
@@ -480,8 +536,9 @@ async fn audit(
            from audit_log a
            left join users u on u.id = a.actor_id
            order by a.created_at desc
-           limit $1"#,
-        limit
+           limit $1 offset $2"#,
+        limit,
+        offset
     )?;
     Ok(Json(json!({"entries": rows})))
 }
@@ -623,17 +680,15 @@ async fn patch_reminders(
         values.insert("reminder_minute".into(), json!(minute));
     }
     save_settings(&state, &values).await?;
-    if actor.is_superadmin() {
-        crate::access::audit(
-            &state,
-            actor.id,
-            "update",
-            "settings",
-            None,
-            json!({"reminders": true}),
-        )
-        .await?;
-    }
+    crate::access::audit(
+        &state,
+        actor.id,
+        "update",
+        "settings",
+        None,
+        json!({"reminders": true}),
+    )
+    .await?;
     Ok(Json(load_settings(&state).await?))
 }
 
@@ -641,6 +696,8 @@ async fn save_settings(
     state: &AppState,
     values: &std::collections::HashMap<String, Value>,
 ) -> Result<(), AppError> {
+    // Najpierw walidacja całości, potem jedna transakcja — błąd nie zapisuje
+    // połowy ustawień.
     for (key, value) in values {
         if !SETTING_KEYS.contains(&key.as_str()) {
             return Err(AppError::validation(format!("Nieznane ustawienie {key}")));
@@ -660,20 +717,25 @@ async fn save_settings(
                 validate::https_url(url)?;
             }
         }
+    }
+    let mut tx = state.pool.begin().await?;
+    for (key, value) in values {
         dbq!(
             execute,
-            pool & state.pool,
+            tx tx,
             r#"insert into platform_settings (key, value) values ($1, $2)
                on conflict (key) do update set value = excluded.value"#,
             key,
             sqlx::types::Json(value)
         )?;
     }
+    tx.commit().await?;
     Ok(())
 }
 
 #[derive(Deserialize)]
 struct AchListQuery {
+    archived: Option<bool>,
     include_archived: Option<bool>,
 }
 
@@ -683,15 +745,17 @@ async fn list_achievements(
     Query(query): Query<AchListQuery>,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
+    let filter = crate::access::ArchiveFilter::resolve(query.archived, query.include_archived);
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
         AchRow,
         r#"select id, name, description, category, rule, active, sort_order, archived_at
            from achievements
-           where ($1::bool or archived_at is null)
+           where (($1::bool and archived_at is null) or ($2::bool and archived_at is not null))
            order by sort_order"#,
-        query.include_archived.unwrap_or(false)
+        filter.show_active,
+        filter.show_archived
     )?;
     Ok(Json(json!({
         "achievements": rows.into_iter().map(|row| json!({
@@ -854,7 +918,7 @@ async fn restore_achievement(
     let updated = dbq!(
         execute,
         pool & state.pool,
-        "update achievements set archived_at = null where id = $1",
+        "update achievements set archived_at = null, active = true where id = $1",
         id
     )?;
     if updated.rows_affected() == 0 {
@@ -902,7 +966,9 @@ async fn import_catalog(
             "Podaj ćwiczenia w JSON albo CSV: nazwa,kategoria,boj".into(),
         ));
     }
-    let mut imported = 0_i64;
+    // Walidacja całości przed zapisem, potem jedna transakcja: zły wiersz
+    // na końcu nie zostawia częściowego importu.
+    let mut prepared = Vec::with_capacity(rows.len());
     for row in rows {
         let name = validate::trimmed(&row.name, 2, 80, "Nazwa")?;
         let category = validate::category(&row.category)?;
@@ -916,9 +982,14 @@ async fn import_catalog(
             None => None,
         };
         let description = validate::notes(row.description.as_deref().unwrap_or(""))?;
+        prepared.push((name, description, category, record));
+    }
+    let mut tx = state.pool.begin().await?;
+    let mut imported = 0_i64;
+    for (name, description, category, record) in prepared {
         let inserted = dbq!(
             execute,
-            pool & state.pool,
+            tx tx,
             r#"insert into exercises (name, description, category, record_lift, created_by)
                select $1, $2, $3, $4, $5
                where not exists (
@@ -932,8 +1003,8 @@ async fn import_catalog(
         )?;
         imported += inserted.rows_affected() as i64;
     }
-    crate::access::audit(
-        &state,
+    crate::access::audit_tx(
+        &mut tx,
         actor.id,
         "import",
         "exercise",
@@ -941,6 +1012,8 @@ async fn import_catalog(
         json!({"imported": imported, "description": body.description.unwrap_or_default()}),
     )
     .await?;
+    tx.commit().await?;
+    crate::state::bump_catalog(&state).await;
     Ok(Json(json!({
         "imported": imported,
         "description": "Dodane zostały tylko nowe ćwiczenia. Istniejące nazwy zostały pominięte.",
@@ -1038,6 +1111,9 @@ fn parse_rule(value: &Value) -> Result<AchievementRule, AppError> {
         .map_err(|_| AppError::validation("Niepoprawna reguła osiągnięcia".into()))
 }
 
+/// Kompletny eksport platformy: wszystkie dane domenowe poza sekretami
+/// (hasła, tokeny odświeżania i urządzeń oraz szyfrogramy haseł
+/// tymczasowych nie wychodzą w eksporcie).
 async fn export(
     State(state): State<AppState>,
     Ready(actor): Ready,
@@ -1046,32 +1122,352 @@ async fn export(
     let users = dbq!(
         fetch_all,
         pool & state.pool,
-        UserRow,
-        r#"select id, login, '' as password_hash, display_name, role, sex,
-                  must_change_password, blocked, session_version, has_athlete_profile
+        (
+            Uuid,
+            String,
+            String,
+            String,
+            Option<String>,
+            bool,
+            bool,
+            bool,
+            Option<chrono::DateTime<chrono::Utc>>
+        ),
+        r#"select id, login, display_name, role, sex, must_change_password, blocked,
+                  has_athlete_profile, archived_at
            from users order by login"#
+    )?;
+    let athletes = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Uuid,
+            Option<Uuid>,
+            Option<String>,
+            String,
+            Option<chrono::NaiveDate>,
+            String
+        ),
+        r#"select user_id, coach_id, group_id, weight_category, plan_visibility,
+                  birth_date, training_days
+           from athletes order by user_id"#
+    )?;
+    let groups = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, Uuid, String),
+        "select id, coach_id, name from groups order by name"
+    )?;
+    let tags = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String, Option<chrono::DateTime<chrono::Utc>>),
+        "select id, name, archived_at from tags order by name"
     )?;
     let exercises = dbq!(
         fetch_all,
         pool & state.pool,
-        (Uuid, String, String, Option<String>),
-        "select id, name, category, record_lift from exercises order by name"
+        (
+            Uuid,
+            String,
+            String,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<chrono::DateTime<chrono::Utc>>
+        ),
+        r#"select id, name, description, category, video_url, record_lift, archived_at
+           from exercises order by name"#
     )?;
-    let logs: i64 = dbq!(
-        scalar_one,
+    let exercise_tags = dbq!(
+        fetch_all,
         pool & state.pool,
-        "select count(*) from workout_logs"
+        (Uuid, Uuid),
+        "select exercise_id, tag_id from exercise_tags order by exercise_id, tag_id"
     )?;
+    let plans = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Uuid,
+            String,
+            String,
+            String,
+            Option<chrono::DateTime<chrono::Utc>>
+        ),
+        "select id, coach_id, name, kind, notes, archived_at from plans order by created_at"
+    )?;
+    let plan_items = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Uuid,
+            Uuid,
+            i32,
+            i32,
+            i32,
+            String,
+            f64,
+            Option<String>,
+            Option<Uuid>,
+            i32,
+            String,
+            String,
+            String,
+            String
+        ),
+        r#"select id, plan_id, exercise_id, sort_order, sets, reps, load_type, load_value,
+                  percent_basis, percent_exercise_id, rest_seconds, notes, tempo, complex_key,
+                  set_loads
+           from plan_items order by plan_id, sort_order"#
+    )?;
+    let assignments = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Uuid,
+            Uuid,
+            chrono::NaiveDate,
+            Option<Uuid>,
+            Option<chrono::DateTime<chrono::Utc>>
+        ),
+        r#"select id, plan_id, athlete_id, assigned_date, group_id, archived_at
+           from plan_assignments order by assigned_date"#
+    )?;
+    let templates = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, Uuid, String),
+        "select id, coach_id, name from week_templates order by name"
+    )?;
+    let template_days = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, i32, Uuid),
+        "select template_id, weekday, plan_id from week_template_days order by template_id, weekday"
+    )?;
+    let logs = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Uuid,
+            chrono::NaiveDate,
+            Option<Uuid>,
+            Option<i16>,
+            String
+        ),
+        r#"select id, athlete_id, session_date, assignment_id, wellbeing, notes
+           from workout_logs order by session_date, created_at"#
+    )?;
+    let log_sets = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Uuid,
+            Uuid,
+            i32,
+            i32,
+            f64,
+            Option<f64>,
+            bool,
+            bool,
+            String
+        ),
+        r#"select id, log_id, exercise_id, set_index, reps, weight_kg, rpe, skipped, success, notes
+           from log_sets order by log_id, set_index"#
+    )?;
+    let comments = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, Uuid, Uuid, String, chrono::DateTime<chrono::Utc>),
+        "select id, log_id, author_id, body, created_at from workout_comments order by created_at"
+    )?;
+    let records = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Uuid,
+            String,
+            f64,
+            chrono::NaiveDate,
+            Option<Uuid>,
+            Option<chrono::DateTime<chrono::Utc>>
+        ),
+        r#"select id, athlete_id, lift, weight_kg, achieved_on, log_set_id, archived_at
+           from personal_records order by achieved_on"#
+    )?;
+    let body_weight = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, Uuid, f64, chrono::NaiveDate),
+        "select id, athlete_id, weight_kg, recorded_on from body_weight_entries order by recorded_on"
+    )?;
+    let attendance = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, chrono::NaiveDate, bool, bool, bool, String, Uuid),
+        r#"select athlete_id, session_date, present, late, excused, note, marked_by
+           from attendance order by session_date"#
+    )?;
+    let achievements = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            String,
+            String,
+            String,
+            sqlx::types::Json<Value>,
+            bool,
+            i32,
+            Option<chrono::DateTime<chrono::Utc>>
+        ),
+        r#"select id, name, description, category, rule, active, sort_order, archived_at
+           from achievements order by sort_order"#
+    )?;
+    let earned = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, Uuid, chrono::DateTime<chrono::Utc>),
+        "select athlete_id, achievement_id, earned_at from athlete_achievements order by earned_at"
+    )?;
+    let notifications = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Uuid,
+            String,
+            String,
+            String,
+            Option<String>,
+            Option<Uuid>,
+            Option<String>,
+            Option<chrono::DateTime<chrono::Utc>>,
+            chrono::DateTime<chrono::Utc>
+        ),
+        r#"select id, user_id, kind, title, body, entity_type, entity_id, deep_link,
+                  read_at, created_at
+           from notifications order by created_at"#
+    )?;
+    let audit_log = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Option<Uuid>,
+            String,
+            String,
+            Option<Uuid>,
+            sqlx::types::Json<Value>,
+            chrono::DateTime<chrono::Utc>
+        ),
+        r#"select id, actor_id, action, entity, entity_id, details, created_at
+           from audit_log order by created_at"#
+    )?;
+    let log_count = i64::try_from(logs.len()).unwrap_or(i64::MAX);
     crate::access::audit(&state, actor.id, "export", "platform", None, json!({})).await?;
     Ok(Json(json!({
         "platform": "SlavSztanga",
         "exported_at": chrono::Utc::now(),
-        "users": users.iter().map(UserDto::from).collect::<Vec<_>>(),
-        "exercises": exercises.into_iter().map(|(id, name, category, record_lift)| json!({
-            "id": id, "name": name, "category": category, "record_lift": record_lift
-        })).collect::<Vec<_>>(),
-        "log_count": logs,
+        "log_count": log_count,
         "settings": load_settings(&state).await?,
+        "users": users.into_iter().map(|(id, login, display_name, role, sex, must_change_password, blocked, has_athlete_profile, archived_at)| json!({
+            "id": id, "login": login, "display_name": display_name, "role": role, "sex": sex,
+            "must_change_password": must_change_password, "blocked": blocked,
+            "has_athlete_profile": has_athlete_profile, "archived": archived_at.is_some(),
+            "archived_at": archived_at
+        })).collect::<Vec<_>>(),
+        "athletes": athletes.into_iter().map(|(user_id, coach_id, group_id, weight_category, plan_visibility, birth_date, training_days)| json!({
+            "user_id": user_id, "coach_id": coach_id, "group_id": group_id,
+            "weight_category": weight_category, "plan_visibility": plan_visibility,
+            "birth_date": birth_date, "training_days": training_days
+        })).collect::<Vec<_>>(),
+        "groups": groups.into_iter().map(|(id, coach_id, name)| json!({
+            "id": id, "coach_id": coach_id, "name": name
+        })).collect::<Vec<_>>(),
+        "tags": tags.into_iter().map(|(id, name, archived_at)| json!({
+            "id": id, "name": name, "archived": archived_at.is_some(), "archived_at": archived_at
+        })).collect::<Vec<_>>(),
+        "exercises": exercises.into_iter().map(|(id, name, description, category, video_url, record_lift, archived_at)| json!({
+            "id": id, "name": name, "description": description, "category": category,
+            "video_url": video_url, "record_lift": record_lift,
+            "archived": archived_at.is_some(), "archived_at": archived_at
+        })).collect::<Vec<_>>(),
+        "exercise_tags": exercise_tags.into_iter().map(|(exercise_id, tag_id)| json!({
+            "exercise_id": exercise_id, "tag_id": tag_id
+        })).collect::<Vec<_>>(),
+        "plans": plans.into_iter().map(|(id, coach_id, name, kind, notes, archived_at)| json!({
+            "id": id, "coach_id": coach_id, "name": name, "kind": kind, "notes": notes,
+            "archived": archived_at.is_some(), "archived_at": archived_at
+        })).collect::<Vec<_>>(),
+        "plan_items": plan_items.into_iter().map(|(id, plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, percent_exercise_id, rest_seconds, notes, tempo, complex_key, set_loads)| json!({
+            "id": id, "plan_id": plan_id, "exercise_id": exercise_id, "sort_order": sort_order,
+            "sets": sets, "reps": reps, "load_type": load_type, "load_value": load_value,
+            "percent_basis": percent_basis, "percent_exercise_id": percent_exercise_id,
+            "rest_seconds": rest_seconds, "notes": notes, "tempo": tempo,
+            "complex_key": complex_key, "set_loads": set_loads
+        })).collect::<Vec<_>>(),
+        "plan_assignments": assignments.into_iter().map(|(id, plan_id, athlete_id, assigned_date, group_id, archived_at)| json!({
+            "id": id, "plan_id": plan_id, "athlete_id": athlete_id,
+            "assigned_date": assigned_date, "group_id": group_id,
+            "archived": archived_at.is_some(), "archived_at": archived_at
+        })).collect::<Vec<_>>(),
+        "week_templates": templates.into_iter().map(|(id, coach_id, name)| json!({
+            "id": id, "coach_id": coach_id, "name": name
+        })).collect::<Vec<_>>(),
+        "week_template_days": template_days.into_iter().map(|(template_id, weekday, plan_id)| json!({
+            "template_id": template_id, "weekday": weekday, "plan_id": plan_id
+        })).collect::<Vec<_>>(),
+        "workout_logs": logs.into_iter().map(|(id, athlete_id, session_date, assignment_id, wellbeing, notes)| json!({
+            "id": id, "athlete_id": athlete_id, "session_date": session_date,
+            "assignment_id": assignment_id, "wellbeing": wellbeing, "notes": notes
+        })).collect::<Vec<_>>(),
+        "log_sets": log_sets.into_iter().map(|(id, log_id, exercise_id, set_index, reps, weight_kg, rpe, skipped, success, notes)| json!({
+            "id": id, "log_id": log_id, "exercise_id": exercise_id, "set_index": set_index,
+            "reps": reps, "weight_kg": weight_kg, "rpe": rpe, "skipped": skipped,
+            "success": success, "notes": notes
+        })).collect::<Vec<_>>(),
+        "workout_comments": comments.into_iter().map(|(id, log_id, author_id, body, created_at)| json!({
+            "id": id, "log_id": log_id, "author_id": author_id, "body": body,
+            "created_at": created_at
+        })).collect::<Vec<_>>(),
+        "personal_records": records.into_iter().map(|(id, athlete_id, lift, weight_kg, achieved_on, log_set_id, archived_at)| json!({
+            "id": id, "athlete_id": athlete_id, "lift": lift, "weight_kg": weight_kg,
+            "achieved_on": achieved_on, "log_set_id": log_set_id,
+            "archived": archived_at.is_some(), "archived_at": archived_at
+        })).collect::<Vec<_>>(),
+        "body_weight_entries": body_weight.into_iter().map(|(id, athlete_id, weight_kg, recorded_on)| json!({
+            "id": id, "athlete_id": athlete_id, "weight_kg": weight_kg, "recorded_on": recorded_on
+        })).collect::<Vec<_>>(),
+        "attendance": attendance.into_iter().map(|(athlete_id, session_date, present, late, excused, note, marked_by)| json!({
+            "athlete_id": athlete_id, "session_date": session_date, "present": present,
+            "late": late, "excused": excused, "note": note, "marked_by": marked_by
+        })).collect::<Vec<_>>(),
+        "achievements": achievements.into_iter().map(|(id, name, description, category, rule, active, sort_order, archived_at)| json!({
+            "id": id, "name": name, "description": description, "category": category,
+            "rule": rule.0, "active": active, "sort_order": sort_order,
+            "archived": archived_at.is_some(), "archived_at": archived_at
+        })).collect::<Vec<_>>(),
+        "athlete_achievements": earned.into_iter().map(|(athlete_id, achievement_id, earned_at)| json!({
+            "athlete_id": athlete_id, "achievement_id": achievement_id, "earned_at": earned_at
+        })).collect::<Vec<_>>(),
+        "notifications": notifications.into_iter().map(|(id, user_id, kind, title, body, entity_type, entity_id, deep_link, read_at, created_at)| json!({
+            "id": id, "user_id": user_id, "kind": kind, "title": title, "body": body,
+            "entity_type": entity_type, "entity_id": entity_id, "deep_link": deep_link,
+            "read_at": read_at, "created_at": created_at
+        })).collect::<Vec<_>>(),
+        "audit_log": audit_log.into_iter().map(|(id, actor_id, action, entity, entity_id, details, created_at)| json!({
+            "id": id, "actor_id": actor_id, "action": action, "entity": entity,
+            "entity_id": entity_id, "details": details.0, "created_at": created_at
+        })).collect::<Vec<_>>(),
     })))
 }
 
@@ -1169,7 +1565,7 @@ async fn test_notification(
     let message = optional_text(body.body.as_deref(), 1, 500, "Treść")?
         .unwrap_or_else(|| "Wiadomość testowa ze SlavSztanga.".into());
     let (id, stats) =
-        crate::notify::deliver(&state, body.user_id, "test", &title, &message).await?;
+        crate::notify::deliver(&state, body.user_id, "test", &title, &message, None).await?;
     crate::access::audit(
         &state,
         actor.id,

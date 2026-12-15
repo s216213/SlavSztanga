@@ -1,32 +1,77 @@
 export function LineChart({
   points,
   label,
+  unit = "kg",
 }: {
   points: { x: string; y: number }[];
   label: string;
+  unit?: string;
 }) {
   if (points.length === 0) {
-    return <p className="text-mute">Brak danych. Pojawią się po zapisie treningu, rekordu albo masy ciała.</p>;
+    return (
+      <figure>
+        <figcaption className="mb-2 font-semibold">{label}</figcaption>
+        <p className="text-mute">Brak danych. Pojawią się po zapisie treningu, rekordu albo masy ciała.</p>
+      </figure>
+    );
   }
   const values = points.map((point) => point.y);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  const span = rawMax - rawMin || Math.max(1, rawMax * 0.1);
+  const min = rawMin - span * 0.15;
+  const max = rawMax + span * 0.15;
   const width = 640;
   const height = 220;
-  const pad = 20;
+  const padX = 44;
+  const padY = 24;
   const coords = points.map((point, index) => {
     const x =
       points.length === 1
         ? width / 2
-        : pad + (index / (points.length - 1)) * (width - pad * 2);
-    const y = max === min ? height / 2 : pad + (1 - (point.y - min) / (max - min)) * (height - pad * 2);
-    return `${x},${y}`;
+        : padX + (index / (points.length - 1)) * (width - padX * 2);
+    const y = padY + (1 - (point.y - min) / (max - min)) * (height - padY * 2);
+    return { x, y, point };
   });
+  const line = coords.map((c) => `${c.x},${c.y}`).join(" ");
+  const area = `${padX},${height - padY} ${line} ${width - padX},${height - padY}`;
+  const fmt = (value: number) => (Number.isInteger(value) ? `${value}` : value.toFixed(1).replace(".", ","));
   return (
     <figure>
-      <figcaption className="mb-2 text-mute">{label}</figcaption>
+      <figcaption className="mb-2 flex items-baseline justify-between gap-3">
+        <span className="font-semibold">{label}</span>
+        <span className="text-sm text-mute">
+          ostatnio {fmt(points[points.length - 1].y)} {unit}
+        </span>
+      </figcaption>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={label}>
-        <polyline fill="none" stroke="#d4f542" strokeWidth="3" points={coords.join(" ")} />
+        {[0, 0.5, 1].map((ratio) => {
+          const y = padY + ratio * (height - padY * 2);
+          const value = max - ratio * (max - min);
+          return (
+            <g key={ratio}>
+              <line x1={padX} x2={width - padX} y1={y} y2={y} stroke="var(--line)" strokeWidth="1" />
+              <text x={padX - 6} y={y + 4} textAnchor="end" fontSize="11" fill="var(--faint)">
+                {fmt(value)}
+              </text>
+            </g>
+          );
+        })}
+        <polygon fill="rgba(212,245,66,0.12)" points={area} />
+        <polyline fill="none" stroke="#d4f542" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={line} />
+        {coords.map((c, index) => (
+          <circle key={index} cx={c.x} cy={c.y} r="4" fill="#0b0d10" stroke="#d4f542" strokeWidth="2">
+            <title>
+              {c.point.x}: {fmt(c.point.y)} {unit}
+            </title>
+          </circle>
+        ))}
+        <text x={padX} y={height - 4} fontSize="11" fill="var(--faint)">
+          {points[0].x}
+        </text>
+        <text x={width - padX} y={height - 4} textAnchor="end" fontSize="11" fill="var(--faint)">
+          {points[points.length - 1].x}
+        </text>
       </svg>
     </figure>
   );

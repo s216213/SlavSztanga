@@ -150,6 +150,51 @@ pub fn has_full_week(marks: &HashMap<NaiveDate, bool>) -> bool {
     })
 }
 
+/// Kompletne statystyki obecności jednego zawodnika.
+/// `absent` to nieobecności bez usprawiedliwienia; `rate_percent` liczy
+/// obecności do wszystkich oznaczonych treningów.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct AttendanceSummary {
+    pub total: i64,
+    pub present: i64,
+    pub absent: i64,
+    pub late: i64,
+    pub excused: i64,
+    pub rate_percent: f64,
+    pub streak: i64,
+    pub full_week: bool,
+    pub last_present: Option<NaiveDate>,
+    pub last_marked: Option<NaiveDate>,
+}
+
+/// `marks`: (data, obecny, spóźniony, usprawiedliwiony).
+pub fn attendance_summary(
+    today: NaiveDate,
+    marks: &[(NaiveDate, bool, bool, bool)],
+) -> AttendanceSummary {
+    let total = i64::try_from(marks.len()).unwrap_or(i64::MAX);
+    let present = marks.iter().filter(|mark| mark.1).count() as i64;
+    let excused = marks.iter().filter(|mark| !mark.1 && mark.3).count() as i64;
+    let late = marks.iter().filter(|mark| mark.1 && mark.2).count() as i64;
+    let map: HashMap<NaiveDate, bool> = marks.iter().map(|mark| (mark.0, mark.1)).collect();
+    AttendanceSummary {
+        total,
+        present,
+        absent: total - present - excused,
+        late,
+        excused,
+        rate_percent: if total > 0 {
+            round2(present as f64 * 100.0 / total as f64)
+        } else {
+            0.0
+        },
+        streak: attendance_streak(today, &map),
+        full_week: has_full_week(&map),
+        last_present: marks.iter().filter(|mark| mark.1).map(|mark| mark.0).max(),
+        last_marked: marks.iter().map(|mark| mark.0).max(),
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AchievementRule {
@@ -320,5 +365,46 @@ mod tests {
             &snap
         ));
         assert!(rule_met(&AchievementRule::Sessions { count: 10 }, &snap));
+    }
+    #[test]
+    fn attendance_summary_counts_everything() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 16).expect("data");
+        let marks = vec![
+            (
+                NaiveDate::from_ymd_opt(2026, 12, 14).expect("data"),
+                true,
+                false,
+                false,
+            ),
+            (
+                NaiveDate::from_ymd_opt(2026, 12, 16).expect("data"),
+                true,
+                true,
+                false,
+            ),
+            (
+                NaiveDate::from_ymd_opt(2026, 12, 11).expect("data"),
+                false,
+                false,
+                true,
+            ),
+            (
+                NaiveDate::from_ymd_opt(2026, 12, 9).expect("data"),
+                false,
+                false,
+                false,
+            ),
+        ];
+        let summary = attendance_summary(today, &marks);
+        assert_eq!(summary.total, 4);
+        assert_eq!(summary.present, 2);
+        assert_eq!(summary.absent, 1);
+        assert_eq!(summary.excused, 1);
+        assert_eq!(summary.late, 1);
+        assert_eq!(summary.rate_percent, 50.0);
+        assert_eq!(summary.last_present, Some(today));
+        let empty = attendance_summary(today, &[]);
+        assert_eq!(empty.rate_percent, 0.0);
+        assert_eq!(empty.last_present, None);
     }
 }

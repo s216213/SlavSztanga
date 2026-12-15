@@ -14,6 +14,8 @@ export default function ChangePasswordPage() {
   const router = useRouter();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const forced = session.user?.must_change_password ?? false;
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -24,11 +26,19 @@ export default function ChangePasswordPage() {
       setError(t.passwordHint);
       return;
     }
+    if (next !== repeat) {
+      setError(t.passwordsDiffer);
+      return;
+    }
     setPending(true);
     try {
       const result = await api<Session>("/auth/change-password", {
         method: "POST",
-        body: JSON.stringify({ current_password: current, new_password: next }),
+        body: JSON.stringify(
+          forced
+            ? { new_password: next, new_password_confirm: repeat }
+            : { current_password: current, new_password: next, new_password_confirm: repeat },
+        ),
       });
       writeAccess(result.access_token);
       const me = await session.refreshMe();
@@ -49,14 +59,19 @@ export default function ChangePasswordPage() {
       </p>
       <Card>
         <h1 className="text-lg font-semibold">{t.changePassword}</h1>
-        <p className="mt-1 text-sm text-mute">{t.passwordHint}</p>
+        <p className="mt-1 text-sm text-mute">{forced ? t.firstLoginPassword : t.passwordHint}</p>
         <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-4">
           {error ? <Banner kind="error">{error}</Banner> : null}
-          <Field label={t.currentPassword}>
-            <input className={fieldClass} type="password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-          </Field>
+          {forced ? null : (
+            <Field label={t.currentPassword}>
+              <input className={fieldClass} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+            </Field>
+          )}
           <Field label={t.newPassword}>
-            <input className={fieldClass} type="password" value={next} onChange={(e) => setNext(e.target.value)} />
+            <input className={fieldClass} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+          </Field>
+          <Field label={t.repeatPassword}>
+            <input className={fieldClass} type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
           </Field>
           <Button type="submit" disabled={pending} className="w-full">
             {t.save}

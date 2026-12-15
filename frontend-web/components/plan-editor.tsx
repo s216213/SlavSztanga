@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
 import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { Barbell } from "@/components/premium";
 import { api } from "@/lib/api";
 import { formatKg, shiftDate, todayIso } from "@/lib/format";
 import { categories, t } from "@/lib/i18n/pl";
@@ -83,6 +84,7 @@ function SortableRow({
   exercises,
   errors,
   preview,
+  barKg,
   onChange,
   onRemove,
 }: {
@@ -90,6 +92,7 @@ function SortableRow({
   exercises: Exercise[];
   errors: Record<string, string>;
   preview: string | null;
+  barKg: number;
   onChange: (patch: Partial<Draft>) => void;
   onRemove: () => void;
 }) {
@@ -150,6 +153,19 @@ function SortableRow({
           <input className={fieldClass} value={draft.notes} onChange={(e) => onChange({ notes: e.target.value })} />
         </Field>
       </div>
+      {(() => {
+        const kg =
+          draft.load_type === "kg"
+            ? Number(draft.load_value.replace(",", "."))
+            : preview?.startsWith("=")
+              ? Number(preview.replace("=", "").replace("kg", "").trim().replace(",", "."))
+              : NaN;
+        return Number.isFinite(kg) && kg >= barKg ? (
+          <div className="mt-2 border-t border-line pt-2">
+            <Barbell totalKg={kg} barKg={barKg} />
+          </div>
+        ) : null;
+      })()}
     </div>
   );
 }
@@ -171,6 +187,7 @@ export function PlanEditor({ id }: { id: string }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, Record<string, string>>>({});
   const feedback = useFeedback();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const [barKg, setBarKg] = useState(20);
   const previewId = selected.length === 1 ? selected[0] : null;
   const prs = loadedPrs?.id === previewId ? loadedPrs.values : null;
 
@@ -305,6 +322,12 @@ export function PlanEditor({ id }: { id: string }) {
       return;
     }
     const hidden = athletes.filter((athlete) => selected.includes(athlete.user_id) && planHidden(athlete.plan_visibility, date));
+    if (hidden.length) {
+      const ok = await feedback.confirm(
+        `Plan na ${date} będzie ukryty dla: ${hidden.map((athlete) => athlete.display_name).join(", ")} (widoczność planu). Przypisać mimo to?`,
+      );
+      if (!ok) return;
+    }
     try {
       const result = await api<{ assigned: number }>(`/plans/${id}/assign`, {
         method: "POST",
@@ -380,6 +403,21 @@ export function PlanEditor({ id }: { id: string }) {
           </Button>
         </div>
       </Card>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-mute">Podgląd talerzy · gryf:</span>
+        {[20, 15].map((bar) => (
+          <button
+            key={bar}
+            type="button"
+            aria-pressed={barKg === bar}
+            onClick={() => setBarKg(bar)}
+            className={`min-h-11 rounded-full px-4 font-semibold ${barKg === bar ? "bg-accent text-on-accent" : "border border-line"}`}
+          >
+            {bar} kg{bar === 20 ? " (męski)" : " (damski)"}
+          </button>
+        ))}
+        <span className="text-faint">Przeciągnij ⋮⋮, aby zmienić kolejność ćwiczeń.</span>
+      </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={items.map((item) => item.key)} strategy={verticalListSortingStrategy}>
           <div className="flex flex-col gap-3">
@@ -389,6 +427,7 @@ export function PlanEditor({ id }: { id: string }) {
                 draft={draft}
                 exercises={exercises}
                 preview={previewKg(draft, exercises, prs)}
+                barKg={barKg}
                 errors={fieldErrors[draft.key] ?? {}}
                 onChange={(patch) =>
                   setItems((current) => current.map((item) => (item.key === draft.key ? { ...item, ...patch } : item)))

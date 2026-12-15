@@ -67,6 +67,19 @@ body {
 body {
   font-family: var(--font-sans);
   font-size: 14px;
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 :focus-visible {
@@ -92,3 +105,48 @@ textarea:focus-visible {
 ::placeholder {
   color: var(--faint);
 }
+
+/* Premium: przejścia ekranów, skeletony, medal, konfetti.
+   prefers-reduced-motion powyżej wyłącza animacje globalnie. */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.page-in { animation: page-in 0.35s ease both; }
+
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.skeleton {
+  background: linear-gradient(100deg, var(--line) 40%, var(--raised) 50%, var(--line) 60%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+  opacity: 0.55;
+}
+
+@keyframes medal-pop {
+  0% { transform: scale(0.4) rotate(-14deg); }
+  60% { transform: scale(1.18) rotate(6deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+.medal-pop { animation: medal-pop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+
+@keyframes confetti-fall {
+  0% { transform: translateY(-4vh) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(720deg); opacity: 0.7; }
+}
+.confetti-piece {
+  position: absolute;
+  top: -2vh;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  animation: confetti-fall 2.4s ease-in both;
+}
+
+@keyframes live-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--info) 45%, transparent); }
+  50% { box-shadow: 0 0 0 6px transparent; }
+}
+.live-dot { animation: live-pulse 1.6s ease-in-out infinite; }

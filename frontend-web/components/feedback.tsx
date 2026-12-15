@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui";
 
 type Toast = { id: number; text: string; undo?: () => void };
@@ -33,6 +33,20 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!confirmState) return;
+    cancelRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        confirmState.resolve(false);
+        setConfirmState(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmState]);
+
   useEffect(() => {
     feedbackBridge.toast = toast;
     feedbackBridge.confirm = confirm;
@@ -41,7 +55,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   return (
     <FeedbackContext.Provider value={{ toast, confirm }}>
       {children}
-      <div className="fixed right-4 bottom-6 z-50 flex w-[min(24rem,calc(100%-2rem))] flex-col gap-2" aria-live="polite">
+      <div className="fixed right-4 bottom-24 z-50 flex w-[min(24rem,calc(100%-2rem))] flex-col gap-2 sm:bottom-6" aria-live="polite">
         {toasts.map((item) => (
           <div key={item.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3">
             <p>{item.text}</p>
@@ -61,19 +75,30 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         ))}
       </div>
       {confirmState ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md rounded-2xl border border-line bg-card p-5">
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Potwierdzenie"
+          onClick={() => {
+            confirmState.resolve(false);
+            setConfirmState(null);
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl border border-line bg-card p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <p className="text-lg">{confirmState.text}</p>
             <div className="mt-4 flex justify-end gap-2">
-              <Button
-                tone="line"
+              <button
+                ref={cancelRef}
+                type="button"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-line px-4 text-sm font-semibold"
                 onClick={() => {
                   confirmState.resolve(false);
                   setConfirmState(null);
                 }}
               >
                 Anuluj
-              </Button>
+              </button>
               <Button
                 tone="danger"
                 onClick={() => {

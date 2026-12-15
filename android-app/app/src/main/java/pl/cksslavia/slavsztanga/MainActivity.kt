@@ -7,6 +7,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,6 +26,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import pl.cksslavia.slavsztanga.data.SessionStore
 import pl.cksslavia.slavsztanga.ui.Home
 import pl.cksslavia.slavsztanga.ui.LoginScreen
+import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
 import pl.cksslavia.slavsztanga.ui.PasswordScreen
 import pl.cksslavia.slavsztanga.ui.SlavTheme
 import javax.inject.Inject
@@ -45,10 +55,31 @@ class MainActivity : ComponentActivity() {
                     asked.value = true
                     askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                when {
-                    access == null -> LoginScreen()
-                    must -> PasswordScreen()
-                    else -> Home()
+                // 0 = logowanie, 1 = wymuszona zmiana hasła, 2 = aplikacja.
+                val rootScreen = when {
+                    access == null -> 0
+                    must -> 1
+                    else -> 2
+                }
+                val reducedMotion = rememberReducedMotion()
+                AnimatedContent(
+                    targetState = rootScreen,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                        } else {
+                            (fadeIn(tween(300)) + slideInHorizontally(tween(300)) { it / 6 }) togetherWith
+                                (fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { -it / 10 })
+                        }
+                    },
+                    label = "rootScreen",
+                ) { screen ->
+                    when (screen) {
+                        0 -> LoginScreen()
+                        1 -> PasswordScreen(mustChange = true)
+                        else -> Home()
+                    }
                 }
             }
         }

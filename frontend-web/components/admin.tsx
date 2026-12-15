@@ -198,6 +198,17 @@ export function UsersScreen() {
     }
   }
 
+  async function showTemporary(user: User) {
+    try {
+      const result = await api<{ temporary_password: string; login?: string }>(
+        `/admin/users/${user.id}/temporary-password`,
+      );
+      setPassword({ login: result.login ?? user.login, value: result.temporary_password });
+    } catch (err) {
+      feedback.toast(err instanceof Error ? err.message : t.error);
+    }
+  }
+
   async function reset(user: User) {
     const ok = await feedback.confirm(`Zresetować hasło konta ${user.login}?`);
     if (!ok) return;
@@ -215,16 +226,21 @@ export function UsersScreen() {
     if (user.id === session.user?.id) return;
     const ok = await feedback.confirm(`Zarchiwizować konto ${user.login}?`);
     if (!ok) return;
-    await api(`/admin/users/${user.id}/archive`, { method: "POST" });
-    feedback.toast("Zarchiwizowano", () => void api(`/admin/users/${user.id}/restore`, { method: "POST" }).then(() => reload()));
-    await reload();
+    try {
+      await api(`/admin/users/${user.id}/archive`, { method: "POST" });
+      feedback.toast("Zarchiwizowano", () => void api(`/admin/users/${user.id}/restore`, { method: "POST" }).then(() => reload()));
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
-  if (error) return <Banner kind="error">{error}</Banner>;
+  if (!users && error) return <Banner kind="error">{error}</Banner>;
   if (!users) return <Pending />;
   return (
     <div className="flex flex-col gap-4">
       <PageTitle title={t.users} />
+      {error ? <Banner kind="error">{error}</Banner> : null}
       {password ? (
         <Banner kind="ok">
           {t.temporaryPassword} dla loginu {password.login}: {password.value}{" "}
@@ -241,7 +257,7 @@ export function UsersScreen() {
         </Banner>
       ) : null}
       <form onSubmit={create} className="grid max-w-xl gap-3 rounded-2xl border border-line bg-card p-5">
-        <Field label={t.login} error={fieldError && !form.login.trim() ? "Podaj login" : null}>
+        <Field label={t.login} error={fieldError && (!form.login.trim() || fieldError.toLowerCase().includes("login")) ? fieldError : null}>
           <input className={fieldClass} value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} />
         </Field>
         <Field label={t.displayName}>
@@ -254,6 +270,14 @@ export function UsersScreen() {
             <option value="superadmin">{t.modeAdmin}</option>
           </select>
         </Field>
+        {form.role === "athlete" ? (
+          <Field label="Płeć">
+            <select className={fieldClass} value={form.sex} onChange={(e) => setForm({ ...form, sex: e.target.value })}>
+              <option value="male">Mężczyzna</option>
+              <option value="female">Kobieta</option>
+            </select>
+          </Field>
+        ) : null}
         {form.role === "athlete" ? (
           <Field label={t.coach} error={fieldError && !form.coach_id ? "Wybierz trenera" : null}>
             <select className={fieldClass} value={form.coach_id} onChange={(e) => setForm({ ...form, coach_id: e.target.value })}>
@@ -272,6 +296,7 @@ export function UsersScreen() {
       <Field label={t.search}>
         <input className={fieldClass} value={query} onChange={(e) => setQuery(e.target.value)} onBlur={() => void reload()} />
       </Field>
+      <div className="grid gap-3 lg:grid-cols-2">
       {users.map((user) => {
         const mine = user.id === session.user?.id;
         return (
@@ -303,6 +328,11 @@ export function UsersScreen() {
             <Button tone="line" onClick={() => void reset(user)}>
               {t.resetPassword}
             </Button>
+            {user.must_change_password ? (
+              <Button tone="line" onClick={() => void showTemporary(user)}>
+                {t.showTemporaryPassword}
+              </Button>
+            ) : null}
             <Button tone="danger" disabled={mine} onClick={() => void archive(user)}>
               {t.archive}
             </Button>
@@ -310,11 +340,31 @@ export function UsersScreen() {
         </Card>
         );
       })}
+      </div>
     </div>
   );
 }
 
+function ruleLabel(rule: unknown) {
+  const r = (rule ?? {}) as { type?: string; threshold?: number; count?: number; points?: number };
+  const labels: Record<string, string> = {
+    snatch_kg: "Rwanie",
+    clean_and_jerk_kg: "Podrzut",
+    total_kg: "Dwubój",
+    sinclair: "Sinclair",
+    streak: "Seria obecności",
+    sessions: "Liczba treningów",
+    first_session: "Pierwszy trening",
+    first_record: "Pierwszy rekord",
+    full_week: "Pełny tydzień obecności",
+  };
+  const value = r.threshold ?? r.count ?? r.points;
+  const unit = r.type?.endsWith("_kg") ? " kg" : r.type === "sinclair" ? " pkt" : "";
+  return `${labels[r.type ?? ""] ?? r.type ?? "warunek"}${value != null ? `: ${value}${unit}` : ""}`;
+}
+
 export function AchievementAdmin() {
+  const feedback = useFeedback();
   const [rows, setRows] = useState<AchievementDef[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ruleError, setRuleError] = useState<string | null>(null);
@@ -360,6 +410,7 @@ export function AchievementAdmin() {
           active: true,
         }),
       });
+      feedback.toast(editing ? "Zapisano osiągnięcie" : "Dodano osiągnięcie");
       setEditing(null);
       const data = await api<{ achievements: AchievementDef[] }>("/admin/achievements");
       setRows(data.achievements);
@@ -370,16 +421,33 @@ export function AchievementAdmin() {
   }
 
   async function remove(row: AchievementDef) {
-    await api(`/admin/achievements/${row.id}`, { method: "DELETE" });
-    setRows((current) => current?.filter((item) => item.id !== row.id) ?? null);
+    const ok = await feedback.confirm(`Zarchiwizować osiągnięcie „${row.name}”?`);
+    if (!ok) return;
+    try {
+      await api(`/admin/achievements/${row.id}`, { method: "DELETE" });
+      setRows((current) => current?.filter((item) => item.id !== row.id) ?? null);
+      feedback.toast("Zarchiwizowano", () =>
+        void api(`/admin/achievements/${row.id}/restore`, { method: "POST" }).then(async () => {
+          const data = await api<{ achievements: AchievementDef[] }>("/admin/achievements");
+          setRows(data.achievements);
+        }),
+      );
+    } catch (err) {
+      setRuleError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   async function toggle(row: AchievementDef) {
-    await api(`/admin/achievements/${row.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ active: !row.active }),
-    });
-    setRows((current) => current?.map((item) => (item.id === row.id ? { ...item, active: !item.active } : item)) ?? null);
+    try {
+      await api(`/admin/achievements/${row.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ active: !row.active }),
+      });
+      setRows((current) => current?.map((item) => (item.id === row.id ? { ...item, active: !item.active } : item)) ?? null);
+      feedback.toast(row.active ? "Wyłączono osiągnięcie" : "Włączono osiągnięcie");
+    } catch (err) {
+      setRuleError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   if (error) return <Banner kind="error">{error}</Banner>;
@@ -393,6 +461,14 @@ export function AchievementAdmin() {
         </Field>
         <Field label={t.description}>
           <input className={fieldClass} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        </Field>
+        <Field label="Kategoria">
+          <select className={fieldClass} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+            <option value="rekordy">Rekordy</option>
+            <option value="regularnosc">Regularność</option>
+            <option value="sinclair">Sinclair</option>
+            <option value="poczatek">Pierwsze kroki</option>
+          </select>
         </Field>
         <Field label="Warunek" error={ruleError}>
           <select className={fieldClass} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
@@ -418,7 +494,9 @@ export function AchievementAdmin() {
         <Card key={row.id} className={row.active ? "" : "opacity-50"}>
           <p className="font-semibold">{row.name}</p>
           <p className="text-mute">{row.description}</p>
-          <pre className="mt-2 overflow-auto text-xs text-mute">{JSON.stringify(row.rule)}</pre>
+          <p className="mt-2 text-xs text-faint">
+            {row.category} · {ruleLabel(row.rule)}
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button tone="line" onClick={() => void toggle(row)}>
               {row.active ? "Wyłącz" : "Włącz"}
@@ -454,6 +532,7 @@ export function AchievementAdmin() {
 }
 
 export function SettingsScreen() {
+  const feedback = useFeedback();
   const [values, setValues] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -466,12 +545,17 @@ export function SettingsScreen() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!values) return;
-    const next = await api<Record<string, unknown>>("/admin/settings", {
-      method: "PATCH",
-      body: JSON.stringify({ values }),
-    });
-    setValues(next);
-    setInfo(t.saved);
+    try {
+      const next = await api<Record<string, unknown>>("/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ values }),
+      });
+      setValues(next);
+      setInfo(t.saved);
+      feedback.toast(t.saved);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   async function download() {
@@ -493,7 +577,7 @@ export function SettingsScreen() {
   if (!values) return <Pending />;
   return (
     <>
-    <form onSubmit={save} className="flex flex-col gap-4">
+    <form onSubmit={save} className="flex max-w-xl flex-col gap-4">
       <PageTitle title={t.settings} hint="Eksport zawiera konta, słownik i liczbę wpisów. Hasła nie są w pliku." />
       {info ? <Banner kind="ok">{info}</Banner> : null}
       <Field label="Nazwa platformy">
@@ -730,11 +814,24 @@ export function AuditScreen() {
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState("");
   const [entity, setEntity] = useState("");
+  const [more, setMore] = useState(true);
   useEffect(() => {
-    api<{ entries: AuditEntry[] }>("/admin/audit")
-      .then((data) => setRows(data.entries))
+    api<{ entries: AuditEntry[] }>("/admin/audit?limit=100")
+      .then((data) => {
+        setRows(data.entries);
+        setMore(data.entries.length >= 100);
+      })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, []);
+  async function loadMore() {
+    try {
+      const data = await api<{ entries: AuditEntry[] }>(`/admin/audit?limit=100&offset=${rows?.length ?? 0}`);
+      setRows((current) => [...(current ?? []), ...data.entries]);
+      setMore(data.entries.length >= 100);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
   if (error) return <Banner kind="error">{error}</Banner>;
   if (!rows) return <Pending />;
   const visible = rows.filter((row) => (action ? row.action === action : true) && (entity ? row.entity === entity : true));
@@ -769,6 +866,11 @@ export function AuditScreen() {
           </p>
         ))}
       </div>
+      {more ? (
+        <Button className="mt-4" tone="line" onClick={() => void loadMore()}>
+          Pokaż starsze
+        </Button>
+      ) : null}
     </div>
   );
 }

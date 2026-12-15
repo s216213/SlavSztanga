@@ -5,7 +5,9 @@ import com.google.gson.annotations.SerializedName
 data class LoginBody(val login: String, val password: String)
 
 data class PasswordBody(
-    @SerializedName("current_password") val currentPassword: String,
+    // null przy wymuszonej zmianie hasła tymczasowego (must_change_password);
+    // Gson pomija pole w JSON. Zwykła zmiana hasła wymaga obecnego.
+    @SerializedName("current_password") val currentPassword: String?,
     @SerializedName("new_password") val newPassword: String,
 )
 
@@ -58,6 +60,7 @@ data class NewSet(
     val rpe: Double?,
     val skipped: Boolean,
     val success: Boolean = true,
+    val notes: String = "",
 )
 
 data class NewLog(
@@ -74,6 +77,7 @@ data class SyncBody(val logs: List<NewLog>)
 data class PrCandidate(
     val lift: String,
     @SerializedName("weight_kg") val weightKg: Double,
+    @SerializedName("previous_kg") val previousKg: Double? = null,
     @SerializedName("log_set_id") val logSetId: String,
 )
 
@@ -107,13 +111,27 @@ data class RecordsView(val current: RecordsCurrent, val history: List<RecordHist
 data class RankRow(
     val rank: Int,
     @SerializedName("display_name") val displayName: String,
+    val snatch: Double? = null,
+    @SerializedName("clean_and_jerk") val cleanAndJerk: Double? = null,
     val sinclair: Double?,
     val total: Double?,
 )
 
 data class RankResponse(val rows: List<RankRow>)
 
-data class WorkoutLog(val id: String, val date: String, val notes: String)
+data class LogComment(
+    val id: String,
+    @SerializedName("author_name") val authorName: String,
+    val body: String,
+    @SerializedName("created_at") val createdAt: String = "",
+)
+
+data class WorkoutLog(
+    val id: String,
+    val date: String,
+    val notes: String,
+    val comments: List<LogComment>? = null,
+)
 
 data class Medal(
     val id: String,
@@ -131,7 +149,16 @@ data class ProgressSession(
     @SerializedName("volume_kg") val volumeKg: Double = 0.0,
 )
 
-data class ProgressView(val sessions: List<ProgressSession> = emptyList())
+data class ProgressRecord(
+    val lift: String,
+    val date: String,
+    val kg: Double = 0.0,
+)
+
+data class ProgressView(
+    val sessions: List<ProgressSession> = emptyList(),
+    val records: List<ProgressRecord>? = emptyList(),
+)
 
 data class AttendanceMark(
     val date: String,

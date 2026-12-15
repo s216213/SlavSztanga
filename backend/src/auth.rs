@@ -34,6 +34,12 @@ impl Actor {
     pub fn is_staff(&self) -> bool {
         self.role == "superadmin" || self.role == "coach"
     }
+
+    /// Konto, którego dotyczą endpointy „moich" danych: w podglądzie
+    /// oglądany zawodnik, poza nim sam aktor.
+    pub fn effective_id(&self) -> Uuid {
+        self.preview_as.unwrap_or(self.id)
+    }
 }
 
 impl From<&UserRow> for Actor {

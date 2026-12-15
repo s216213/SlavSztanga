@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { LineChart } from "@/components/charts";
-import { Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { Banner, Button, Card, Empty, Field, Icon, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { AnimatedNumber, Medal } from "@/components/premium";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
 import { formatKg, todayIso } from "@/lib/format";
@@ -13,10 +14,11 @@ import { lifts, t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
 import type { AchievementView, LogSet, Note, Progress, RankRow, RecordsView, WorkoutLog } from "@/lib/types";
 
-function noteHref(kind: string) {
-  if (kind === "plan" || kind === "plan_tomorrow" || kind === "reminder" || kind === "test") return "/today";
-  if (kind === "comment") return "/history";
-  if (kind === "achievement") return "/achievements";
+function noteHref(note: Note) {
+  if (note.deep_link) return note.deep_link;
+  if (note.kind === "plan" || note.kind === "plan_tomorrow" || note.kind === "reminder" || note.kind === "test") return "/today";
+  if (note.kind === "comment") return "/history";
+  if (note.kind === "achievement") return "/achievements";
   return "/notifications";
 }
 
@@ -41,7 +43,7 @@ export function HistoryScreen() {
     <div>
       <PageTitle title={t.history} />
       <div className="grid gap-3">
-        {logs.length === 0 ? <Empty /> : null}
+        {logs.length === 0 ? <Empty title="Brak wpisów" text="Po pierwszym zapisanym treningu historia pojawi się tutaj." href="/today" action="Przejdź do dziś" /> : null}
         {logs.map((log) => (
           <Link key={log.id} href={`/history/${log.id}`} className="rounded-2xl border border-line bg-card p-5">
             <p className="text-xl font-semibold">{log.date}</p>
@@ -149,6 +151,7 @@ export function RecordsScreen() {
   const [editDate, setEditDate] = useState("");
   const [lift, setLift] = useState("snatch");
   const [body, setBody] = useState("");
+  const [bodyDate, setBodyDate] = useState(todayIso());
   const [kgError, setKgError] = useState<string | null>(null);
   const [bodyError, setBodyError] = useState<string | null>(null);
   const feedback = useFeedback();
@@ -203,7 +206,7 @@ export function RecordsScreen() {
     try {
       await api("/body-weight", {
         method: "POST",
-        body: JSON.stringify({ weight_kg: parsed.value, recorded_on: todayIso() }),
+        body: JSON.stringify({ weight_kg: parsed.value, recorded_on: bodyDate }),
       });
       setBody("");
       setInfo(t.saved);
@@ -217,9 +220,13 @@ export function RecordsScreen() {
   async function removeRecord(id: string) {
     const ok = await feedback.confirm("Zarchiwizować ten rekord?");
     if (!ok) return;
-    await api(`/records/${id}`, { method: "DELETE" });
-    feedback.toast(t.removed, () => void api(`/records/${id}/restore`, { method: "POST" }).then(() => reload()));
-    await reload();
+    try {
+      await api(`/records/${id}`, { method: "DELETE" });
+      feedback.toast("Zarchiwizowano rekord", () => void api(`/records/${id}/restore`, { method: "POST" }).then(() => reload()));
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   if (!data && !error) return <Pending />;
@@ -255,6 +262,9 @@ export function RecordsScreen() {
       </div>
       <Card>
         <form onSubmit={addBody} className="flex flex-wrap items-end gap-3">
+          <Field label={t.date}>
+            <input className={fieldClass} type="date" value={bodyDate} onChange={(e) => setBodyDate(e.target.value)} />
+          </Field>
           <Field label={t.bodyWeight} error={bodyError}>
             <input className={fieldClass} inputMode="decimal" value={body} onChange={(e) => setBody(e.target.value)} />
           </Field>
@@ -287,9 +297,30 @@ export function RecordsScreen() {
         <h2 className="mb-2 text-lg font-semibold">Historia masy</h2>
         {weights.length === 0 ? <p className="text-mute">Brak wpisów masy ciała.</p> : null}
         {weights.map((row) => (
-          <p key={row.recorded_on} className="text-sm text-mute">
-            {row.recorded_on} · {formatKg(row.weight_kg)} kg
-          </p>
+          <div key={row.recorded_on} className="flex items-center justify-between gap-3">
+            <p className="text-sm text-mute">
+              {row.recorded_on} · {formatKg(row.weight_kg)} kg
+            </p>
+            <Button
+              tone="danger"
+              onClick={() => {
+                void (async () => {
+                  const ok = await feedback.confirm(`Usunąć wpis masy z ${row.recorded_on}?`);
+                  if (!ok) return;
+                  try {
+                    const suffix = query ? `&${query}` : "";
+                    await api(`/body-weight?recorded_on=${row.recorded_on}${suffix}`, { method: "DELETE" });
+                    feedback.toast("Usunięto wpis masy");
+                    await reload();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : t.error);
+                  }
+                })();
+              }}
+            >
+              Usuń
+            </Button>
+          </div>
         ))}
       </Card>
       <div className="grid gap-2">
@@ -308,11 +339,13 @@ export function RecordsScreen() {
                   void api(`/records/${row.id}`, {
                     method: "PATCH",
                     body: JSON.stringify({ weight_kg: parsed.value, achieved_on: editDate }),
-                  }).then(() => {
-                    setEditId(null);
-                    feedback.toast(t.saved);
-                    return reload();
-                  });
+                  })
+                    .then(() => {
+                      setEditId(null);
+                      feedback.toast(t.saved);
+                      return reload();
+                    })
+                    .catch((err: unknown) => setKgError(err instanceof Error ? err.message : t.error));
                 }}
               >
                 <input className={fieldClass} type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} />
@@ -360,16 +393,45 @@ export function ProgressScreen() {
   if (error) return <Banner kind="error">{error}</Banner>;
   if (!data) return <Pending />;
   const snatch = data.records.filter((row) => row.lift === "snatch").map((row) => ({ x: row.date, y: row.kg }));
+  const cleanAndJerk = data.records
+    .filter((row) => row.lift === "clean_and_jerk")
+    .map((row) => ({ x: row.date, y: row.kg }));
+  const totals = (() => {
+    const byDate = new Map<string, { snatch?: number; clean_and_jerk?: number }>();
+    for (const row of [...data.records].sort((a, b) => a.date.localeCompare(b.date))) {
+      if (row.lift !== "snatch" && row.lift !== "clean_and_jerk") continue;
+      const entry = byDate.get(row.date) ?? {};
+      entry[row.lift] = Math.max(entry[row.lift] ?? 0, row.kg);
+      byDate.set(row.date, entry);
+    }
+    let bestSnatch = 0;
+    let bestCleanAndJerk = 0;
+    const rows: { x: string; y: number }[] = [];
+    for (const [date, entry] of [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      bestSnatch = Math.max(bestSnatch, entry.snatch ?? 0);
+      bestCleanAndJerk = Math.max(bestCleanAndJerk, entry.clean_and_jerk ?? 0);
+      if (bestSnatch > 0 && bestCleanAndJerk > 0) rows.push({ x: date, y: bestSnatch + bestCleanAndJerk });
+    }
+    return rows;
+  })();
   const volume = data.sessions.map((row) => ({ x: row.date, y: row.volume_kg }));
   const body = data.body_weight.map((row) => ({ x: row.date, y: row.kg }));
   return (
     <div className="flex flex-col gap-5">
       <PageTitle title={t.progress} />
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card>
+          <LineChart points={snatch} label={lifts.snatch} />
+        </Card>
+        <Card>
+          <LineChart points={cleanAndJerk} label={lifts.clean_and_jerk} />
+        </Card>
+      </div>
       <Card>
-        <LineChart points={snatch} label={lifts.snatch} />
+        <LineChart points={totals} label={t.total} />
       </Card>
       <Card>
-        <LineChart points={volume} label="Objętość (kg)" />
+        <LineChart points={volume} label="Objętość treningu" />
       </Card>
       <Card>
         <LineChart points={body} label={t.bodyWeight} />
@@ -378,39 +440,169 @@ export function ProgressScreen() {
   );
 }
 
+type PeriodRow = {
+  athlete_id: string;
+  display_name: string;
+  total_before: number | null;
+  total: number | null;
+  progress_kg: number | null;
+  sinclair: number | null;
+  attendance_rate: number;
+  attendance_total: number;
+  present: number;
+};
+
+const periodTabs = [
+  { key: "sinclair", label: "Sinclair miesiąca" },
+  { key: "progress", label: "Największy progres" },
+  { key: "attendance", label: "Frekwencja" },
+] as const;
+
 export function RankingScreen() {
   const [rows, setRows] = useState<RankRow[] | null>(null);
+  const [periodRows, setPeriodRows] = useState<PeriodRow[]>([]);
+  const [tab, setTab] = useState<(typeof periodTabs)[number]["key"]>("sinclair");
+  const [compare, setCompare] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api<{ rows: RankRow[] }>("/ranking")
       .then((data) => setRows(data.rows))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
+    api<{ rows: PeriodRow[] }>("/ranking/period?period=month")
+      .then((data) => setPeriodRows(data.rows))
+      .catch(() => setPeriodRows([]));
   }, []);
   if (error) return <Banner kind="error">{error}</Banner>;
   if (!rows) return <Pending />;
+  const sortedPeriod = [...periodRows].sort((a, b) => {
+    if (tab === "progress") return (b.progress_kg ?? -999) - (a.progress_kg ?? -999);
+    if (tab === "attendance") return b.attendance_rate - a.attendance_rate || b.present - a.present;
+    return (b.sinclair ?? -1) - (a.sinclair ?? -1);
+  });
+  const compared = rows.filter((row) => compare.includes(row.athlete_id));
+  function toggleCompare(id: string) {
+    setCompare((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current.slice(-2), id],
+    );
+  }
   return (
-    <div>
-      <PageTitle title={t.ranking} hint="Według punktów Sinclaira" />
-      <div className="overflow-x-auto rounded-2xl border border-line bg-card">
-        <div className="grid min-w-[44rem] grid-cols-[1.6fr_1fr_1fr_1fr_1fr] gap-2 border-b border-line px-4 py-2 text-xs font-semibold tracking-wide text-faint uppercase">
-          <span>Zawodnik</span>
-          <span>{lifts.snatch}</span>
-          <span>{lifts.clean_and_jerk}</span>
-          <span>{t.total}</span>
-          <span>{t.sinclair}</span>
-        </div>
-        {rows.length === 0 ? <Empty /> : null}
-        {rows.map((row) => (
-          <div key={row.athlete_id} className="grid min-w-[44rem] grid-cols-[1.6fr_1fr_1fr_1fr_1fr] gap-2 border-b border-line px-4 py-3 text-sm last:border-b-0">
-            <span className="font-semibold">
-              {row.rank}. {row.display_name}
-            </span>
-            <span>{row.snatch == null ? "brak rekordu" : `${formatKg(row.snatch)} kg`}</span>
-            <span>{row.clean_and_jerk == null ? "brak rekordu" : `${formatKg(row.clean_and_jerk)} kg`}</span>
-            <span className="font-bold text-accent-text">{row.total == null ? "brak dwuboju" : `${formatKg(row.total)} kg`}</span>
-            <span>{row.sinclair == null ? "—" : formatKg(row.sinclair)}</span>
+    <div className="flex flex-col gap-5">
+      <div>
+        <PageTitle title={t.ranking} hint="Według punktów Sinclaira · zaznacz do 3 zawodników, aby porównać" />
+        <div className="overflow-x-auto rounded-2xl border border-line bg-card">
+          <div className="grid min-w-[48rem] grid-cols-[2rem_1.6fr_1fr_1fr_1fr_1fr] gap-2 border-b border-line px-4 py-2 text-xs font-semibold tracking-wide text-faint uppercase">
+            <span aria-label="Porównaj" />
+            <span>Zawodnik</span>
+            <span>{lifts.snatch}</span>
+            <span>{lifts.clean_and_jerk}</span>
+            <span>{t.total}</span>
+            <span>{t.sinclair}</span>
           </div>
-        ))}
+          {rows.length === 0 ? <Empty /> : null}
+          {rows.map((row) => (
+            <div key={row.athlete_id} className="grid min-w-[48rem] grid-cols-[2rem_1.6fr_1fr_1fr_1fr_1fr] items-center gap-2 border-b border-line px-4 py-3 text-sm last:border-b-0">
+              <input
+                type="checkbox"
+                aria-label={`Porównaj: ${row.display_name}`}
+                checked={compare.includes(row.athlete_id)}
+                onChange={() => toggleCompare(row.athlete_id)}
+                className="h-5 w-5 accent-[#d4f542]"
+              />
+              <span className="flex items-center gap-2 font-semibold">
+                {row.rank <= 3 ? <Medal place={row.rank} /> : <span className="w-7 text-center">{row.rank}.</span>}
+                {row.display_name}
+              </span>
+              <span>{row.snatch == null ? "brak rekordu" : `${formatKg(row.snatch)} kg`}</span>
+              <span>{row.clean_and_jerk == null ? "brak rekordu" : `${formatKg(row.clean_and_jerk)} kg`}</span>
+              <span className="font-bold text-accent-text">{row.total == null ? "brak dwuboju" : `${formatKg(row.total)} kg`}</span>
+              <span>{row.sinclair == null ? "—" : formatKg(row.sinclair)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      {compared.length >= 2 ? (
+        <Card>
+          <p className="mb-3 font-bold">Porównanie zawodników</p>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[32rem] text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-faint">
+                  <th className="py-2 pr-3 font-semibold">Miara</th>
+                  {compared.map((row) => (
+                    <th key={row.athlete_id} className="py-2 pr-3 font-semibold text-paper">{row.display_name}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    [lifts.snatch, (row: RankRow) => row.snatch, " kg"],
+                    [lifts.clean_and_jerk, (row: RankRow) => row.clean_and_jerk, " kg"],
+                    [t.total, (row: RankRow) => row.total, " kg"],
+                    [t.sinclair, (row: RankRow) => row.sinclair, ""],
+                    ["Masa ciała", (row: RankRow) => row.body_weight_kg, " kg"],
+                  ] as [string, (row: RankRow) => number | null, string][]
+                ).map(([label, pick, suffix]) => {
+                  const best = Math.max(...compared.map((row) => pick(row) ?? -1));
+                  return (
+                    <tr key={label} className="border-b border-line last:border-b-0">
+                      <td className="py-2 pr-3 text-mute">{label}</td>
+                      {compared.map((row) => {
+                        const value = pick(row);
+                        return (
+                          <td key={row.athlete_id} className={`py-2 pr-3 ${value != null && value === best ? "font-black text-accent-text" : ""}`}>
+                            {value == null ? "—" : `${formatKg(value)}${suffix}`}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      ) : null}
+      <div>
+        <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Rankingi okresowe">
+          {periodTabs.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.key}
+              onClick={() => setTab(item.key)}
+              className={`min-h-11 rounded-full px-4 text-sm font-semibold ${tab === item.key ? "bg-accent text-on-accent" : "border border-line"}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {sortedPeriod.length === 0 ? <Empty title="Brak danych w tym miesiącu" /> : null}
+          {sortedPeriod.map((row, index) => (
+            <Card key={row.athlete_id}>
+              <div className="flex items-center gap-3">
+                <Medal place={index + 1} />
+                <p className="font-semibold">{row.display_name}</p>
+              </div>
+              <p className="mt-2 text-3xl font-black">
+                {tab === "sinclair" ? (
+                  <AnimatedNumber value={row.sinclair} />
+                ) : tab === "progress" ? (
+                  row.progress_kg == null ? "—" : `+${formatKg(row.progress_kg)} kg`
+                ) : (
+                  `${row.attendance_rate.toFixed(0)}%`
+                )}
+              </p>
+              <p className="text-sm text-mute">
+                {tab === "attendance"
+                  ? `obecny ${row.present}/${row.attendance_total}`
+                  : `dwubój ${formatKg(row.total)} kg${row.progress_kg != null ? ` · progres +${formatKg(row.progress_kg)} kg` : ""}`}
+              </p>
+            </Card>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -438,8 +630,13 @@ export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
           const current = Math.min(row.progress ?? (row.earned ? target : 0), target);
           const width = Math.round((current / target) * 100);
           return (
-            <Card key={row.id} className={row.earned ? "border-good/40" : ""}>
-              <p className="text-lg font-semibold">{row.earned ? "Medal · " : ""}{row.name}</p>
+            <Card key={row.id} className={row.earned ? "border-accent/50" : "opacity-80"}>
+              <p className="flex items-center gap-2 text-lg font-semibold">
+                <span className={row.earned ? "text-accent-text" : "text-faint"}>
+                  <Icon name="achievements" />
+                </span>
+                {row.name}
+              </p>
               <p className="text-mute">{row.description}</p>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-line" aria-hidden>
                 <div className="h-full bg-accent" style={{ width: `${width}%` }} />
@@ -464,8 +661,12 @@ export function NotificationsScreen() {
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, []);
   async function readAll() {
-    await api("/notifications/read", { method: "POST", body: "{}" });
-    setRows((current) => current?.map((row) => ({ ...row, read_at: row.read_at ?? new Date().toISOString() })) ?? null);
+    try {
+      await api("/notifications/read", { method: "POST", body: "{}" });
+      setRows((current) => current?.map((row) => ({ ...row, read_at: row.read_at ?? new Date().toISOString() })) ?? null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
   if (error) return <Banner kind="error">{error}</Banner>;
   if (!rows) return <Pending />;
@@ -481,7 +682,7 @@ export function NotificationsScreen() {
           <p className="text-xs text-faint">{new Date(row.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}</p>
           <p className="font-semibold">{row.title}</p>
           <p className="text-mute">{row.body}</p>
-          <Link href={noteHref(row.kind)} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text">
+          <Link href={noteHref(row)} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text">
             Otwórz
           </Link>
         </Card>

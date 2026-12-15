@@ -1,6 +1,6 @@
 [package]
 name = "slavsztanga"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.85"
 description = "SlavSztanga — dziennik treningowy dwuboju olimpijskiego"
@@ -12,6 +12,7 @@ anyhow = "1"
 argon2 = "0.6.0"
 axum = { version = "0.8", features = ["macros", "ws"] }
 chrono = { version = "0.4", features = ["serde"] }
+chacha20poly1305 = "0.10"
 chrono-tz = "0.10"
 dashmap = "6"
 hex = "0.4"
@@ -35,3 +36,4 @@ dotenvy = "0.15"
 [dev-dependencies]
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }
+

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Icon } from "@/components/ui";
+import { Icon, Pending } from "@/components/ui";
 import { api, readAccess, readView, writeView, wsUrl } from "@/lib/api";
 import { modes, t } from "@/lib/i18n/pl";
 import { homePath, useSession } from "@/lib/session";
@@ -55,7 +55,7 @@ function NavLinks({
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold ${active ? "bg-accent text-on-accent" : "text-paper"}`}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors duration-150 ${active ? "bg-accent text-on-accent shadow-[0_8px_24px_-10px_rgba(212,245,66,0.8)]" : "text-paper hover:bg-raised"}`}
           >
             <Icon name={item.icon} />
             {item.label}
@@ -129,7 +129,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }
 
   if (session.status !== "ready" || !session.user || session.user.must_change_password) {
-    return <main className="p-8 text-mute">{t.loading}</main>;
+    return (
+      <main className="mx-auto w-full max-w-6xl px-4 py-6">
+        <Pending />
+      </main>
+    );
   }
 
   const nav = links[session.mode];
@@ -142,7 +146,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 overflow-x-hidden border-b border-line bg-ink/80 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-line bg-ink/80 shadow-[0_12px_32px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <Link href={homePath(session.mode)} className="text-lg font-black tracking-[-0.02em]">
@@ -210,7 +214,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <NavLinks items={nav} pathname={pathname} />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl px-4 py-6">
+      <main key={pathname} className="page-in mx-auto w-full max-w-6xl px-4 py-6">
         {viewAs ? (
           <p className="mb-4 rounded-xl border border-warn/30 bg-warn/15 px-4 py-3 text-sm" role="status">
             Podgląd jako zawodnik — tylko odczyt.{" "}

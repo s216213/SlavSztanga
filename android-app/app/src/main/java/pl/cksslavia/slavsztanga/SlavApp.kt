@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import pl.cksslavia.slavsztanga.data.SyncWorker
 import pl.cksslavia.slavsztanga.update.AppUpdater
 import javax.inject.Inject
 
@@ -17,6 +18,8 @@ class SlavApp : Application(), Configuration.Provider {
         // Po restarcie po instalacji skasuj pobrany APK, żeby nie zajmował miejsca
         // i nie kolidował z kolejną aktualizacją.
         updater.cleanupDownloadedApk()
+        // Dokończ wysyłkę wpisów offline z poprzedniego uruchomienia.
+        SyncWorker.enqueue(this)
     }
 
     override val workManagerConfiguration: Configuration

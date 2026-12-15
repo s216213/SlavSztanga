@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { api, readAccess, tryRefresh, writeAccess } from "./api";
+import { api, readAccess, tryRefresh, writeAccess, writeView } from "./api";
 import type { Athlete, Me, Mode, Session, User } from "./types";
 
 const MODE_KEY = "slavsztanga.mode";
@@ -76,6 +76,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function login(loginName: string, password: string) {
+    writeView(null);
     const session = await api<Session>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ login: loginName, password }),
@@ -93,6 +94,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       /* sesja i tak znika lokalnie */
     }
     writeAccess(null);
+    writeView(null);
+    localStorage.removeItem(MODE_KEY);
     setMe(null);
     setStatus("anon");
   }

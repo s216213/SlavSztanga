@@ -12,6 +12,7 @@ pub mod routes;
 pub mod rules;
 pub mod seed;
 pub mod state;
+pub mod temp_password;
 pub mod validate;
 
 use crate::config::Config;

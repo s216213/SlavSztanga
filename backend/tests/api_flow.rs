@@ -40,6 +40,31 @@ async fn call(
     (status, parsed)
 }
 
+async fn call_view(
+    app: &axum::Router,
+    uri: &str,
+    token: &str,
+    view_as: &str,
+) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method("GET")
+        .uri(uri)
+        .header("authorization", format!("Bearer {token}"))
+        .header("x-view-as", view_as)
+        .body(Body::empty())
+        .expect("żądanie");
+    let response = app.clone().oneshot(request).await.expect("odpowiedź");
+    let status = response.status();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("ciało")
+        .to_bytes();
+    let parsed = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    (status, parsed)
+}
+
 fn token_of(body: &Value) -> String {
     body["access_token"].as_str().expect("access").to_string()
 }
@@ -115,6 +140,18 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     let temp = created["temporary_password"].as_str().unwrap().to_string();
     let athlete_id = created["user"]["id"].as_str().unwrap().to_string();
 
+    // Superadmin widzi hasło tymczasowe do pierwszego logowania.
+    let (status, viewed) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/admin/users/{athlete_id}/temporary-password"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{viewed}");
+    assert_eq!(viewed["temporary_password"], temp);
+
     let (status, plan) = call(
         &app,
         "POST",
@@ -169,11 +206,32 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         "POST",
         "/api/v1/auth/change-password",
         Some(&first),
-        Some(json!({"current_password": temp, "new_password": "NoweHaslo123"})),
+        Some(json!({"new_password": "NoweHaslo123", "new_password_confirm": "NoweHaslo123"})),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{changed}");
     let athlete = token_of(&changed);
+
+    // Po ustawieniu własnego hasła tymczasowe znika.
+    let (status, gone) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/admin/users/{athlete_id}/temporary-password"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{gone}");
+    // Zwykła zmiana hasła nadal wymaga starego.
+    let (status, denied) = call(
+        &app,
+        "POST",
+        "/api/v1/auth/change-password",
+        Some(&athlete),
+        Some(json!({"new_password": "InneHaslo123"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{denied}");
 
     let (status, hidden) = call(
         &app,
@@ -236,7 +294,7 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{again}");
-    assert_eq!(again["sessions"][0]["items"][0]["resolved_kg"], 42.0);
+    assert_eq!(again["sessions"][0]["items"][0]["resolved_kg"], 42.5);
 
     let (status, weight) = call(
         &app,
@@ -256,4 +314,362 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     let expected = rules::sinclair_total(140.0, 81.0, Sex::Male);
     let actual = records["current"]["sinclair"].as_f64().expect("sinclair");
     assert!((actual - expected).abs() < 0.001, "{actual} != {expected}");
+
+    let (status, deleted) = call(
+        &app,
+        "DELETE",
+        &format!("/api/v1/body-weight?recorded_on={today}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{deleted}");
+    let (status, missing) = call(
+        &app,
+        "DELETE",
+        &format!("/api/v1/body-weight?recorded_on={today}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{missing}");
+
+    // --- Szablon 1–7 dni, transakcyjnie ---
+    let (status, template) = call(
+        &app,
+        "POST",
+        "/api/v1/week-templates",
+        Some(&admin),
+        Some(json!({"name": "Tydzień testowy", "days": [
+            {"weekday": 2, "plan_id": plan_id},
+            {"weekday": 6, "plan_id": plan_id},
+            {"weekday": 7, "plan_id": plan_id}
+        ]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{template}");
+    let template_id = template["id"].as_str().unwrap().to_string();
+    // Zły patch (duplikat dnia) nie niszczy poprzedniego szablonu.
+    let (status, bad) = call(
+        &app,
+        "PATCH",
+        &format!("/api/v1/week-templates/{template_id}"),
+        Some(&admin),
+        Some(json!({"name": "Zepsuty", "days": [
+            {"weekday": 2, "plan_id": plan_id},
+            {"weekday": 2, "plan_id": plan_id}
+        ]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{bad}");
+    let (status, templates) = call(&app, "GET", "/api/v1/week-templates", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{templates}");
+    let kept = templates
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == template_id.as_str())
+        .expect("szablon");
+    assert_eq!(kept["name"], "Tydzień testowy");
+    assert_eq!(kept["days"].as_array().unwrap().len(), 3);
+
+    // --- Pusty plan nie znika z harmonogramu ---
+    let (status, empty_plan) = call(
+        &app,
+        "POST",
+        "/api/v1/plans",
+        Some(&admin),
+        Some(json!({"name": "Pusty dzień", "kind": "day"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{empty_plan}");
+    let empty_id = empty_plan["id"].as_str().unwrap().to_string();
+    let (status, assigned_empty) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/plans/{empty_id}/assign"),
+        Some(&admin),
+        Some(json!({"date": today, "athlete_ids": [athlete_id]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{assigned_empty}");
+    let (status, schedule) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/schedule?date={today}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{schedule}");
+    let sessions = schedule["sessions"].as_array().unwrap();
+    assert!(
+        sessions
+            .iter()
+            .any(|row| row["plan_name"] == "Pusty dzień"
+                && row["items"].as_array().unwrap().is_empty()),
+        "{schedule}"
+    );
+
+    // --- Powiadomienia mają encję i deep link ---
+    let (status, notes) = call(&app, "GET", "/api/v1/notifications", Some(&athlete), None).await;
+    assert_eq!(status, StatusCode::OK, "{notes}");
+    assert!(
+        notes["notifications"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| {
+                row["entity_type"] == "plan_assignment"
+                    && row["deep_link"]
+                        .as_str()
+                        .is_some_and(|link| link.starts_with("/today?date="))
+            }),
+        "{notes}"
+    );
+
+    // --- Podgląd jako zawodnik: me, powiadomienia, ranking, dashboard,
+    //     wyszukiwarka, obecność ---
+    let (status, me) = call_view(&app, "/api/v1/me", &admin, &athlete_id).await;
+    assert_eq!(status, StatusCode::OK, "{me}");
+    assert_eq!(me["user"]["id"], athlete_id.as_str());
+    assert_eq!(me["preview_as"], athlete_id.as_str());
+    let (status, preview_notes) =
+        call_view(&app, "/api/v1/notifications", &admin, &athlete_id).await;
+    assert_eq!(status, StatusCode::OK, "{preview_notes}");
+    assert_eq!(
+        preview_notes["notifications"].as_array().unwrap().len(),
+        notes["notifications"].as_array().unwrap().len()
+    );
+    let (status, ranking) = call_view(&app, "/api/v1/ranking", &admin, &athlete_id).await;
+    assert_eq!(status, StatusCode::OK, "{ranking}");
+    assert!(
+        ranking["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["athlete_id"] == athlete_id.as_str()),
+        "{ranking}"
+    );
+    let (status, dashboard) = call_view(&app, "/api/v1/dashboard", &admin, &athlete_id).await;
+    assert_eq!(status, StatusCode::OK, "{dashboard}");
+    assert_eq!(
+        dashboard["athletes"].as_array().unwrap().len(),
+        1,
+        "{dashboard}"
+    );
+    assert_eq!(dashboard["athletes"][0]["athlete_id"], athlete_id.as_str());
+    let (status, search) = call_view(&app, "/api/v1/search?q=Jan", &admin, &athlete_id).await;
+    assert_eq!(status, StatusCode::OK, "{search}");
+    assert!(
+        search["athletes"].as_array().unwrap().is_empty(),
+        "{search}"
+    );
+    assert!(search["plans"].as_array().unwrap().is_empty(), "{search}");
+    let (status, attendance) = call_view(&app, "/api/v1/attendance", &admin, &athlete_id).await;
+    assert_eq!(status, StatusCode::OK, "{attendance}");
+    assert_eq!(attendance["athlete_id"], athlete_id.as_str());
+    assert!(attendance["summary"]["total"].is_number(), "{attendance}");
+
+    // --- Archiwum: spójne parametry i flaga w historii rekordów ---
+    let (status, archived_plans) = call(
+        &app,
+        "GET",
+        "/api/v1/plans?archived=true",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{archived_plans}");
+    assert!(
+        archived_plans
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["archived"] == true),
+        "{archived_plans}"
+    );
+    let (status, all_plans) = call(
+        &app,
+        "GET",
+        "/api/v1/plans?include_archived=true",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{all_plans}");
+    assert!(all_plans.as_array().unwrap().len() >= archived_plans.as_array().unwrap().len());
+    let (status, records) = call(
+        &app,
+        "GET",
+        "/api/v1/records?include_archived=true",
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{records}");
+    assert!(
+        records["history"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["archived"].is_boolean()),
+        "{records}"
+    );
+
+    // --- Eksport kompletny, bez sekretów ---
+    let (status, export) = call(&app, "GET", "/api/v1/admin/export", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{export}");
+    for key in [
+        "users",
+        "athletes",
+        "groups",
+        "tags",
+        "exercises",
+        "exercise_tags",
+        "plans",
+        "plan_items",
+        "plan_assignments",
+        "week_templates",
+        "week_template_days",
+        "workout_logs",
+        "log_sets",
+        "workout_comments",
+        "personal_records",
+        "body_weight_entries",
+        "attendance",
+        "achievements",
+        "athlete_achievements",
+        "notifications",
+        "audit_log",
+        "settings",
+    ] {
+        assert!(
+            export[key].is_array() || export[key].is_object(),
+            "brak {key} w eksporcie"
+        );
+    }
+    let exported = export.to_string();
+    assert!(
+        !exported.contains("password_hash"),
+        "eksport nie może mieć hashy haseł"
+    );
+    assert!(
+        !exported.contains("temp_password_enc"),
+        "eksport nie może mieć szyfrogramów"
+    );
+
+    // --- Audyt obejmuje plany, dziennik, masę i podejrzenie hasła ---
+    let (status, audit) = call(
+        &app,
+        "GET",
+        "/api/v1/admin/audit?limit=500",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{audit}");
+    let entries = audit["entries"].as_array().unwrap();
+    for (action, entity) in [
+        ("create", "plan"),
+        ("assign", "plan"),
+        ("create", "workout_log"),
+        ("upsert", "body_weight"),
+        ("view_temporary_password", "user"),
+        ("create", "week_template"),
+    ] {
+        assert!(
+            entries
+                .iter()
+                .any(|row| row["action"] == action && row["entity"] == entity),
+            "brak audytu {action}/{entity}"
+        );
+    }
+
+    // --- Premium P1: dashboard, forma, alerty, ranking okresowy ---
+    let (status, weight) = call(
+        &app,
+        "POST",
+        "/api/v1/body-weight",
+        Some(&athlete),
+        Some(json!({"weight_kg": 81, "recorded_on": today})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{weight}");
+    let (status, dashboard) = call(&app, "GET", "/api/v1/dashboard", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{dashboard}");
+    assert!(dashboard["summary"]["total"].as_i64().unwrap_or(0) >= 1);
+    assert!(dashboard["team_week_load"].as_array().unwrap().len() == 7);
+    let dash_row = dashboard["athletes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["athlete_id"] == athlete_id.as_str())
+        .expect("zawodnik na dashboardzie");
+    assert!(dash_row["status"].is_string(), "{dash_row}");
+    assert!(dash_row["week_load"].as_array().unwrap().len() == 7);
+
+    let (status, form) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/athletes/{athlete_id}/form"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{form}");
+    assert_eq!(form["current"]["total"], 140.0);
+    assert!(form["current"]["sinclair"].as_f64().is_some());
+    assert_eq!(form["trend"].as_array().unwrap().len(), 6);
+    assert!(form["attendance"]["summary"]["total"].is_number());
+
+    let (status, alerts) = call(&app, "GET", "/api/v1/alerts", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{alerts}");
+    assert!(
+        alerts["alerts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["kind"] == "new_pr"),
+        "{alerts}"
+    );
+    let (status, notified) = call(
+        &app,
+        "POST",
+        "/api/v1/alerts/notify",
+        Some(&admin),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{notified}");
+    assert!(notified["sent"].as_i64().unwrap_or(0) >= 1, "{notified}");
+    // Drugi raz tego samego dnia bez dubli.
+    let (status, again) = call(
+        &app,
+        "POST",
+        "/api/v1/alerts/notify",
+        Some(&admin),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{again}");
+    assert_eq!(again["sent"], 0, "{again}");
+
+    let (status, period) = call(
+        &app,
+        "GET",
+        "/api/v1/ranking/period?period=month",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{period}");
+    let period_row = period["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["athlete_id"] == athlete_id.as_str())
+        .expect("zawodnik w rankingu okresowym");
+    assert_eq!(period_row["total"], 140.0);
+    assert!(period_row["sinclair"].as_f64().is_some(), "{period_row}");
 }

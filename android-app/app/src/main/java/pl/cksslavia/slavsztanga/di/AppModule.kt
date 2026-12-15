@@ -15,6 +15,7 @@ import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.data.TokenAuthenticator
 import pl.cksslavia.slavsztanga.data.db.AppDb
 import pl.cksslavia.slavsztanga.data.db.CacheDao
+import pl.cksslavia.slavsztanga.data.db.MIGRATION_1_2
 import pl.cksslavia.slavsztanga.data.db.OutboxDao
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -58,7 +59,9 @@ object AppModule {
     @Provides
     @Singleton
     fun db(@ApplicationContext context: Context): AppDb =
-        Room.databaseBuilder(context, AppDb::class.java, "slavsztanga.db").build()
+        Room.databaseBuilder(context, AppDb::class.java, "slavsztanga.db")
+            .addMigrations(MIGRATION_1_2)
+            .build()
 
     @Provides
     fun outbox(db: AppDb): OutboxDao = db.outbox()

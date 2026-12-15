@@ -186,6 +186,17 @@ pub fn notes(value: &str) -> Result<String, AppError> {
     Ok(value.trim().to_string())
 }
 
+pub fn like_contains(raw: &str) -> String {
+    let mut escaped = String::new();
+    for ch in raw.trim().chars() {
+        if matches!(ch, '\\' | '%' | '_') {
+            escaped.push('\\');
+        }
+        escaped.push(ch);
+    }
+    format!("%{escaped}%")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,19 +221,13 @@ mod tests {
     }
 
     #[test]
+    fn like_contains_escapes_wildcards() {
+        assert_eq!(like_contains(" 50%_\\ "), "%50\\%\\_\\\\%");
+    }
+
+    #[test]
     fn sets_must_be_positive_integers() {
         assert!(positive_int(0, 1, 50, "Serie").is_err());
         assert!(positive_int(3, 1, 50, "Serie").is_ok());
     }
-}
-
-pub fn like_contains(raw: &str) -> String {
-    let mut escaped = String::new();
-    for ch in raw.trim().chars() {
-        if matches!(ch, '\\' | '%' | '_') {
-            escaped.push('\\');
-        }
-        escaped.push(ch);
-    }
-    format!("%{escaped}%")
 }

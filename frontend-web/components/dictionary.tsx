@@ -23,6 +23,7 @@ export function DictionaryScreen() {
     record_lift: "",
   });
   const [tagName, setTagName] = useState("");
+  const [formTagIds, setFormTagIds] = useState<string[]>([]);
 
   function reload(nextQuery = query, nextCategory = category, nextTags = tagIds) {
     const params = new URLSearchParams();
@@ -58,7 +59,7 @@ export function DictionaryScreen() {
           category: form.category,
           video_url: form.video_url || null,
           record_lift: form.record_lift || null,
-          tag_ids: tagIds,
+          tag_ids: formTagIds,
         }),
       });
       setForm({ ...form, name: "", description: "", video_url: "" });
@@ -71,16 +72,41 @@ export function DictionaryScreen() {
   async function archive(id: string) {
     const ok = await feedback.confirm("Zarchiwizować to ćwiczenie?");
     if (!ok) return;
-    await api(`/exercises/${id}/archive`, { method: "POST" });
-    feedback.toast("Zarchiwizowano", () => void api(`/exercises/${id}/restore`, { method: "POST" }).then(() => reload()));
-    await reload();
+    try {
+      await api(`/exercises/${id}/archive`, { method: "POST" });
+      feedback.toast("Zarchiwizowano", () => void api(`/exercises/${id}/restore`, { method: "POST" }).then(() => reload()));
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   async function addTag(event: FormEvent) {
     event.preventDefault();
-    await api("/tags", { method: "POST", body: JSON.stringify({ name: tagName }) });
-    setTagName("");
-    await reload();
+    try {
+      await api("/tags", { method: "POST", body: JSON.stringify({ name: tagName }) });
+      setTagName("");
+      feedback.toast("Dodano tag");
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  async function archiveTag(tag: Tag) {
+    const ok = await feedback.confirm(`Zarchiwizować tag „${tag.name}”?`);
+    if (!ok) return;
+    try {
+      await api(`/tags/${tag.id}`, { method: "DELETE" });
+      setTagIds((current) => current.filter((id) => id !== tag.id));
+      setFormTagIds((current) => current.filter((id) => id !== tag.id));
+      feedback.toast("Zarchiwizowano tag", () =>
+        void api(`/tags/${tag.id}/restore`, { method: "POST" }).then(() => reload()),
+      );
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   return (
@@ -103,21 +129,34 @@ export function DictionaryScreen() {
         </Field>
         <Button onClick={() => void reload()}>{t.search}</Button>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {tags.map((tag) => {
-          const on = tagIds.includes(tag.id);
-          return (
-            <button
-              key={tag.id}
-              type="button"
-              aria-pressed={on}
-              className={`min-h-11 rounded-full px-3 ${on ? "bg-accent font-semibold text-on-accent" : "border border-line"}`}
-              onClick={() => setTagIds((current) => (on ? current.filter((id) => id !== tag.id) : [...current, tag.id]))}
-            >
-              {tag.name}
-            </button>
-          );
-        })}
+      <div>
+        <p className="mb-2 text-xs font-semibold tracking-wide text-mute uppercase">Filtr tagów</p>
+        <div className="flex flex-wrap gap-2">
+          {tags.map((tag) => {
+            const on = tagIds.includes(tag.id);
+            return (
+              <span key={tag.id} className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  className={`min-h-11 rounded-full px-3 transition-colors ${on ? "bg-accent font-semibold text-on-accent" : "border border-line hover:bg-raised"}`}
+                  onClick={() => setTagIds((current) => (on ? current.filter((id) => id !== tag.id) : [...current, tag.id]))}
+                >
+                  {tag.name}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Archiwizuj tag ${tag.name}`}
+                  title="Archiwizuj tag"
+                  className="grid min-h-11 min-w-11 place-items-center rounded-full text-mute hover:bg-danger/15 hover:text-danger"
+                  onClick={() => void archiveTag(tag)}
+                >
+                  ✕
+                </button>
+              </span>
+            );
+          })}
+        </div>
       </div>
       {!exercises ? <Pending /> : null}
       {exercises && exercises.length === 0 ? (
@@ -148,7 +187,7 @@ export function DictionaryScreen() {
           </Card>
         ))}
       </div>
-      <Card>
+      <Card className="max-w-xl">
         <h2 className="mb-3 text-xl font-semibold">Nowe ćwiczenie</h2>
         <form onSubmit={createExercise} className="grid gap-3">
           <Field label={t.name}>
@@ -181,7 +220,27 @@ export function DictionaryScreen() {
                 ))}
             </select>
           </Field>
-          <p className="text-sm text-mute">Zaznaczone tagi powyżej zostaną przypisane.</p>
+          <div>
+            <p className="mb-2 text-xs font-semibold tracking-wide text-mute uppercase">Tagi ćwiczenia</p>
+            <div className="flex flex-wrap gap-2">
+              {tags.map((tag) => {
+                const on = formTagIds.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    aria-pressed={on}
+                    className={`min-h-11 rounded-full px-3 transition-colors ${on ? "bg-accent font-semibold text-on-accent" : "border border-line hover:bg-raised"}`}
+                    onClick={() =>
+                      setFormTagIds((current) => (on ? current.filter((id) => id !== tag.id) : [...current, tag.id]))
+                    }
+                  >
+                    {tag.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <Button type="submit">{t.add}</Button>
         </form>
       </Card>

@@ -36,8 +36,14 @@ struct RefreshBody {
 
 #[derive(Deserialize)]
 struct PasswordBody {
-    current_password: String,
+    /// Wymagane tylko przy zwykłej zmianie hasła. Przy wymuszonej zmianie
+    /// hasła tymczasowego (must_change_password) nie jest potrzebne —
+    /// użytkownik właśnie tym hasłem się zalogował.
+    #[serde(default)]
+    current_password: Option<String>,
     new_password: String,
+    #[serde(default)]
+    new_password_confirm: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -54,6 +60,10 @@ struct MeDto {
     user: UserDto,
     athlete: Option<AthleteRow>,
     modes: Vec<&'static str>,
+    /// Ustawione w podglądzie jako zawodnik (x-view-as): `user` to wtedy
+    /// oglądany zawodnik, a `actor_id` to zalogowany personel.
+    preview_as: Option<Uuid>,
+    actor_id: Uuid,
 }
 
 async fn login(
@@ -123,29 +133,59 @@ async fn change_password(
     ValidatedJson(body): ValidatedJson<PasswordBody>,
 ) -> Result<impl IntoResponse, AppError> {
     let user = auth::load_user_by_id(&state, actor.id).await?;
-    if !auth::verify_password(&body.current_password, &user.password_hash) {
-        return Err(AppError::validation("Obecne hasło jest niepoprawne".into()));
+    if let Some(confirm) = &body.new_password_confirm {
+        if confirm != &body.new_password {
+            return Err(AppError::validation("Nowe hasła się różnią".into()));
+        }
     }
+    if !user.must_change_password {
+        let current = body.current_password.as_deref().unwrap_or_default();
+        if current.is_empty() || !auth::verify_password(current, &user.password_hash) {
+            return Err(AppError::validation("Obecne hasło jest niepoprawne".into()));
+        }
+    }
+    let forced = user.must_change_password;
     crate::accounts::set_password(&state, user.id, &body.new_password, false).await?;
     let user = auth::load_user_by_id(&state, actor.id).await?;
     let access = auth::issue_access(&state, &user)?;
     let refresh = auth::issue_refresh(&state, user.id, Uuid::new_v4()).await?;
-    if actor.is_superadmin() {
-        crate::access::audit(
-            &state,
-            actor.id,
-            "change_password",
-            "user",
-            Some(actor.id),
-            serde_json::json!({}),
-        )
-        .await?;
-    }
+    crate::access::audit(
+        &state,
+        actor.id,
+        "change_password",
+        "user",
+        Some(actor.id),
+        serde_json::json!({"forced": forced}),
+    )
+    .await?;
     Ok(session_response(&state, &user, access, refresh))
 }
 
-async fn me(State(state): State<AppState>, Auth(actor): Auth) -> Result<Json<MeDto>, AppError> {
-    let user = auth::load_user_by_id(&state, actor.id).await?;
+async fn me(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Auth(actor): Auth,
+) -> Result<Json<MeDto>, AppError> {
+    // /me celowo nie używa Ready (musi działać przy wymuszonej zmianie
+    // hasła), więc nagłówek podglądu obsługujemy tu ręcznie.
+    let preview = match headers
+        .get("x-view-as")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(raw) => {
+            if !actor.is_staff() || actor.must_change_password {
+                return Err(AppError::Forbidden);
+            }
+            let athlete_id = Uuid::parse_str(raw)
+                .map_err(|_| AppError::validation("Niepoprawny podgląd zawodnika".into()))?;
+            crate::access::require_athlete(&state, &actor, athlete_id).await?;
+            Some(athlete_id)
+        }
+        None => None,
+    };
+    let user = auth::load_user_by_id(&state, preview.unwrap_or(actor.id)).await?;
     let athlete = if user.has_athlete_profile {
         crate::access::load_athlete(&state, user.id).await?
     } else {
@@ -155,6 +195,8 @@ async fn me(State(state): State<AppState>, Auth(actor): Auth) -> Result<Json<MeD
         modes: state::modes_for(&user.role, user.has_athlete_profile),
         user: UserDto::from(&user),
         athlete,
+        preview_as: preview,
+        actor_id: actor.id,
     }))
 }
 

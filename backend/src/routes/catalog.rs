@@ -31,6 +31,7 @@ struct ExerciseQuery {
     q: Option<String>,
     category: Option<String>,
     tags: Option<String>,
+    archived: Option<bool>,
     include_archived: Option<bool>,
 }
 
@@ -138,24 +139,25 @@ async fn list_exercises(
         .filter(|q| !q.is_empty())
         .map(like_contains);
     let tag_ids = parse_tag_ids(query.tags.as_deref())?;
-    let include_archived = query.include_archived.unwrap_or(false);
+    let filter = access::ArchiveFilter::resolve(query.archived, query.include_archived);
     let version = state::catalog_version(&state).await;
     let cache_key = format!(
-        "catalog:{version}:{}:{}:{}:{include_archived}",
+        "catalog:{version}:{}:{}:{}:{}",
         category.as_deref().unwrap_or(""),
         pattern.as_deref().unwrap_or(""),
         tag_ids
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()
-            .join(",")
+            .join(","),
+        filter.key()
     );
     if let Some(hit) = state::cache_get(&state, &cache_key).await {
         if let Ok(rows) = serde_json::from_str::<Vec<ExerciseDto>>(&hit) {
             return Ok(Json(rows));
         }
     }
-    let rows = fetch_exercises(&state, include_archived, category, pattern, &tag_ids).await?;
+    let rows = fetch_exercises(&state, filter, category, pattern, &tag_ids).await?;
     if let Ok(encoded) = serde_json::to_string(&rows) {
         state::cache_set(&state, &cache_key, &encoded, 60).await;
     }
@@ -164,7 +166,7 @@ async fn list_exercises(
 
 async fn fetch_exercises(
     state: &AppState,
-    include_archived: bool,
+    filter: access::ArchiveFilter,
     category: Option<String>,
     pattern: Option<String>,
     tag_ids: &[Uuid],
@@ -175,11 +177,12 @@ async fn fetch_exercises(
         ExerciseSql,
         r#"select e.id, e.name, e.description, e.category, e.video_url, e.record_lift, e.archived_at
            from exercises e
-           where ($1::bool or e.archived_at is null)
-             and ($2::text is null or e.category = $2)
-             and ($3::text is null or e.name ilike $3 escape '\')
+           where (($1::bool and e.archived_at is null) or ($2::bool and e.archived_at is not null))
+             and ($3::text is null or e.category = $3)
+             and ($4::text is null or e.name ilike $4 escape '\')
            order by e.category, e.name"#,
-        include_archived,
+        filter.show_active,
+        filter.show_archived,
         category,
         pattern
     )?;
@@ -222,7 +225,14 @@ async fn get_exercise(
     Ready(_actor): Ready,
     Path(id): Path<Uuid>,
 ) -> Result<Json<ExerciseDto>, AppError> {
-    let rows = fetch_exercises(&state, true, None, None, &[]).await?;
+    let rows = fetch_exercises(
+        &state,
+        access::ArchiveFilter::resolve(None, Some(true)),
+        None,
+        None,
+        &[],
+    )
+    .await?;
     rows.into_iter()
         .find(|row| row.id == id)
         .map(Json)
@@ -247,17 +257,15 @@ async fn create_exercise(
     replace_tags(&mut tx, id, &body.tag_ids).await?;
     tx.commit().await?;
     state::bump_catalog(&state).await;
-    if actor.is_superadmin() {
-        access::audit(
-            &state,
-            actor.id,
-            "create",
-            "exercise",
-            Some(id),
-            serde_json::json!({"name": body.name}),
-        )
-        .await?;
-    }
+    access::audit(
+        &state,
+        actor.id,
+        "create",
+        "exercise",
+        Some(id),
+        serde_json::json!({"name": body.name}),
+    )
+    .await?;
     get_exercise(State(state), Ready(actor), Path(id)).await
 }
 
@@ -320,17 +328,15 @@ async fn patch_exercise(
     }
     tx.commit().await?;
     state::bump_catalog(&state).await;
-    if actor.is_superadmin() {
-        access::audit(
-            &state,
-            actor.id,
-            "update",
-            "exercise",
-            Some(id),
-            serde_json::json!({}),
-        )
-        .await?;
-    }
+    access::audit(
+        &state,
+        actor.id,
+        "update",
+        "exercise",
+        Some(id),
+        serde_json::json!({}),
+    )
+    .await?;
     get_exercise(State(state), Ready(actor), Path(id)).await
 }
 
@@ -383,15 +389,16 @@ async fn list_tags(
     Ready(_actor): Ready,
     Query(query): Query<ExerciseQuery>,
 ) -> Result<Json<Vec<TagDto>>, AppError> {
-    let include_archived = query.include_archived.unwrap_or(false);
+    let filter = access::ArchiveFilter::resolve(query.archived, query.include_archived);
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
         TagSql,
         r#"select id, name, archived_at from tags
-           where ($1::bool or archived_at is null)
+           where (($1::bool and archived_at is null) or ($2::bool and archived_at is not null))
            order by name"#,
-        include_archived
+        filter.show_active,
+        filter.show_archived
     )?;
     Ok(Json(
         rows.into_iter()
@@ -418,17 +425,15 @@ async fn create_tag(
         &name
     )?;
     state::bump_catalog(&state).await;
-    if actor.is_superadmin() {
-        access::audit(
-            &state,
-            actor.id,
-            "create",
-            "tag",
-            Some(id),
-            serde_json::json!({"name": name}),
-        )
-        .await?;
-    }
+    access::audit(
+        &state,
+        actor.id,
+        "create",
+        "tag",
+        Some(id),
+        serde_json::json!({"name": name}),
+    )
+    .await?;
     Ok(Json(TagDto {
         id,
         name,
@@ -463,17 +468,15 @@ async fn patch_tag(
         &name
     )?;
     state::bump_catalog(&state).await;
-    if actor.is_superadmin() {
-        access::audit(
-            &state,
-            actor.id,
-            "update",
-            "tag",
-            Some(id),
-            serde_json::json!({"name": name}),
-        )
-        .await?;
-    }
+    access::audit(
+        &state,
+        actor.id,
+        "update",
+        "tag",
+        Some(id),
+        serde_json::json!({"name": name}),
+    )
+    .await?;
     Ok(Json(TagDto {
         id,
         name,
@@ -505,17 +508,15 @@ async fn archive_tag(
         }
     }
     state::bump_catalog(&state).await;
-    if actor.is_superadmin() {
-        access::audit(
-            &state,
-            actor.id,
-            "archive",
-            "tag",
-            Some(id),
-            serde_json::json!({}),
-        )
-        .await?;
-    }
+    access::audit(
+        &state,
+        actor.id,
+        "archive",
+        "tag",
+        Some(id),
+        serde_json::json!({}),
+    )
+    .await?;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -535,6 +536,15 @@ async fn restore_tag(
         return Err(AppError::NotFound);
     }
     state::bump_catalog(&state).await;
+    access::audit(
+        &state,
+        actor.id,
+        "restore",
+        "tag",
+        Some(id),
+        serde_json::json!({}),
+    )
+    .await?;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
