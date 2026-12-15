@@ -33,6 +33,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,7 +57,21 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Lock
@@ -80,6 +95,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -114,6 +130,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -173,6 +190,7 @@ import pl.cksslavia.slavsztanga.util.totalTrend
 import pl.cksslavia.slavsztanga.util.weeklyLoad
 import java.io.IOException
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -331,6 +349,60 @@ private fun SectionTitle(title: String, subtitle: String? = null) {
         Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
         if (!subtitle.isNullOrBlank()) {
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        }
+    }
+}
+
+
+@Composable
+private fun AnimatedIntText(value: Int, fontSize: TextUnit = 34.sp, color: Color = Color.Unspecified) {
+    val reducedMotion = rememberReducedMotion()
+    val animated = remember(value) { Animatable(0f) }
+    LaunchedEffect(value, reducedMotion) {
+        if (reducedMotion) animated.snapTo(value.toFloat())
+        else animated.animateTo(value.toFloat(), tween(800, easing = FastOutSlowInEasing))
+    }
+    Text("${animated.value.toInt()}", fontSize = fontSize, fontWeight = FontWeight.ExtraBold, color = color)
+}
+
+@Composable
+private fun StatusBadge(text: String, color: Color) {
+    Surface(shape = Pill, color = color.copy(alpha = 0.14f), contentColor = color) {
+        Text(text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+private fun attendanceLabel(mark: AttendanceMark): String = when {
+    mark.present && mark.late -> "Spóźnienie"
+    mark.present -> "Obecny"
+    mark.excused -> "Usprawiedliwiony"
+    else -> "Nieobecny"
+}
+
+@Composable
+private fun attendanceColor(mark: AttendanceMark): Color = when {
+    mark.present && !mark.late -> successColor()
+    mark.present && mark.late -> Color(0xFFF9A825)
+    mark.excused -> Color(0xFF42A5F5)
+    else -> MaterialTheme.colorScheme.primary
+}
+
+@Composable
+private fun ShortcutCard(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(8.dp).size(22.dp))
+            }
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }
 }
@@ -612,6 +684,7 @@ class TodayViewModel @Inject constructor(
     var info by mutableStateOf<String?>(null)
     var candidates by mutableStateOf<List<PrCandidate>>(emptyList())
     var pending by mutableIntStateOf(0)
+    var refreshing by mutableStateOf(false)
     var logged by mutableStateOf<Set<String>>(emptySet())
     var tomorrow by mutableStateOf<ScheduleSession?>(null)
     var saveStates by mutableStateOf<Map<String, ItemSaveState>>(emptyMap())
@@ -638,6 +711,7 @@ class TodayViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
+            refreshing = true
             val from = LocalDate.now().minusDays(6).toString()
             val to = LocalDate.now().plusDays(7).toString()
             try {
@@ -655,6 +729,8 @@ class TodayViewModel @Inject constructor(
                 else show(cached, 0)
             } catch (_: Exception) {
                 state = TodayState.Empty("Nie udało się wczytać planu.")
+            } finally {
+                refreshing = false
             }
         }
     }
@@ -890,131 +966,476 @@ private fun SkeletonList() {
     }
 }
 
+private data class Plate(val kg: Double, val color: Color, val heightFraction: Float)
+
+private fun platesPerSide(targetKg: Double, barKg: Double = 20.0): List<Plate> {
+    var remaining = ((targetKg - barKg) / 2.0).coerceAtLeast(0.0)
+    val catalog = listOf(
+        Plate(25.0, Color(0xFFD32F2F), 1.0f),
+        Plate(20.0, Color(0xFF1565C0), 0.95f),
+        Plate(15.0, Color(0xFFF9A825), 0.88f),
+        Plate(10.0, Color(0xFF2E7D32), 0.78f),
+        Plate(5.0, Color(0xFFECEFF1), 0.62f),
+        Plate(2.5, Color(0xFFD32F2F), 0.5f),
+        Plate(1.25, Color(0xFF90A4AE), 0.42f),
+        Plate(0.5, Color(0xFFB0BEC5), 0.36f),
+    )
+    val result = mutableListOf<Plate>()
+    for (plate in catalog) {
+        while (remaining + 0.001 >= plate.kg && result.size < 8) {
+            result += plate
+            remaining -= plate.kg
+        }
+    }
+    return result
+}
+
+@Composable
+private fun BarbellPlates(targetKg: Double?) {
+    if (targetKg == null || targetKg <= 0.0) return
+    val plates = remember(targetKg) { platesPerSide(targetKg) }
+    val barColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(72.dp).clearAndSetSemantics {}) {
+            val centerY = size.height / 2f
+            val barHeight = 7f
+            drawRect(barColor, topLeft = Offset(0f, centerY - barHeight / 2f), size = Size(size.width, barHeight))
+            val plateWidth = 13f
+            val gap = 3f
+            val totalPlatesWidth = plates.size * (plateWidth + gap)
+            var leftX = size.width / 2f - 34f - totalPlatesWidth
+            var rightX = size.width / 2f + 34f
+            plates.forEach { plate ->
+                val h = size.height * plate.heightFraction
+                drawRect(plate.color, topLeft = Offset(leftX, centerY - h / 2f), size = Size(plateWidth, h))
+                drawRect(plate.color, topLeft = Offset(rightX, centerY - h / 2f), size = Size(plateWidth, h))
+                leftX += plateWidth + gap
+                rightX += plateWidth + gap
+            }
+            // Gryf w środku
+            drawRect(barColor.copy(alpha = 0.55f), topLeft = Offset(size.width / 2f - 34f, centerY - 11f), size = Size(68f, 22f))
+        }
+        Text(
+            if (plates.isEmpty()) {
+                "Sam gryf 20 kg · cel ${kgText(targetKg)}"
+            } else {
+                "Gryf 20 kg + na stronę: " + plates.joinToString(" + ") {
+                    if (it.kg % 1.0 == 0.0) it.kg.toInt().toString() else String.format(Locale("pl"), "%.2f", it.kg).trimEnd('0').trimEnd(',')
+                } + " kg · razem ${kgText(targetKg)}"
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun OutcomeSelector(outcome: SetOutcome, onSelect: (SetOutcome) -> Unit) {
+    val options = listOf(
+        Triple(SetOutcome.SUCCESS, "Udana", successColor()),
+        Triple(SetOutcome.FAILED, "Nieudana", MaterialTheme.colorScheme.primary),
+        Triple(SetOutcome.SKIPPED, "Pominięta", MaterialTheme.colorScheme.onSurfaceVariant),
+    )
+    Surface(shape = Pill, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEach { (value, label, color) ->
+                val selected = outcome == value
+                Surface(
+                    shape = Pill,
+                    color = if (selected) color else Color.Transparent,
+                    contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).height(44.dp).clickable { onSelect(value) },
+                ) {
+                    Row(
+                        Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (selected) {
+                            Icon(
+                                when (value) {
+                                    SetOutcome.SUCCESS -> Icons.Filled.Check
+                                    SetOutcome.FAILED -> Icons.Filled.Close
+                                    SetOutcome.SKIPPED -> Icons.Filled.Remove
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
     val draft = model.drafts.getOrNull(index) ?: return
     val item = draft.item
     val context = LocalContext.current
-    var restLeft by remember { mutableIntStateOf(0) }
-    LaunchedEffect(restLeft) {
-        if (restLeft <= 0) return@LaunchedEffect
+    var restLeft by remember(item.itemId) { mutableIntStateOf(0) }
+    var restRunning by remember(item.itemId) { mutableStateOf(false) }
+    var expandedNotes by remember(item.itemId) { mutableStateOf<Set<Int>>(emptySet()) }
+    val saveState = model.saveStates[item.itemId] ?: ItemSaveState.IDLE
+    LaunchedEffect(restRunning, restLeft) {
+        if (!restRunning || restLeft <= 0) return@LaunchedEffect
         delay(1000)
         val next = restLeft - 1
         restLeft = next
-        if (next == 0) signalRest(context)
+        if (next == 0) {
+            restRunning = false
+            signalRest(context)
+        }
+    }
+    // Po zapisaniu ćwiczenia automatycznie proponujemy/startujemy przerwę.
+    LaunchedEffect(saveState) {
+        if ((saveState == ItemSaveState.SAVED || saveState == ItemSaveState.SAVED_OFFLINE) &&
+            item.restSeconds > 0 && restLeft == 0
+        ) {
+            restLeft = item.restSeconds
+            restRunning = true
+        }
+    }
+    val targetKg = item.resolvedKg
+        ?: draft.sets.firstOrNull()?.let { parseKg(it.weightText) }
+        ?: if (item.loadType == "kg") item.loadValue else null
+    val completedSets = draft.sets.count { it.outcome == SetOutcome.SUCCESS }
+    val tonnage = draft.sets.filter { it.outcome != SetOutcome.SKIPPED }.sumOf { set ->
+        (set.repsText.toIntOrNull() ?: 0) * (parseKg(set.weightText) ?: 0.0)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Nagłówek ćwiczenia
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
             }
-            Text(item.exerciseName, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-        }
-        Text(loadLine(item), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-        if (item.loadType == "percent" && item.resolvedKg == null) {
-            Text(
-                "Procent nie został przeliczony na kg, bo brakuje rekordu źródłowego. Wpisz ciężar ręcznie w każdej serii.",
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(item.exerciseName, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
+                Text(loadLine(item), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            }
+            StatusBadge(
+                "$completedSets/${draft.sets.size} udanych",
+                if (completedSets == draft.sets.size && draft.sets.isNotEmpty()) successColor() else MaterialTheme.colorScheme.primary,
             )
         }
-        if (item.notes.isNotBlank()) {
-            Text(item.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-        }
-        draft.sets.forEachIndexed { setIndex, set ->
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Seria ${setIndex + 1}", fontWeight = FontWeight.Medium, fontSize = 15.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = set.outcome == SetOutcome.SUCCESS,
-                            onClick = { model.patchSet(index, setIndex) { it.copy(outcome = SetOutcome.SUCCESS) } },
-                            label = { Text("Udana") },
-                        )
-                        FilterChip(
-                            selected = set.outcome == SetOutcome.FAILED,
-                            onClick = { model.patchSet(index, setIndex) { it.copy(outcome = SetOutcome.FAILED) } },
-                            label = { Text("Nieudana") },
-                        )
-                        FilterChip(
-                            selected = set.outcome == SetOutcome.SKIPPED,
-                            onClick = { model.patchSet(index, setIndex) { it.copy(outcome = SetOutcome.SKIPPED) } },
-                            label = { Text("Pominięta") },
-                        )
-                    }
-                    OutlinedTextField(
-                        set.note,
-                        { raw -> model.patchSet(index, setIndex) { it.copy(note = raw) } },
-                        label = { Text("Notatka do serii") },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(5.dp),
-                        singleLine = true,
+        val setsProgress by animateFloatAsState(
+            targetValue = if (draft.sets.isEmpty()) 0f else completedSets.toFloat() / draft.sets.size.toFloat(),
+            animationSpec = tween(500, easing = FastOutSlowInEasing),
+            label = "setsProgress",
+        )
+        LinearProgressIndicator(
+            progress = { setsProgress.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(8.dp).clip(Pill),
+            color = successColor(),
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        )
+        // Cel i talerze
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    InfoChip("${item.sets} serie × ${item.reps} powt.")
+                    InfoChip(
+                        when {
+                            item.loadType == "percent" && item.resolvedKg != null ->
+                                "${item.loadValue.toInt()}% ${item.sourceName ?: "1RM"} = ${kgText(item.resolvedKg)}"
+                            item.loadType == "percent" -> "${item.loadValue.toInt()}% ${item.sourceName ?: "1RM"}"
+                            else -> kgText(item.loadValue)
+                        },
+                        emphasized = true,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            set.repsText,
-                            { raw ->
-                                val digits = raw.filter { it.isDigit() }.take(3)
-                                model.patchSet(index, setIndex) { it.copy(repsText = digits) }
-                            },
-                            label = { Text("Powt.") },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(5.dp),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        )
-                        OutlinedTextField(
-                            set.weightText,
-                            { raw -> model.patchSet(index, setIndex) { it.copy(weightText = sanitizeDecimalInput(raw)) } },
-                            label = { Text("kg") },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(5.dp),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        )
-                        OutlinedTextField(
-                            set.rpe,
-                            { raw -> model.patchSet(index, setIndex) { it.copy(rpe = sanitizeDecimalInput(raw)) } },
-                            label = { Text("RPE") },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(5.dp),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    if (item.restSeconds > 0) InfoChip("przerwa ${item.restSeconds}s")
+                }
+                BarbellPlates(targetKg)
+                if (item.notes.isNotBlank()) {
+                    Text(item.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                }
+            }
+        }
+        if (item.loadType == "percent" && item.resolvedKg == null) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Filled.Schedule, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Brak rekordu źródłowego", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(
+                            "Procentu nie da się przeliczyć na kg. Wpisz ciężar ręcznie w seriach poniżej — użyj przycisków −/+ 2,5 kg.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
                         )
                     }
                 }
             }
         }
-        OutlinedButton(onClick = { model.addSet(index) }, modifier = Modifier.height(40.dp), shape = Pill) {
-            Text("+ Dodaj serię", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        }
-        if (restLeft > 0) {
-            Text("Przerwa ${restLeft}s", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            val restProgress by animateFloatAsState(
-                targetValue = restLeft.toFloat() / item.restSeconds.coerceAtLeast(1).toFloat(),
-                animationSpec = tween(950, easing = LinearEasing),
-                label = "restProgress",
-            )
-            LinearProgressIndicator(
-                progress = { restProgress.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(8.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            )
-        } else if (item.restSeconds > 0) {
-            OutlinedButton(onClick = { restLeft = item.restSeconds }, modifier = Modifier.height(40.dp), shape = Pill) {
-                Text("Przerwa ${item.restSeconds}s", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+        // Karty serii
+        draft.sets.forEachIndexed { setIndex, set ->
+            val skipped = set.outcome == SetOutcome.SKIPPED
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    1.dp,
+                    when (set.outcome) {
+                        SetOutcome.SUCCESS -> successColor().copy(alpha = 0.55f)
+                        SetOutcome.FAILED -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                        SetOutcome.SKIPPED -> MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+                    },
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            shape = CircleShape,
+                            color = when (set.outcome) {
+                                SetOutcome.SUCCESS -> successColor()
+                                SetOutcome.FAILED -> MaterialTheme.colorScheme.primary
+                                SetOutcome.SKIPPED -> MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            contentColor = if (skipped) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("${setIndex + 1}", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("Seria ${setIndex + 1}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(
+                                "Cel: ${item.reps} powt." + (targetKg?.let { " · ${kgText(it)}" } ?: ""),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
+                            )
+                        }
+                        StatusBadge(
+                            when (set.outcome) {
+                                SetOutcome.SUCCESS -> "Udana"
+                                SetOutcome.FAILED -> "Nieudana"
+                                SetOutcome.SKIPPED -> "Pominięta"
+                            },
+                            when (set.outcome) {
+                                SetOutcome.SUCCESS -> successColor()
+                                SetOutcome.FAILED -> MaterialTheme.colorScheme.primary
+                                SetOutcome.SKIPPED -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                    OutcomeSelector(set.outcome) { outcome ->
+                        model.patchSet(index, setIndex) { it.copy(outcome = outcome) }
+                    }
+                    if (!skipped) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                set.repsText,
+                                { raw ->
+                                    val digits = raw.filter { it.isDigit() }.take(3)
+                                    model.patchSet(index, setIndex) { it.copy(repsText = digits) }
+                                },
+                                label = { Text("Powt.") },
+                                modifier = Modifier.weight(0.8f).height(60.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            )
+                            IconButton(
+                                onClick = { model.step(index, setIndex, -1) },
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                Icon(Icons.Filled.Remove, contentDescription = "Minus 2,5 kg")
+                            }
+                            OutlinedTextField(
+                                set.weightText,
+                                { raw -> model.patchSet(index, setIndex) { it.copy(weightText = sanitizeDecimalInput(raw)) } },
+                                label = { Text("kg") },
+                                modifier = Modifier.weight(1f).height(60.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            )
+                            IconButton(
+                                onClick = { model.step(index, setIndex, 1) },
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = "Plus 2,5 kg")
+                            }
+                            OutlinedTextField(
+                                set.rpe,
+                                { raw -> model.patchSet(index, setIndex) { it.copy(rpe = sanitizeDecimalInput(raw)) } },
+                                label = { Text("RPE") },
+                                modifier = Modifier.weight(0.8f).height(60.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            )
+                        }
+                        Text(
+                            "Przyciski −/+ zmieniają ciężar o 2,5 kg.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
+                        )
+                    }
+                    val noteExpanded = setIndex in expandedNotes || set.note.isNotBlank()
+                    if (noteExpanded) {
+                        OutlinedTextField(
+                            set.note,
+                            { raw -> model.patchSet(index, setIndex) { it.copy(note = raw) } },
+                            label = { Text("Notatka do serii (opcjonalna)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
+                        )
+                    } else {
+                        Text(
+                            "+ Dodaj notatkę",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            modifier = Modifier.clickable { expandedNotes = expandedNotes + setIndex }
+                                .padding(vertical = 8.dp),
+                        )
+                    }
+                }
             }
         }
-        val saveState = model.saveStates[item.itemId] ?: ItemSaveState.IDLE
+        OutlinedButton(onClick = { model.addSet(index) }, modifier = Modifier.height(44.dp), shape = Pill) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(" Dodaj serię", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
+        // Timer przerwy
+        if (item.restSeconds > 0) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Filled.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("Przerwa", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(
+                                "Planowana: ${item.restSeconds}s · wibracja i dźwięk na końcu",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
+                            )
+                        }
+                        Text(
+                            if (restLeft > 0) "${restLeft}s" else "${item.restSeconds}s",
+                            fontWeight = FontWeight.ExtraBold, fontSize = 30.sp,
+                            color = if (restRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    val restProgress by animateFloatAsState(
+                        targetValue = if (item.restSeconds == 0) 0f
+                        else restLeft.toFloat() / item.restSeconds.toFloat(),
+                        animationSpec = tween(950, easing = LinearEasing),
+                        label = "restProgress",
+                    )
+                    LinearProgressIndicator(
+                        progress = { restProgress.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(Pill),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                if (restLeft == 0) restLeft = item.restSeconds
+                                restRunning = !restRunning
+                            },
+                            shape = Pill,
+                            modifier = Modifier.weight(1f).height(46.dp),
+                        ) {
+                            Icon(
+                                if (restRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = null, modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                when {
+                                    restRunning -> " Pauza"
+                                    restLeft > 0 && restLeft < item.restSeconds -> " Wznów"
+                                    else -> " Start przerwy"
+                                },
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                restRunning = false
+                                restLeft = 0
+                            },
+                            shape = Pill,
+                            modifier = Modifier.height(46.dp),
+                        ) {
+                            Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Text(" Reset", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+        }
+        // Podsumowanie + zapis
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("$completedSets/${draft.sets.size}", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                    Text("zaliczone serie", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(kgText(tonnage), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                    Text("tonaż ćwiczenia", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        when (saveState) {
+                            ItemSaveState.SAVED -> "Zapisano"
+                            ItemSaveState.SAVED_OFFLINE -> "Offline"
+                            ItemSaveState.SAVING -> "Zapisuję…"
+                            ItemSaveState.ERROR -> "Błąd"
+                            ItemSaveState.IDLE -> "Niezapisane"
+                        },
+                        fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
+                        color = when (saveState) {
+                            ItemSaveState.SAVED -> successColor()
+                            ItemSaveState.ERROR -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text("stan zapisu", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                }
+            }
+        }
         val saving = saveState == ItemSaveState.SAVING
         val saved = saveState == ItemSaveState.SAVED || saveState == ItemSaveState.SAVED_OFFLINE
         Button(
             onClick = { model.saveItem(index) },
             enabled = !saving && !saved,
-            modifier = Modifier.fillMaxWidth().height(46.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = Pill,
         ) {
             if (saving) {
@@ -1060,8 +1481,17 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 13.sp,
             )
+            Button(onClick = onBack, shape = Pill, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(" Zakończ ćwiczenie", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            }
+        } else {
+            OutlinedButton(onClick = onBack, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+                Text("Wróć do planu", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+            }
         }
         PrCandidates(model)
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -1209,6 +1639,8 @@ fun TodayScreen(
     onRecords: () -> Unit,
     onAttendance: () -> Unit,
     onProfile: () -> Unit,
+    onProgress: () -> Unit = onProfile,
+    onAchievements: () -> Unit = onProfile,
     model: TodayViewModel = hiltViewModel(),
 ) {
     val zone = ZoneId.of("Europe/Warsaw")
@@ -1246,8 +1678,13 @@ fun TodayScreen(
             )
         },
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = model.refreshing,
+            onRefresh = { model.refresh() },
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AnimatedContent(
@@ -1269,48 +1706,150 @@ fun TodayScreen(
                 ExerciseLog(target, model, onBack = { openExercise = -1 })
             } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(dateLabel, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-            if (model.pending > 0) {
+            // Nagłówek dnia + status synchronizacji
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(dateLabel, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    Text("Czeka na wysłanie: ${model.pending} log", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+                    if (model.pending > 0) {
+                        Icon(Icons.Filled.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Text(
+                            "Czeka na wysłanie: ${model.pending} — wyśle się po odzyskaniu sieci",
+                            color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        )
+                    } else {
+                        Icon(Icons.Filled.CloudDone, contentDescription = null, tint = successColor(), modifier = Modifier.size(18.dp))
+                        Text("Zsynchronizowano", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    }
+                    val streak = (model.state as? TodayState.Ready)?.streak ?: 0
+                    if (streak > 0) {
+                        InfoChip("Seria: $streak", emphasized = true)
+                    }
                 }
             }
             model.info?.let { message ->
                 val failed = message.startsWith("Nie")
                 Text(message, color = if (failed) MaterialTheme.colorScheme.error else successColor(), fontWeight = FontWeight.Medium)
             }
-            Text("Dziś", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            SectionTitle("Dziś")
             when (val state = model.state) {
                 TodayState.Loading -> {
-                    SkeletonBlock(120.dp)
+                    SkeletonBlock(140.dp)
                     SkeletonBlock(88.dp)
                     SkeletonBlock(64.dp)
                 }
-                is TodayState.Empty -> Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Brak zajęć", fontWeight = FontWeight.Bold, fontSize = 26.sp)
+                is TodayState.Empty -> Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Icon(
+                                Icons.Filled.FitnessCenter, contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(14.dp).size(30.dp),
+                            )
+                        }
+                        Text("Brak zajęć", fontWeight = FontWeight.Bold, fontSize = 24.sp)
                         Text(
-                            if (state.text.isBlank() || state.text == "Brak zajęć") "Na dziś nie ma planu." else state.text,
+                            if (state.text.isBlank() || state.text == "Brak zajęć") {
+                                "Na dziś nie ma planu. Odpocznij i wróć jutro — plan na jutro pojawi się dziś o 18:00."
+                            } else state.text,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
                         )
+                        OutlinedButton(onClick = { model.refresh() }, shape = Pill, modifier = Modifier.height(40.dp)) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(" Odśwież", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                        }
                     }
                 }
                 is TodayState.Ready -> {
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    val total = model.drafts.size
+                    val doneCount = model.drafts.count { it.item.itemId in model.logged }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(state.session.planName, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(state.session.planName, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.weight(1f))
+                                StatusBadge(
+                                    if (total > 0 && doneCount == total) "Ukończony" else "$doneCount/$total zalogowane",
+                                    if (total > 0 && doneCount == total) successColor() else MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            val progress by animateFloatAsState(
+                                targetValue = if (total == 0) 0f else doneCount.toFloat() / total.toFloat(),
+                                animationSpec = tween(600, easing = FastOutSlowInEasing),
+                                label = "planProgress",
+                            )
+                            LinearProgressIndicator(
+                                progress = { progress.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(Pill),
+                                color = if (total > 0 && doneCount == total) successColor() else MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            )
                             if (state.session.planNotes.isNotBlank()) {
-                                Text(state.session.planNotes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Notatka do planu", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                        Text(state.session.planNotes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                                    }
+                                }
                             }
                             model.drafts.forEachIndexed { itemIndex, draft ->
-                                if (itemIndex > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                                val done = draft.item.itemId in model.logged
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(draft.item.exerciseName, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-                                        Text(loadLine(draft.item), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                if (itemIndex > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                                val item = draft.item
+                                val done = item.itemId in model.logged
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (done) successColor() else MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = if (done) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            if (done) {
+                                                Icon(Icons.Filled.CheckCircle, contentDescription = "Zalogowano", modifier = Modifier.size(20.dp))
+                                            } else {
+                                                Text("${itemIndex + 1}", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                            }
+                                        }
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(item.exerciseName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            InfoChip("${item.sets} × ${item.reps}")
+                                            InfoChip(
+                                                when {
+                                                    item.loadType == "percent" && item.resolvedKg != null ->
+                                                        "${item.loadValue.toInt()}% ${item.sourceName ?: "1RM"} = ${kgText(item.resolvedKg)}"
+                                                    item.loadType == "percent" ->
+                                                        "${item.loadValue.toInt()}% ${item.sourceName ?: "1RM"}"
+                                                    else -> kgText(item.loadValue)
+                                                },
+                                                emphasized = true,
+                                            )
+                                            if (item.restSeconds > 0) InfoChip("przerwa ${item.restSeconds}s")
+                                        }
+                                        if (item.loadType == "percent" && item.resolvedKg == null) {
+                                            Text(
+                                                "Brak rekordu źródłowego — wpisz ciężar ręcznie przy logowaniu.",
+                                                color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                                            )
+                                        }
+                                        if (item.notes.isNotBlank()) {
+                                            Text(item.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                        }
                                     }
                                     OutlinedButton(
                                         onClick = { openExercise = itemIndex },
@@ -1332,26 +1871,95 @@ fun TodayScreen(
                     PrCandidates(model)
                 }
             }
-            if (warsawNow.hour >= 18) {
-                val next = model.tomorrow
-                Text("Jutro", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (next == null) {
-                            Text("Brak zajęć", fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                        } else {
-                            Text(next.planName, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                            next.items.forEach { item ->
-                                Text(item.exerciseName, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-                                Text(loadLine(item), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            // Jutro — zawsze widoczna sekcja, plan od 18:00
+            SectionTitle("Jutro")
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val next = model.tomorrow
+                    when {
+                        warsawNow.hour < 18 -> Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Icon(
+                                    Icons.Filled.Schedule, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(10.dp).size(24.dp),
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Plan na jutro pojawi się dziś o 18:00", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(
+                                    "Wróć wieczorem, żeby zobaczyć jutrzejszy trening.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                                )
+                            }
+                        }
+                        next == null -> Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Icon(
+                                    Icons.Filled.EventAvailable, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(10.dp).size(24.dp),
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Brak zajęć", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                Text(
+                                    "Jutro nie ma zaplanowanego treningu.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                                )
+                            }
+                        }
+                        else -> {
+                            Text(next.planName, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            if (next.planNotes.isNotBlank()) {
+                                Text(next.planNotes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                            }
+                            next.items.forEachIndexed { index, item ->
+                                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "${index + 1}",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.width(20.dp),
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(item.exerciseName, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                                        Text(loadLine(item), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+            // Szybkie akcje
+            SectionTitle("Na skróty")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ShortcutCard(Icons.Filled.EmojiEvents, "Rekordy", "Dwubój i Sinclair", Modifier.weight(1f), onRecords)
+                ShortcutCard(Icons.Filled.EventAvailable, "Obecność", "Seria i frekwencja", Modifier.weight(1f), onAttendance)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ShortcutCard(Icons.Filled.TrendingUp, "Postępy", "Obciążenie i trend", Modifier.weight(1f), onProgress)
+                ShortcutCard(Icons.Filled.Leaderboard, "Osiągnięcia", "Medale do zdobycia", Modifier.weight(1f), onAchievements)
+            }
+            Spacer(Modifier.height(8.dp))
             }
             }
             }
+        }
         }
     }
 }
@@ -1946,46 +2554,339 @@ fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
 
 @Composable
 fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewModel()) {
+    val zone = ZoneId.of("Europe/Warsaw")
+    val today = remember { LocalDate.now(zone) }
+    var monthOffset by remember { mutableIntStateOf(0) }
+    val month = remember(monthOffset) { YearMonth.from(today).plusMonths(monthOffset.toLong()) }
+    val marksByDate = remember(model.marks) {
+        model.marks.mapNotNull { mark -> runCatching { LocalDate.parse(mark.date) to mark }.getOrNull() }.toMap()
+    }
+    val monthMarks = remember(model.marks, month) {
+        model.marks.filter { mark -> runCatching { YearMonth.from(LocalDate.parse(mark.date)) == month }.getOrDefault(false) }
+    }
+    val presentCount = monthMarks.count { it.present }
+    val lateCount = monthMarks.count { it.present && it.late }
+    val excusedCount = monthMarks.count { !it.present && it.excused }
+    val absentCount = monthMarks.count { !it.present && !it.excused }
+    val counted = presentCount + absentCount
+    val frequency = if (counted == 0) null else presentCount.toFloat() / counted.toFloat()
+    val monthLabel = remember(month) {
+        month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale("pl")))
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("pl")) else it.toString() }
+    }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Moja obecność", onBack) }) { padding ->
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (model.loading) {
-                SkeletonBlock(84.dp)
-                SkeletonBlock(72.dp)
-                SkeletonBlock(72.dp)
-            } else {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Seria", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("${model.streak ?: "—"}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = successColor())
-                }
-            }
-            if (model.marks.isEmpty() && model.streak != null) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Text("Brak wpisów", modifier = Modifier.padding(24.dp), fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                }
-            }
-            model.marks.forEach { mark ->
-                val label = when {
-                    mark.present && mark.late -> "Spóźnienie"
-                    mark.present -> "Obecny"
-                    mark.excused -> "Usprawiedliwiony"
-                    else -> "Nieobecny"
-                }
-                val color = when {
-                    mark.present && !mark.late -> successColor()
-                    mark.excused && !mark.present -> MaterialTheme.colorScheme.onSurfaceVariant
-                    else -> MaterialTheme.colorScheme.primary
-                }
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(mark.date, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text(label, color = color, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+            if (model.loading && model.streak == null) {
+                SkeletonBlock(120.dp)
+                SkeletonBlock(96.dp)
+                SkeletonBlock(280.dp)
+                SkeletonBlock(88.dp)
+            } else if (model.error != null && model.streak == null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.EventAvailable, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp),
+                        )
+                        Text("Nie udało się wczytać obecności", fontWeight = FontWeight.Bold, fontSize = 18.sp, textAlign = TextAlign.Center)
+                        Text(model.error.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, textAlign = TextAlign.Center)
+                        Button(onClick = { model.load() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+                            Text("Spróbuj ponownie", fontWeight = FontWeight.Medium)
+                        }
                     }
                 }
-            }
+            } else {
+                // Hero: seria treningów
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth().background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                ),
+                            ),
+                        ),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)) {
+                                Icon(
+                                    Icons.Filled.Whatshot, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(12.dp).size(32.dp),
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AnimatedIntText(model.streak ?: 0, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text(
+                                        when (model.streak ?: 0) {
+                                            1 -> "trening z rzędu"
+                                            else -> "treningów z rzędu"
+                                        },
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        fontWeight = FontWeight.Medium, fontSize = 15.sp,
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                }
+                                Text(
+                                    when {
+                                        (model.streak ?: 0) >= 10 -> "Świetna passa — tak trzymaj!"
+                                        (model.streak ?: 0) >= 3 -> "Dobra seria. Kolejny trening ją wydłuży."
+                                        (model.streak ?: 0) == 0 -> "Zacznij serię na najbliższym treningu."
+                                        else -> "Seria rośnie z każdym treningiem."
+                                    },
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+                // Statystyki miesiąca + pierścień frekwencji
+                SectionTitle("Ten miesiąc", monthLabel)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(96.dp)) {
+                            val ringProgress by animateFloatAsState(
+                                targetValue = frequency ?: 0f,
+                                animationSpec = tween(800, easing = FastOutSlowInEasing),
+                                label = "frequencyRing",
+                            )
+                            CircularProgressIndicator(
+                                progress = { ringProgress.coerceIn(0f, 1f) },
+                                modifier = Modifier.size(96.dp),
+                                color = successColor(),
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                strokeWidth = 10.dp,
+                                strokeCap = StrokeCap.Round,
+                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    frequency?.let { "${(it * 100).toInt()}%" } ?: "—",
+                                    fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
+                                )
+                                Text("frekwencja", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Obecne", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                                Text("$presentCount", fontWeight = FontWeight.Bold, color = successColor())
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Spóźnienia", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                                Text("$lateCount", fontWeight = FontWeight.Bold, color = Color(0xFFF9A825))
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Usprawiedliwione", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                                Text("$excusedCount", fontWeight = FontWeight.Bold, color = Color(0xFF42A5F5))
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Nieobecne", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                                Text("$absentCount", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
+                            if (monthMarks.isEmpty()) {
+                                Text(
+                                    "Brak wpisów w tym miesiącu.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+                // Kalendarz miesiąca
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { monthOffset -= 1 }, modifier = Modifier.size(44.dp)) {
+                                Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Poprzedni miesiąc")
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(
+                                    Icons.Filled.CalendarMonth, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp),
+                                )
+                                Text(monthLabel, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            }
+                            IconButton(
+                                onClick = { if (monthOffset < 0) monthOffset += 1 },
+                                enabled = monthOffset < 0,
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Następny miesiąc")
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth()) {
+                            listOf("Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd").forEach { day ->
+                                Text(
+                                    day,
+                                    modifier = Modifier.weight(1f),
+                                    textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        val firstDay = month.atDay(1)
+                        val leadingBlanks = firstDay.dayOfWeek.value - 1
+                        val cells: List<LocalDate?> = List(leadingBlanks) { null } +
+                            (1..month.lengthOfMonth()).map { month.atDay(it) }
+                        cells.chunked(7).forEach { week ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                week.forEach { date ->
+                                    Box(
+                                        Modifier.weight(1f).aspectRatio(1f),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (date != null) {
+                                            val mark = marksByDate[date]
+                                            val isToday = date == today
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = when {
+                                                    mark != null -> attendanceColor(mark).copy(alpha = 0.18f)
+                                                    else -> Color.Transparent
+                                                },
+                                                border = if (isToday) {
+                                                    BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                                                } else null,
+                                                modifier = Modifier.size(38.dp),
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                        Text(
+                                                            "${date.dayOfMonth}",
+                                                            fontSize = 14.sp,
+                                                            fontWeight = if (isToday || mark != null) FontWeight.Bold else FontWeight.Normal,
+                                                            color = when {
+                                                                mark != null -> attendanceColor(mark)
+                                                                date.isAfter(today) -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                                                else -> MaterialTheme.colorScheme.onSurface
+                                                            },
+                                                        )
+                                                        if (mark != null) {
+                                                            Box(
+                                                                Modifier.size(5.dp).clip(CircleShape)
+                                                                    .background(attendanceColor(mark)),
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            StatusBadge("Obecny", successColor())
+                            StatusBadge("Spóźnienie", Color(0xFFF9A825))
+                            StatusBadge("Usprawiedliwiony", Color(0xFF42A5F5))
+                            StatusBadge("Nieobecny", MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                // Ostatnie wpisy / pusty stan
+                SectionTitle("Ostatnie wpisy")
+                if (model.marks.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Icon(
+                                    Icons.Filled.EventAvailable, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(14.dp).size(30.dp),
+                                )
+                            }
+                            Text("Brak wpisów obecności", fontWeight = FontWeight.Bold, fontSize = 20.sp, textAlign = TextAlign.Center)
+                            Text(
+                                "Gdy trener oznaczy Twoją obecność na treningu, wpisy, kalendarz i seria pojawią się tutaj.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, textAlign = TextAlign.Center,
+                            )
+                            Button(onClick = onBack, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+                                Text("Wróć do treningu", fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                } else {
+                    val recent = model.marks.sortedByDescending { it.date }.take(10)
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            recent.forEachIndexed { index, mark ->
+                                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(polishDate(mark.date), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Text(
+                                            runCatching {
+                                                LocalDate.parse(mark.date)
+                                                    .format(DateTimeFormatter.ofPattern("EEEE", Locale("pl")))
+                                                    .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("pl")) else it.toString() }
+                                            }.getOrDefault(""),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                                        )
+                                    }
+                                    StatusBadge(attendanceLabel(mark), attendanceColor(mark))
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -1996,13 +2897,22 @@ class AttendanceViewModel @Inject constructor(private val api: SlavApi) : ViewMo
     var streak by mutableStateOf<Int?>(null)
     var marks by mutableStateOf<List<AttendanceMark>>(emptyList())
     var loading by mutableStateOf(true)
+    var error by mutableStateOf<String?>(null)
 
-    init {
+    init { load() }
+
+    fun load() {
         viewModelScope.launch {
-            runCatching { api.attendance() }.onSuccess {
-                streak = it.streak
-                marks = it.marks.orEmpty()
-            }
+            loading = true
+            error = null
+            runCatching { api.attendance() }
+                .onSuccess {
+                    streak = it.streak
+                    marks = it.marks.orEmpty()
+                }
+                .onFailure {
+                    error = "Sprawdź połączenie z internetem i spróbuj ponownie."
+                }
             loading = false
         }
     }
@@ -2729,6 +3639,8 @@ fun Home() {
                 onRecords = { nav.navigate("records") { launchSingleTop = true } },
                 onAttendance = { nav.navigate("attendance") { launchSingleTop = true } },
                 onProfile = { nav.navigate("profile") { launchSingleTop = true } },
+                onProgress = { nav.navigate("progress") { launchSingleTop = true } },
+                onAchievements = { nav.navigate("achievements") { launchSingleTop = true } },
             )
         }
         composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
