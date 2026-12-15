@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@12.14.0 --activate
 COPY package.json pnpm-lock.yaml ./
@@ -7,7 +7,7 @@ COPY . .
 ENV NEXT_PUBLIC_API_URL=
 RUN pnpm build
 
-FROM node:22-alpine
+FROM node:26-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HOSTNAME=0.0.0.0

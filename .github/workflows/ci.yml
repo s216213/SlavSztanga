@@ -29,7 +29,7 @@ jobs:
       SUPERADMIN_NAME: Właściciel
       SUPERADMIN_SEX: male
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@nightly
         with:
           components: rustfmt, clippy
@@ -49,15 +49,16 @@ jobs:
       run:
         working-directory: frontend-web
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
         with:
           version: 12.14.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
           cache-dependency-path: frontend-web/pnpm-lock.yaml
+          package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm lint
@@ -66,8 +67,8 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -76,7 +77,7 @@ jobs:
           packages: platform-tools
       - name: Platforma Android
         run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "build-tools;37.0.0"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "9.9.4"
       - name: Plik Firebase
@@ -96,7 +97,7 @@ jobs:
             echo "Brak sekretu GOOGLE_SERVICES_JSON, buduję wariant nofcm."
             gradle :app:assembleNofcmDebug
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: slavsztanga-apk
           if-no-files-found: warn
