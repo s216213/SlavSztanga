@@ -187,7 +187,7 @@ class TodayViewModel @Inject constructor(
 
     init {
         push.start { token ->
-            viewModelScope.launch { runCatching { api.device(DeviceBody(token)) } }
+            viewModelScope.launch { runCatching { api.device(DeviceBody(token)) }.getOrNull() }
         }
         refresh()
     }
@@ -275,7 +275,7 @@ class TodayViewModel @Inject constructor(
 
     fun confirm(candidate: PrCandidate) {
         viewModelScope.launch {
-            runCatching { api.confirm(ConfirmBody(candidate.logSetId)) }
+            runCatching { api.confirm(ConfirmBody(candidate.logSetId)) }.getOrNull()
             candidates = candidates.filter { it.logSetId != candidate.logSetId }
         }
     }

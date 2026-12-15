@@ -75,6 +75,11 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
+// Hilt 2.61 ma kotlin-metadata-jvm ≤2.4; Kotlin 2.5 wymaga 2.5.0.
+configurations.configureEach {
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+}
+
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
