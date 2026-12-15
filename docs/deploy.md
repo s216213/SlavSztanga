@@ -29,7 +29,7 @@ Pierwszy workflow Deploy sam klonuje repozytorium do `$HOME/slavsztanga`, gdy te
 ```bash
 git clone <adres-repozytorium> slavsztanga
 cd slavsztanga
-cp .env.example .env
+cp .env.deploy .env
 ```
 
 W `.env` ustaw:
@@ -101,4 +101,6 @@ Migracje wykonują się przy starcie backendu.
 
 ## 6. Android
 
-Wariant CI `nofcm` nie wymaga Firebase. Na telefonach z powiadomieniami zbuduj wariant `fcm` z `google-services.json` i uzupełnij `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` w `.env`.
+Pakiet Androida to `pl.cksslavia.slavsztanga`. Plik `google-services.json` nie wchodzi do gita. Wklej go jako sekret Actions `GOOGLE_SERVICES_JSON`: wtedy CI buduje wariant `fcm`. Bez sekretu zostaje `nofcm`, bez powiadomień.
+
+Na VM w `.env` ustaw `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` i `FCM_PRIVATE_KEY` z klucza konta serwisowego Firebase (Firebase Admin). W haśle klucza zostaw znaki `\n` zamiast prawdziwych końców linii.

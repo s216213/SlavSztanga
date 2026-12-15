@@ -37,15 +37,25 @@ jobs:
           envs: DEPLOY_PATH,DEPLOY_REPO,GH_TOKEN
           script: |
             set -eu
+            if [ -z "${GH_TOKEN:-}" ]; then
+              echo "Na VM nie dotarł token GitHub. Prywatne repozytorium nie da się sklonować." >&2
+              exit 1
+            fi
             if [ -z "${DEPLOY_PATH:-}" ]; then
               DEPLOY_PATH="$HOME/slavsztanga"
             fi
+            askpass=$(mktemp)
+            printf '%s\n' \
+              '#!/bin/sh' \
+              'case "$1" in' \
+              '*[Uu]sername*) printf "%s\n" x-access-token ;;' \
+              '*) printf "%s\n" "$GH_TOKEN" ;;' \
+              'esac' > "$askpass"
+            chmod 700 "$askpass"
+            export GIT_ASKPASS="$askpass"
+            export GIT_TERMINAL_PROMPT=0
             git_auth() {
-              if [ -n "${GH_TOKEN:-}" ]; then
-                git -c "http.extraheader=AUTHORIZATION: bearer ${GH_TOKEN}" "$@"
-              else
-                git "$@"
-              fi
+              git -c credential.helper= "$@"
             }
             if [ ! -d "$DEPLOY_PATH/.git" ]; then
               if [ -e "$DEPLOY_PATH" ]; then
@@ -59,4 +69,5 @@ jobs:
             git_auth fetch origin main
             git checkout main
             git_auth pull --ff-only origin main
+            rm -f "$askpass"
             sh infra/deploy.sh

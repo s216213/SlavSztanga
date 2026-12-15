@@ -12,6 +12,7 @@ target/
 .env
 .env.*
 !.env.example
+!.env.deploy
 *.pem
 google-services.json
 

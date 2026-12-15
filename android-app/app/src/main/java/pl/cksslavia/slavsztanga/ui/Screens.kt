@@ -160,10 +160,10 @@ fun PasswordScreen(model: PasswordViewModel = hiltViewModel()) {
     }
 }
 
-private data class SetDraft(val reps: Int, val weight: Double)
-private data class ItemDraft(val item: ScheduleItem, val sets: List<SetDraft>, val skipped: Boolean)
+data class SetDraft(val reps: Int, val weight: Double)
+data class ItemDraft(val item: ScheduleItem, val sets: List<SetDraft>, val skipped: Boolean)
 
-private sealed interface TodayState {
+sealed interface TodayState {
     data object Loading : TodayState
     data class Ready(val session: ScheduleSession, val streak: Int) : TodayState
     data class Empty(val text: String) : TodayState

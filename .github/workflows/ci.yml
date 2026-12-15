@@ -75,14 +75,31 @@ jobs:
         with:
           packages: platform-tools
       - name: Platforma Android
-        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.11.1
+          gradle-version: "9.9.4"
+      - name: Plik Firebase
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "${GOOGLE_SERVICES_JSON}" ]; then
+            printf '%s\n' "$GOOGLE_SERVICES_JSON" > android-app/app/google-services.json
+          fi
       - name: Testy i APK
         working-directory: android-app
-        run: gradle :app:testNofcmDebugUnitTest :app:assembleNofcmDebug
+        run: |
+          gradle :app:testNofcmDebugUnitTest
+          if [ -f app/google-services.json ]; then
+            gradle :app:assembleFcmDebug
+          else
+            echo "Brak sekretu GOOGLE_SERVICES_JSON, buduję wariant nofcm."
+            gradle :app:assembleNofcmDebug
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: slavsztanga-apk
-          path: android-app/app/build/outputs/apk/nofcm/debug/*.apk
+          if-no-files-found: warn
+          path: |
+            android-app/app/build/outputs/apk/fcm/debug/*.apk
+            android-app/app/build/outputs/apk/nofcm/debug/*.apk
