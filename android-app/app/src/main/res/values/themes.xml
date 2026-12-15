@@ -1,7 +1,8 @@
 <resources>
     <style name="Theme.SlavSztanga" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#0C0D10</item>
-        <item name="android:navigationBarColor">#0C0D10</item>
-        <item name="android:windowBackground">#0C0D10</item>
+        <item name="android:statusBarColor">#F6F7F9</item>
+        <item name="android:navigationBarColor">#F6F7F9</item>
+        <item name="android:windowBackground">#F6F7F9</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

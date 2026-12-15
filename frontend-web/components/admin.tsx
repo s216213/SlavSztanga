@@ -1,10 +1,12 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { useFeedback } from "@/components/feedback";
+import { Banner, Button, Card, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { useSession } from "@/lib/session";
 import { api, apiOrigin } from "@/lib/api";
 import { readAccess } from "@/lib/api";
-import { t } from "@/lib/i18n/pl";
+import { t, visibilities } from "@/lib/i18n/pl";
 import type { User } from "@/lib/types";
 
 type Stats = { users: number; athletes: number; logs: number; exercises: number };
@@ -23,6 +25,37 @@ type AchievementDef = {
   rule: unknown;
   active: boolean;
 };
+
+function auditLabel(action: string) {
+  const labels: Record<string, string> = {
+    create: "Utworzenie",
+    update: "Zmiana",
+    archive: "Archiwizacja",
+    restore: "Przywrócenie",
+    block: "Blokada",
+    unblock: "Odblokowanie",
+    reset_password: "Reset hasła",
+  };
+  return labels[action] ?? action;
+}
+
+function entityLabel(entity: string) {
+  const labels: Record<string, string> = {
+    user: "konto",
+    exercise: "ćwiczenie",
+    achievement: "osiągnięcie",
+    settings: "ustawienia",
+    tag: "tag",
+  };
+  return labels[entity] ?? entity;
+}
+
+function modesLabel(role: string) {
+  if (role === "coach") return t.coach;
+  if (role === "athlete") return t.athlete;
+  if (role === "superadmin") return t.modeAdmin;
+  return role;
+}
 
 export function AdminHome() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -56,44 +89,97 @@ export function AdminHome() {
 }
 
 export function UsersScreen() {
+  const session = useSession();
+  const feedback = useFeedback();
   const [users, setUsers] = useState<User[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [password, setPassword] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [password, setPassword] = useState<{ login: string; value: string } | null>(null);
+  const [query, setQuery] = useState("");
   const [form, setForm] = useState({ login: "", display_name: "", role: "coach", sex: "male" });
 
-  function reload() {
-    return api<{ users: User[] }>("/admin/users").then((data) => setUsers(data.users));
+  function reload(nextQuery = query) {
+    const params = new URLSearchParams();
+    if (nextQuery.trim()) params.set("q", nextQuery.trim());
+    return api<{ users: User[] }>(`/admin/users?${params}`).then((data) => setUsers(data.users));
   }
   useEffect(() => {
-    reload().catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
+    api<{ users: User[] }>("/admin/users")
+      .then((data) => setUsers(data.users))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, []);
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    const created = await api<{ temporary_password: string }>("/admin/users", {
-      method: "POST",
+    setError(null);
+    if (!form.login.trim() || !form.display_name.trim()) {
+      setFieldError("Uzupełnij login i imię. Pusty formularz nie zostanie zapisany.");
+      return;
+    }
+    setFieldError(null);
+    try {
+      const created = await api<{ temporary_password: string; user: User }>("/admin/users", {
+        method: "POST",
         body: JSON.stringify({
           ...form,
           has_athlete_profile: form.role === "athlete" || form.role === "superadmin",
         }),
-    });
-    setPassword(created.temporary_password);
-    await reload();
+      });
+      setPassword({ login: created.user?.login ?? form.login, value: created.temporary_password });
+      setForm({ login: "", display_name: "", role: "coach", sex: "male" });
+      feedback.toast("Konto utworzone");
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   async function setRole(id: string, role: string) {
-    await api(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify({ role }) });
-    await reload();
+    if (id === session.user?.id) return;
+    const ok = await feedback.confirm("Zmienić rolę tego konta?");
+    if (!ok) return;
+    try {
+      await api(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify({ role }) });
+      feedback.toast("Zmieniono rolę");
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   async function block(id: string, blocked: boolean) {
-    await api(`/admin/users/${id}/block`, { method: "POST", body: JSON.stringify({ blocked }) });
-    await reload();
+    if (id === session.user?.id) return;
+    const ok = await feedback.confirm(blocked ? "Zablokować to konto?" : "Odblokować to konto?");
+    if (!ok) return;
+    try {
+      await api(`/admin/users/${id}/block`, { method: "POST", body: JSON.stringify({ blocked }) });
+      feedback.toast(blocked ? "Zablokowano" : "Odblokowano");
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
-  async function reset(id: string) {
-    const result = await api<{ temporary_password: string }>(`/admin/users/${id}/reset-password`, { method: "POST" });
-    setPassword(result.temporary_password);
+  async function reset(user: User) {
+    const ok = await feedback.confirm(`Zresetować hasło konta ${user.login}?`);
+    if (!ok) return;
+    try {
+      const result = await api<{ temporary_password: string; login?: string }>(`/admin/users/${user.id}/reset-password`, {
+        method: "POST",
+      });
+      setPassword({ login: result.login ?? user.login, value: result.temporary_password });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  async function archive(user: User) {
+    if (user.id === session.user?.id) return;
+    const ok = await feedback.confirm(`Zarchiwizować konto ${user.login}?`);
+    if (!ok) return;
+    await api(`/admin/users/${user.id}/archive`, { method: "POST" });
+    feedback.toast(t.removed, () => void api(`/admin/users/${user.id}/restore`, { method: "POST" }).then(() => reload()));
+    await reload();
   }
 
   if (error) return <Banner kind="error">{error}</Banner>;
@@ -103,11 +189,22 @@ export function UsersScreen() {
       <PageTitle title={t.users} />
       {password ? (
         <Banner kind="ok">
-          {t.temporaryPassword}: {password}
+          {t.temporaryPassword} dla loginu {password.login}: {password.value}{" "}
+          <button
+            type="button"
+            className="ml-2 min-h-11 underline"
+            onClick={() => void navigator.clipboard.writeText(password.value)}
+          >
+            {t.copyPassword}
+          </button>
+          <button type="button" className="ml-2 min-h-11 underline" onClick={() => setPassword(null)}>
+            {t.close}
+          </button>
         </Banner>
       ) : null}
-      <form onSubmit={create} className="grid gap-3 rounded-3xl border border-line bg-card p-5">
-        <Field label={t.login}>
+      {fieldError ? <Banner kind="error">{fieldError}</Banner> : null}
+      <form onSubmit={create} className="grid gap-3 rounded-2xl border border-line bg-card p-5">
+        <Field label={t.login} error={fieldError && !form.login.trim() ? "Podaj login" : null}>
           <input className={fieldClass} value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} />
         </Field>
         <Field label={t.displayName}>
@@ -122,27 +219,47 @@ export function UsersScreen() {
         </Field>
         <Button type="submit">{t.add}</Button>
       </form>
-      {users.map((user) => (
+      <Field label={t.search}>
+        <input className={fieldClass} value={query} onChange={(e) => setQuery(e.target.value)} onBlur={() => void reload()} />
+      </Field>
+      {users.map((user) => {
+        const mine = user.id === session.user?.id;
+        return (
         <Card key={user.id}>
-          <p className="text-lg font-semibold">
-            {user.display_name} <span className="text-mute">{user.login}</span>
-          </p>
-          <p className="text-mute">{user.blocked ? "Zablokowane" : user.role}</p>
+          <div className="flex items-center gap-3">
+            <Initials name={user.display_name} />
+            <div>
+              <p className="text-lg font-semibold">
+                {user.display_name} <span className="text-mute">{user.login}</span>
+              </p>
+              <p className="text-mute">{user.blocked ? "Zablokowane" : modesLabel(user.role)}</p>
+            </div>
+          </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <select className={fieldClass} value={user.role} onChange={(e) => void setRole(user.id, e.target.value)}>
+            <select
+              className={fieldClass}
+              value={user.role}
+              disabled={mine}
+              aria-label={t.role}
+              onChange={(e) => void setRole(user.id, e.target.value)}
+            >
               <option value="athlete">{t.athlete}</option>
               <option value="coach">{t.coach}</option>
               <option value="superadmin">{t.modeAdmin}</option>
             </select>
-            <Button tone="line" onClick={() => void block(user.id, !user.blocked)}>
+            <Button tone="danger" disabled={mine} onClick={() => void block(user.id, !user.blocked)}>
               {user.blocked ? t.unblock : t.block}
             </Button>
-            <Button tone="line" onClick={() => void reset(user.id)}>
+            <Button tone="line" onClick={() => void reset(user)}>
               {t.resetPassword}
+            </Button>
+            <Button tone="danger" disabled={mine} onClick={() => void archive(user)}>
+              {t.archive}
             </Button>
           </div>
         </Card>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -255,21 +372,33 @@ export function SettingsScreen() {
 
   if (error) return <Banner kind="error">{error}</Banner>;
   if (!values) return <Pending />;
-  const textKeys = ["platform_name", "club_name", "club_url", "training_start", "training_end", "default_plan_visibility"];
   return (
     <form onSubmit={save} className="flex flex-col gap-4">
-      <PageTitle title={t.settings} />
+      <PageTitle title={t.settings} hint="Eksport zawiera konta, słownik i liczbę wpisów. Hasła nie są w pliku." />
       {info ? <Banner kind="ok">{info}</Banner> : null}
-      {textKeys.map((key) => (
-        <Field key={key} label={key}>
-          <input
-            className={fieldClass}
-            value={String(values[key] ?? "")}
-            onChange={(e) => setValues({ ...values, [key]: e.target.value })}
-          />
-        </Field>
-      ))}
-      <label className="flex items-center gap-2">
+      <Field label="Nazwa platformy">
+        <input className={fieldClass} value={String(values.platform_name ?? "")} onChange={(e) => setValues({ ...values, platform_name: e.target.value })} />
+      </Field>
+      <Field label="Nazwa klubu">
+        <input className={fieldClass} value={String(values.club_name ?? "")} onChange={(e) => setValues({ ...values, club_name: e.target.value })} />
+      </Field>
+      <Field label="Adres strony klubu">
+        <input className={fieldClass} value={String(values.club_url ?? "")} onChange={(e) => setValues({ ...values, club_url: e.target.value })} />
+      </Field>
+      <Field label="Początek treningu">
+        <input className={fieldClass} type="time" value={String(values.training_start ?? "15:00")} onChange={(e) => setValues({ ...values, training_start: e.target.value })} />
+      </Field>
+      <Field label="Koniec treningu">
+        <input className={fieldClass} type="time" value={String(values.training_end ?? "18:00")} onChange={(e) => setValues({ ...values, training_end: e.target.value })} />
+      </Field>
+      <Field label={t.visibility}>
+        <select className={fieldClass} value={String(values.default_plan_visibility ?? "today_and_tomorrow_after_18")} onChange={(e) => setValues({ ...values, default_plan_visibility: e.target.value })}>
+          {Object.entries(visibilities).map(([key, label]) => (
+            <option key={key} value={key}>{label}</option>
+          ))}
+        </select>
+      </Field>
+      <label className="flex min-h-11 items-center gap-2">
         <input
           type="checkbox"
           checked={Boolean(values.reminder_enabled)}
@@ -277,21 +406,11 @@ export function SettingsScreen() {
         />
         {t.reminder}
       </label>
-      <Field label={t.hour}>
-        <input
-          className={fieldClass}
-          inputMode="numeric"
-          value={String(values.reminder_hour ?? 20)}
-          onChange={(e) => setValues({ ...values, reminder_hour: Number(e.target.value) })}
-        />
-      </Field>
-      <Field label={t.minute}>
-        <input
-          className={fieldClass}
-          inputMode="numeric"
-          value={String(values.reminder_minute ?? 0)}
-          onChange={(e) => setValues({ ...values, reminder_minute: Number(e.target.value) })}
-        />
+      <Field label="Godzina przypomnienia">
+        <input className={fieldClass} type="time" value={`${String(values.reminder_hour ?? 20).padStart(2, "0")}:${String(values.reminder_minute ?? 0).padStart(2, "0")}`} onChange={(e) => {
+          const [hour, minute] = e.target.value.split(":");
+          setValues({ ...values, reminder_hour: Number(hour), reminder_minute: Number(minute) });
+        }} />
       </Field>
       <div className="flex gap-3">
         <Button type="submit">{t.save}</Button>
@@ -319,7 +438,8 @@ export function AuditScreen() {
       <div className="grid gap-2">
         {rows.map((row) => (
           <p key={row.id} className="text-mute">
-            {row.created_at} · {row.actor_login ?? "—"} · {row.action} · {row.entity}
+            {new Date(row.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })} · {row.actor_login ?? "system"} ·{" "}
+            {auditLabel(row.action)} · {entityLabel(row.entity)}
           </p>
         ))}
       </div>

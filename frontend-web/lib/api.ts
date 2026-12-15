@@ -52,8 +52,28 @@ export async function tryRefresh() {
   return true;
 }
 
+const VIEW_KEY = "slavsztanga.view";
+
+export function readView() {
+  if (typeof window === "undefined") return null;
+  return sessionStorage.getItem(VIEW_KEY);
+}
+
+export function writeView(athleteId: string | null) {
+  if (typeof window === "undefined") return;
+  if (athleteId) sessionStorage.setItem(VIEW_KEY, athleteId);
+  else sessionStorage.removeItem(VIEW_KEY);
+  window.dispatchEvent(new Event("slavsztanga-view"));
+}
+
 export async function api<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  if (readView() && method !== "GET" && method !== "HEAD") {
+    throw new ApiError("Podgląd jako zawodnik jest tylko do odczytu", 403);
+  }
   const headers = new Headers(init.headers);
+  const view = readView();
+  if (view) headers.set("x-view-as", view);
   const token = readAccess();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");

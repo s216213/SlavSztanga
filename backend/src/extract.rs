@@ -2,10 +2,40 @@ use crate::auth::{self, Actor};
 use crate::error::AppError;
 use crate::state::AppState;
 use axum::{
-    extract::FromRequestParts,
+    Json,
+    body::Body,
+    extract::{FromRequest, FromRequestParts, Request},
     http::{header, request::Parts},
 };
 use std::net::SocketAddr;
+
+pub struct ValidatedJson<T>(pub T);
+
+impl<S, T> FromRequest<S> for ValidatedJson<T>
+where
+    Json<T>: FromRequest<S, Rejection = axum::extract::rejection::JsonRejection>,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request(req: Request<Body>, state: &S) -> Result<Self, Self::Rejection> {
+        match Json::<T>::from_request(req, state).await {
+            Ok(Json(value)) => Ok(Self(value)),
+            Err(err) => {
+                let raw = err.to_string().to_lowercase();
+                let message = if raw.contains("content-type") || raw.contains("content type") {
+                    "Brak nagłówka Content-Type: application/json."
+                } else if raw.contains("syntax") || raw.contains("eof") || raw.contains("trailing")
+                {
+                    "Niepoprawny JSON. Sprawdź format danych."
+                } else {
+                    "Nieprawidłowe dane. Sprawdź liczby, daty i wymagane pola — tekst w polu liczbowym nie przejdzie."
+                };
+                Err(AppError::validation(message.into()))
+            }
+        }
+    }
+}
 
 pub struct Auth(pub Actor);
 pub struct Ready(pub Actor);

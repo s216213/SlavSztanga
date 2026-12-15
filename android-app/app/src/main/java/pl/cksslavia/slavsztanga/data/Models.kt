@@ -32,6 +32,8 @@ data class ScheduleItem(
     @SerializedName("load_type") val loadType: String,
     @SerializedName("load_value") val loadValue: Double,
     @SerializedName("resolved_kg") val resolvedKg: Double?,
+    @SerializedName("rest_seconds") val restSeconds: Int = 0,
+    @SerializedName("source_name") val sourceName: String? = null,
     val notes: String,
 )
 
@@ -55,6 +57,7 @@ data class NewSet(
     @SerializedName("weight_kg") val weightKg: Double,
     val rpe: Double?,
     val skipped: Boolean,
+    val success: Boolean = true,
 )
 
 data class NewLog(
@@ -112,7 +115,14 @@ data class RankResponse(val rows: List<RankRow>)
 
 data class WorkoutLog(val id: String, val date: String, val notes: String)
 
-data class AttendanceMe(val streak: Int)
+data class AttendanceMark(
+    val date: String,
+    val present: Boolean,
+    val late: Boolean = false,
+    val excused: Boolean = false,
+)
+
+data class AttendanceMe(val streak: Int, val marks: List<AttendanceMark>? = emptyList())
 
 data class WeightBody(
     @SerializedName("weight_kg") val weightKg: Double,

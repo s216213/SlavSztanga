@@ -5,7 +5,9 @@ import { FormEvent, useEffect, useState } from "react";
 import { LineChart } from "@/components/charts";
 import { Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useFeedback } from "@/components/feedback";
 import { formatKg, todayIso } from "@/lib/format";
+import { parseKg } from "@/lib/numbers";
 import { lifts, t } from "@/lib/i18n/pl";
 import type { AchievementView, Note, Progress, RankRow, RecordsView, WorkoutLog } from "@/lib/types";
 
@@ -25,7 +27,7 @@ export function HistoryScreen() {
       <div className="grid gap-3">
         {logs.length === 0 ? <Empty /> : null}
         {logs.map((log) => (
-          <Link key={log.id} href={`/history/${log.id}`} className="rounded-3xl border border-line bg-card p-5">
+          <Link key={log.id} href={`/history/${log.id}`} className="rounded-2xl border border-line bg-card p-5">
             <p className="text-xl font-semibold">{log.date}</p>
             <p className="text-mute">
               {log.sets.length} serii
@@ -74,6 +76,9 @@ export function RecordsScreen() {
   const [kg, setKg] = useState("");
   const [lift, setLift] = useState("snatch");
   const [body, setBody] = useState("");
+  const [kgError, setKgError] = useState<string | null>(null);
+  const [bodyError, setBodyError] = useState<string | null>(null);
+  const feedback = useFeedback();
 
   function reload() {
     return api<RecordsView>("/records").then(setData);
@@ -86,31 +91,55 @@ export function RecordsScreen() {
   async function addRecord(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    const parsed = parseKg(kg, "Rekord", 0.5, 500);
+    if ("error" in parsed) {
+      setKgError(parsed.error);
+      return;
+    }
+    setKgError(null);
     try {
       await api("/records", {
         method: "POST",
-        body: JSON.stringify({ lift, weight_kg: Number(kg), achieved_on: todayIso() }),
+        body: JSON.stringify({ lift, weight_kg: parsed.value, achieved_on: todayIso() }),
       });
+      setKg("");
       setInfo(t.saved);
+      feedback.toast(t.saved);
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+      setKgError(err instanceof Error ? err.message : t.error);
     }
   }
 
   async function addBody(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    const parsed = parseKg(body, "Masa ciała", 20, 300);
+    if ("error" in parsed) {
+      setBodyError(parsed.error);
+      return;
+    }
+    setBodyError(null);
     try {
       await api("/body-weight", {
         method: "POST",
-        body: JSON.stringify({ weight_kg: Number(body), recorded_on: todayIso() }),
+        body: JSON.stringify({ weight_kg: parsed.value, recorded_on: todayIso() }),
       });
+      setBody("");
       setInfo(t.saved);
+      feedback.toast(t.saved);
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t.error);
+      setBodyError(err instanceof Error ? err.message : t.error);
     }
+  }
+
+  async function removeRecord(id: string) {
+    const ok = await feedback.confirm("Zarchiwizować ten rekord?");
+    if (!ok) return;
+    await api(`/records/${id}`, { method: "DELETE" });
+    feedback.toast(t.removed, () => void api(`/records/${id}/restore`, { method: "POST" }).then(() => reload()));
+    await reload();
   }
 
   if (!data && !error) return <Pending />;
@@ -124,22 +153,22 @@ export function RecordsScreen() {
       <div className="grid gap-3 sm:grid-cols-3">
         {cards.map((key) => (
           <Card key={key}>
-            <p className="text-sm text-mute">{lifts[key]}</p>
-            <p className="text-3xl font-semibold">{formatKg(current?.[key] ?? null)}</p>
+            <p className="text-xs font-semibold tracking-wide text-faint uppercase">{lifts[key]}</p>
+            <p className="mt-2 text-[30px] leading-none font-black">{formatKg(current?.[key] ?? null)}</p>
           </Card>
         ))}
         <Card>
-          <p className="text-sm text-mute">{t.bodyWeight}</p>
-          <p className="text-3xl font-semibold">{formatKg(current?.body_weight_kg)}</p>
+          <p className="text-xs font-semibold tracking-wide text-faint uppercase">{t.bodyWeight}</p>
+          <p className="mt-2 text-[30px] leading-none font-black">{formatKg(current?.body_weight_kg)}</p>
         </Card>
         <Card>
-          <p className="text-sm text-mute">{t.sinclair}</p>
-          <p className="text-3xl font-semibold">{formatKg(current?.sinclair)}</p>
+          <p className="text-xs font-semibold tracking-wide text-faint uppercase">{t.sinclair}</p>
+          <p className="mt-2 text-[30px] leading-none font-black">{formatKg(current?.sinclair)}</p>
         </Card>
       </div>
       <Card>
         <form onSubmit={addBody} className="flex flex-wrap items-end gap-3">
-          <Field label={t.bodyWeight}>
+          <Field label={t.bodyWeight} error={bodyError}>
             <input className={fieldClass} inputMode="decimal" value={body} onChange={(e) => setBody(e.target.value)} />
           </Field>
           <Button type="submit">{t.save}</Button>
@@ -158,7 +187,7 @@ export function RecordsScreen() {
                 ))}
             </select>
           </Field>
-          <Field label={t.kg}>
+          <Field label={t.kg} error={kgError}>
             <input className={fieldClass} inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} />
           </Field>
           <Button type="submit">{t.add}</Button>
@@ -166,9 +195,16 @@ export function RecordsScreen() {
       </Card>
       <div className="grid gap-2">
         {data?.history.map((row) => (
-          <p key={row.id} className="text-mute">
-            {row.achieved_on} · {lifts[row.lift] ?? row.lift} · {formatKg(row.weight_kg)} kg
-          </p>
+          <div key={row.id} className="flex items-center justify-between gap-3">
+            <p className="text-mute">
+              {row.achieved_on} · {lifts[row.lift] ?? row.lift} · {formatKg(row.weight_kg)} kg
+            </p>
+            {row.lift !== "total" ? (
+              <Button tone="danger" onClick={() => void removeRecord(row.id)}>
+                {t.archive}
+              </Button>
+            ) : null}
+          </div>
         ))}
       </div>
     </div>
@@ -217,16 +253,23 @@ export function RankingScreen() {
   return (
     <div>
       <PageTitle title={t.ranking} hint="Według punktów Sinclaira" />
-      <div className="grid gap-3">
+      <div className="overflow-x-auto rounded-2xl border border-line bg-card">
+        <div className="grid min-w-[36rem] grid-cols-[1.6fr_1fr_1fr_1fr] gap-2 border-b border-line px-4 py-2 text-xs font-semibold tracking-wide text-faint uppercase">
+          <span>Zawodnik</span>
+          <span>{lifts.snatch}</span>
+          <span>{lifts.clean_and_jerk}</span>
+          <span>{t.total}</span>
+        </div>
         {rows.length === 0 ? <Empty /> : null}
         {rows.map((row) => (
-          <Card key={row.athlete_id}>
-            <p className="text-sm text-accent">{row.rank}</p>
-            <p className="text-xl font-semibold">{row.display_name}</p>
-            <p className="text-mute">
-              {t.sinclair} {formatKg(row.sinclair)} · {t.total} {formatKg(row.total)} · {formatKg(row.body_weight_kg)} kg
-            </p>
-          </Card>
+          <div key={row.athlete_id} className="grid min-w-[36rem] grid-cols-[1.6fr_1fr_1fr_1fr] gap-2 border-b border-line px-4 py-3 text-sm last:border-b-0">
+            <span className="font-semibold">
+              {row.rank}. {row.display_name}
+            </span>
+            <span>{row.snatch == null ? "brak rekordu" : `${formatKg(row.snatch)} kg`}</span>
+            <span>{row.clean_and_jerk == null ? "brak rekordu" : `${formatKg(row.clean_and_jerk)} kg`}</span>
+            <span className="font-bold text-accent-text">{row.total == null ? "brak dwuboju" : `${formatKg(row.total)} kg`}</span>
+          </div>
         ))}
       </div>
     </div>
@@ -278,7 +321,9 @@ export function NotificationsScreen() {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle title={t.notifications} />
-      <Button onClick={() => void readAll()}>{t.markRead}</Button>
+      <Button disabled={!rows.some((row) => !row.read_at)} onClick={() => void readAll()}>
+        {t.markAll}
+      </Button>
       {rows.length === 0 ? <Empty /> : null}
       {rows.map((row) => (
         <Card key={row.id} className={row.read_at ? "opacity-60" : ""}>

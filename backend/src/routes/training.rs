@@ -1,7 +1,7 @@
 use crate::access::require_athlete;
 use crate::auth::{self, Actor};
 use crate::error::AppError;
-use crate::extract::Ready;
+use crate::extract::{Ready, ValidatedJson};
 use crate::notify::{self, Earned};
 use crate::records;
 use crate::rules::{self, PlanVisibility, Sex};
@@ -17,7 +17,7 @@ use axum::{
     response::IntoResponse,
     routing::{get, post},
 };
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::HashMap;
@@ -31,6 +31,14 @@ pub fn router() -> Router<AppState> {
         .route("/sync", post(sync_logs))
         .route("/records", get(list_records).post(manual_record))
         .route("/records/confirm", post(confirm_record))
+        .route(
+            "/records/{id}",
+            axum::routing::patch(patch_record).delete(archive_record),
+        )
+        .route("/records/{id}/restore", post(restore_record))
+        .route("/logs/{id}/comments", post(comment_log))
+        .route("/search", get(search))
+        .route("/athletes/{id}/plan-preview", get(plan_preview))
         .route("/body-weight", get(list_weight).post(add_weight))
         .route("/ranking", get(ranking))
         .route("/attendance", get(list_attendance).put(mark_attendance))
@@ -52,6 +60,7 @@ struct ScheduleQuery {
     to: Option<String>,
     athlete_id: Option<Uuid>,
     as_athlete: Option<bool>,
+    include_archived: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -85,6 +94,7 @@ struct ItemOut {
     resolved_kg: Option<f64>,
     rest_seconds: i32,
     notes: String,
+    source_name: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -104,6 +114,8 @@ struct SchedRow {
     load_value: f64,
     percent_basis: Option<String>,
     record_lift: Option<String>,
+    source_name: Option<String>,
+    source_lift: Option<String>,
     rest_seconds: i32,
     item_notes: String,
 }
@@ -118,6 +130,8 @@ struct NewSet {
     skipped: Option<bool>,
     notes: Option<String>,
     confirm_record: Option<bool>,
+    #[serde(default)]
+    success: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -154,7 +168,16 @@ struct LogSetDto {
     weight_kg: f64,
     rpe: Option<f64>,
     skipped: bool,
+    success: bool,
     notes: String,
+}
+
+#[derive(Serialize)]
+struct CommentDto {
+    id: Uuid,
+    author_name: String,
+    body: String,
+    created_at: chrono::DateTime<chrono::Utc>,
 }
 
 #[derive(Serialize)]
@@ -166,6 +189,7 @@ struct LogDto {
     wellbeing: Option<i16>,
     notes: String,
     sets: Vec<LogSetDto>,
+    comments: Vec<CommentDto>,
 }
 
 #[derive(Serialize)]
@@ -195,6 +219,7 @@ struct SetRow {
     weight_kg: f64,
     rpe: Option<f64>,
     skipped: bool,
+    success: bool,
     notes: String,
 }
 
@@ -243,12 +268,15 @@ async fn schedule(
         r#"select pa.id as assignment_id, pa.assigned_date, p.id as plan_id, p.name as plan_name,
                   p.notes as plan_notes, pi.id as item_id, e.id as exercise_id, e.name as exercise_name,
                   e.category, pi.sets, pi.reps, pi.load_type, pi.load_value, pi.percent_basis,
-                  e.record_lift, pi.rest_seconds, pi.notes as item_notes
+                  e.record_lift, src.name as source_name, src.record_lift as source_lift,
+                  pi.rest_seconds, pi.notes as item_notes
            from plan_assignments pa
            join plans p on p.id = pa.plan_id
            join plan_items pi on pi.plan_id = p.id
            join exercises e on e.id = pi.exercise_id
+           left join exercises src on src.id = pi.percent_exercise_id
            where pa.athlete_id = $1 and pa.assigned_date between $2 and $3
+             and pa.archived_at is null
            order by pa.assigned_date, pa.created_at, pi.sort_order"#,
         athlete_id,
         from,
@@ -260,7 +288,7 @@ async fn schedule(
         let resolved = resolve_load(
             &row.load_type,
             row.load_value,
-            row.percent_basis.as_deref(),
+            row.source_lift.as_deref().or(row.percent_basis.as_deref()),
             row.record_lift.as_deref(),
             &prs,
         );
@@ -276,6 +304,7 @@ async fn schedule(
             resolved_kg: resolved,
             rest_seconds: row.rest_seconds,
             notes: row.item_notes,
+            source_name: row.source_name,
         };
         if sessions
             .last()
@@ -313,7 +342,7 @@ async fn schedule(
 async fn create_log(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<NewLog>,
+    ValidatedJson(body): ValidatedJson<NewLog>,
 ) -> Result<Json<LogWrite>, AppError> {
     Ok(Json(write_log(&state, &actor, body).await?))
 }
@@ -321,7 +350,7 @@ async fn create_log(
 async fn sync_logs(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<SyncBody>,
+    ValidatedJson(body): ValidatedJson<SyncBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     if body.logs.len() > 30 {
         return Err(AppError::validation(
@@ -413,12 +442,13 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
         let Some(_) = found else {
             return Err(AppError::validation("Nieznane ćwiczenie w serii".into()));
         };
+        let success = set.success.unwrap_or(true);
         let set_id: Uuid = dbq!(scalar_one, tx tx, r#"insert into log_sets
-               (log_id, exercise_id, set_index, reps, weight_kg, rpe, skipped, notes, confirm_record)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-               returning id"#, log_id, set.exercise_id, set.set_index, set.reps, rules::round2(set.weight_kg), set.rpe, set.skipped.unwrap_or(false), notes(set.notes.as_deref().unwrap_or(""))?, set.confirm_record.unwrap_or(false))?;
+               (log_id, exercise_id, set_index, reps, weight_kg, rpe, skipped, notes, confirm_record, success)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+               returning id"#, log_id, set.exercise_id, set.set_index, set.reps, rules::round2(set.weight_kg), set.rpe, set.skipped.unwrap_or(false), notes(set.notes.as_deref().unwrap_or(""))?, set.confirm_record.unwrap_or(false) && success, success)?;
         let skipped = set.skipped.unwrap_or(false);
-        if skipped || set.reps < 1 {
+        if skipped || !success || set.reps < 1 {
             continue;
         }
         let Some(lift) = record_lift else {
@@ -540,10 +570,11 @@ async fn list_records(
         pool & state.pool,
         (Uuid, String, f64, NaiveDate),
         r#"select id, lift, weight_kg, achieved_on from personal_records
-           where athlete_id = $1
+           where athlete_id = $1 and ($2::bool or archived_at is null)
            order by achieved_on desc, created_at desc
            limit 200"#,
-        athlete_id
+        athlete_id,
+        query.include_archived.unwrap_or(false)
     )?;
     Ok(Json(json!({
         "athlete_id": athlete_id,
@@ -574,7 +605,7 @@ struct ManualBody {
 async fn manual_record(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<ManualBody>,
+    ValidatedJson(body): ValidatedJson<ManualBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let athlete_id = resolve_athlete(&state, &actor, body.athlete_id).await?;
     require_athlete(&state, &actor, athlete_id).await?;
@@ -608,7 +639,7 @@ struct ConfirmBody {
 async fn confirm_record(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<ConfirmBody>,
+    ValidatedJson(body): ValidatedJson<ConfirmBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let row = dbq!(
         fetch_optional,
@@ -698,7 +729,7 @@ async fn list_weight(
 async fn add_weight(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<WeightBody>,
+    ValidatedJson(body): ValidatedJson<WeightBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let athlete_id = resolve_athlete(&state, &actor, body.athlete_id).await?;
     require_athlete(&state, &actor, athlete_id).await?;
@@ -735,11 +766,12 @@ async fn ranking(
         fetch_all,
         pool & state.pool,
         RankSql,
-        r#"select a.user_id, u.display_name, u.sex, a.group_id, g.name as group_name
+        r#"select a.user_id, u.display_name, u.sex, a.group_id, g.name as group_name,
+                  a.weight_category, a.birth_date
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id
-           where u.blocked = false
+           where u.blocked = false and u.archived_at is null
              and ($1::bool or a.coach_id = $2)
              and ($3::uuid is null or a.group_id = $3)"#,
         actor.is_superadmin(),
@@ -760,6 +792,35 @@ async fn ranking(
         } {
             continue;
         }
+        if query
+            .sex
+            .as_deref()
+            .is_some_and(|sex| row.sex.as_deref() != Some(sex))
+        {
+            continue;
+        }
+        if query
+            .category
+            .as_deref()
+            .is_some_and(|category| row.weight_category.as_deref() != Some(category))
+        {
+            continue;
+        }
+        if query.min_age.is_some() || query.max_age.is_some() {
+            let Some(birth) = row.birth_date else {
+                continue;
+            };
+            let today = rules::warsaw_now().date_naive();
+            let mut age = today.year() - birth.year();
+            if (today.month(), today.day()) < (birth.month(), birth.day()) {
+                age -= 1;
+            }
+            if query.min_age.is_some_and(|min| age < min)
+                || query.max_age.is_some_and(|max| age > max)
+            {
+                continue;
+            }
+        }
         let prs = current_prs(&state, row.user_id).await?;
         let body = latest_body(&state, row.user_id).await?;
         let total = prs
@@ -777,6 +838,8 @@ async fn ranking(
             "group_id": row.group_id,
             "group_name": row.group_name,
             "body_weight_kg": body,
+            "sex": row.sex,
+            "weight_category": row.weight_category,
             "snatch": prs.get("snatch"),
             "clean_and_jerk": prs.get("clean_and_jerk"),
             "total": total,
@@ -801,6 +864,10 @@ async fn ranking(
 #[derive(Deserialize)]
 struct RankQuery {
     group_id: Option<Uuid>,
+    sex: Option<String>,
+    category: Option<String>,
+    min_age: Option<i32>,
+    max_age: Option<i32>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -810,6 +877,8 @@ struct RankSql {
     sex: Option<String>,
     group_id: Option<Uuid>,
     group_name: Option<String>,
+    weight_category: Option<String>,
+    birth_date: Option<NaiveDate>,
 }
 
 #[derive(Deserialize)]
@@ -822,6 +891,12 @@ struct AttendanceQuery {
 struct MarkIn {
     athlete_id: Uuid,
     present: bool,
+    #[serde(default)]
+    late: Option<bool>,
+    #[serde(default)]
+    excused: Option<bool>,
+    #[serde(default)]
+    note: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -844,14 +919,14 @@ async fn list_attendance(
         let rows = dbq!(
             fetch_all,
             pool & state.pool,
-            (NaiveDate, bool),
-            r#"select session_date, present from attendance
+            (NaiveDate, bool, bool, bool),
+            r#"select session_date, present, late, excused from attendance
                where athlete_id = $1 order by session_date desc limit 180"#,
             athlete_id
         )?;
         return Ok(Json(json!({
-            "marks": rows.into_iter().map(|(session_date, present)| json!({
-                "date": session_date, "present": present
+            "marks": rows.into_iter().map(|(session_date, present, late, excused)| json!({
+                "date": session_date, "present": present, "late": late, "excused": excused
             })).collect::<Vec<_>>()
         })));
     }
@@ -859,31 +934,48 @@ async fn list_attendance(
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
-        (Uuid, String, Option<bool>),
-        r#"select a.user_id, u.display_name, att.present
+        (
+            Uuid,
+            String,
+            Option<bool>,
+            Option<bool>,
+            Option<bool>,
+            Option<String>,
+            String
+        ),
+        r#"select a.user_id, u.display_name, att.present, att.late, att.excused, att.note, a.training_days
            from athletes a
            join users u on u.id = a.user_id
            left join attendance att on att.athlete_id = a.user_id and att.session_date = $3
-           where u.blocked = false and ($1::bool or a.coach_id = $2)
+           where u.blocked = false and u.archived_at is null and ($1::bool or a.coach_id = $2)
            order by u.display_name"#,
         actor.is_superadmin(),
         actor.id,
         date
     )?;
+    let weekday = i32::try_from(date.weekday().num_days_from_monday()).unwrap_or(0) + 1;
     Ok(Json(json!({
         "date": date,
-        "marks": rows.into_iter().map(|(athlete_id, display_name, present)| json!({
-            "athlete_id": athlete_id,
-            "display_name": display_name,
-            "present": present,
-        })).collect::<Vec<_>>()
+        "weekday": weekday,
+        "marks": rows.into_iter().map(|(athlete_id, display_name, present, late, excused, note, training_days)| {
+            let training_day = training_days.split(',').any(|part| part.trim() == weekday.to_string());
+            json!({
+                "athlete_id": athlete_id,
+                "display_name": display_name,
+                "present": present,
+                "late": late.unwrap_or(false),
+                "excused": excused.unwrap_or(false),
+                "note": note.unwrap_or_default(),
+                "training_day": training_day,
+            })
+        }).collect::<Vec<_>>()
     })))
 }
 
 async fn mark_attendance(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<AttendanceBody>,
+    ValidatedJson(body): ValidatedJson<AttendanceBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     crate::access::require_staff(&actor)?;
     let date = validate::date(&body.date)?;
@@ -892,14 +984,22 @@ async fn mark_attendance(
         dbq!(
             execute,
             pool & state.pool,
-            r#"insert into attendance (athlete_id, session_date, present, marked_by)
-               values ($1, $2, $3, $4)
+            r#"insert into attendance (athlete_id, session_date, present, marked_by, late, excused, note)
+               values ($1, $2, $3, $4, $5, $6, $7)
                on conflict (athlete_id, session_date) do update
-               set present = excluded.present, marked_by = excluded.marked_by, updated_at = now()"#,
+               set present = excluded.present,
+                   marked_by = excluded.marked_by,
+                   late = excluded.late,
+                   excused = excluded.excused,
+                   note = excluded.note,
+                   updated_at = now()"#,
             mark.athlete_id,
             date,
             mark.present,
-            actor.id
+            actor.id,
+            mark.late.unwrap_or(false),
+            mark.excused.unwrap_or(false),
+            notes(mark.note.as_deref().unwrap_or(""))?
         )?;
         let _ = notify::evaluate(&state, mark.athlete_id).await;
     }
@@ -915,19 +1015,21 @@ async fn my_attendance(
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
-        (NaiveDate, bool),
-        "select session_date, present from attendance where athlete_id = $1",
+        (NaiveDate, bool, bool, bool),
+        "select session_date, present, late, excused from attendance where athlete_id = $1 order by session_date desc",
         athlete_id
     )?;
     let mut marks = HashMap::new();
-    for (date, present) in &rows {
+    for (date, present, _, _) in &rows {
         marks.insert(*date, *present);
     }
     let today = rules::warsaw_now().date_naive();
     Ok(Json(json!({
         "streak": rules::attendance_streak(today, &marks),
         "full_week": rules::has_full_week(&marks),
-        "marks": rows.into_iter().map(|(date, present)| json!({"date": date, "present": present})).collect::<Vec<_>>(),
+        "marks": rows.into_iter().map(|(date, present, late, excused)| json!({
+            "date": date, "present": present, "late": late, "excused": excused
+        })).collect::<Vec<_>>(),
     })))
 }
 
@@ -946,21 +1048,23 @@ async fn dashboard(
         pool & state.pool,
         DashRow,
         r#"select a.user_id, u.display_name,
-                  exists(select 1 from plan_assignments pa where pa.athlete_id = a.user_id and pa.assigned_date = $3) as has_plan,
+                  exists(select 1 from plan_assignments pa where pa.athlete_id = a.user_id and pa.assigned_date = $3 and pa.archived_at is null) as has_plan,
                   exists(select 1 from workout_logs wl where wl.athlete_id = a.user_id and wl.session_date = $3) as logged,
                   att.present,
                   (select wl.wellbeing from workout_logs wl where wl.athlete_id = a.user_id and wl.session_date = $3 order by wl.created_at desc limit 1) as wellbeing
            from athletes a
            join users u on u.id = a.user_id
            left join attendance att on att.athlete_id = a.user_id and att.session_date = $3
-           where u.blocked = false and ($1::bool or a.coach_id = $2)
+           where u.blocked = false and u.archived_at is null and ($1::bool or a.coach_id = $2)
            order by u.display_name"#,
         actor.is_superadmin(),
         actor.id,
         date
     )?;
+    let weekday = i32::try_from(date.weekday().num_days_from_monday()).unwrap_or(0) + 1;
     Ok(Json(json!({
         "date": date,
+        "weekday": weekday,
         "training_start": "15:00",
         "training_end": "18:00",
         "athletes": rows.into_iter().map(|row| json!({
@@ -1003,7 +1107,7 @@ async fn progress(
         pool & state.pool,
         (String, NaiveDate, f64),
         r#"select lift, achieved_on, weight_kg from personal_records
-           where athlete_id = $1 order by achieved_on"#,
+           where athlete_id = $1 and archived_at is null order by achieved_on"#,
         athlete_id
     )?;
     let sessions = dbq!(
@@ -1073,7 +1177,7 @@ async fn athlete_achievements(
            from achievements a
            left join athlete_achievements aa
              on aa.achievement_id = a.id and aa.athlete_id = $1
-           where a.active
+           where a.active and a.archived_at is null
            order by a.sort_order"#,
         id
     )?;
@@ -1123,7 +1227,7 @@ struct ReadBody {
 async fn read_notifications(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<ReadBody>,
+    ValidatedJson(body): ValidatedJson<ReadBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     if let Some(ids) = body.ids {
         for id in ids {
@@ -1156,7 +1260,7 @@ struct DeviceBody {
 async fn register_device(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<DeviceBody>,
+    ValidatedJson(body): ValidatedJson<DeviceBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let token = body.token.trim();
     if token.len() < 8 || token.len() > 4096 {
@@ -1252,7 +1356,7 @@ async fn current_prs(state: &AppState, athlete_id: Uuid) -> Result<HashMap<Strin
         fetch_all,
         pool & state.pool,
         (String, Option<f64>),
-        "select lift, max(weight_kg) from personal_records where athlete_id = $1 group by lift",
+        "select lift, max(weight_kg) from personal_records where athlete_id = $1 and archived_at is null group by lift",
         athlete_id
     )?;
     let mut map = HashMap::new();
@@ -1305,13 +1409,14 @@ async fn load_log(state: &AppState, id: Uuid) -> Result<LogDto, AppError> {
         pool & state.pool,
         SetRow,
         r#"select s.id, s.exercise_id, e.name as exercise_name, s.set_index, s.reps,
-                  s.weight_kg, s.rpe, s.skipped, s.notes
+                  s.weight_kg, s.rpe, s.skipped, s.success, s.notes
            from log_sets s
            join exercises e on e.id = s.exercise_id
            where s.log_id = $1
            order by s.set_index"#,
         id
     )?;
+    let comments = load_comments(state, id).await?;
     Ok(LogDto {
         id: head.id,
         athlete_id: head.athlete_id,
@@ -1330,17 +1435,298 @@ async fn load_log(state: &AppState, id: Uuid) -> Result<LogDto, AppError> {
                 weight_kg: set.weight_kg,
                 rpe: set.rpe,
                 skipped: set.skipped,
+                success: set.success,
                 notes: set.notes,
             })
             .collect(),
+        comments,
     })
 }
 
-fn validate_set(set: &NewSet) -> Result<(), AppError> {
-    if set.set_index < 1 || set.set_index > 80 || !(0..=100).contains(&set.reps) {
-        return Err(AppError::validation("Niepoprawna seria".into()));
+async fn load_comments(state: &AppState, log_id: Uuid) -> Result<Vec<CommentDto>, AppError> {
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String, String, chrono::DateTime<chrono::Utc>),
+        r#"select c.id, u.display_name, c.body, c.created_at
+           from workout_comments c
+           join users u on u.id = c.author_id
+           where c.log_id = $1
+           order by c.created_at"#,
+        log_id
+    )?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, author_name, body, created_at)| CommentDto {
+            id,
+            author_name,
+            body,
+            created_at,
+        })
+        .collect())
+}
+
+#[derive(Deserialize)]
+struct PatchRecord {
+    weight_kg: Option<f64>,
+    achieved_on: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct CommentBody {
+    body: String,
+}
+
+#[derive(Deserialize)]
+struct SearchQuery {
+    q: Option<String>,
+}
+
+async fn patch_record(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    ValidatedJson(body): ValidatedJson<PatchRecord>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let row = record_owner(&state, id).await?;
+    require_athlete(&state, &actor, row.0).await?;
+    if row.1 == "total" {
+        return Err(AppError::validation(
+            "Dwubój liczy się z rwania i podrzutu".into(),
+        ));
     }
-    validate::kg(set.weight_kg, "Ciężar")?;
+    let weight = match body.weight_kg {
+        Some(value) => {
+            let weight = validate::kg(value, "Rekord")?;
+            if weight <= 0.0 {
+                return Err(AppError::validation(
+                    "Rekord musi być liczbą większą od zera".into(),
+                ));
+            }
+            Some(weight)
+        }
+        None => None,
+    };
+    let date = match body.achieved_on {
+        Some(value) => Some(validate::date(&value)?),
+        None => None,
+    };
+    dbq!(
+        execute,
+        pool & state.pool,
+        r#"update personal_records
+           set weight_kg = coalesce($2, weight_kg),
+               achieved_on = coalesce($3, achieved_on)
+           where id = $1"#,
+        id,
+        weight,
+        date
+    )?;
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn archive_record(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let row = record_owner(&state, id).await?;
+    require_athlete(&state, &actor, row.0).await?;
+    dbq!(
+        execute,
+        pool & state.pool,
+        "update personal_records set archived_at = now() where id = $1",
+        id
+    )?;
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn restore_record(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let row = record_owner(&state, id).await?;
+    require_athlete(&state, &actor, row.0).await?;
+    dbq!(
+        execute,
+        pool & state.pool,
+        "update personal_records set archived_at = null where id = $1",
+        id
+    )?;
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn record_owner(state: &AppState, id: Uuid) -> Result<(Uuid, String), AppError> {
+    dbq!(
+        fetch_optional,
+        pool & state.pool,
+        (Uuid, String),
+        "select athlete_id, lift from personal_records where id = $1",
+        id
+    )?
+    .ok_or(AppError::NotFound)
+}
+
+async fn comment_log(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    ValidatedJson(body): ValidatedJson<CommentBody>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    crate::access::require_staff(&actor)?;
+    let log = load_log(&state, id).await?;
+    require_athlete(&state, &actor, log.athlete_id).await?;
+    let text = notes(&body.body)?;
+    if text.is_empty() {
+        return Err(AppError::validation("Komentarz nie może być pusty".into()));
+    }
+    dbq!(
+        execute,
+        pool & state.pool,
+        "insert into workout_comments (log_id, author_id, body) values ($1, $2, $3)",
+        id,
+        actor.id,
+        text
+    )?;
+    notify::notify_user(
+        &state,
+        log.athlete_id,
+        "comment",
+        "Komentarz trenera",
+        &text,
+    )
+    .await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn plan_preview(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    crate::access::require_staff(&actor)?;
+    let athlete = require_athlete(&state, &actor, id).await?;
+    let now = rules::warsaw_now();
+    let today = now.date_naive();
+    let tomorrow = today + chrono::Duration::days(1);
+    let visibility = rules::PlanVisibility::parse(&athlete.plan_visibility)
+        .unwrap_or(rules::PlanVisibility::TodayAndTomorrowAfter18);
+    let tomorrow_visible = rules::date_is_visible(visibility, now, tomorrow);
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (NaiveDate, String, String),
+        r#"select pa.assigned_date, p.name, e.name
+           from plan_assignments pa
+           join plans p on p.id = pa.plan_id
+           join plan_items pi on pi.plan_id = p.id
+           join exercises e on e.id = pi.exercise_id
+           where pa.athlete_id = $1 and pa.archived_at is null
+             and pa.assigned_date in ($2, $3)
+           order by pa.assigned_date, pi.sort_order"#,
+        id,
+        today,
+        tomorrow
+    )?;
+    let mut today_items = Vec::new();
+    let mut tomorrow_items = Vec::new();
+    let mut today_plan = None;
+    let mut tomorrow_plan = None;
+    for (date, plan, exercise) in rows {
+        if date == today {
+            today_plan = Some(plan);
+            today_items.push(exercise);
+        } else {
+            tomorrow_plan = Some(plan);
+            tomorrow_items.push(exercise);
+        }
+    }
+    Ok(Json(json!({
+        "today": { "plan": today_plan, "exercises": today_items, "visible": true },
+        "tomorrow": {
+            "plan": tomorrow_plan,
+            "exercises": tomorrow_items,
+            "visible": tomorrow_visible,
+        },
+        "now": now.format("%H:%M").to_string(),
+    })))
+}
+
+async fn search(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Query(query): Query<SearchQuery>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let raw = query.q.unwrap_or_default();
+    let pattern = if raw.trim().is_empty() {
+        None
+    } else {
+        Some(validate::like_contains(&raw))
+    };
+    let exercises = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String),
+        r#"select id, name from exercises
+           where archived_at is null and ($1::text is null or name ilike $1 escape '\')
+           order by name limit 8"#,
+        pattern
+    )?;
+    let athletes = if actor.is_staff() {
+        dbq!(
+            fetch_all,
+            pool & state.pool,
+            (Uuid, String),
+            r#"select a.user_id, u.display_name
+               from athletes a
+               join users u on u.id = a.user_id
+               where u.archived_at is null and u.blocked = false
+                 and ($1::bool or a.coach_id = $2)
+                 and ($3::text is null or u.display_name ilike $3 escape '\' or u.login ilike $3 escape '\')
+               order by u.display_name limit 8"#,
+            actor.is_superadmin(),
+            actor.id,
+            pattern
+        )?
+    } else {
+        Vec::new()
+    };
+    let plans = if actor.is_staff() {
+        dbq!(
+            fetch_all,
+            pool & state.pool,
+            (Uuid, String),
+            r#"select id, name from plans
+               where archived_at is null and ($1::bool or coach_id = $2)
+                 and ($3::text is null or name ilike $3 escape '\')
+               order by name limit 8"#,
+            actor.is_superadmin(),
+            actor.id,
+            pattern
+        )?
+    } else {
+        Vec::new()
+    };
+    Ok(Json(json!({
+        "exercises": exercises.into_iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>(),
+        "athletes": athletes.into_iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>(),
+        "plans": plans.into_iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>(),
+    })))
+}
+
+fn validate_set(set: &NewSet) -> Result<(), AppError> {
+    if !(1..=80).contains(&set.set_index) || !(0..=100).contains(&set.reps) {
+        return Err(AppError::validation(
+            "Seria: numer 1–80, powtórzenia jako liczba całkowita 0–100".into(),
+        ));
+    }
+    let weight = validate::kg(set.weight_kg, "Ciężar")?;
+    if !set.skipped.unwrap_or(false) && weight <= 0.0 {
+        return Err(AppError::validation(
+            "Ciężar musi być liczbą większą od zera".into(),
+        ));
+    }
     if let Some(rpe) = set.rpe {
         if !(1.0..=10.0).contains(&rpe) {
             return Err(AppError::validation("RPE w skali 1–10".into()));

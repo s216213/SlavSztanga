@@ -7,7 +7,7 @@ import { adjustKg, formatKg, shiftDate, todayIso, weekdayPl } from "@/lib/format
 import { lifts, t } from "@/lib/i18n/pl";
 import type { Earned, LogWrite, PrCandidate, Schedule, ScheduleItem } from "@/lib/types";
 
-type SetDraft = { reps: number; weight: number; rpe: string };
+type SetDraft = { reps: string; weight: number; rpe: string; success: boolean; note: string };
 type ItemDraft = { item: ScheduleItem; sets: SetDraft[]; skipped: boolean };
 
 function draftsFrom(items: ScheduleItem[]): ItemDraft[] {
@@ -15,9 +15,11 @@ function draftsFrom(items: ScheduleItem[]): ItemDraft[] {
     item,
     skipped: false,
     sets: Array.from({ length: item.sets }, () => ({
-      reps: item.reps,
+      reps: String(item.reps),
       weight: item.resolved_kg ?? (item.load_type === "kg" ? item.load_value : 0),
       rpe: "",
+      success: true,
+      note: "",
     })),
   }));
 }
@@ -47,7 +49,8 @@ export function TodayScreen() {
       .then(([plan, attendance]) => {
         if (!live) return;
         setSchedule(plan);
-        setDrafts(draftsFrom(plan.sessions[0]?.items ?? []));
+        const todaySession = plan.sessions.find((session) => session.date === todayIso());
+        setDrafts(draftsFrom(todaySession?.items ?? []));
         setStreak(attendance.streak);
         setPending(false);
       })
@@ -79,16 +82,27 @@ export function TodayScreen() {
     if (!session) return;
     setSaving(true);
     setError(null);
+    for (const draft of drafts) {
+      if (draft.skipped) continue;
+      for (const set of draft.sets) {
+        if (!/^\d+$/.test(set.reps.trim()) || Number(set.reps) < 1) {
+          setError("Powtórzenia: podaj liczbę całkowitą większą od zera.");
+          setSaving(false);
+          return;
+        }
+      }
+    }
     try {
       const sets = drafts.flatMap((draft) =>
         draft.sets.map((set, index) => ({
           exercise_id: draft.item.exercise_id,
           set_index: index + 1,
-          reps: draft.skipped ? 0 : set.reps,
+          reps: draft.skipped ? 0 : Number(set.reps),
           weight_kg: set.weight,
           rpe: set.rpe ? Number(set.rpe) : null,
           skipped: draft.skipped,
-          notes: "",
+          success: set.success && !draft.skipped,
+          notes: set.note,
         })),
       );
       const result = await api<LogWrite>("/logs", {
@@ -121,7 +135,8 @@ export function TodayScreen() {
   }
 
   if (pending) return <Pending />;
-  const session = schedule?.sessions[0];
+  const session = schedule?.sessions.find((item) => item.date === todayIso()) ?? null;
+  const tomorrow = schedule?.sessions.find((item) => item.date === shiftDate(todayIso(), 1));
 
   return (
     <div className="flex flex-col gap-5">
@@ -146,7 +161,17 @@ export function TodayScreen() {
           <Button onClick={() => void confirm(candidate)}>{t.confirmPr}</Button>
         </Card>
       ))}
-      {!session ? <Card><Empty text={schedule?.empty_message ?? t.empty} /></Card> : null}
+      {!session ? (
+        <Card>
+          <Empty title={schedule?.empty_message ?? t.empty} text="Gdy trener przypisze plan, pojawi się tutaj." />
+        </Card>
+      ) : null}
+      {tomorrow ? (
+        <Card>
+          <p className="text-sm text-mute">Jutro</p>
+          <p className="text-lg font-semibold">{tomorrow.plan_name}</p>
+        </Card>
+      ) : null}
       {session ? (
         <>
           <Card>
@@ -161,9 +186,10 @@ export function TodayScreen() {
                   <p className="text-mute">
                     {draft.item.sets} × {draft.item.reps}
                     {draft.item.load_type === "percent"
-                      ? ` · ${draft.item.load_value}%`
+                      ? ` · ${draft.item.load_value}% ${draft.item.source_name ?? "rekordu"}${
+                          draft.item.resolved_kg != null ? ` = ${formatKg(draft.item.resolved_kg)} kg` : ""
+                        }`
                       : ` · ${formatKg(draft.item.load_value)} kg`}
-                    {draft.item.resolved_kg != null ? ` → ${formatKg(draft.item.resolved_kg)} kg` : ""}
                   </p>
                   {draft.item.notes ? <p className="mt-1 text-sm text-mute">{draft.item.notes}</p> : null}
                 </div>
@@ -205,7 +231,7 @@ export function TodayScreen() {
                         className="ml-2 w-16 rounded-xl border border-line bg-ink px-2 py-2 text-paper"
                         inputMode="numeric"
                         value={set.reps}
-                        onChange={(event) => patchSet(itemIndex, setIndex, { reps: Number(event.target.value) })}
+                        onChange={(event) => patchSet(itemIndex, setIndex, { reps: event.target.value })}
                       />
                     </label>
                     <label className="text-sm text-mute">
@@ -230,7 +256,7 @@ export function TodayScreen() {
                   key={value}
                   type="button"
                   aria-pressed={wellbeing === value}
-                  className={`min-h-12 min-w-12 rounded-2xl ${wellbeing === value ? "bg-accent text-white" : "border border-line"}`}
+                  className={`min-h-12 min-w-12 rounded-xl ${wellbeing === value ? "bg-accent text-on-accent" : "border border-line"}`}
                   onClick={() => setWellbeing(value)}
                 >
                   {value}

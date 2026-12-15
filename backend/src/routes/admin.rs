@@ -1,7 +1,7 @@
 use crate::accounts::{self, NewAccount};
 use crate::auth::{self, generate_password};
 use crate::error::AppError;
-use crate::extract::Ready;
+use crate::extract::{Ready, ValidatedJson};
 use crate::rules::{self, AchievementRule};
 use crate::state::{AppState, UserDto, UserRow};
 use crate::validate;
@@ -19,6 +19,8 @@ pub fn router() -> Router<AppState> {
         .route("/admin/users", get(list_users).post(create_user))
         .route("/admin/users/{id}", axum::routing::patch(patch_user))
         .route("/admin/users/{id}/block", post(block_user))
+        .route("/admin/users/{id}/archive", post(archive_user))
+        .route("/admin/users/{id}/restore", post(restore_user))
         .route("/admin/users/{id}/reset-password", post(reset_password))
         .route("/admin/audit", get(audit))
         .route("/admin/stats", get(stats))
@@ -29,7 +31,11 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/admin/achievements/{id}",
-            axum::routing::patch(patch_achievement),
+            axum::routing::patch(patch_achievement).delete(archive_achievement),
+        )
+        .route(
+            "/admin/achievements/{id}/restore",
+            post(restore_achievement),
         )
         .route("/admin/export", get(export))
         .route("/settings", get(public_settings))
@@ -59,6 +65,10 @@ const SETTING_KEYS: &[&str] = &[
 #[derive(Deserialize)]
 struct UserQuery {
     q: Option<String>,
+    role: Option<String>,
+    archived: Option<bool>,
+    limit: Option<i64>,
+    offset: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -135,26 +145,72 @@ async fn list_users(
         .map(str::trim)
         .filter(|q| !q.is_empty())
         .map(validate::like_contains);
+    let limit = query.limit.unwrap_or(50).clamp(1, 100);
+    let offset = query.offset.unwrap_or(0).max(0);
+    let archived = query.archived.unwrap_or(false);
+    let role = query.role.filter(|role| !role.is_empty());
+    let total: i64 = dbq!(
+        scalar_one,
+        pool & state.pool,
+        r#"select count(*) from users
+           where ($1::text is null or login ilike $1 escape '\' or display_name ilike $1 escape '\')
+             and ($2::bool = (archived_at is not null))
+             and ($3::text is null or role = $3)"#,
+        pattern,
+        archived,
+        role
+    )?;
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
-        UserRow,
-        r#"select id, login, password_hash, display_name, role, sex,
-                  must_change_password, blocked, session_version, has_athlete_profile
+        UserAdminRow,
+        r#"select id, login, display_name, role, sex,
+                  must_change_password, blocked, has_athlete_profile, archived_at
            from users
            where ($1::text is null or login ilike $1 escape '\' or display_name ilike $1 escape '\')
-           order by display_name"#,
-        pattern
+             and ($2::bool = (archived_at is not null))
+             and ($3::text is null or role = $3)
+           order by display_name
+           limit $4 offset $5"#,
+        pattern,
+        archived,
+        role,
+        limit,
+        offset
     )?;
     Ok(Json(json!({
-        "users": rows.iter().map(UserDto::from).collect::<Vec<_>>()
+        "total": total,
+        "users": rows.into_iter().map(|row| json!({
+            "id": row.id,
+            "login": row.login,
+            "display_name": row.display_name,
+            "role": row.role,
+            "sex": row.sex,
+            "has_athlete_profile": row.has_athlete_profile,
+            "must_change_password": row.must_change_password,
+            "blocked": row.blocked,
+            "archived": row.archived_at.is_some(),
+        })).collect::<Vec<_>>()
     })))
+}
+
+#[derive(sqlx::FromRow)]
+struct UserAdminRow {
+    id: Uuid,
+    login: String,
+    display_name: String,
+    role: String,
+    sex: Option<String>,
+    must_change_password: bool,
+    blocked: bool,
+    has_athlete_profile: bool,
+    archived_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 async fn create_user(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<NewUser>,
+    ValidatedJson(body): ValidatedJson<NewUser>,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
     let password = body.password.unwrap_or_else(generate_password);
@@ -203,7 +259,7 @@ async fn patch_user(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<PatchUser>,
+    ValidatedJson(body): ValidatedJson<PatchUser>,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
     let user = auth::load_user_by_id(&state, id)
@@ -274,7 +330,7 @@ async fn block_user(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<BlockBody>,
+    ValidatedJson(body): ValidatedJson<BlockBody>,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
     apply_block(&state, &actor, id, body.blocked).await?;
@@ -323,7 +379,7 @@ async fn reset_password(
     Path(id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
-    let _ = auth::load_user_by_id(&state, id)
+    let user = auth::load_user_by_id(&state, id)
         .await
         .map_err(|_| AppError::NotFound)?;
     let password = generate_password();
@@ -337,7 +393,55 @@ async fn reset_password(
         json!({}),
     )
     .await?;
-    Ok(Json(json!({"temporary_password": password})))
+    Ok(Json(
+        json!({"temporary_password": password, "login": user.login}),
+    ))
+}
+
+async fn archive_user(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    if id == actor.id {
+        return Err(AppError::validation(
+            "Nie można zarchiwizować własnego konta".into(),
+        ));
+    }
+    let updated = dbq!(
+        execute,
+        pool & state.pool,
+        r#"update users
+           set archived_at = now(), session_version = session_version + 1, updated_at = now()
+           where id = $1 and archived_at is null"#,
+        id
+    )?;
+    if updated.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    auth::revoke_all(&state, id).await?;
+    crate::access::audit(&state, actor.id, "archive", "user", Some(id), json!({})).await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn restore_user(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let updated = dbq!(
+        execute,
+        pool & state.pool,
+        "update users set archived_at = null, updated_at = now() where id = $1",
+        id
+    )?;
+    if updated.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    crate::access::audit(&state, actor.id, "restore", "user", Some(id), json!({})).await?;
+    Ok(Json(json!({"ok": true})))
 }
 
 #[derive(Deserialize)]
@@ -383,11 +487,17 @@ async fn stats(
     Ready(actor): Ready,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
-    let users: i64 = dbq!(scalar_one, pool & state.pool, "select count(*) from users")?;
+    let users: i64 = dbq!(
+        scalar_one,
+        pool & state.pool,
+        "select count(*) from users where archived_at is null"
+    )?;
     let athletes: i64 = dbq!(
         scalar_one,
         pool & state.pool,
-        "select count(*) from athletes"
+        r#"select count(*) from athletes a
+           join users u on u.id = a.user_id
+           where u.archived_at is null"#
     )?;
     let logs: i64 = dbq!(
         scalar_one,
@@ -439,7 +549,7 @@ async fn load_settings(state: &AppState) -> Result<Value, AppError> {
 async fn patch_settings(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<SettingsBody>,
+    ValidatedJson(body): ValidatedJson<SettingsBody>,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
     save_settings(&state, &body.values).await?;
@@ -458,7 +568,7 @@ async fn patch_settings(
 async fn patch_reminders(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<ReminderBody>,
+    ValidatedJson(body): ValidatedJson<ReminderBody>,
 ) -> Result<Json<Value>, AppError> {
     crate::access::require_staff(&actor)?;
     let mut values = std::collections::HashMap::new();
@@ -527,18 +637,39 @@ async fn save_settings(
     Ok(())
 }
 
+#[derive(Deserialize)]
+struct AchListQuery {
+    include_archived: Option<bool>,
+}
+
 async fn list_achievements(
     State(state): State<AppState>,
     Ready(actor): Ready,
+    Query(query): Query<AchListQuery>,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
         AchRow,
-        r#"select id, name, description, category, rule, active, sort_order from achievements order by sort_order"#
+        r#"select id, name, description, category, rule, active, sort_order, archived_at
+           from achievements
+           where ($1::bool or archived_at is null)
+           order by sort_order"#,
+        query.include_archived.unwrap_or(false)
     )?;
-    Ok(Json(json!({"achievements": rows})))
+    Ok(Json(json!({
+        "achievements": rows.into_iter().map(|row| json!({
+            "id": row.id,
+            "name": row.name,
+            "description": row.description,
+            "category": row.category,
+            "rule": row.rule,
+            "active": row.active,
+            "sort_order": row.sort_order,
+            "archived": row.archived_at.is_some(),
+        })).collect::<Vec<_>>()
+    })))
 }
 
 #[derive(serde::Serialize, sqlx::FromRow)]
@@ -550,12 +681,13 @@ struct AchRow {
     rule: sqlx::types::Json<Value>,
     active: bool,
     sort_order: i32,
+    archived_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 async fn create_achievement(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<NewAchievement>,
+    ValidatedJson(body): ValidatedJson<NewAchievement>,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
     let name = validate::trimmed(&body.name, 2, 80, "Nazwa")?;
@@ -595,7 +727,7 @@ async fn patch_achievement(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<PatchAchievement>,
+    ValidatedJson(body): ValidatedJson<PatchAchievement>,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
     let exists: Option<Uuid> = dbq!(
@@ -643,6 +775,60 @@ async fn patch_achievement(
         &state,
         actor.id,
         "update",
+        "achievement",
+        Some(id),
+        json!({}),
+    )
+    .await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn archive_achievement(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let updated = dbq!(
+        execute,
+        pool & state.pool,
+        "update achievements set archived_at = now(), active = false where id = $1",
+        id
+    )?;
+    if updated.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    crate::access::audit(
+        &state,
+        actor.id,
+        "archive",
+        "achievement",
+        Some(id),
+        json!({}),
+    )
+    .await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn restore_achievement(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    require_admin(&actor)?;
+    let updated = dbq!(
+        execute,
+        pool & state.pool,
+        "update achievements set archived_at = null where id = $1",
+        id
+    )?;
+    if updated.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    crate::access::audit(
+        &state,
+        actor.id,
+        "restore",
         "achievement",
         Some(id),
         json!({}),

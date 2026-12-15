@@ -124,9 +124,7 @@ pub async fn ensure_athlete(
             .to_string(),
     };
     let category = match weight_category {
-        Some(value) if !value.trim().is_empty() => {
-            Some(validate::trimmed(&value, 1, 16, "Kategoria wagowa")?)
-        }
+        Some(value) if !value.trim().is_empty() => Some(validate::weight_category(&value)?),
         _ => None,
     };
     dbq!(

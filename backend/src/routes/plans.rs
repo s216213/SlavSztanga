@@ -1,15 +1,15 @@
 use crate::access::require_staff;
 use crate::error::AppError;
-use crate::extract::Ready;
+use crate::extract::{Ready, ValidatedJson};
 use crate::notify;
 use crate::state::AppState;
 use crate::validate::{self, notes};
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     routing::{get, post},
 };
-use chrono::{Datelike, Duration, Weekday};
+use chrono::{Datelike, Duration, NaiveDate, Weekday};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -23,6 +23,14 @@ pub fn router() -> Router<AppState> {
         .route("/plans/{id}/items", axum::routing::put(replace_items))
         .route("/plans/{id}/copy", post(copy_plan))
         .route("/plans/{id}/assign", post(assign_plan))
+        .route("/plans/{id}/restore", post(restore_plan))
+        .route("/assignments", get(list_assignments))
+        .route("/assignments/copy-week", post(copy_week))
+        .route(
+            "/assignments/{id}",
+            axum::routing::patch(patch_assignment).delete(archive_assignment),
+        )
+        .route("/assignments/{id}/restore", post(restore_assignment))
         .route("/week-templates", get(list_templates).post(create_template))
         .route(
             "/week-templates/{id}",
@@ -62,8 +70,16 @@ struct ItemIn {
     load_type: String,
     load_value: f64,
     percent_basis: Option<String>,
+    #[serde(default)]
+    percent_exercise_id: Option<Uuid>,
     rest_seconds: Option<i32>,
     notes: Option<String>,
+    #[serde(default)]
+    tempo: Option<String>,
+    #[serde(default)]
+    complex_key: Option<String>,
+    #[serde(default)]
+    set_loads: Option<Vec<f64>>,
 }
 
 #[derive(Deserialize)]
@@ -123,6 +139,10 @@ struct NewAthlete {
     group_id: Option<Uuid>,
     plan_visibility: Option<String>,
     coach_id: Option<Uuid>,
+    #[serde(default)]
+    birth_date: Option<String>,
+    #[serde(default)]
+    training_days: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -133,6 +153,10 @@ struct PatchAthlete {
     group_id: Option<Uuid>,
     plan_visibility: Option<String>,
     coach_id: Option<Uuid>,
+    #[serde(default)]
+    birth_date: Option<String>,
+    #[serde(default)]
+    training_days: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -147,8 +171,13 @@ struct PlanItemDto {
     load_type: String,
     load_value: f64,
     percent_basis: Option<String>,
+    percent_exercise_id: Option<Uuid>,
+    percent_exercise_name: Option<String>,
     rest_seconds: i32,
     notes: String,
+    tempo: String,
+    complex_key: String,
+    set_loads: Vec<f64>,
 }
 
 #[derive(Serialize)]
@@ -199,8 +228,13 @@ struct ItemRow {
     load_type: String,
     load_value: f64,
     percent_basis: Option<String>,
+    percent_exercise_id: Option<Uuid>,
+    percent_exercise_name: Option<String>,
     rest_seconds: i32,
     notes: String,
+    tempo: String,
+    complex_key: String,
+    set_loads: String,
 }
 
 async fn own_plan(
@@ -223,9 +257,15 @@ async fn own_plan(
     }
 }
 
+#[derive(Deserialize)]
+struct PlanQuery {
+    archived: Option<bool>,
+}
+
 async fn list_plans(
     State(state): State<AppState>,
     Ready(actor): Ready,
+    Query(query): Query<PlanQuery>,
 ) -> Result<Json<Vec<PlanListItem>>, AppError> {
     require_staff(&actor)?;
     let rows = dbq!(
@@ -242,10 +282,12 @@ async fn list_plans(
         r#"select p.id, p.name, p.kind, p.notes, p.archived_at,
                   (select count(*) from plan_items i where i.plan_id = p.id)
            from plans p
-           where ($1::bool or p.coach_id = $2) and p.archived_at is null
+           where ($1::bool or p.coach_id = $2)
+             and ($3::bool = (p.archived_at is not null))
            order by p.updated_at desc"#,
         actor.is_superadmin(),
-        actor.id
+        actor.id,
+        query.archived.unwrap_or(false)
     )?;
     Ok(Json(
         rows.into_iter()
@@ -266,7 +308,7 @@ async fn list_plans(
 async fn create_plan(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<NewPlan>,
+    ValidatedJson(body): ValidatedJson<NewPlan>,
 ) -> Result<Json<PlanDto>, AppError> {
     require_staff(&actor)?;
     let name = validate::trimmed(&body.name, 2, 120, "Nazwa planu")?;
@@ -298,7 +340,7 @@ async fn patch_plan(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<PatchPlan>,
+    ValidatedJson(body): ValidatedJson<PatchPlan>,
 ) -> Result<Json<PlanDto>, AppError> {
     require_staff(&actor)?;
     own_plan(&state, &actor, id).await?;
@@ -347,11 +389,27 @@ async fn archive_plan(
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
+async fn restore_plan(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    own_plan(&state, &actor, id).await?;
+    dbq!(
+        execute,
+        pool & state.pool,
+        "update plans set archived_at = null, updated_at = now() where id = $1",
+        id
+    )?;
+    Ok(Json(serde_json::json!({"ok": true})))
+}
+
 async fn replace_items(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<ItemsBody>,
+    ValidatedJson(body): ValidatedJson<ItemsBody>,
 ) -> Result<Json<PlanDto>, AppError> {
     require_staff(&actor)?;
     own_plan(&state, &actor, id).await?;
@@ -368,9 +426,22 @@ async fn replace_items(
                 "Ćwiczenie nie istnieje albo jest w archiwum".into(),
             ));
         }
+        let basis = resolve_basis(&mut tx, item).await?;
+        let loads = encode_loads(item)?;
+        let tempo = notes(item.tempo.as_deref().unwrap_or(""))?;
+        if tempo.chars().count() > 20 {
+            return Err(AppError::validation("Tempo może mieć do 20 znaków".into()));
+        }
+        let complex = item.complex_key.clone().unwrap_or_default();
+        if complex.chars().count() > 20 {
+            return Err(AppError::validation(
+                "Oznaczenie kompleksu może mieć do 20 znaków".into(),
+            ));
+        }
         dbq!(execute, tx tx, r#"insert into plan_items
-               (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)"#, id, item.exercise_id, i32::try_from(index).unwrap_or(0), item.sets, item.reps, &item.load_type, crate::rules::round2(item.load_value), item.percent_basis.as_deref(), item.rest_seconds.unwrap_or(0), notes(item.notes.as_deref().unwrap_or(""))?)?;
+               (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis,
+                rest_seconds, notes, percent_exercise_id, tempo, complex_key, set_loads)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)"#, id, item.exercise_id, i32::try_from(index).unwrap_or(0), item.sets, item.reps, &item.load_type, crate::rules::round2(item.load_value), basis.as_deref(), item.rest_seconds.unwrap_or(0), notes(item.notes.as_deref().unwrap_or(""))?, item.percent_exercise_id, tempo, complex, loads)?;
     }
     dbq!(execute, tx tx, "update plans set updated_at = now() where id = $1", id)?;
     tx.commit().await?;
@@ -381,7 +452,7 @@ async fn copy_plan(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<CopyBody>,
+    ValidatedJson(body): ValidatedJson<CopyBody>,
 ) -> Result<Json<PlanDto>, AppError> {
     require_staff(&actor)?;
     let source = own_plan(&state, &actor, id).await?;
@@ -397,7 +468,7 @@ async fn assign_plan(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<AssignBody>,
+    ValidatedJson(body): ValidatedJson<AssignBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     let plan = own_plan(&state, &actor, id).await?;
@@ -414,7 +485,7 @@ async fn assign_plan(
             scalar_opt,
             pool & state.pool,
             r#"select id from plan_assignments
-               where plan_id = $1 and athlete_id = $2 and assigned_date = $3"#,
+               where plan_id = $1 and athlete_id = $2 and assigned_date = $3 and archived_at is null"#,
             plan_id,
             athlete_id,
             date
@@ -473,7 +544,7 @@ async fn list_templates(
 async fn create_template(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<NewTemplate>,
+    ValidatedJson(body): ValidatedJson<NewTemplate>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     let name = validate::trimmed(&body.name, 2, 80, "Nazwa szablonu")?;
@@ -492,7 +563,7 @@ async fn patch_template(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<NewTemplate>,
+    ValidatedJson(body): ValidatedJson<NewTemplate>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     require_template(&state, &actor, id).await?;
@@ -528,7 +599,7 @@ async fn copy_template(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<CopyBody>,
+    ValidatedJson(body): ValidatedJson<CopyBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     let (coach_id, name) = require_template(&state, &actor, id).await?;
@@ -570,7 +641,7 @@ async fn assign_template(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<WeekAssign>,
+    ValidatedJson(body): ValidatedJson<WeekAssign>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     require_template(&state, &actor, id).await?;
@@ -650,7 +721,7 @@ async fn list_groups(
 async fn create_group(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<NewGroup>,
+    ValidatedJson(body): ValidatedJson<NewGroup>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     let coach_id = if actor.is_superadmin() {
@@ -678,7 +749,7 @@ async fn patch_group(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<PatchGroup>,
+    ValidatedJson(body): ValidatedJson<PatchGroup>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     let owner: Option<Uuid> = dbq!(
@@ -714,11 +785,12 @@ async fn list_athletes(
         pool & state.pool,
         crate::access::AthleteRow,
         r#"select a.user_id, a.coach_id, a.group_id, a.weight_category, a.plan_visibility,
-                  u.display_name, u.login, u.sex, g.name as group_name
+                  u.display_name, u.login, u.sex, g.name as group_name,
+                  a.birth_date, a.training_days
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id
-           where ($1::bool or a.coach_id = $2) and u.blocked = false
+           where ($1::bool or a.coach_id = $2) and u.blocked = false and u.archived_at is null
            order by u.display_name"#,
         actor.is_superadmin(),
         actor.id
@@ -739,7 +811,7 @@ async fn get_athlete(
 async fn create_athlete(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<NewAthlete>,
+    ValidatedJson(body): ValidatedJson<NewAthlete>,
 ) -> Result<Json<CreatedAthlete>, AppError> {
     require_staff(&actor)?;
     let coach_id = if actor.is_superadmin() {
@@ -775,6 +847,13 @@ async fn create_athlete(
         body.plan_visibility,
     )
     .await?;
+    save_athlete_profile(
+        &state,
+        user.id,
+        body.birth_date.as_deref(),
+        body.training_days.as_deref(),
+    )
+    .await?;
     if actor.is_superadmin() {
         crate::access::audit(
             &state,
@@ -796,7 +875,7 @@ async fn patch_athlete(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<PatchAthlete>,
+    ValidatedJson(body): ValidatedJson<PatchAthlete>,
 ) -> Result<Json<crate::access::AthleteRow>, AppError> {
     let current = crate::access::require_athlete(&state, &actor, id).await?;
     if actor.id == id && !actor.is_staff() {
@@ -842,7 +921,47 @@ async fn patch_athlete(
         body.plan_visibility.or(Some(current.plan_visibility)),
     )
     .await?;
+    save_athlete_profile(
+        &state,
+        id,
+        body.birth_date.as_deref(),
+        body.training_days.as_deref(),
+    )
+    .await?;
     get_athlete(State(state), Ready(actor), Path(id)).await
+}
+
+async fn save_athlete_profile(
+    state: &AppState,
+    id: Uuid,
+    birth_date: Option<&str>,
+    training_days: Option<&str>,
+) -> Result<(), AppError> {
+    if let Some(raw) = birth_date {
+        let date = if raw.trim().is_empty() {
+            None
+        } else {
+            Some(validate::date(raw)?)
+        };
+        dbq!(
+            execute,
+            pool & state.pool,
+            "update athletes set birth_date = $2, updated_at = now() where user_id = $1",
+            id,
+            date
+        )?;
+    }
+    if let Some(raw) = training_days {
+        let days = validate::training_days(raw)?;
+        dbq!(
+            execute,
+            pool & state.pool,
+            "update athletes set training_days = $2, updated_at = now() where user_id = $1",
+            id,
+            days
+        )?;
+    }
+    Ok(())
 }
 
 async fn reset_athlete_password(
@@ -882,9 +1001,12 @@ async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, AppError> {
         pool & state.pool,
         ItemRow,
         r#"select i.id, i.exercise_id, e.name as exercise_name, e.category, e.record_lift,
-                  i.sets, i.reps, i.load_type, i.load_value, i.percent_basis, i.rest_seconds, i.notes
+                  i.sets, i.reps, i.load_type, i.load_value, i.percent_basis,
+                  i.percent_exercise_id, src.name as percent_exercise_name,
+                  i.rest_seconds, i.notes, i.tempo, i.complex_key, i.set_loads
            from plan_items i
            join exercises e on e.id = i.exercise_id
+           left join exercises src on src.id = i.percent_exercise_id
            where i.plan_id = $1
            order by i.sort_order"#,
         id
@@ -908,8 +1030,13 @@ async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, AppError> {
                 load_type: item.load_type,
                 load_value: item.load_value,
                 percent_basis: item.percent_basis,
+                percent_exercise_id: item.percent_exercise_id,
+                percent_exercise_name: item.percent_exercise_name,
                 rest_seconds: item.rest_seconds,
                 notes: item.notes,
+                tempo: item.tempo,
+                complex_key: item.complex_key,
+                set_loads: decode_loads(&item.set_loads),
             })
             .collect(),
     })
@@ -926,8 +1053,10 @@ async fn duplicate_plan(
     let id: Uuid = dbq!(scalar_one, tx tx, r#"insert into plans (coach_id, name, kind, notes)
            values ($1, $2, $3, $4) returning id"#, coach_id, name, kind, &source.notes)?;
     dbq!(execute, tx tx, r#"insert into plan_items
-           (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes)
-           select $2, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes
+           (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
+            percent_exercise_id, tempo, complex_key, set_loads)
+           select $2, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
+                  percent_exercise_id, tempo, complex_key, set_loads
            from plan_items where plan_id = $1"#, source.id, id)?;
     tx.commit().await?;
     Ok(id)
@@ -1048,6 +1177,204 @@ async fn template_days(state: &AppState, id: Uuid) -> Result<Vec<serde_json::Val
         .collect())
 }
 
+#[derive(Deserialize)]
+struct AssignmentQuery {
+    archived: Option<bool>,
+    athlete_id: Option<Uuid>,
+    plan_id: Option<Uuid>,
+}
+
+#[derive(Deserialize)]
+struct PatchAssignment {
+    date: String,
+}
+
+#[derive(Deserialize)]
+struct CopyWeekBody {
+    from: String,
+    athlete_ids: Vec<Uuid>,
+}
+
+async fn list_assignments(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Query(query): Query<AssignmentQuery>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Uuid,
+            String,
+            Uuid,
+            String,
+            NaiveDate,
+            Option<chrono::DateTime<chrono::Utc>>
+        ),
+        r#"select pa.id, pa.plan_id, p.name, pa.athlete_id, u.display_name, pa.assigned_date, pa.archived_at
+           from plan_assignments pa
+           join plans p on p.id = pa.plan_id
+           join users u on u.id = pa.athlete_id
+           where ($1::bool or p.coach_id = $2)
+             and ($3::bool or pa.archived_at is null)
+             and ($4::uuid is null or pa.athlete_id = $4)
+             and ($5::uuid is null or pa.plan_id = $5)
+           order by pa.assigned_date desc
+           limit 400"#,
+        actor.is_superadmin(),
+        actor.id,
+        query.archived.unwrap_or(false),
+        query.athlete_id,
+        query.plan_id
+    )?;
+    Ok(Json(serde_json::json!({
+        "assignments": rows.into_iter().map(|(id, plan_id, plan_name, athlete_id, display_name, date, archived_at)| {
+            serde_json::json!({
+                "id": id,
+                "plan_id": plan_id,
+                "plan_name": plan_name,
+                "athlete_id": athlete_id,
+                "display_name": display_name,
+                "date": date,
+                "archived": archived_at.is_some(),
+            })
+        }).collect::<Vec<_>>()
+    })))
+}
+
+async fn own_assignment(
+    state: &AppState,
+    actor: &crate::auth::Actor,
+    id: Uuid,
+) -> Result<(), AppError> {
+    let coach: Option<Uuid> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        r#"select p.coach_id from plan_assignments pa
+           join plans p on p.id = pa.plan_id
+           where pa.id = $1"#,
+        id
+    )?;
+    let Some(coach) = coach else {
+        return Err(AppError::NotFound);
+    };
+    if actor.is_superadmin() || coach == actor.id {
+        Ok(())
+    } else {
+        Err(AppError::NotFound)
+    }
+}
+
+async fn patch_assignment(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    ValidatedJson(body): ValidatedJson<PatchAssignment>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    own_assignment(&state, &actor, id).await?;
+    let date = validate::date(&body.date)?;
+    dbq!(
+        execute,
+        pool & state.pool,
+        "update plan_assignments set assigned_date = $2 where id = $1",
+        id,
+        date
+    )?;
+    Ok(Json(serde_json::json!({"ok": true})))
+}
+
+async fn archive_assignment(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    own_assignment(&state, &actor, id).await?;
+    dbq!(
+        execute,
+        pool & state.pool,
+        "update plan_assignments set archived_at = now() where id = $1",
+        id
+    )?;
+    Ok(Json(serde_json::json!({"ok": true})))
+}
+
+async fn restore_assignment(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    own_assignment(&state, &actor, id).await?;
+    dbq!(
+        execute,
+        pool & state.pool,
+        "update plan_assignments set archived_at = null where id = $1",
+        id
+    )?;
+    Ok(Json(serde_json::json!({"ok": true})))
+}
+
+async fn copy_week(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    ValidatedJson(body): ValidatedJson<CopyWeekBody>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    let start = validate::date(&body.from)?;
+    let end = start + Duration::days(6);
+    let athletes = resolve_athletes(&state, &actor, &body.athlete_ids, None).await?;
+    let mut copied = 0_i64;
+    for athlete_id in athletes {
+        let rows = dbq!(
+            fetch_all,
+            pool & state.pool,
+            (Uuid, NaiveDate, Option<Uuid>),
+            r#"select pa.plan_id, pa.assigned_date, pa.group_id
+               from plan_assignments pa
+               join plans p on p.id = pa.plan_id
+               where pa.athlete_id = $1 and pa.archived_at is null
+                 and pa.assigned_date between $2 and $3
+                 and ($4::bool or p.coach_id = $5)"#,
+            athlete_id,
+            start,
+            end,
+            actor.is_superadmin(),
+            actor.id
+        )?;
+        for (plan_id, date, group_id) in rows {
+            let next = date + Duration::days(7);
+            let exists: Option<Uuid> = dbq!(
+                scalar_opt,
+                pool & state.pool,
+                r#"select id from plan_assignments
+                   where plan_id = $1 and athlete_id = $2 and assigned_date = $3 and archived_at is null"#,
+                plan_id,
+                athlete_id,
+                next
+            )?;
+            if exists.is_some() {
+                continue;
+            }
+            dbq!(
+                execute,
+                pool & state.pool,
+                r#"insert into plan_assignments (plan_id, athlete_id, assigned_date, group_id)
+                   values ($1, $2, $3, $4)"#,
+                plan_id,
+                athlete_id,
+                next,
+                group_id
+            )?;
+            copied += 1;
+        }
+    }
+    Ok(Json(serde_json::json!({"copied": copied})))
+}
+
 fn plan_kind(value: &str) -> Result<String, AppError> {
     if matches!(value, "day" | "template") {
         Ok(value.to_string())
@@ -1059,24 +1386,98 @@ fn plan_kind(value: &str) -> Result<String, AppError> {
 }
 
 fn validate_item(item: &ItemIn) -> Result<(), AppError> {
-    if !(1..=50).contains(&item.sets) || !(0..=100).contains(&item.reps) {
-        return Err(AppError::validation("Serie 1–50, powtórzenia 0–100".into()));
-    }
+    validate::positive_int(item.sets, 1, 50, "Serie")?;
+    validate::positive_int(item.reps, 1, 100, "Powtórzenia")?;
     let rest = item.rest_seconds.unwrap_or(0);
     if !(0..=3600).contains(&rest) {
-        return Err(AppError::validation("Przerwa 0–3600 sekund".into()));
+        return Err(AppError::validation(
+            "Przerwa: liczba całkowita od 0 do 3600 sekund".into(),
+        ));
     }
     if item.load_type != "kg" && item.load_type != "percent" {
         return Err(AppError::validation("Obciążenie: kg albo percent".into()));
     }
-    validate::kg(item.load_value, "Obciążenie")?;
-    if item.load_type == "percent" && item.load_value > 200.0 {
-        return Err(AppError::validation(
-            "Procent rekordu może mieć do 200".into(),
-        ));
+    if item.load_type == "percent" {
+        let same = item
+            .percent_exercise_id
+            .is_none_or(|source| source == item.exercise_id);
+        validate::percent_load(item.load_value, same)?;
+    } else {
+        let kg = validate::kg(item.load_value, "Obciążenie")?;
+        if kg <= 0.0 {
+            return Err(AppError::validation(
+                "Obciążenie w kg musi być większe od zera".into(),
+            ));
+        }
     }
     if let Some(basis) = &item.percent_basis {
         validate::record_lift(basis)?;
     }
+    if let Some(loads) = &item.set_loads {
+        if loads.len() > 50 {
+            return Err(AppError::validation(
+                "Za dużo obciążeń poszczególnych serii".into(),
+            ));
+        }
+        for load in loads {
+            if item.load_type == "percent" {
+                let same = item
+                    .percent_exercise_id
+                    .is_none_or(|source| source == item.exercise_id);
+                validate::percent_load(*load, same)?;
+            } else {
+                let kg = validate::kg(*load, "Obciążenie serii")?;
+                if kg <= 0.0 {
+                    return Err(AppError::validation(
+                        "Obciążenie serii musi być większe od zera".into(),
+                    ));
+                }
+            }
+        }
+    }
     Ok(())
+}
+
+fn encode_loads(item: &ItemIn) -> Result<String, AppError> {
+    match &item.set_loads {
+        Some(loads) if !loads.is_empty() => serde_json::to_string(loads)
+            .map_err(|_| AppError::validation("Niepoprawne obciążenia serii".into())),
+        _ => Ok(String::new()),
+    }
+}
+
+fn decode_loads(raw: &str) -> Vec<f64> {
+    if raw.trim().is_empty() {
+        return Vec::new();
+    }
+    serde_json::from_str(raw).unwrap_or_default()
+}
+
+async fn resolve_basis(
+    tx: &mut crate::pg::Tx<'_>,
+    item: &ItemIn,
+) -> Result<Option<String>, AppError> {
+    if let Some(source) = item.percent_exercise_id {
+        let row: Option<(Uuid, Option<String>)> = dbq!(
+            fetch_optional,
+            tx tx,
+            (Uuid, Option<String>),
+            "select id, record_lift from exercises where id = $1 and archived_at is null",
+            source
+        )?;
+        let Some((_, lift)) = row else {
+            return Err(AppError::validation(
+                "Ćwiczenie źródłowe procentu nie istnieje albo jest w archiwum".into(),
+            ));
+        };
+        if item.load_type == "percent" && lift.is_none() && item.percent_basis.is_none() {
+            return Err(AppError::validation(
+                "Ćwiczenie źródłowe nie ma przypisanego rekordu. Ustaw bazę procentu albo inne ćwiczenie.".into(),
+            ));
+        }
+        if item.percent_basis.is_none() {
+            return Ok(lift);
+        }
+    }
+    Ok(item.percent_basis.clone())
 }

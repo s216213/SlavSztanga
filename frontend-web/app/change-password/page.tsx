@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Banner, Button, Field, fieldClass } from "@/components/ui";
+import { Banner, Button, Card, Field, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n/pl";
 import { homePath, useSession } from "@/lib/session";
@@ -43,20 +43,26 @@ export default function ChangePasswordPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <h1 className="text-4xl font-semibold">{t.changePassword}</h1>
-      <p className="mt-2 text-mute">{t.passwordHint}</p>
-      <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
-        {error ? <Banner kind="error">{error}</Banner> : null}
-        <Field label={t.currentPassword}>
-          <input className={fieldClass} type="password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-        </Field>
-        <Field label={t.newPassword}>
-          <input className={fieldClass} type="password" value={next} onChange={(e) => setNext(e.target.value)} />
-        </Field>
-        <Button type="submit" disabled={pending}>
-          {t.save}
-        </Button>
-      </form>
+      <p className="mb-6 text-[30px] font-black tracking-[-0.02em]">
+        {t.app}
+        <span className="text-accent">.</span>
+      </p>
+      <Card>
+        <h1 className="text-lg font-semibold">{t.changePassword}</h1>
+        <p className="mt-1 text-sm text-mute">{t.passwordHint}</p>
+        <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-4">
+          {error ? <Banner kind="error">{error}</Banner> : null}
+          <Field label={t.currentPassword}>
+            <input className={fieldClass} type="password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+          </Field>
+          <Field label={t.newPassword}>
+            <input className={fieldClass} type="password" value={next} onChange={(e) => setNext(e.target.value)} />
+          </Field>
+          <Button type="submit" disabled={pending} className="w-full">
+            {t.save}
+          </Button>
+        </form>
+      </Card>
     </main>
   );
 }

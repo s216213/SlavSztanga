@@ -17,22 +17,27 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useFeedback } from "@/components/feedback";
 import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
-import { categories, lifts, t } from "@/lib/i18n/pl";
+import { todayIso } from "@/lib/format";
+import { categories, t } from "@/lib/i18n/pl";
+import { parseKg, parsePercent, parsePositiveInt } from "@/lib/numbers";
 import type { Athlete, Exercise, Group, Plan } from "@/lib/types";
 
 type Draft = {
   key: string;
   exercise_id: string;
   exercise_name: string;
-  sets: number;
-  reps: number;
+  sets: string;
+  reps: string;
   load_type: "kg" | "percent";
-  load_value: number;
-  percent_basis: string;
-  rest_seconds: number;
+  load_value: string;
+  percent_exercise_id: string;
+  rest_seconds: string;
   notes: string;
+  tempo: string;
+  complex_key: string;
 };
 
 function fromPlan(plan: Plan): Draft[] {
@@ -40,22 +45,28 @@ function fromPlan(plan: Plan): Draft[] {
     key: item.id,
     exercise_id: item.exercise_id,
     exercise_name: item.exercise_name,
-    sets: item.sets,
-    reps: item.reps,
+    sets: String(item.sets),
+    reps: String(item.reps),
     load_type: item.load_type === "percent" ? "percent" : "kg",
-    load_value: item.load_value,
-    percent_basis: item.percent_basis ?? "",
-    rest_seconds: item.rest_seconds,
+    load_value: String(item.load_value),
+    percent_exercise_id: item.percent_exercise_id ?? item.exercise_id,
+    rest_seconds: String(item.rest_seconds),
     notes: item.notes,
+    tempo: item.tempo ?? "",
+    complex_key: item.complex_key ?? "",
   }));
 }
 
 function SortableRow({
   draft,
+  exercises,
+  errors,
   onChange,
   onRemove,
 }: {
   draft: Draft;
+  exercises: Exercise[];
+  errors: Record<string, string>;
   onChange: (patch: Partial<Draft>) => void;
   onRemove: () => void;
 }) {
@@ -64,7 +75,7 @@ function SortableRow({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className="rounded-3xl border border-line bg-card p-4"
+      className="rounded-2xl border border-line bg-card p-4"
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <button type="button" className="cursor-grab text-mute" aria-label="Zmień kolejność" {...attributes} {...listeners}>
@@ -76,14 +87,14 @@ function SortableRow({
         </button>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label={t.sets}>
-          <input className={fieldClass} inputMode="numeric" value={draft.sets} onChange={(e) => onChange({ sets: Number(e.target.value) })} />
+        <Field label={t.sets} error={errors.sets}>
+          <input className={fieldClass} inputMode="numeric" value={draft.sets} onChange={(e) => onChange({ sets: e.target.value })} />
         </Field>
-        <Field label={t.reps}>
-          <input className={fieldClass} inputMode="numeric" value={draft.reps} onChange={(e) => onChange({ reps: Number(e.target.value) })} />
+        <Field label={t.reps} error={errors.reps}>
+          <input className={fieldClass} inputMode="numeric" value={draft.reps} onChange={(e) => onChange({ reps: e.target.value })} />
         </Field>
-        <Field label={t.rest}>
-          <input className={fieldClass} inputMode="numeric" value={draft.rest_seconds} onChange={(e) => onChange({ rest_seconds: Number(e.target.value) })} />
+        <Field label={t.rest} error={errors.rest}>
+          <input className={fieldClass} inputMode="numeric" value={draft.rest_seconds} onChange={(e) => onChange({ rest_seconds: e.target.value })} />
         </Field>
         <Field label={t.load}>
           <select className={fieldClass} value={draft.load_type} onChange={(e) => onChange({ load_type: e.target.value as Draft["load_type"] })}>
@@ -91,23 +102,26 @@ function SortableRow({
             <option value="percent">{t.percent}</option>
           </select>
         </Field>
-        <Field label={draft.load_type === "percent" ? "%" : t.kg}>
-          <input className={fieldClass} inputMode="decimal" value={draft.load_value} onChange={(e) => onChange({ load_value: Number(e.target.value) })} />
+        <Field label={draft.load_type === "percent" ? "%" : t.kg} error={errors.load}>
+          <input className={fieldClass} inputMode="decimal" value={draft.load_value} onChange={(e) => onChange({ load_value: e.target.value })} />
         </Field>
         {draft.load_type === "percent" ? (
-          <Field label="Baza">
-            <select className={fieldClass} value={draft.percent_basis} onChange={(e) => onChange({ percent_basis: e.target.value })}>
-              <option value="">Z ćwiczenia</option>
-              {Object.entries(lifts)
-                .filter(([key]) => key !== "total")
-                .map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
+          <Field label={t.sourceExercise}>
+            <select className={fieldClass} value={draft.percent_exercise_id} onChange={(e) => onChange({ percent_exercise_id: e.target.value })}>
+              {exercises.map((exercise) => (
+                <option key={exercise.id} value={exercise.id}>
+                  {exercise.name}
+                </option>
+              ))}
             </select>
           </Field>
         ) : null}
+        <Field label="Tempo">
+          <input className={fieldClass} value={draft.tempo} placeholder="np. 21X1" onChange={(e) => onChange({ tempo: e.target.value })} />
+        </Field>
+        <Field label="Kompleks">
+          <input className={fieldClass} value={draft.complex_key} placeholder="A" onChange={(e) => onChange({ complex_key: e.target.value })} />
+        </Field>
         <Field label={t.note}>
           <input className={fieldClass} value={draft.notes} onChange={(e) => onChange({ notes: e.target.value })} />
         </Field>
@@ -126,9 +140,11 @@ export function PlanEditor({ id }: { id: string }) {
   const [picked, setPicked] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [groupId, setGroupId] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(todayIso);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, Record<string, string>>>({});
+  const feedback = useFeedback();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   useEffect(() => {
@@ -168,42 +184,102 @@ export function PlanEditor({ id }: { id: string }) {
 
   async function save() {
     setError(null);
-    const next = await api<Plan>(`/plans/${id}/items`, {
-      method: "PUT",
-      body: JSON.stringify({
-        items: items.map((item) => ({
-          exercise_id: item.exercise_id,
-          sets: item.sets,
-          reps: item.reps,
-          load_type: item.load_type,
-          load_value: item.load_value,
-          percent_basis: item.percent_basis || null,
-          rest_seconds: item.rest_seconds,
-          notes: item.notes,
-        })),
-      }),
-    });
-    setPlan(next);
-    setItems(fromPlan(next));
-    setInfo(t.saved);
+    const nextErrors: Record<string, Record<string, string>> = {};
+    const payload = [];
+    for (const item of items) {
+      const errors: Record<string, string> = {};
+      const sets = parsePositiveInt(item.sets, "Serie", 1, 50);
+      const reps = parsePositiveInt(item.reps, "Powtórzenia", 1, 100);
+      const rest = parsePositiveInt(item.rest_seconds || "0", "Przerwa", 0, 3600);
+      const same = !item.percent_exercise_id || item.percent_exercise_id === item.exercise_id;
+      const load =
+        item.load_type === "percent"
+          ? parsePercent(item.load_value, same)
+          : parseKg(item.load_value, "Obciążenie", 0.5, 500);
+      if ("error" in sets) errors.sets = sets.error;
+      if ("error" in reps) errors.reps = reps.error;
+      if ("error" in rest) errors.rest = rest.error;
+      if ("error" in load) errors.load = load.error;
+      if (Object.keys(errors).length) nextErrors[item.key] = errors;
+      else if (!("error" in sets) && !("error" in reps) && !("error" in rest) && !("error" in load)) {
+        payload.push({ item, sets: sets.value, reps: reps.value, rest: rest.value, load: load.value, same });
+      }
+    }
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      setError("Popraw pola oznaczone na czerwono.");
+      return;
+    }
+    const heavy = payload.find((row) => row.item.load_type === "percent" && row.load > 100);
+    if (heavy) {
+      const source = exercises.find((exercise) => exercise.id === heavy.item.percent_exercise_id);
+      const ok = await feedback.confirm(
+        `${heavy.load}% ${heavy.same ? "tego samego ćwiczenia" : (source?.name ?? "innego ćwiczenia")} jest powyżej rekordu. Zapisać?`,
+      );
+      if (!ok) return;
+    }
+    try {
+      const next = await api<Plan>(`/plans/${id}/items`, {
+        method: "PUT",
+        body: JSON.stringify({
+          items: payload.map((row) => ({
+            exercise_id: row.item.exercise_id,
+            sets: row.sets,
+            reps: row.reps,
+            load_type: row.item.load_type,
+            load_value: row.load,
+            percent_exercise_id: row.item.load_type === "percent" ? row.item.percent_exercise_id : null,
+            rest_seconds: row.rest,
+            notes: row.item.notes,
+            tempo: row.item.tempo,
+            complex_key: row.item.complex_key,
+          })),
+        }),
+      });
+      setPlan(next);
+      setItems(fromPlan(next));
+      setInfo(t.saved);
+      feedback.toast(t.saved);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   async function assign() {
     setError(null);
-    const result = await api<{ assigned: number }>(`/plans/${id}/assign`, {
-      method: "POST",
-      body: JSON.stringify({
-        date,
-        athlete_ids: selected,
-        group_id: groupId || null,
-      }),
-    });
-    setInfo(`Przypisano: ${result.assigned}`);
+    setInfo(null);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setError("Data ma mieć format RRRR-MM-DD");
+      return;
+    }
+    if (selected.length === 0 && !groupId) {
+      setError("Wskaż zawodnika albo grupę");
+      return;
+    }
+    try {
+      const result = await api<{ assigned: number }>(`/plans/${id}/assign`, {
+        method: "POST",
+        body: JSON.stringify({
+          date,
+          athlete_ids: selected,
+          group_id: groupId || null,
+        }),
+      });
+      setInfo(`Przypisano: ${result.assigned}`);
+      feedback.toast(`Przypisano: ${result.assigned}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   async function copy() {
-    const next = await api<Plan>(`/plans/${id}/copy`, { method: "POST", body: "{}" });
-    router.push(`/plans/${next.id}`);
+    setError(null);
+    try {
+      const next = await api<Plan>(`/plans/${id}/copy`, { method: "POST", body: "{}" });
+      router.push(`/plans/${next.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
 
   if (error && !plan) return <Banner kind="error">{error}</Banner>;
@@ -235,13 +311,15 @@ export function PlanEditor({ id }: { id: string }) {
                   key: crypto.randomUUID(),
                   exercise_id: exercise.id,
                   exercise_name: exercise.name,
-                  sets: 3,
-                  reps: 3,
+                  sets: "3",
+                  reps: "3",
                   load_type: "kg",
-                  load_value: 0,
-                  percent_basis: "",
-                  rest_seconds: 120,
+                  load_value: "20",
+                  percent_exercise_id: exercise.id,
+                  rest_seconds: "120",
                   notes: "",
+                  tempo: "",
+                  complex_key: "",
                 },
               ]);
             }}
@@ -257,6 +335,8 @@ export function PlanEditor({ id }: { id: string }) {
               <SortableRow
                 key={draft.key}
                 draft={draft}
+                exercises={exercises}
+                errors={fieldErrors[draft.key] ?? {}}
                 onChange={(patch) =>
                   setItems((current) => current.map((item) => (item.key === draft.key ? { ...item, ...patch } : item)))
                 }

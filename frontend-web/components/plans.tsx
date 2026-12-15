@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
-import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { Badge, Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
-import { todayIso } from "@/lib/format";
+import { shiftDate, todayIso, weekdayPl } from "@/lib/format";
 import { t } from "@/lib/i18n/pl";
 import type { Athlete, Group, Plan, PlanListItem, WeekTemplate } from "@/lib/types";
 
@@ -15,6 +15,9 @@ export function PlansScreen() {
   const [templates, setTemplates] = useState<WeekTemplate[]>([]);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
+  const [day, setDay] = useState(todayIso());
+  const [athleteFilter, setAthleteFilter] = useState("");
+  const [assignments, setAssignments] = useState<{ id: string; plan_name: string; athlete_id: string; display_name: string; date: string }[]>([]);
   const [name, setName] = useState("");
   const [templateName, setTemplateName] = useState("Tydzień A");
   const [days, setDays] = useState({ "1": "", "3": "", "5": "" });
@@ -26,11 +29,13 @@ export function PlansScreen() {
       api<WeekTemplate[]>("/week-templates"),
       api<Athlete[]>("/athletes"),
       api<Group[]>("/groups"),
-    ]).then(([nextPlans, nextTemplates, nextAthletes, nextGroups]) => {
+      api<{ assignments: { id: string; plan_name: string; athlete_id: string; display_name: string; date: string }[] }>("/assignments"),
+    ]).then(([nextPlans, nextTemplates, nextAthletes, nextGroups, nextAssignments]) => {
       setPlans(nextPlans);
       setTemplates(nextTemplates);
       setAthletes(nextAthletes);
       setGroups(nextGroups);
+      setAssignments(nextAssignments.assignments);
     });
   }
 
@@ -40,12 +45,14 @@ export function PlansScreen() {
       api<WeekTemplate[]>("/week-templates"),
       api<Athlete[]>("/athletes"),
       api<Group[]>("/groups"),
+      api<{ assignments: { id: string; plan_name: string; athlete_id: string; display_name: string; date: string }[] }>("/assignments"),
     ])
-      .then(([nextPlans, nextTemplates, nextAthletes, nextGroups]) => {
+      .then(([nextPlans, nextTemplates, nextAthletes, nextGroups, nextAssignments]) => {
         setPlans(nextPlans);
         setTemplates(nextTemplates);
         setAthletes(nextAthletes);
         setGroups(nextGroups);
+        setAssignments(nextAssignments.assignments);
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, []);
@@ -100,8 +107,50 @@ export function PlansScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle title={t.plans} />
+      <PageTitle title={t.plans} hint="Plany przypisane na wybrany dzień" />
       {error ? <Banner kind="error">{error}</Banner> : null}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {[-1, 0, 1, 2, 3, 4, 5].map((offset) => {
+          const iso = shiftDate(todayIso(), offset);
+          const active = iso === day;
+          return (
+            <button
+              key={iso}
+              type="button"
+              onClick={() => setDay(iso)}
+              className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${active ? "bg-accent text-on-accent" : "border border-line text-paper"}`}
+            >
+              {weekdayPl(iso)}
+            </button>
+          );
+        })}
+      </div>
+      <Field label={t.athletes}>
+        <select className={fieldClass} value={athleteFilter} onChange={(e) => setAthleteFilter(e.target.value)}>
+          <option value="">Wszyscy</option>
+          {athletes.map((athlete) => (
+            <option key={athlete.user_id} value={athlete.user_id}>
+              {athlete.display_name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {assignments.filter((row) => row.date.slice(0, 10) === day && (!athleteFilter || row.athlete_id === athleteFilter)).length === 0 ? (
+          <Empty title={t.noTraining} text="Na ten dzień nie ma przypisanego planu." />
+        ) : null}
+        {assignments
+          .filter((row) => row.date.slice(0, 10) === day && (!athleteFilter || row.athlete_id === athleteFilter))
+          .map((row) => (
+            <Card key={row.id}>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-lg font-semibold">{row.plan_name}</p>
+                <Badge tone="good">Przypisany</Badge>
+              </div>
+              <p className="text-sm text-mute">{row.display_name}</p>
+            </Card>
+          ))}
+      </div>
       <form onSubmit={create} className="flex flex-wrap items-end gap-3">
         <Field label={t.name}>
           <input className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} />
@@ -110,7 +159,7 @@ export function PlansScreen() {
       </form>
       <div className="grid gap-3">
         {dayPlans.map((plan) => (
-          <Link key={plan.id} href={`/plans/${plan.id}`} className="rounded-3xl border border-line bg-card p-5">
+          <Link key={plan.id} href={`/plans/${plan.id}`} className="rounded-2xl border border-line bg-card p-5">
             <p className="text-xl font-semibold">{plan.name}</p>
             <p className="text-mute">{plan.item_count} ćwiczeń</p>
           </Link>

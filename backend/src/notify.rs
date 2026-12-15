@@ -57,7 +57,7 @@ pub async fn evaluate(state: &AppState, athlete_id: Uuid) -> Result<Vec<Earned>,
         AchRow,
         r#"select id, name, description, rule
            from achievements
-           where active
+           where active and archived_at is null
              and not exists (
                select 1 from athlete_achievements aa
                where aa.achievement_id = achievements.id and aa.athlete_id = $1
@@ -135,7 +135,7 @@ async fn load_snapshot(state: &AppState, athlete_id: Uuid) -> Result<AthleteSnap
         fetch_all,
         pool & state.pool,
         LiftMax,
-        "select lift, max(weight_kg) as weight_kg from personal_records where athlete_id = $1 group by lift",
+        "select lift, max(weight_kg) as weight_kg from personal_records where athlete_id = $1 and archived_at is null group by lift",
         athlete_id
     )?;
     let mut by_lift = HashMap::new();

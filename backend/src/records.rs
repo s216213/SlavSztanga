@@ -9,7 +9,7 @@ pub async fn max_lift(
     athlete_id: Uuid,
     lift: &str,
 ) -> Result<Option<f64>, AppError> {
-    let value = dbq!(scalar_one, tx tx, "select max(weight_kg) from personal_records where athlete_id = $1 and lift = $2", athlete_id, lift)?;
+    let value = dbq!(scalar_one, tx tx, "select max(weight_kg) from personal_records where athlete_id = $1 and lift = $2 and archived_at is null", athlete_id, lift)?;
     Ok(value)
 }
 

@@ -1,6 +1,6 @@
 use crate::access::{self, require_staff};
 use crate::error::AppError;
-use crate::extract::Ready;
+use crate::extract::{Ready, ValidatedJson};
 use crate::state::{self, AppState};
 use crate::validate::{self, like_contains};
 use axum::{
@@ -17,11 +17,13 @@ pub fn router() -> Router<AppState> {
         .route("/exercises", get(list_exercises).post(create_exercise))
         .route("/exercises/{id}", get(get_exercise).patch(patch_exercise))
         .route("/exercises/{id}/archive", post(archive_exercise))
+        .route("/exercises/{id}/restore", post(restore_exercise))
         .route("/tags", get(list_tags).post(create_tag))
         .route(
             "/tags/{id}",
             axum::routing::patch(patch_tag).delete(archive_tag),
         )
+        .route("/tags/{id}/restore", post(restore_tag))
 }
 
 #[derive(Deserialize)]
@@ -230,7 +232,7 @@ async fn get_exercise(
 async fn create_exercise(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<NewExercise>,
+    ValidatedJson(body): ValidatedJson<NewExercise>,
 ) -> Result<Json<ExerciseDto>, AppError> {
     require_staff(&actor)?;
     let name = validate::trimmed(&body.name, 2, 120, "Nazwa")?;
@@ -263,7 +265,7 @@ async fn patch_exercise(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<PatchExercise>,
+    ValidatedJson(body): ValidatedJson<PatchExercise>,
 ) -> Result<Json<ExerciseDto>, AppError> {
     require_staff(&actor)?;
     let exists: Option<Uuid> = dbq!(
@@ -341,7 +343,7 @@ async fn archive_exercise(
         State(state),
         Ready(actor),
         Path(id),
-        Json(PatchExercise {
+        ValidatedJson(PatchExercise {
             name: None,
             description: None,
             category: None,
@@ -349,6 +351,28 @@ async fn archive_exercise(
             tag_ids: None,
             record_lift: None,
             archived: Some(true),
+        }),
+    )
+    .await
+}
+
+async fn restore_exercise(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<ExerciseDto>, AppError> {
+    patch_exercise(
+        State(state),
+        Ready(actor),
+        Path(id),
+        ValidatedJson(PatchExercise {
+            name: None,
+            description: None,
+            category: None,
+            video_url: None,
+            tag_ids: None,
+            record_lift: None,
+            archived: Some(false),
         }),
     )
     .await
@@ -383,7 +407,7 @@ async fn list_tags(
 async fn create_tag(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Json(body): Json<NewTag>,
+    ValidatedJson(body): ValidatedJson<NewTag>,
 ) -> Result<Json<TagDto>, AppError> {
     require_staff(&actor)?;
     let name = validate::trimmed(&body.name, 2, 40, "Tag")?;
@@ -416,7 +440,7 @@ async fn patch_tag(
     State(state): State<AppState>,
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
-    Json(body): Json<PatchTag>,
+    ValidatedJson(body): ValidatedJson<PatchTag>,
 ) -> Result<Json<TagDto>, AppError> {
     require_staff(&actor)?;
     let current = dbq!(
@@ -492,6 +516,25 @@ async fn archive_tag(
         )
         .await?;
     }
+    Ok(Json(serde_json::json!({"ok": true})))
+}
+
+async fn restore_tag(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    let updated = dbq!(
+        execute,
+        pool & state.pool,
+        "update tags set archived_at = null where id = $1",
+        id
+    )?;
+    if updated.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    state::bump_catalog(&state).await;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 

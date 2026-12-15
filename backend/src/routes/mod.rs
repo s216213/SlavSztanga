@@ -12,7 +12,7 @@ use axum::{
     extract::State,
     http::{HeaderValue, Method, Request, header},
     middleware::Next,
-    response::Response,
+    response::{IntoResponse, Response},
     routing::get,
 };
 use serde::Serialize;
@@ -27,6 +27,8 @@ pub fn router(state: AppState) -> axum::Router {
     axum::Router::new()
         .route("/health", get(health))
         .nest("/api/v1", v1())
+        .layer(axum::middleware::from_fn(read_only_preview))
+        .layer(axum::middleware::from_fn(log_api_errors))
         .layer(axum::middleware::from_fn(security_headers))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
@@ -61,6 +63,47 @@ fn cors_layer(config: &Config) -> CorsLayer {
         ])
         .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::ACCEPT])
         .allow_credentials(true)
+}
+
+async fn read_only_preview(request: Request<axum::body::Body>, next: Next) -> Response {
+    let preview = request.headers().get("x-view-as").is_some();
+    let write = !matches!(
+        *request.method(),
+        Method::GET | Method::HEAD | Method::OPTIONS
+    );
+    if preview && write {
+        return AppError::validation("Podgląd jako zawodnik jest tylko do odczytu".into())
+            .into_response();
+    }
+    next.run(request).await
+}
+
+async fn log_api_errors(request: Request<axum::body::Body>, next: Next) -> Response {
+    let method = request.method().clone();
+    let path = request
+        .uri()
+        .path_and_query()
+        .map(|value| value.as_str().to_owned())
+        .unwrap_or_else(|| request.uri().path().to_owned());
+    let response = next.run(request).await;
+    if let Some(log) = response.extensions().get::<crate::error::ErrorLog>() {
+        let status = log.status.as_u16();
+        if log.status.is_server_error() {
+            tracing::error!(
+                %method,
+                %path,
+                status,
+                message = %log.message,
+                cause = log.cause.as_deref().unwrap_or(""),
+                "błąd żądania"
+            );
+        } else if matches!(status, 422 | 409 | 429) {
+            tracing::warn!(%method, %path, status, message = %log.message, "błąd żądania");
+        } else {
+            tracing::info!(%method, %path, status, message = %log.message, "błąd żądania");
+        }
+    }
+    response
 }
 
 async fn security_headers(request: Request<axum::body::Body>, next: Next) -> Response {

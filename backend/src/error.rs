@@ -55,13 +55,36 @@ impl AppError {
 impl From<sqlx::Error> for AppError {
     fn from(err: sqlx::Error) -> Self {
         if let sqlx::Error::Database(db) = &err {
-            if db.kind() == sqlx::error::ErrorKind::UniqueViolation {
-                return Self::Conflict("Taki zapis już istnieje".into());
+            match db.kind() {
+                sqlx::error::ErrorKind::UniqueViolation => {
+                    let constraint = db.constraint().unwrap_or("");
+                    if constraint.contains("login") {
+                        return Self::Conflict("Login jest już zajęty".into());
+                    }
+                    return Self::Conflict("Taki zapis już istnieje".into());
+                }
+                sqlx::error::ErrorKind::CheckViolation => {
+                    return Self::Validation(
+                        "Wartość jest poza dozwolonym zakresem. Sprawdź liczbę i popraw pole."
+                            .into(),
+                    );
+                }
+                sqlx::error::ErrorKind::NotNullViolation => {
+                    return Self::Validation("Brakuje wymaganej wartości".into());
+                }
+                _ => {}
             }
         }
-        tracing::error!(error = %err, "błąd bazy");
         Self::Sql(err)
     }
+}
+
+/// Opis błędu do logu żądania. Nie trafia do klienta.
+#[derive(Clone)]
+pub struct ErrorLog {
+    pub status: StatusCode,
+    pub message: String,
+    pub cause: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -73,38 +96,52 @@ struct ErrorBody<'a> {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, code, message) = match &self {
-            Self::InvalidCredentials => (StatusCode::UNAUTHORIZED, None, self.to_string()),
-            Self::Blocked => (StatusCode::FORBIDDEN, Some("blocked"), self.to_string()),
+        let (status, code, message, cause) = match &self {
+            Self::InvalidCredentials => (StatusCode::UNAUTHORIZED, None, self.to_string(), None),
+            Self::Blocked => (
+                StatusCode::FORBIDDEN,
+                Some("blocked"),
+                self.to_string(),
+                None,
+            ),
             Self::PasswordChangeRequired => (
                 StatusCode::FORBIDDEN,
                 Some("password_change_required"),
                 self.to_string(),
+                None,
             ),
-            Self::Unauthorized => (StatusCode::UNAUTHORIZED, None, self.to_string()),
-            Self::Forbidden => (StatusCode::FORBIDDEN, None, self.to_string()),
-            Self::NotFound => (StatusCode::NOT_FOUND, None, self.to_string()),
-            Self::Validation(msg) => (StatusCode::UNPROCESSABLE_ENTITY, None, msg.clone()),
-            Self::RateLimited => (StatusCode::TOO_MANY_REQUESTS, None, self.to_string()),
-            Self::Conflict(msg) => (StatusCode::CONFLICT, None, msg.clone()),
-            Self::Sql(_) | Self::Internal(_) => {
-                if matches!(self, Self::Internal(_)) {
-                    tracing::error!(error = %self, "błąd wewnętrzny");
-                }
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    None,
-                    "Błąd serwera".to_string(),
-                )
-            }
+            Self::Unauthorized => (StatusCode::UNAUTHORIZED, None, self.to_string(), None),
+            Self::Forbidden => (StatusCode::FORBIDDEN, None, self.to_string(), None),
+            Self::NotFound => (StatusCode::NOT_FOUND, None, self.to_string(), None),
+            Self::Validation(msg) => (StatusCode::UNPROCESSABLE_ENTITY, None, msg.clone(), None),
+            Self::RateLimited => (StatusCode::TOO_MANY_REQUESTS, None, self.to_string(), None),
+            Self::Conflict(msg) => (StatusCode::CONFLICT, None, msg.clone(), None),
+            Self::Sql(err) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                None,
+                "Błąd serwera".to_string(),
+                Some(err.to_string()),
+            ),
+            Self::Internal(err) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                None,
+                "Błąd serwera".to_string(),
+                Some(err.to_string()),
+            ),
         };
-        (
+        let mut response = (
             status,
             Json(ErrorBody {
-                error: message,
+                error: message.clone(),
                 code,
             }),
         )
-            .into_response()
+            .into_response();
+        response.extensions_mut().insert(ErrorLog {
+            status,
+            message,
+            cause,
+        });
+        response
     }
 }

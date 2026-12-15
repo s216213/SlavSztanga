@@ -4,13 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { AchievementsScreen } from "@/components/journal";
-import { Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, Stat, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { todayIso } from "@/lib/format";
 import { t, visibilities } from "@/lib/i18n/pl";
+import { weightCategories } from "@/lib/numbers";
+import { writeView } from "@/lib/api";
+import { useSession } from "@/lib/session";
 import type { Athlete, DashAthlete, Group } from "@/lib/types";
 
 export function DashboardScreen() {
+  const session = useSession();
   const [date, setDate] = useState(todayIso());
   const [rows, setRows] = useState<DashAthlete[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,27 +33,50 @@ export function DashboardScreen() {
     };
   }, [date]);
 
+  const greeting = session.user?.display_name ? `Dzień dobry, ${session.user.display_name}` : t.dashboard;
+  const when = new Date(`${date}T12:00:00`).toLocaleDateString("pl-PL", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  const withPlan = rows?.filter((row) => row.has_plan).length ?? 0;
+  const present = rows?.filter((row) => row.present).length ?? 0;
+  const logged = rows?.filter((row) => row.logged).length ?? 0;
+
   return (
     <div>
-      <PageTitle title={t.dashboard} hint="Poniedziałek, środa, piątek · 15:00–18:00" />
-      <Field label={t.date}>
-        <input className={fieldClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-      </Field>
+      <PageTitle title={greeting} hint={when} />
+      <div className="mb-5 max-w-xs">
+        <Field label={t.date}>
+          <input className={fieldClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+      </div>
       {error ? <Banner kind="error">{error}</Banner> : null}
       {!rows ? <Pending /> : null}
-      <div className="mt-5 grid gap-3">
-        {rows?.length === 0 ? <Empty /> : null}
+      {rows ? (
+        <div className="mb-5 grid gap-3 sm:grid-cols-3">
+          <Stat label={t.hasPlan} value={withPlan} href="/plans" action={t.plans} />
+          <Stat label={t.present} value={present} href="/attendance" action={t.attendance} />
+          <Stat label={t.logged} value={logged} href="/history" action={t.history} />
+        </div>
+      ) : null}
+      <h2 className="mb-3 text-base font-bold">Plany na dziś</h2>
+      <div className="grid gap-3">
+        {rows?.length === 0 ? <Empty title={t.noTraining} text="Na ten dzień nie ma przypisanego treningu." /> : null}
         {rows?.map((row) => (
-          <Link key={row.athlete_id} href={`/athletes/${row.athlete_id}`} className="rounded-3xl border border-line bg-card p-5">
-            <p className="text-xl font-semibold">{row.display_name}</p>
-            <p className="text-mute">
-              {row.has_plan ? t.hasPlan : t.noPlan}
-              {" · "}
-              {row.logged ? t.logged : t.noLog}
-              {" · "}
-              {row.present == null ? t.unmarked : row.present ? t.present : t.absent}
-              {row.wellbeing ? ` · ${row.wellbeing}/5` : ""}
-            </p>
+          <Link key={row.athlete_id} href={`/athletes/${row.athlete_id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-5">
+            <Initials name={row.display_name} />
+            <div>
+              <p className="text-base font-semibold">{row.display_name}</p>
+              <p className="text-sm text-mute">
+                {row.has_plan ? t.hasPlan : t.noPlan}
+                {" · "}
+                {row.logged ? t.logged : t.noLog}
+                {" · "}
+                {row.present == null ? t.unmarked : row.present ? t.present : t.absent}
+                {row.wellbeing ? ` · ${row.wellbeing}/5` : ""}
+              </p>
+            </div>
           </Link>
         ))}
       </div>
@@ -69,21 +96,26 @@ export function AthletesScreen() {
   if (!rows) return <Pending />;
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <PageTitle title={t.athletes} />
-        <Link href="/athletes/new" className="rounded-2xl bg-accent px-4 py-3 text-white">
-          {t.newAthlete}
-        </Link>
-      </div>
-      <div className="grid gap-3">
+      <PageTitle
+        title={t.athletes}
+        action={
+          <Link href="/athletes/new" className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent">
+            {t.newAthlete}
+          </Link>
+        }
+      />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((row) => (
-          <Link key={row.user_id} href={`/athletes/${row.user_id}`} className="rounded-3xl border border-line bg-card p-5">
-            <p className="text-xl font-semibold">{row.display_name}</p>
-            <p className="text-mute">
+          <Link key={row.user_id} href={`/athletes/${row.user_id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-5">
+            <Initials name={row.display_name} />
+            <div>
+            <p className="text-base font-semibold">{row.display_name}</p>
+            <p className="text-sm text-mute">
               {row.login}
               {row.group_name ? ` · ${row.group_name}` : ""}
               {row.weight_category ? ` · ${row.weight_category} kg` : ""}
             </p>
+            </div>
           </Link>
         ))}
       </div>
@@ -149,7 +181,14 @@ export function NewAthleteScreen() {
         </select>
       </Field>
       <Field label={t.weightClass}>
-        <input className={fieldClass} value={form.weight_category} onChange={(e) => setForm({ ...form, weight_category: e.target.value })} />
+        <select className={fieldClass} value={form.weight_category} onChange={(e) => setForm({ ...form, weight_category: e.target.value })}>
+          <option value="">Wybierz</option>
+          {weightCategories.map((category) => (
+            <option key={category} value={category}>
+              {category} kg
+            </option>
+          ))}
+        </select>
       </Field>
       <Field label={t.group}>
         <select className={fieldClass} value={form.group_id} onChange={(e) => setForm({ ...form, group_id: e.target.value })}>
@@ -181,6 +220,7 @@ export function NewAthleteScreen() {
 }
 
 export function AthleteScreen({ id }: { id: string }) {
+  const router = useRouter();
   const [athlete, setAthlete] = useState<Athlete | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [password, setPassword] = useState<string | null>(null);
@@ -228,10 +268,19 @@ export function AthleteScreen({ id }: { id: string }) {
             ))}
           </select>
         </Field>
-        <div className="mt-4 flex gap-3">
+        <div className="mt-4 flex flex-wrap gap-3">
           <Button onClick={() => void save()}>{t.save}</Button>
           <Button tone="line" onClick={() => void reset()}>
             {t.resetPassword}
+          </Button>
+          <Button
+            tone="line"
+            onClick={() => {
+              writeView(id);
+              router.push("/today");
+            }}
+          >
+            {t.preview}
           </Button>
         </div>
       </Card>
@@ -243,7 +292,25 @@ export function AthleteScreen({ id }: { id: string }) {
   );
 }
 
-type Mark = { athlete_id: string; display_name: string; present: boolean | null };
+type Mark = {
+  athlete_id: string;
+  display_name: string;
+  present: boolean | null;
+  late?: boolean;
+  excused?: boolean;
+  note?: string;
+  training_day?: boolean;
+};
+
+type AttendanceStatus = "present" | "late" | "absent" | "excused";
+
+function statusOf(mark: Mark): AttendanceStatus | null {
+  if (mark.present == null) return null;
+  if (mark.present && mark.late) return "late";
+  if (mark.present) return "present";
+  if (mark.excused) return "excused";
+  return "absent";
+}
 
 export function AttendanceScreen() {
   const [date, setDate] = useState(todayIso());
@@ -252,24 +319,56 @@ export function AttendanceScreen() {
   const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
+    setMarks(null);
     api<{ marks: Mark[] }>(`/attendance?date=${date}`)
       .then((data) => setMarks(data.marks))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, [date]);
 
+  function setStatus(id: string, status: AttendanceStatus) {
+    setMarks(
+      (rows) =>
+        rows?.map((row) => {
+          if (row.athlete_id !== id) return row;
+          if (status === "present") return { ...row, present: true, late: false, excused: false };
+          if (status === "late") return { ...row, present: true, late: true, excused: false };
+          if (status === "excused") return { ...row, present: false, late: false, excused: true };
+          return { ...row, present: false, late: false, excused: false };
+        }) ?? null,
+    );
+  }
+
   async function save() {
     if (!marks) return;
-    await api("/attendance", {
-      method: "PUT",
-      body: JSON.stringify({
-        date,
-        marks: marks
-          .filter((mark) => mark.present != null)
-          .map((mark) => ({ athlete_id: mark.athlete_id, present: mark.present })),
-      }),
-    });
-    setInfo(t.saved);
+    setError(null);
+    try {
+      await api("/attendance", {
+        method: "PUT",
+        body: JSON.stringify({
+          date,
+          marks: marks
+            .filter((mark) => mark.present != null)
+            .map((mark) => ({
+              athlete_id: mark.athlete_id,
+              present: mark.present,
+              late: Boolean(mark.late),
+              excused: Boolean(mark.excused),
+              note: mark.note ?? "",
+            })),
+        }),
+      });
+      setInfo(t.saved);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
   }
+
+  const counts = {
+    present: marks?.filter((mark) => statusOf(mark) === "present").length ?? 0,
+    late: marks?.filter((mark) => statusOf(mark) === "late").length ?? 0,
+    absent: marks?.filter((mark) => statusOf(mark) === "absent").length ?? 0,
+    excused: marks?.filter((mark) => statusOf(mark) === "excused").length ?? 0,
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -279,20 +378,45 @@ export function AttendanceScreen() {
       <Field label={t.date}>
         <input className={fieldClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </Field>
-      {!marks ? <Pending /> : null}
-      {marks?.map((mark) => (
-        <Card key={mark.athlete_id}>
-          <p className="mb-3 text-lg font-semibold">{mark.display_name}</p>
-          <div className="flex gap-2">
-            <Button tone={mark.present === true ? "accent" : "line"} onClick={() => setMarks((rows) => rows?.map((row) => (row.athlete_id === mark.athlete_id ? { ...row, present: true } : row)) ?? null)}>
-              {t.present}
-            </Button>
-            <Button tone={mark.present === false ? "accent" : "line"} onClick={() => setMarks((rows) => rows?.map((row) => (row.athlete_id === mark.athlete_id ? { ...row, present: false } : row)) ?? null)}>
-              {t.absent}
-            </Button>
-          </div>
-        </Card>
-      ))}
+      {marks ? (
+        <div className="flex flex-wrap gap-2">
+          <Badge tone="good">{t.present}: {counts.present}</Badge>
+          <Badge tone="warn">{t.late}: {counts.late}</Badge>
+          <Badge tone="danger">{t.absent}: {counts.absent}</Badge>
+          <Badge tone="info">{t.excused}: {counts.excused}</Badge>
+        </div>
+      ) : (
+        <Pending />
+      )}
+      {marks?.length === 0 ? <Empty title={t.noTraining} text="Na ten dzień nie ma zawodników do odhaczenia." /> : null}
+      {marks?.map((mark) => {
+        const status = statusOf(mark);
+        return (
+          <Card key={mark.athlete_id}>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <Initials name={mark.display_name} />
+              <div>
+                <p className="text-lg font-semibold">{mark.display_name}</p>
+                {mark.training_day === false ? <p className="text-sm text-mute">{t.noTraining}</p> : null}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button tone={status === "present" ? "accent" : "line"} onClick={() => setStatus(mark.athlete_id, "present")}>
+                {t.present}
+              </Button>
+              <Button tone={status === "late" ? "accent" : "line"} onClick={() => setStatus(mark.athlete_id, "late")}>
+                {t.late}
+              </Button>
+              <Button tone={status === "absent" ? "danger" : "line"} onClick={() => setStatus(mark.athlete_id, "absent")}>
+                {t.absent}
+              </Button>
+              <Button tone={status === "excused" ? "line" : "ghost"} onClick={() => setStatus(mark.athlete_id, "excused")}>
+                {t.excused}
+              </Button>
+            </div>
+          </Card>
+        );
+      })}
       <Button onClick={() => void save()}>{t.save}</Button>
     </div>
   );

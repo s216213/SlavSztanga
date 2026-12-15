@@ -1,7 +1,7 @@
 use crate::access::AthleteRow;
 use crate::auth;
 use crate::error::AppError;
-use crate::extract::{Auth, ClientIp};
+use crate::extract::{Auth, ClientIp, ValidatedJson};
 use crate::state::{self, AppState, UserDto, UserRow};
 use axum::{
     Json, Router,
@@ -59,14 +59,17 @@ struct MeDto {
 async fn login(
     State(state): State<AppState>,
     ClientIp(ip): ClientIp,
-    Json(body): Json<LoginBody>,
+    ValidatedJson(body): ValidatedJson<LoginBody>,
 ) -> Result<impl IntoResponse, AppError> {
     state::allow_login(&state, &ip).await?;
     let login = body.login.trim().to_lowercase();
     let Some(user) = auth::load_user_by_login(&state, &login).await? else {
         return Err(AppError::InvalidCredentials);
     };
-    if user.blocked || !auth::verify_password(&body.password, &user.password_hash) {
+    if user.blocked
+        || auth::user_archived(&state, user.id).await?
+        || !auth::verify_password(&body.password, &user.password_hash)
+    {
         return Err(AppError::InvalidCredentials);
     }
     let access = auth::issue_access(&state, &user)?;
@@ -117,7 +120,7 @@ async fn logout(
 async fn change_password(
     State(state): State<AppState>,
     Auth(actor): Auth,
-    Json(body): Json<PasswordBody>,
+    ValidatedJson(body): ValidatedJson<PasswordBody>,
 ) -> Result<impl IntoResponse, AppError> {
     let user = auth::load_user_by_id(&state, actor.id).await?;
     if !auth::verify_password(&body.current_password, &user.password_hash) {

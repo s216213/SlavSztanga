@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { categories, lifts, t } from "@/lib/i18n/pl";
 import type { Exercise, Tag } from "@/lib/types";
@@ -106,7 +106,7 @@ export function DictionaryScreen() {
               key={tag.id}
               type="button"
               aria-pressed={on}
-              className={`rounded-full px-3 py-2 ${on ? "bg-accent text-white" : "border border-line"}`}
+              className={`min-h-11 rounded-full px-3 ${on ? "bg-accent font-semibold text-on-accent" : "border border-line"}`}
               onClick={() => setTagIds((current) => (on ? current.filter((id) => id !== tag.id) : [...current, tag.id]))}
             >
               {tag.name}
@@ -115,6 +115,9 @@ export function DictionaryScreen() {
         })}
       </div>
       {!exercises ? <Pending /> : null}
+      {exercises && exercises.length === 0 ? (
+        <Empty title={t.noResults} text="Żadne ćwiczenie nie pasuje do wyszukiwania. Zmień frazę albo wyczyść filtr tagów." />
+      ) : null}
       <div className="grid gap-3">
         {exercises?.map((exercise) => (
           <Card key={exercise.id}>
@@ -126,6 +129,11 @@ export function DictionaryScreen() {
                   {exercise.record_lift ? ` · ${lifts[exercise.record_lift] ?? exercise.record_lift}` : ""}
                 </p>
                 {exercise.description ? <p className="mt-2">{exercise.description}</p> : null}
+                {exercise.video_url ? (
+                  <a className="mt-2 inline-flex min-h-11 items-center text-accent" href={exercise.video_url} target="_blank" rel="noreferrer">
+                    {t.video}
+                  </a>
+                ) : null}
                 <p className="mt-2 text-sm text-mute">{exercise.tags.map((tag) => tag.name).join(" · ")}</p>
               </div>
               <Button tone="line" onClick={() => void archive(exercise.id)}>

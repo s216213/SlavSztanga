@@ -1,46 +1,79 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, readAccess, wsUrl } from "@/lib/api";
+import { Icon } from "@/components/ui";
+import { api, readAccess, readView, writeView, wsUrl } from "@/lib/api";
 import { modes, t } from "@/lib/i18n/pl";
 import { homePath, useSession } from "@/lib/session";
 import type { Mode, Note } from "@/lib/types";
 
-const links: Record<Mode, { href: string; label: string }[]> = {
+const links: Record<Mode, { href: string; label: string; icon: string }[]> = {
   coach: [
-    { href: "/dashboard", label: t.dashboard },
-    { href: "/athletes", label: t.athletes },
-    { href: "/plans", label: t.plans },
-    { href: "/dictionary", label: t.dictionary },
-    { href: "/attendance", label: t.attendance },
-    { href: "/ranking", label: t.ranking },
+    { href: "/dashboard", label: t.dashboard, icon: "dashboard" },
+    { href: "/athletes", label: t.athletes, icon: "athletes" },
+    { href: "/plans", label: t.plans, icon: "plans" },
+    { href: "/dictionary", label: t.dictionary, icon: "dictionary" },
+    { href: "/attendance", label: t.attendance, icon: "attendance" },
+    { href: "/ranking", label: t.ranking, icon: "ranking" },
+    { href: "/archive", label: t.archiveList, icon: "history" },
   ],
   athlete: [
-    { href: "/today", label: t.today },
-    { href: "/history", label: t.history },
-    { href: "/records", label: t.records },
-    { href: "/progress", label: t.progress },
-    { href: "/ranking", label: t.ranking },
-    { href: "/achievements", label: t.achievements },
+    { href: "/today", label: t.today, icon: "today" },
+    { href: "/history", label: t.history, icon: "history" },
+    { href: "/records", label: t.records, icon: "records" },
+    { href: "/progress", label: t.progress, icon: "progress" },
+    { href: "/ranking", label: t.ranking, icon: "ranking" },
+    { href: "/achievements", label: t.achievements, icon: "achievements" },
   ],
   admin: [
-    { href: "/admin", label: t.admin },
-    { href: "/admin/users", label: t.users },
-    { href: "/dictionary", label: t.dictionary },
-    { href: "/admin/achievements", label: t.achievements },
-    { href: "/admin/settings", label: t.settings },
-    { href: "/admin/audit", label: t.audit },
+    { href: "/admin", label: t.admin, icon: "admin" },
+    { href: "/admin/users", label: t.users, icon: "users" },
+    { href: "/dictionary", label: t.dictionary, icon: "dictionary" },
+    { href: "/admin/achievements", label: t.achievements, icon: "achievements" },
+    { href: "/admin/settings", label: t.settings, icon: "settings" },
+    { href: "/admin/audit", label: t.audit, icon: "audit" },
+    { href: "/archive", label: t.archiveList, icon: "history" },
   ],
 };
+
+function NavLinks({
+  items,
+  pathname,
+}: {
+  items: { href: string; label: string; icon: string }[];
+  pathname: string;
+}) {
+  return (
+    <nav aria-label="Główne" className="flex min-w-0 gap-1 overflow-x-auto">
+      {items.map((item) => {
+        const active = pathname === item.href || (item.href !== "/admin" && pathname.startsWith(`${item.href}/`));
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-sm font-semibold ${active ? "bg-accent text-on-accent" : "text-paper"}`}
+          >
+            <Icon name={item.icon} />
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const pathname = usePathname();
   const router = useRouter();
   const [unread, setUnread] = useState(0);
+  const [theme, setTheme] = useState(() =>
+    typeof window === "undefined" ? "dark" : (localStorage.getItem("slavsztanga.theme") ?? "dark"),
+  );
+  const [viewAs, setViewAs] = useState<string | null>(() => (typeof window === "undefined" ? null : readView()));
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     if (session.status === "anon") router.replace("/login");
@@ -76,81 +109,114 @@ export function Shell({ children }: { children: React.ReactNode }) {
     };
   }, [session.status, session.user]);
 
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    const sync = () => setViewAs(readView());
+    window.addEventListener("slavsztanga-view", sync);
+    return () => window.removeEventListener("slavsztanga-view", sync);
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    localStorage.setItem("slavsztanga.theme", next);
+    document.documentElement.dataset.theme = next;
+  }
+
   if (session.status !== "ready" || !session.user || session.user.must_change_password) {
     return <main className="p-8 text-mute">{t.loading}</main>;
   }
 
   const nav = links[session.mode];
+  const role = modes[session.mode] ?? session.mode;
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col md:flex-row">
-      <aside className="flex flex-col gap-6 border-line px-5 py-6 md:w-60 md:border-r">
-        <div>
-          <Link
-            href={homePath(session.mode)}
-            className="flex items-center gap-3 text-2xl font-semibold tracking-tight"
-          >
-            <Image
-              src="/brand/icon.png"
-              alt=""
-              width={40}
-              height={40}
-              className="rounded-[22%]"
-              priority
-            />
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-40 border-b border-line bg-ink/80 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3 md:gap-3">
+          <Link href={homePath(session.mode)} className="shrink-0 text-lg font-black tracking-[-0.02em]">
             {t.app}
+            <span className="text-accent">.</span>
           </Link>
-          <a href={t.clubUrl} className="mt-1 block text-sm text-mute">
-            {t.club}
-          </a>
-        </div>
-        {session.modes.length > 1 ? (
-          <label className="text-sm text-mute">
-            Widok
-            <select
-              className="mt-1 min-h-12 w-full rounded-2xl border border-line bg-ink px-3 text-paper"
-              value={session.mode}
-              onChange={(event) => {
-                const next = event.target.value as Mode;
-                session.setMode(next);
-                router.push(homePath(next));
-              }}
-            >
-              {session.modes.map((item) => (
-                <option key={item} value={item}>
-                  {modes[item]}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        <nav aria-label="Główne" className="flex gap-2 overflow-x-auto md:flex-col">
-          {nav.map((item) => {
-            const active =
-              pathname === item.href || (item.href !== "/admin" && pathname.startsWith(`${item.href}/`));
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`rounded-2xl px-3 py-2 whitespace-nowrap ${active ? "bg-accent text-white" : "text-paper"}`}
+          <span className="hidden shrink-0 text-xs font-semibold tracking-wide text-mute uppercase sm:inline">{role}</span>
+          <div className="order-last w-full min-w-0 md:order-none md:w-auto md:flex-1">
+            <NavLinks items={nav} pathname={pathname} />
+          </div>
+          <form
+            className="hidden shrink-0 lg:block"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (query.trim()) router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+            }}
+          >
+            <label className="sr-only" htmlFor="global-search">
+              {t.search}
+            </label>
+            <input
+              id="global-search"
+              className="min-h-11 w-36 rounded-xl border border-line bg-ink px-3 text-sm"
+              placeholder={t.search}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </form>
+          <Link href="/search" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-paper lg:hidden" aria-label={t.search}>
+            <Icon name="search" />
+          </Link>
+          <Link href="/notifications" className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-paper" aria-label={t.notifications}>
+            <Icon name="bell" />
+            {unread > 0 ? <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-accent" /> : null}
+          </Link>
+          {session.modes.length > 1 ? (
+            <label className="shrink-0">
+              <span className="sr-only">Widok</span>
+              <select
+                className="min-h-11 rounded-full border border-line bg-ink px-3 text-sm text-paper"
+                value={session.mode}
+                onChange={(event) => {
+                  const next = event.target.value as Mode;
+                  session.setMode(next);
+                  router.push(homePath(next));
+                }}
               >
-                {item.label}
-              </Link>
-            );
-          })}
-          <Link href="/notifications" className="rounded-2xl px-3 py-2 text-paper">
-            {t.notifications}
-            {unread > 0 ? <span className="ml-2 text-accent">{unread}</span> : null}
-          </Link>
-        </nav>
-        <div className="mt-auto hidden text-sm text-mute md:block">
-          <p>{session.user.display_name}</p>
-          <button type="button" className="mt-2 underline" onClick={() => void session.logout()}>
+                {session.modes.map((item) => (
+                  <option key={item} value={item}>
+                    {modes[item]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <button type="button" className="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold" onClick={toggleTheme}>
+            {theme === "light" ? t.dark : t.light}
+          </button>
+          <button type="button" className="min-h-11 shrink-0 rounded-full border border-line px-3 text-sm font-semibold" onClick={() => void session.logout()}>
             {t.signOut}
           </button>
         </div>
-      </aside>
-      <div className="flex-1 px-5 py-6 pb-24 md:pb-8">{children}</div>
+      </header>
+      <main className="mx-auto w-full max-w-6xl px-4 py-6">
+        {viewAs ? (
+          <p className="mb-4 rounded-xl border border-warn/30 bg-warn/15 px-4 py-3 text-sm" role="status">
+            Podgląd jako zawodnik — tylko odczyt.{" "}
+            <button
+              type="button"
+              className="min-h-11 font-semibold underline"
+              onClick={() => {
+                writeView(null);
+                setViewAs(null);
+                router.push("/athletes");
+              }}
+            >
+              Zakończ
+            </button>
+          </p>
+        ) : null}
+        {children}
+      </main>
     </div>
   );
 }

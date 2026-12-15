@@ -15,6 +15,8 @@ pub struct AthleteRow {
     pub login: String,
     pub sex: Option<String>,
     pub group_name: Option<String>,
+    pub birth_date: Option<chrono::NaiveDate>,
+    pub training_days: String,
 }
 
 pub async fn load_athlete(
@@ -26,7 +28,8 @@ pub async fn load_athlete(
         pool & state.pool,
         AthleteRow,
         r#"select a.user_id, a.coach_id, a.group_id, a.weight_category, a.plan_visibility,
-                  u.display_name, u.login, u.sex, g.name as group_name
+                  u.display_name, u.login, u.sex, g.name as group_name,
+                  a.birth_date, a.training_days
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id

@@ -17,6 +17,8 @@ export type Athlete = {
   group_id: string | null;
   weight_category: string | null;
   plan_visibility: string;
+  birth_date?: string | null;
+  training_days?: string;
   display_name: string;
   login: string;
   sex: string | null;
@@ -61,8 +63,13 @@ export type PlanItem = {
   load_type: string;
   load_value: number;
   percent_basis: string | null;
+  percent_exercise_id?: string | null;
+  percent_exercise_name?: string | null;
   rest_seconds: number;
   notes: string;
+  tempo?: string;
+  complex_key?: string;
+  set_loads?: number[];
 };
 
 export type Plan = {
@@ -101,6 +108,7 @@ export type ScheduleItem = {
   resolved_kg: number | null;
   rest_seconds: number;
   notes: string;
+  source_name?: string | null;
 };
 
 export type ScheduleSession = {
@@ -128,6 +136,7 @@ export type LogSet = {
   weight_kg: number;
   rpe: number | null;
   skipped: boolean;
+  success?: boolean;
   notes: string;
 };
 

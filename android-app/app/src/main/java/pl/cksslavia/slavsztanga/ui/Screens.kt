@@ -1,44 +1,68 @@
 package pl.cksslavia.slavsztanga.ui
 
 import android.content.Context
-import androidx.compose.foundation.Image
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import pl.cksslavia.slavsztanga.R
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -47,6 +71,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.launch
 import pl.cksslavia.slavsztanga.BuildConfig
+import kotlinx.coroutines.delay
+import pl.cksslavia.slavsztanga.data.AttendanceMark
 import pl.cksslavia.slavsztanga.data.AttendanceMe
 import pl.cksslavia.slavsztanga.update.AppUpdater
 import pl.cksslavia.slavsztanga.data.ConfirmBody
@@ -74,25 +100,69 @@ import pl.cksslavia.slavsztanga.push.PushRegistrar
 import pl.cksslavia.slavsztanga.util.adjustKg
 import java.io.IOException
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 
-private val Ink = Color(0xFF0C0D10)
-private val Paper = Color(0xFFF3EFE6)
-private val Accent = Color(0xFFE23B2F)
+private val Pill = RoundedCornerShape(50)
+
+private fun lightScheme() = lightColorScheme(
+    background = Color(0xFFF6F7F9),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFECEEF2),
+    onSurface = Color(0xFF101828),
+    onSurfaceVariant = Color(0xFF475467),
+    outline = Color(0xFFD9DEE6),
+    primary = Color(0xFFD32F2F),
+    onPrimary = Color(0xFFFFFFFF),
+    error = Color(0xFFB3261E),
+    primaryContainer = Color(0xFFFFDAD6),
+    onPrimaryContainer = Color(0xFF5F1410),
+)
+
+private fun darkScheme() = darkColorScheme(
+    background = Color(0xFF101828),
+    surface = Color(0xFF1D2939),
+    surfaceVariant = Color(0xFF29364A),
+    onSurface = Color(0xFFF2F4F7),
+    onSurfaceVariant = Color(0xFFC3CAD4),
+    outline = Color(0xFF344054),
+    primary = Color(0xFFEF5350),
+    onPrimary = Color(0xFFFFFFFF),
+    error = Color(0xFFFFB4AB),
+    primaryContainer = Color(0xFF7A1F1F),
+    onPrimaryContainer = Color(0xFFFFD9D4),
+)
+
+@Composable
+private fun successColor(): Color = if (isSystemInDarkTheme()) Color(0xFF81C784) else Color(0xFF2E7D32)
 
 @Composable
 fun SlavTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Accent,
-            onPrimary = Color.White,
-            background = Ink,
-            surface = Color(0xFF17191F),
-            onBackground = Paper,
-            onSurface = Paper,
-        ),
+        colorScheme = if (isSystemInDarkTheme()) darkScheme() else lightScheme(),
         content = content,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubBar(title: String, onBack: () -> Unit) {
+    TopAppBar(
+        title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 20.sp) },
+        navigationIcon = {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
     )
 }
 
@@ -131,21 +201,26 @@ class LoginViewModel @Inject constructor(
 fun LoginScreen(model: LoginViewModel = hiltViewModel()) {
     var login by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Image(
-            painter = painterResource(R.mipmap.ic_launcher),
-            contentDescription = null,
-            modifier = Modifier
-                .size(88.dp)
-                .clip(RoundedCornerShape(percent = 22)),
-        )
-        Text("SlavSztanga", style = MaterialTheme.typography.headlineLarge)
-        Text("CKS Slavia Ruda Śląska")
-        model.error?.let { Text(it, color = Accent) }
-        OutlinedTextField(login, { login = it }, label = { Text("Login") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(password, { password = it }, label = { Text("Hasło") }, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { model.submit(login, password) }, enabled = !model.busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Zaloguj się")
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("SlavSztanga", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Aplikacja zawodnika", color = MaterialTheme.colorScheme.primary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text("Zaloguj się kontem założonym przez trenera.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            OutlinedTextField(login, { login = it }, label = { Text("Login") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(5.dp))
+            OutlinedTextField(password, { password = it }, label = { Text("Hasło") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(5.dp))
+            Button(
+                onClick = { model.submit(login, password) },
+                enabled = !model.busy,
+                modifier = Modifier.fillMaxWidth().height(46.dp),
+                shape = Pill,
+            ) {
+                Text("Zaloguj się", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            }
+            model.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
         }
     }
 }
@@ -174,15 +249,18 @@ fun PasswordScreen(model: PasswordViewModel = hiltViewModel()) {
     var current by remember { mutableStateOf("") }
     var next by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Zmień hasło", style = MaterialTheme.typography.headlineMedium)
-        model.error?.let { Text(it, color = Accent) }
+        Text("Zmień hasło", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Ustaw nowe hasło przy pierwszym logowaniu.", color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
+        model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         OutlinedTextField(current, { current = it }, label = { Text("Obecne hasło") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(next, { next = it }, label = { Text("Nowe hasło") }, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { model.submit(current, next) }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz") }
+        Button(onClick = { model.submit(current, next) }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) {
+            Text("Zapisz", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
-data class SetDraft(val reps: Int, val weight: Double)
+data class SetDraft(val reps: Int, val weight: Double, val rpe: String = "", val done: Boolean = false)
 data class ItemDraft(val item: ScheduleItem, val sets: List<SetDraft>, val skipped: Boolean)
 
 sealed interface TodayState {
@@ -206,6 +284,9 @@ class TodayViewModel @Inject constructor(
     var notes by mutableStateOf("")
     var info by mutableStateOf<String?>(null)
     var candidates by mutableStateOf<List<PrCandidate>>(emptyList())
+    var pending by mutableIntStateOf(0)
+    var logged by mutableStateOf<Set<String>>(emptySet())
+    var tomorrow by mutableStateOf<ScheduleSession?>(null)
 
     init {
         push.start { token ->
@@ -222,6 +303,7 @@ class TodayViewModel @Inject constructor(
                 val plan = api.schedule(from, to)
                 cache.write(ScheduleCache(json = gson.toJson(plan)))
                 val streak = runCatching { api.attendance() }.getOrDefault(AttendanceMe(0))
+                pending = outbox.all().size
                 show(plan, streak.streak)
             } catch (_: IOException) {
                 val cached = cache.read()?.let { gson.fromJson(it.json, ScheduleOut::class.java) }
@@ -234,7 +316,11 @@ class TodayViewModel @Inject constructor(
     }
 
     private fun show(plan: ScheduleOut, streak: Int) {
-        val session = plan.sessions.firstOrNull()
+        val zone = ZoneId.of("Europe/Warsaw")
+        val today = LocalDate.now(zone).toString()
+        val next = LocalDate.now(zone).plusDays(1).toString()
+        tomorrow = plan.sessions.firstOrNull { it.date == next }
+        val session = plan.sessions.firstOrNull { it.date == today }
         if (session == null) {
             state = TodayState.Empty(plan.emptyMessage ?: "Brak zajęć")
             drafts = emptyList()
@@ -262,8 +348,26 @@ class TodayViewModel @Inject constructor(
         }
     }
 
-    fun save() {
+    fun addSet(item: Int) {
+        drafts = drafts.mapIndexed { index, draft ->
+            if (index != item) draft
+            else {
+                val last = draft.sets.lastOrNull()
+                draft.copy(sets = draft.sets + SetDraft(last?.reps ?: draft.item.reps, last?.weight ?: 0.0))
+            }
+        }
+    }
+
+    fun patchSet(item: Int, set: Int, block: (SetDraft) -> SetDraft) {
+        drafts = drafts.mapIndexed { index, draft ->
+            if (index != item) draft
+            else draft.copy(sets = draft.sets.mapIndexed { inner, row -> if (inner == set) block(row) else row })
+        }
+    }
+
+    fun saveItem(item: Int) {
         val ready = state as? TodayState.Ready ?: return
+        val draft = drafts.getOrNull(item) ?: return
         viewModelScope.launch {
             val clientId = UUID.randomUUID().toString()
             val body = NewLog(
@@ -272,10 +376,16 @@ class TodayViewModel @Inject constructor(
                 assignmentId = ready.session.assignmentId,
                 wellbeing = wellbeing,
                 notes = notes,
-                sets = drafts.flatMapIndexed { _, draft ->
-                    draft.sets.mapIndexed { index, set ->
-                        NewSet(draft.item.exerciseId, index + 1, if (draft.skipped) 0 else set.reps, set.weight, null, draft.skipped)
-                    }
+                sets = draft.sets.mapIndexed { index, set ->
+                    NewSet(
+                        draft.item.exerciseId,
+                        index + 1,
+                        if (draft.skipped) 0 else set.reps,
+                        set.weight,
+                        set.rpe.replace(',', '.').toDoubleOrNull(),
+                        draft.skipped,
+                        set.done && !draft.skipped,
+                    )
                 },
             )
             outbox.insert(OutboxEntity(clientId, gson.toJson(body)))
@@ -284,10 +394,14 @@ class TodayViewModel @Inject constructor(
                 outbox.delete(clientId)
                 candidates = result.prCandidates.orEmpty()
                 val badge = result.achievements.orEmpty().joinToString { it.name }
-                info = badge.ifBlank { "Zapisane" }
+                info = badge.ifBlank { "Zapisano." }
+                logged = logged + draft.item.exerciseId
+                pending = outbox.all().size
             } catch (_: IOException) {
                 WorkManager.getInstance(context).enqueue(OneTimeWorkRequestBuilder<SyncWorker>().build())
-                info = "Zapisane"
+                pending = outbox.all().size
+                logged = logged + draft.item.exerciseId
+                info = "Zapisano offline."
             } catch (_: Exception) {
                 outbox.delete(clientId)
                 info = "Nie udało się zapisać"
@@ -303,44 +417,252 @@ class TodayViewModel @Inject constructor(
     }
 }
 
+private fun loadLine(item: ScheduleItem): String {
+    val load = if (item.loadType == "percent") {
+        val base = item.sourceName?.let { "${item.loadValue.toInt()}% $it" } ?: "${item.loadValue.toInt()}% 1RM"
+        val kg = item.resolvedKg?.let { " = $it kg" }.orEmpty()
+        base + kg
+    } else {
+        "${item.loadValue} kg"
+    }
+    val rest = if (item.restSeconds > 0) " · przerwa ${item.restSeconds}s" else ""
+    return "${item.sets} × ${item.reps} · $load$rest"
+}
+
+private fun signalRest(context: Context) {
+    val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    if (vibrator != null) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vibrator.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(400)
+        }
+    }
+    val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
+    tone.startTone(ToneGenerator.TONE_PROP_BEEP, 180)
+    tone.release()
+}
+
 @Composable
-fun TodayScreen(model: TodayViewModel = hiltViewModel()) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Dziś", style = MaterialTheme.typography.headlineLarge)
-        model.info?.let { Text(it) }
-        when (val state = model.state) {
-            TodayState.Loading -> Text("Wczytywanie…")
-            is TodayState.Empty -> Text(state.text, style = MaterialTheme.typography.headlineSmall)
-            is TodayState.Ready -> {
-                Text("Seria: ${state.streak}")
-                Text(state.session.planName, style = MaterialTheme.typography.titleLarge)
-                model.drafts.forEachIndexed { itemIndex, draft ->
-                    Text(draft.item.exerciseName, style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = { model.skip(itemIndex) }) {
-                        Text(if (draft.skipped) "Przywróć" else "Pomiń ćwiczenie")
+private fun SkeletonBlock() {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth().height(88.dp),
+    ) {}
+}
+
+@Composable
+private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
+    val draft = model.drafts.getOrNull(index) ?: return
+    val item = draft.item
+    val context = LocalContext.current
+    var restLeft by remember { mutableIntStateOf(0) }
+    LaunchedEffect(restLeft) {
+        if (restLeft <= 0) return@LaunchedEffect
+        delay(1000)
+        val next = restLeft - 1
+        restLeft = next
+        if (next == 0) signalRest(context)
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+            }
+            Text(item.exerciseName, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        }
+        Text(loadLine(item), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        if (item.notes.isNotBlank()) {
+            Text(item.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        }
+        draft.sets.forEachIndexed { setIndex, set ->
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = set.done,
+                            onCheckedChange = { checked -> model.patchSet(index, setIndex) { it.copy(done = checked) } },
+                            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary),
+                        )
+                        Text("Seria ${setIndex + 1}", fontWeight = FontWeight.Medium, fontSize = 15.sp)
                     }
-                    draft.sets.forEachIndexed { setIndex, set ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { model.step(itemIndex, setIndex, -1) }, colors = ButtonDefaults.buttonColors()) {
-                                Text("−2,5")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            set.reps.toString(),
+                            { raw -> raw.toIntOrNull()?.let { value -> model.patchSet(index, setIndex) { it.copy(reps = value) } } },
+                            label = { Text("Powt.") },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(5.dp),
+                        )
+                        OutlinedTextField(
+                            set.weight.toString(),
+                            { raw -> raw.replace(',', '.').toDoubleOrNull()?.let { value -> model.patchSet(index, setIndex) { it.copy(weight = value) } } },
+                            label = { Text("kg") },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(5.dp),
+                        )
+                        OutlinedTextField(
+                            set.rpe,
+                            { raw -> model.patchSet(index, setIndex) { it.copy(rpe = raw) } },
+                            label = { Text("RPE") },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(5.dp),
+                        )
+                    }
+                }
+            }
+        }
+        OutlinedButton(onClick = { model.addSet(index) }, modifier = Modifier.height(40.dp), shape = Pill) {
+            Text("+ Dodaj serię", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
+        if (restLeft > 0) {
+            Text("Przerwa ${restLeft}s", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        } else if (item.restSeconds > 0) {
+            OutlinedButton(onClick = { restLeft = item.restSeconds }, modifier = Modifier.height(40.dp), shape = Pill) {
+                Text("Przerwa ${item.restSeconds}s", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+            }
+        }
+        Button(onClick = { model.saveItem(index) }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) {
+            Text("Zapisz wykonanie", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TodayScreen(
+    onRecords: () -> Unit,
+    onAttendance: () -> Unit,
+    onProfile: () -> Unit,
+    model: TodayViewModel = hiltViewModel(),
+) {
+    val zone = ZoneId.of("Europe/Warsaw")
+    val warsawNow = ZonedDateTime.now(zone)
+    val dateLabel = remember {
+        LocalDate.now(zone).format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("pl")))
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("pl")) else it.toString() }
+    }
+    var openExercise by remember { mutableIntStateOf(-1) }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text("Mój trening", fontWeight = FontWeight.Bold, fontSize = 20.sp) },
+                actions = {
+                    IconButton(onClick = onRecords, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Filled.EmojiEvents, contentDescription = "Rekordy")
+                    }
+                    IconButton(onClick = onAttendance, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Filled.EventAvailable, contentDescription = "Obecność")
+                    }
+                    IconButton(onClick = onProfile, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Filled.Person, contentDescription = "Profil")
+                    }
+                    IconButton(onClick = { model.refresh() }, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Odśwież")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (openExercise >= 0 && model.state is TodayState.Ready) {
+                ExerciseLog(openExercise, model, onBack = { openExercise = -1 })
+            } else {
+            Text(dateLabel, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+            if (model.pending > 0) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Text("Czeka na wysłanie: ${model.pending} log", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+                }
+            }
+            model.info?.let { message ->
+                val failed = message.startsWith("Nie")
+                Text(message, color = if (failed) MaterialTheme.colorScheme.error else successColor(), fontWeight = FontWeight.Medium)
+            }
+            Text("Dziś", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            when (val state = model.state) {
+                TodayState.Loading -> {
+                    SkeletonBlock()
+                    SkeletonBlock()
+                }
+                is TodayState.Empty -> Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Brak zajęć", fontWeight = FontWeight.Bold, fontSize = 26.sp)
+                        Text(
+                            if (state.text.isBlank() || state.text == "Brak zajęć") "Na dziś nie ma planu." else state.text,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+                is TodayState.Ready -> {
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(state.session.planName, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                            if (state.session.planNotes.isNotBlank()) {
+                                Text(state.session.planNotes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
                             }
-                            Text("${set.weight}", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp))
-                            Button(onClick = { model.step(itemIndex, setIndex, 1) }) { Text("+2,5") }
+                            model.drafts.forEachIndexed { itemIndex, draft ->
+                                if (itemIndex > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                val done = draft.item.exerciseId in model.logged
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(draft.item.exerciseName, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                                        Text(loadLine(draft.item), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { openExercise = itemIndex },
+                                        shape = Pill,
+                                        modifier = Modifier.height(40.dp),
+                                        border = BorderStroke(1.dp, if (done) successColor() else MaterialTheme.colorScheme.outline),
+                                    ) {
+                                        Text(
+                                            if (done) "Zalogowano" else "Loguj",
+                                            color = if (done) successColor() else MaterialTheme.colorScheme.primary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    model.candidates.forEach { candidate ->
+                        Text("Nowy rekord życiowy!", color = successColor(), fontWeight = FontWeight.Bold)
+                        Button(onClick = { model.confirm(candidate) }, shape = Pill) {
+                            Text("To mój rekord: ${candidate.weightKg} kg")
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (1..5).forEach { value ->
-                        Button(onClick = { model.wellbeing = value }) { Text("$value") }
+            }
+            if (warsawNow.hour >= 18) {
+                val next = model.tomorrow
+                Text("Jutro", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (next == null) {
+                            Text("Brak zajęć", fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                        } else {
+                            Text(next.planName, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                            next.items.forEach { item ->
+                                Text(item.exerciseName, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                                Text(loadLine(item), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                            }
+                        }
                     }
                 }
-                OutlinedTextField(model.notes, { model.notes = it }, label = { Text("Notatka") }, modifier = Modifier.fillMaxWidth())
-                Button(onClick = { model.save() }, modifier = Modifier.fillMaxWidth()) { Text("Zapisz") }
-                model.candidates.forEach { candidate ->
-                    Button(onClick = { model.confirm(candidate) }) {
-                        Text("To mój rekord: ${candidate.weightKg} kg")
-                    }
-                }
+            }
             }
         }
     }
@@ -362,63 +684,166 @@ class ListViewModel @Inject constructor(private val api: SlavApi) : ViewModel() 
         val kg = body.replace(',', '.').toDoubleOrNull() ?: return
         viewModelScope.launch {
             runCatching { api.bodyWeight(WeightBody(kg, LocalDate.now().toString())) }
-                .onSuccess { info = "Zapisane"; loadRecords() }
+                .onSuccess { info = "Zapisano."; loadRecords() }
                 .onFailure { info = "Nie udało się zapisać" }
         }
     }
 }
 
 @Composable
-fun HistoryScreen(model: ListViewModel = hiltViewModel()) {
+fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
     androidx.compose.runtime.LaunchedEffect(Unit) { model.loadLogs() }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Historia", style = MaterialTheme.typography.headlineLarge)
-        if (model.logs.isEmpty()) Text("Brak danych")
-        model.logs.forEach { Text("${it.date}  ${it.notes}") }
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Historia", onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (model.logs.isEmpty()) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Text("Brak danych", modifier = Modifier.padding(24.dp), fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                }
+            }
+            model.logs.forEach { log ->
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(log.date, fontWeight = FontWeight.Bold)
+                        if (log.notes.isNotBlank()) Text(log.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-fun RecordsScreen(model: ListViewModel = hiltViewModel()) {
+fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
     androidx.compose.runtime.LaunchedEffect(Unit) { model.loadRecords() }
     val current = model.records?.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Rekordy", style = MaterialTheme.typography.headlineLarge)
-        Text("Rwanie ${current?.snatch ?: "—"}")
-        Text("Podrzut ${current?.cleanAndJerk ?: "—"}")
-        Text("Dwubój ${current?.total ?: "—"}")
-        Text("Sinclair ${current?.sinclair ?: "—"}")
-        Text("Masa ${current?.bodyWeightKg ?: "—"}")
-        model.info?.let { Text(it) }
-        OutlinedTextField(model.body, { model.body = it }, label = { Text("Masa ciała") })
-        Button(onClick = { model.saveBody() }) { Text("Zapisz") }
-    }
-}
-
-@Composable
-fun RankingScreen(model: ListViewModel = hiltViewModel()) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { model.loadRanking() }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Ranking", style = MaterialTheme.typography.headlineLarge)
-        model.ranking.forEach { Text("${it.rank}. ${it.displayName}  ${it.sinclair ?: "—"}") }
-    }
-}
-
-@Composable
-fun ProfileScreen(model: ProfileViewModel = hiltViewModel()) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Profil", style = MaterialTheme.typography.headlineLarge)
-        Text("Wersja ${BuildConfig.VERSION_NAME}")
-        model.updateMessage?.let { Text(it) }
-        Button(
-            onClick = { model.checkAndInstall() },
-            enabled = !model.updating,
-            modifier = Modifier.fillMaxWidth(),
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Rekordy życiowe", onBack) }) { padding ->
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(if (model.updating) "Aktualizacja…" else "Sprawdź aktualizację")
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Dwubój", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Rwanie  ${current?.snatch ?: "—"}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Podrzut  ${current?.cleanAndJerk ?: "—"}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Suma  ${current?.total ?: "—"}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Sinclair  ${current?.sinclair ?: "—"}", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+            model.info?.let { Text(it, color = if (it.startsWith("Nie")) MaterialTheme.colorScheme.error else successColor()) }
+            model.records?.history.orEmpty().forEach { row ->
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("${row.weightKg} kg", fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                        Text("${row.lift} · ${row.achievedOn}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    }
+                }
+            }
+            OutlinedTextField(model.body, { model.body = it }, label = { Text("Masa ciała") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(5.dp))
+            Button(onClick = { model.saveBody() }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Zapisz") }
         }
-        Button(onClick = { model.session.clear() }, modifier = Modifier.fillMaxWidth()) {
-            Text("Wyloguj")
+    }
+}
+
+@Composable
+fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { model.loadRanking() }
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Ranking", onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            model.ranking.forEach { row ->
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Text("${row.rank}. ${row.displayName}  ${row.sinclair ?: "—"}", modifier = Modifier.padding(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewModel()) {
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Moja obecność", onBack) }) { padding ->
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Seria", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("${model.streak ?: "—"}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = successColor())
+                }
+            }
+            if (model.marks.isEmpty() && model.streak != null) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Text("Brak wpisów", modifier = Modifier.padding(24.dp), fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                }
+            }
+            model.marks.forEach { mark ->
+                val label = when {
+                    mark.present && mark.late -> "Spóźnienie"
+                    mark.present -> "Obecny"
+                    mark.excused -> "Usprawiedliwiony"
+                    else -> "Nieobecny"
+                }
+                val color = when {
+                    mark.present && !mark.late -> successColor()
+                    mark.excused && !mark.present -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.primary
+                }
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(mark.date, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(label, color = color, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@HiltViewModel
+class AttendanceViewModel @Inject constructor(private val api: SlavApi) : ViewModel() {
+    var streak by mutableStateOf<Int?>(null)
+    var marks by mutableStateOf<List<AttendanceMark>>(emptyList())
+
+    init {
+        viewModelScope.launch {
+            runCatching { api.attendance() }.onSuccess {
+                streak = it.streak
+                marks = it.marks.orEmpty()
+            }
+        }
+    }
+}
+
+@Composable
+fun ProfileScreen(
+    onBack: () -> Unit,
+    onHistory: () -> Unit,
+    onRanking: () -> Unit,
+    model: ProfileViewModel = hiltViewModel(),
+) {
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Profil", onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Konto zawodnika", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(
+                "Plan na jutro pojawia się po 18:00. Wersja ${BuildConfig.VERSION_NAME}.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+            )
+            OutlinedButton(onClick = onHistory, modifier = Modifier.fillMaxWidth().height(40.dp), shape = Pill) { Text("Historia") }
+            OutlinedButton(onClick = onRanking, modifier = Modifier.fillMaxWidth().height(40.dp), shape = Pill) { Text("Ranking") }
+            model.updateMessage?.let { Text(it, color = if (it.contains("nie powiodła")) MaterialTheme.colorScheme.error else successColor()) }
+            OutlinedButton(
+                onClick = { model.checkAndInstall() },
+                enabled = !model.updating,
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+                shape = Pill,
+            ) {
+                Text(if (model.updating) "Aktualizacja…" else "Sprawdź aktualizację")
+            }
+            Button(onClick = { model.session.clear() }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) {
+                Text("Wyloguj się", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            }
         }
     }
 }
@@ -463,30 +888,25 @@ class ProfileViewModel @Inject constructor(
 @Composable
 fun Home() {
     val nav = rememberNavController()
-    val tabs = listOf("today" to "Dziś", "history" to "Historia", "records" to "Rekordy", "ranking" to "Ranking", "profile" to "Profil")
-    Scaffold(
-        containerColor = Ink,
-        bottomBar = {
-            NavigationBar {
-                val current = nav.currentBackStackEntryAsState().value?.destination?.route
-                tabs.forEach { (route, label) ->
-                    NavigationBarItem(
-                        selected = current == route,
-                        onClick = { nav.navigate(route) { launchSingleTop = true } },
-                        icon = { Text(label) },
-                        label = null,
-                    )
-                }
-            }
-        },
-    ) { padding ->
-        NavHost(nav, startDestination = "today", modifier = Modifier.padding(padding)) {
-            composable("today") { TodayScreen() }
-            composable("history") { HistoryScreen() }
-            composable("records") { RecordsScreen() }
-            composable("ranking") { RankingScreen() }
-            composable("profile") { ProfileScreen() }
+    NavHost(nav, startDestination = "today", modifier = Modifier.fillMaxSize()) {
+        composable("today") {
+            TodayScreen(
+                onRecords = { nav.navigate("records") { launchSingleTop = true } },
+                onAttendance = { nav.navigate("attendance") { launchSingleTop = true } },
+                onProfile = { nav.navigate("profile") { launchSingleTop = true } },
+            )
         }
+        composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
+        composable("records") { RecordsScreen(onBack = { nav.popBackStack() }) }
+        composable("ranking") { RankingScreen(onBack = { nav.popBackStack() }) }
+        composable("profile") {
+            ProfileScreen(
+                onBack = { nav.popBackStack() },
+                onHistory = { nav.navigate("history") },
+                onRanking = { nav.navigate("ranking") },
+            )
+        }
+        composable("attendance") { AttendanceScreen(onBack = { nav.popBackStack() }) }
     }
 }
 

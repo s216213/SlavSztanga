@@ -153,7 +153,10 @@ pub async fn authenticate(state: &AppState, token: &str) -> Result<Actor, AppErr
     )
     .map_err(|_| AppError::Unauthorized)?;
     let user = load_user_by_id(state, data.claims.sub).await?;
-    if user.blocked || user.session_version != data.claims.ver {
+    if user.blocked
+        || user.session_version != data.claims.ver
+        || user_archived(state, user.id).await?
+    {
         return Err(AppError::Unauthorized);
     }
     Ok(Actor::from(&user))
@@ -170,6 +173,18 @@ pub async fn load_user_by_id(state: &AppState, id: Uuid) -> Result<UserRow, AppE
         id
     )?
     .ok_or(AppError::Unauthorized)
+}
+
+pub async fn user_archived(state: &AppState, id: Uuid) -> Result<bool, AppError> {
+    // Kolumna bywa NULL. Skalar daty nie dekoduje NULL (SQLite: „invalid datetime”),
+    // więc pytamy o flagę, nie o znacznik czasu.
+    let archived: Option<bool> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        "select archived_at is not null from users where id = $1",
+        id
+    )?;
+    Ok(archived.unwrap_or(false))
 }
 
 pub async fn load_user_by_login(
@@ -227,7 +242,7 @@ pub async fn rotate_refresh(
         row.user_id
     )?
     .ok_or(AppError::Unauthorized)?;
-    if user.blocked {
+    if user.blocked || user_archived(state, user.id).await? {
         return Err(AppError::Unauthorized);
     }
 
