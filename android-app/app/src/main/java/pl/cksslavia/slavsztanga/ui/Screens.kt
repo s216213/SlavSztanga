@@ -80,6 +80,8 @@ import pl.cksslavia.slavsztanga.update.AppUpdater
 import pl.cksslavia.slavsztanga.data.ConfirmBody
 import pl.cksslavia.slavsztanga.data.DeviceBody
 import pl.cksslavia.slavsztanga.data.LoginBody
+import pl.cksslavia.slavsztanga.data.Medal
+import pl.cksslavia.slavsztanga.data.ProgressSession
 import pl.cksslavia.slavsztanga.data.NewLog
 import pl.cksslavia.slavsztanga.data.NewSet
 import pl.cksslavia.slavsztanga.data.PasswordBody
