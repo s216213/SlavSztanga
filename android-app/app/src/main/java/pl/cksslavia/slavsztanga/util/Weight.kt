@@ -15,14 +15,19 @@ fun parseKg(text: String): Double? {
     return normalized.toDoubleOrNull()?.takeIf { it.isFinite() }
 }
 
-/** Zostawia cyfry i jeden separator dziesiętny, pozwala wyczyścić pole i pisać "62,". */
+/**
+ * Zostawia cyfry i jeden separator dziesiętny, pozwala wyczyścić pole i pisać "62,".
+ * Drugi separator kończy wpisywanie ("62,5,5" -> "62,5"), żeby wklejona
+ * wartość z dwoma separatorami nie zmieniała cicho liczby ("62,55").
+ */
 fun sanitizeDecimalInput(raw: String): String {
     val out = StringBuilder()
     var separatorSeen = false
     for (ch in raw) {
         when {
             ch.isDigit() -> out.append(ch)
-            (ch == ',' || ch == '.') && !separatorSeen -> {
+            ch == ',' || ch == '.' -> {
+                if (separatorSeen) break
                 separatorSeen = true
                 out.append(',')
             }
