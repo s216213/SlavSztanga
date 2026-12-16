@@ -40,6 +40,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
@@ -115,6 +119,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.autofill.AutofillNode
+import androidx.compose.ui.autofill.AutofillType
+import androidx.compose.ui.platform.LocalAutofill
+import androidx.compose.ui.platform.LocalAutofillTree
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -289,8 +301,16 @@ fun SlavTheme(content: @Composable () -> Unit) {
             medium = RoundedCornerShape(12.dp),
             large = RoundedCornerShape(16.dp),
         ),
-        content = content,
-    )
+    ) {
+        // Surface ustawia tło i LocalContentColor z motywu — bez tego gołe
+        // Texty dziedziczą czerń i znikają w ciemnym motywie (tytuł logowania).
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            content = content,
+        )
+    }
 }
 
 private fun liftLabel(lift: String): String = when (lift) {
@@ -453,6 +473,26 @@ private fun SubBar(title: String, onBack: () -> Unit) {
     )
 }
 
+/**
+ * Podpięcie pola pod systemowy autofill (menedżer haseł): login, hasło
+ * i nowe hasło. Compose 1.7 nie ma jeszcze publicznego ContentType,
+ * więc używamy AutofillNode z LocalAutofillTree.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun Modifier.autofillField(type: AutofillType, onFill: (String) -> Unit): Modifier {
+    val autofill = LocalAutofill.current
+    val node = remember(type) { AutofillNode(onFill = onFill, autofillTypes = listOf(type)) }
+    LocalAutofillTree.current += node
+    return this
+        .onGloballyPositioned { node.boundingBox = it.boundsInWindow() }
+        .onFocusChanged { state ->
+            if (state.isFocused) autofill?.requestAutofillForNode(node)
+            else autofill?.cancelAutofillForNode(node)
+        }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun PasswordField(
     value: String,
@@ -460,20 +500,29 @@ private fun PasswordField(
     label: String,
     imeAction: ImeAction = ImeAction.Done,
     onImeAction: () -> Unit = {},
+    isError: Boolean = false,
+    supportingText: String? = null,
+    autofillType: AutofillType? = null,
+    enabled: Boolean = true,
 ) {
     var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value,
         onValueChange,
         label = { Text(label) },
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(5.dp),
+        modifier = Modifier.fillMaxWidth().then(
+            if (autofillType != null) Modifier.autofillField(autofillType, onValueChange) else Modifier,
+        ),
+        shape = RoundedCornerShape(12.dp),
         singleLine = true,
+        isError = isError,
+        enabled = enabled,
+        supportingText = supportingText?.let { { Text(it) } },
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onImeAction() }, onNext = { onImeAction() }),
         trailingIcon = {
-            IconButton(onClick = { visible = !visible }) {
+            IconButton(onClick = { visible = !visible }, enabled = enabled) {
                 Icon(
                     if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                     contentDescription = if (visible) "Ukryj hasło" else "Pokaż hasło",
@@ -492,6 +541,7 @@ class LoginViewModel @Inject constructor(
     var busy by mutableStateOf(false)
 
     fun submit(login: String, password: String) {
+        if (busy) return
         viewModelScope.launch {
             busy = true
             error = null
@@ -500,14 +550,14 @@ class LoginViewModel @Inject constructor(
                 session.save(result.accessToken, result.refreshToken, result.mustChangePassword, result.user.id)
             } catch (e: retrofit2.HttpException) {
                 error = when (e.code()) {
-                    401, 403 -> "Błędny login lub hasło"
+                    401, 403 -> "Błędny login lub hasło. Jeśli dane są poprawne, konto może być zablokowane — skontaktuj się z trenerem."
                     429 -> "Za dużo prób logowania z tej sieci. Odczekaj minutę."
                     else -> "Nie udało się zalogować (${e.code()})"
                 }
             } catch (_: java.io.IOException) {
-                error = "Brak połączenia z serwerem"
+                error = "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie."
             } catch (_: Exception) {
-                error = "Nie udało się zalogować"
+                error = "Nie udało się zalogować. Spróbuj ponownie za chwilę."
             } finally {
                 busy = false
             }
@@ -515,39 +565,225 @@ class LoginViewModel @Inject constructor(
     }
 }
 
+/**
+ * Wspólny premium układ ekranów logowania i ustawiania hasła: poświata
+ * w tle, znak z ikoną sztangi, tytuł w kolorze onSurface (w ciemnym
+ * motywie jasny — wcześniej dziedziczył czerń i znikał na tle), karta
+ * formularza i dyskretna wersja aplikacji na dole. Formularz przewija
+ * się nad klawiaturą (imePadding + scroll).
+ */
+@Composable
+private fun AuthLayout(
+    subtitle: String,
+    tagline: String,
+    onBack: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(colors.background, colors.primaryContainer.copy(alpha = 0.35f), colors.background),
+                ),
+            ),
+    ) {
+        // Miękka czerwona poświata za nagłówkiem.
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 90.dp, y = (-110).dp)
+                .size(300.dp)
+                .background(
+                    Brush.radialGradient(listOf(colors.primary.copy(alpha = 0.22f), Color.Transparent)),
+                    CircleShape,
+                ),
+        )
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                Modifier.widthIn(max = 440.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Wstecz",
+                            tint = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+                StaggeredItem(0) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = colors.primary,
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.size(64.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Filled.FitnessCenter,
+                                    contentDescription = null,
+                                    tint = colors.onPrimary,
+                                    modifier = Modifier.size(34.dp),
+                                )
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                "SlavSztanga",
+                                color = colors.onSurface,
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                ".",
+                                color = colors.primary,
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                        Surface(shape = Pill, color = colors.primaryContainer) {
+                            Text(
+                                subtitle,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                color = colors.onPrimaryContainer,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Text(tagline, color = colors.onSurfaceVariant, fontSize = 14.sp)
+                    }
+                }
+                StaggeredItem(1) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = colors.surface,
+                        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.6f)),
+                        shadowElevation = 3.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) { content() }
+                    }
+                }
+                StaggeredItem(2) {
+                    Text(
+                        "SlavSztanga ${BuildConfig.VERSION_NAME} · dziennik treningowy dwuboju olimpijskiego",
+                        color = colors.onSurfaceVariant.copy(alpha = 0.75f),
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthErrorBanner(message: String) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = colors.error.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, colors.error.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            message,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            color = colors.error,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun LoginScreen(model: LoginViewModel = hiltViewModel()) {
     var login by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("SlavSztanga", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text("Aplikacja zawodnika", color = MaterialTheme.colorScheme.primary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text("Zaloguj się kontem założonym przez trenera.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            OutlinedTextField(
-                login,
-                { login = it },
-                label = { Text("Login") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(5.dp),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
-            )
-            PasswordField(password, { password = it }, label = "Hasło", onImeAction = { if (!model.busy) model.submit(login, password) })
-            Button(
-                onClick = { model.submit(login, password) },
-                enabled = !model.busy,
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = Pill,
-            ) {
-                Text("Zaloguj się", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            }
-            model.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
+    var loginTouched by remember { mutableStateOf(false) }
+    var passwordTouched by remember { mutableStateOf(false) }
+    val loginError = if (loginTouched && login.isBlank()) "Wpisz login" else null
+    val passwordError = if (passwordTouched && password.isEmpty()) "Wpisz hasło" else null
+
+    fun submit() {
+        loginTouched = true
+        passwordTouched = true
+        if (!model.busy && login.isNotBlank() && password.isNotEmpty()) {
+            model.submit(login, password)
         }
+    }
+
+    AuthLayout(
+        subtitle = "Aplikacja zawodnika",
+        tagline = "Zaloguj się kontem założonym przez trenera.",
+    ) {
+        model.error?.let { AuthErrorBanner(it) }
+        OutlinedTextField(
+            login,
+            { login = it },
+            label = { Text("Login") },
+            modifier = Modifier.fillMaxWidth().autofillField(AutofillType.Username) { login = it },
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+            isError = loginError != null,
+            supportingText = loginError?.let { { Text(it) } },
+            enabled = !model.busy,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
+        )
+        PasswordField(
+            password,
+            { password = it },
+            label = "Hasło",
+            onImeAction = { submit() },
+            isError = passwordError != null,
+            supportingText = passwordError,
+            autofillType = AutofillType.Password,
+            enabled = !model.busy,
+        )
+        Button(
+            onClick = { submit() },
+            enabled = !model.busy,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = Pill,
+        ) {
+            if (model.busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    strokeWidth = 2.5.dp,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text("Logowanie…", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            } else {
+                Text("Zaloguj się", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(
+            "Nie masz konta albo zapomniałeś hasła? Zgłoś się do trenera — konta zakłada trener, nie ma publicznej rejestracji.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -593,6 +829,7 @@ class PasswordViewModel @Inject constructor(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun PasswordScreen(
     mustChange: Boolean,
@@ -603,44 +840,91 @@ fun PasswordScreen(
     var current by remember { mutableStateOf("") }
     var next by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
+    var touched by remember { mutableStateOf(false) }
     LaunchedEffect(model.done) {
         if (model.done) onDone()
     }
-    fun submit() = model.submit(if (mustChange) null else current, next, repeat)
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
-            }
-        }
-        Text(if (mustChange) "Ustaw hasło" else "Zmień hasło", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+    fun submit() {
+        touched = true
+        if (!model.busy) model.submit(if (mustChange) null else current, next, repeat)
+    }
+    val currentError = if (touched && !mustChange && current.isEmpty()) "Wpisz obecne hasło" else null
+    val nextError = when {
+        touched && next.isEmpty() -> "Wpisz nowe hasło"
+        touched && (next.length !in 10..128 || next.none { it.isLetter() } || next.none { it.isDigit() }) ->
+            "Hasło ma mieć 10–128 znaków, literę i cyfrę"
+        else -> null
+    }
+    val repeatError = when {
+        touched && repeat.isEmpty() -> "Powtórz nowe hasło"
+        touched && repeat != next -> "Nowe hasła nie są takie same"
+        else -> null
+    }
+    AuthLayout(
+        subtitle = if (mustChange) "Pierwsze logowanie" else "Konto zawodnika",
+        tagline = if (mustChange) {
+            "Ustaw własne hasło. Hasło tymczasowe od trenera nie będzie już potrzebne i nie musisz go wpisywać ponownie."
+        } else {
+            "Podaj obecne hasło i ustaw nowe."
+        },
+        onBack = onBack,
+    ) {
         Text(
-            if (mustChange) {
-                "Pierwsze logowanie: ustaw własne hasło. Hasło tymczasowe nie będzie już potrzebne."
-            } else {
-                "Podaj obecne hasło i ustaw nowe."
-            },
-            color = MaterialTheme.colorScheme.primary,
-            fontSize = 16.sp,
+            if (mustChange) "Ustaw hasło" else "Zmień hasło",
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
         )
-        model.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        model.error?.let { AuthErrorBanner(it) }
         if (!mustChange) {
-            PasswordField(current, { current = it }, label = "Obecne hasło", imeAction = ImeAction.Next)
+            PasswordField(
+                current,
+                { current = it },
+                label = "Obecne hasło",
+                imeAction = ImeAction.Next,
+                isError = currentError != null,
+                supportingText = currentError,
+                autofillType = AutofillType.Password,
+                enabled = !model.busy,
+            )
         }
-        PasswordField(next, { next = it }, label = "Nowe hasło", imeAction = ImeAction.Next)
-        PasswordField(repeat, { repeat = it }, label = "Powtórz nowe hasło", onImeAction = { submit() })
-        Text(
-            "Hasło ma mieć 10–128 znaków, literę i cyfrę.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp,
+        PasswordField(
+            next,
+            { next = it },
+            label = "Nowe hasło",
+            imeAction = ImeAction.Next,
+            isError = nextError != null,
+            supportingText = nextError ?: "10–128 znaków, litera i cyfra.",
+            autofillType = AutofillType.NewPassword,
+            enabled = !model.busy,
+        )
+        PasswordField(
+            repeat,
+            { repeat = it },
+            label = "Powtórz nowe hasło",
+            onImeAction = { submit() },
+            isError = repeatError != null,
+            supportingText = repeatError,
+            autofillType = AutofillType.NewPassword,
+            enabled = !model.busy,
         )
         Button(
             onClick = { submit() },
             enabled = !model.busy,
-            modifier = Modifier.fillMaxWidth().height(46.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = Pill,
         ) {
-            Text(if (model.busy) "Zapisywanie…" else "Zapisz", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            if (model.busy) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    strokeWidth = 2.5.dp,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text("Zapisywanie…", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            } else {
+                Text("Zapisz", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
