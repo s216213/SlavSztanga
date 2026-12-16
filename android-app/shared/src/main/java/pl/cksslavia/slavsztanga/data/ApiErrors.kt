@@ -1,6 +1,6 @@
 package pl.cksslavia.slavsztanga.data
 
-import org.json.JSONObject
+import com.google.gson.JsonParser
 import retrofit2.HttpException
 
 /**
@@ -14,7 +14,8 @@ object ApiErrors {
         if (error !is HttpException) return "Brak połączenia z serwerem."
         val serverMessage = runCatching {
             val raw = error.response()?.errorBody()?.string().orEmpty()
-            JSONObject(raw).optString("error").takeIf { it.isNotBlank() }
+            JsonParser.parseString(raw).asJsonObject.get("error")?.asString
+                ?.takeIf { it.isNotBlank() }
         }.getOrNull()
         return when {
             serverMessage != null -> serverMessage
