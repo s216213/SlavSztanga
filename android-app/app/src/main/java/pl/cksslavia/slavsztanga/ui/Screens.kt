@@ -207,7 +207,6 @@ import pl.cksslavia.slavsztanga.util.WeekLoad
 import pl.cksslavia.slavsztanga.util.totalTrend
 import pl.cksslavia.slavsztanga.util.weeklyLoad
 import pl.cksslavia.slavsztanga.push.DeepLinkBus
-import pl.cksslavia.slavsztanga.push.DeepLinkTarget
 import pl.cksslavia.slavsztanga.push.athleteRouteFor
 import pl.cksslavia.slavsztanga.push.athleteTabFor
 import java.io.IOException
