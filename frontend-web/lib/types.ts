@@ -244,3 +244,52 @@ export type Progress = {
   records: { lift: string; date: string; kg: number }[];
   sessions: { date: string; wellbeing: number | null; volume_kg: number }[];
 };
+
+export type SportEvent = {
+  id: string;
+  coach_id: string;
+  name: string;
+  kind: string;
+  starts_at: string;
+  ends_at: string | null;
+  location: string;
+  organizer: string;
+  description: string;
+  url: string | null;
+  registration_deadline: string | null;
+  categories: string;
+  status: string;
+  visibility: string;
+  group_id: string | null;
+  group_name: string | null;
+  coach_name: string;
+  entries_count: number;
+  confirmed_count: number;
+  my_entry_status?: string | null;
+  can_manage?: boolean;
+  entries?: EventEntry[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type EventEntry = {
+  event_id: string;
+  athlete_id: string;
+  display_name: string;
+  login?: string;
+  sex: string | null;
+  weight_category_profile: string | null;
+  group_name: string | null;
+  status: string;
+  weight_category: string | null;
+  declared_snatch_kg: number | null;
+  declared_clean_and_jerk_kg: number | null;
+  body_weight_kg: number | null;
+  snatch_kg: number | null;
+  clean_and_jerk_kg: number | null;
+  total_kg: number | null;
+  sinclair: number | null;
+  place: number | null;
+  note: string;
+  updated_at: string;
+};

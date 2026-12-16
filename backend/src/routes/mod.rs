@@ -1,6 +1,7 @@
 mod admin;
 mod auth;
 mod catalog;
+pub mod events;
 mod messages;
 mod plans;
 mod training;
@@ -44,6 +45,7 @@ fn v1() -> axum::Router<AppState> {
         .merge(plans::router())
         .merge(training::router())
         .merge(messages::router())
+        .merge(events::router())
         .merge(admin::router())
 }
 

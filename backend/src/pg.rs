@@ -49,7 +49,16 @@ pub fn cloned<T: Clone>(value: &T) -> T {
 pub fn sqlite_sql(sql: &str) -> String {
     let mut out = sql.to_string();
     for cast in [
-        "::bool", "::text", "::uuid", "::jsonb", "::json", "::int", "::float8", "::float", "::date",
+        "::timestamptz",
+        "::bool",
+        "::text",
+        "::uuid",
+        "::jsonb",
+        "::json",
+        "::int",
+        "::float8",
+        "::float",
+        "::date",
     ] {
         out = out.replace(cast, "");
     }

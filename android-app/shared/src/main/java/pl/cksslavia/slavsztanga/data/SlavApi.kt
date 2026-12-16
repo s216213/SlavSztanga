@@ -3,7 +3,9 @@ package pl.cksslavia.slavsztanga.data
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface SlavApi {
@@ -88,4 +90,29 @@ interface SlavApi {
 
     @POST("api/v1/messages/announcement")
     suspend fun announcement(@Body body: AnnouncementBody): MessageResult
+
+    @GET("api/v1/events")
+    suspend fun events(): EventList
+
+    @GET("api/v1/events/{id}")
+    suspend fun event(@Path("id") id: String): SportEvent
+
+    @POST("api/v1/events")
+    suspend fun createEvent(@Body body: EventBody): EventSaveResult
+
+    @POST("api/v1/events/{id}/confirm")
+    suspend fun confirmEntry(@Path("id") id: String, @Body body: ConfirmEntryBody)
+
+    @POST("api/v1/events/{id}/entries")
+    suspend fun addEntries(@Path("id") id: String, @Body body: AddEntriesBody)
+
+    @PATCH("api/v1/events/{id}/entries/{athleteId}")
+    suspend fun updateEntry(
+        @Path("id") id: String,
+        @Path("athleteId") athleteId: String,
+        @Body body: EntryUpdateBody,
+    )
+
+    @GET("api/v1/athletes")
+    suspend fun athletes(): List<AthleteLite>
 }

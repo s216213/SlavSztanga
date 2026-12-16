@@ -1391,6 +1391,7 @@ fun TodayScreen(
     onProgress: () -> Unit = onProfile,
     onAchievements: () -> Unit = onProfile,
     onInbox: () -> Unit = onProfile,
+    onEvents: () -> Unit = onProfile,
     model: TodayViewModel = hiltViewModel(),
 ) {
     val zone = ZoneId.of("Europe/Warsaw")
@@ -1707,6 +1708,9 @@ fun TodayScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ShortcutCard(Icons.Filled.TrendingUp, "Postępy", "Obciążenie i trend", Modifier.weight(1f), onProgress)
                 ShortcutCard(Icons.Filled.Leaderboard, "Osiągnięcia", "Medale do zdobycia", Modifier.weight(1f), onAchievements)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ShortcutCard(Icons.Filled.EmojiEvents, "Zawody", "Kalendarz, zgłoszenia i wyniki", Modifier.weight(1f), onEvents)
             }
             CoachContactCard()
             Spacer(Modifier.height(8.dp))
@@ -2752,6 +2756,7 @@ fun ProfileScreen(
     onRanking: () -> Unit,
     onAchievements: () -> Unit,
     onProgress: () -> Unit,
+    onEvents: () -> Unit = onRanking,
     model: ProfileViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { model.load() }
@@ -2895,6 +2900,8 @@ fun ProfileScreen(
                         ProfileMenuRow(Icons.Filled.EmojiEvents, "Osiągnięcia", "Medale i postępy do kolejnych celów", onAchievements)
                         HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                         ProfileMenuRow(Icons.Filled.Leaderboard, "Ranking", "Porównanie dwuboju i Sinclair", onRanking)
+                        HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        ProfileMenuRow(Icons.Filled.EmojiEvents, "Zawody", "Kalendarz, zgłoszenia, wyniki i odliczanie", onEvents)
                     }
                 }
 
@@ -3374,6 +3381,7 @@ fun Home() {
             DeepLinkTarget.RECORDS -> "records"
             DeepLinkTarget.ACHIEVEMENTS -> "achievements"
             DeepLinkTarget.ATTENDANCE -> "attendance"
+            DeepLinkTarget.EVENTS -> "events"
             DeepLinkTarget.PLANS, DeepLinkTarget.MORE -> "inbox"
         }
         nav.navigate(route) {
@@ -3423,9 +3431,11 @@ fun Home() {
                 onProgress = { nav.navigate("progress") { launchSingleTop = true } },
                 onAchievements = { nav.navigate("achievements") { launchSingleTop = true } },
                 onInbox = { nav.navigate("inbox") { launchSingleTop = true } },
+                onEvents = { nav.navigate("events") { launchSingleTop = true } },
             )
         }
         composable("inbox") { InboxScreen(onBack = { nav.popBackStack() }) }
+        composable("events") { EventsScreen(trainer = false, onBack = { nav.popBackStack() }) }
         composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
         composable("records") { RecordsScreen(onBack = { nav.popBackStack() }) }
         composable("ranking") { RankingScreen(onBack = { nav.popBackStack() }) }
@@ -3437,6 +3447,7 @@ fun Home() {
                 onRanking = { nav.navigate("ranking") },
                 onAchievements = { nav.navigate("achievements") },
                 onProgress = { nav.navigate("progress") },
+                onEvents = { nav.navigate("events") },
             )
         }
         composable("password") {

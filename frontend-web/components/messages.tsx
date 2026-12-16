@@ -9,8 +9,7 @@ import { useSession } from "@/lib/session";
 import type { Athlete, Group, Note } from "@/lib/types";
 
 export type MessageResult = {
-  sent: number;
-  recipients?: number;
+  recipients: number;
   skipped?: number;
   self_coach?: boolean;
   push_devices?: number;
@@ -20,9 +19,8 @@ export type MessageResult = {
 
 export type SentRow = {
   id: string;
-  action: string;
-  entity_type: string;
   entity_id: string | null;
+  details: { kind?: string; recipients?: number; skipped?: number };
   created_at: string;
 };
 
@@ -45,6 +43,14 @@ export const KIND_LABELS: Record<string, string> = {
   comment: "Komentarz trenera",
   achievement: "Osiągnięcie",
   test: "Test powiadomień",
+  event_new: "Nowe zawody / wydarzenie",
+  event_entry: "Zgłoszenie na zawody",
+  event_confirmation: "Potwierdzenie udziału",
+  event_changed: "Zmiana wydarzenia",
+  event_cancelled: "Odwołane wydarzenie",
+  event_deadline: "Termin zgłoszeń",
+  event_soon: "Zawody niedługo",
+  event_result: "Wynik zawodów",
 };
 
 export function noteHref(note: Note): string {
@@ -121,14 +127,14 @@ export function CoachContactCard() {
           </Button>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
-          <Button disabled={readOnly || busy != null} onClick={() => void send("plan-request", { message: message || null }, "Prośba o plan")}>
+          <Button disabled={readOnly || busy != null} onClick={() => void send("plan-request", { note: message || null }, "Prośba o plan")}>
             {busy === "plan-request" ? "Wysyłanie…" : "Poproś o plan"}
           </Button>
           <Button
             tone="line"
             disabled={readOnly || busy != null}
             onClick={() =>
-              void send("presence", { present: true, date: isoPlus(day === "today" ? 0 : 1), message: message || null }, "Potwierdzenie obecności")
+              void send("presence", { present: true, date: isoPlus(day === "today" ? 0 : 1), note: message || null }, "Potwierdzenie obecności")
             }
           >
             Będę na treningu
@@ -137,7 +143,7 @@ export function CoachContactCard() {
             tone="line"
             disabled={readOnly || busy != null}
             onClick={() =>
-              void send("presence", { present: false, date: isoPlus(day === "today" ? 0 : 1), message: message || null }, "Informacja o nieobecności")
+              void send("presence", { present: false, date: isoPlus(day === "today" ? 0 : 1), note: message || null }, "Informacja o nieobecności")
             }
           >
             Nie będzie mnie
@@ -145,14 +151,14 @@ export function CoachContactCard() {
           <Button
             tone="line"
             disabled={readOnly || busy != null}
-            onClick={() => void send("wellbeing", { message: message || "Zgłaszam ból lub zmęczenie." }, "Zgłoszenie samopoczucia")}
+            onClick={() => void send("wellbeing", { note: message || "Zgłaszam ból lub zmęczenie." }, "Zgłoszenie samopoczucia")}
           >
             Ból / zmęczenie
           </Button>
           <Button
             tone="line"
             disabled={readOnly || busy != null || !message.trim()}
-            onClick={() => void send("question", { message }, "Pytanie")}
+            onClick={() => void send("question", { body: message }, "Pytanie")}
           >
             Zadaj pytanie
           </Button>
@@ -190,14 +196,14 @@ export function CoachSendPanel() {
     setBusy("reminder");
     try {
       const payload = target.startsWith("group:")
-        ? { group_id: target.slice(6), message: reminderText }
-        : { athlete_id: target, message: reminderText };
+        ? { group_id: target.slice(6), body: reminderText }
+        : { athlete_id: target, body: reminderText };
       const result = await api<MessageResult>("/messages/reminder", {
         method: "POST",
         body: JSON.stringify(payload),
       });
       const skipped = result.skipped ? ` Pominięto ${result.skipped} (ta sama treść w ostatnich 2 godzinach).` : "";
-      feedback.toast(`Przypomnienie wysłane do ${result.sent} zawodników. ${pushNote(result)}${skipped}`);
+      feedback.toast(`Przypomnienie wysłane do ${result.recipients} zawodników. ${pushNote(result)}${skipped}`);
       setReminderText("");
     } catch (err) {
       feedback.toast(err instanceof Error ? err.message : "Nie udało się wysłać przypomnienia.");
@@ -216,9 +222,9 @@ export function CoachSendPanel() {
     try {
       const result = await api<MessageResult>("/messages/announcement", {
         method: "POST",
-        body: JSON.stringify({ message: announcementText }),
+        body: JSON.stringify({ title: "Ogłoszenie trenera", body: announcementText }),
       });
-      feedback.toast(`Ogłoszenie wysłane do ${result.sent} zawodników. ${pushNote(result)}`);
+      feedback.toast(`Ogłoszenie wysłane do ${result.recipients} zawodników. ${pushNote(result)}`);
       setAnnouncementText("");
     } catch (err) {
       feedback.toast(err instanceof Error ? err.message : "Nie udało się wysłać ogłoszenia.");
@@ -294,16 +300,16 @@ export function SentHistory() {
   const [rows, setRows] = useState<SentRow[] | null>(null);
   useEffect(() => {
     if (mode === "athlete") return;
-    api<SentRow[]>("/messages/sent").then(setRows).catch(() => setRows([]));
+    api<{ sent: SentRow[] }>("/messages/sent").then((data) => setRows(data.sent)).catch(() => setRows([]));
   }, [mode]);
   if (mode === "athlete") return null;
   const labels: Record<string, string> = {
-    "message.reminder": "Przypomnienie",
-    "message.announcement": "Ogłoszenie",
-    "message.plan_request": "Prośba o plan (własna)",
-    "message.presence": "Zgłoszenie obecności (własne)",
-    "message.wellbeing": "Zgłoszenie samopoczucia (własne)",
-    "message.question": "Pytanie (własne)",
+    reminder: "Przypomnienie",
+    announcement: "Ogłoszenie",
+    plan_request: "Prośba o plan (własna)",
+    presence: "Zgłoszenie obecności (własne)",
+    wellbeing: "Zgłoszenie samopoczucia (własne)",
+    question: "Pytanie (własne)",
   };
   return (
     <Card>
@@ -316,7 +322,7 @@ export function SentHistory() {
         <ul className="mt-3 grid gap-2">
           {rows.slice(0, 20).map((row) => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-raised px-3 py-2">
-              <span className="font-medium">{labels[row.action] ?? row.action}</span>
+              <span className="font-medium">{labels[row.details.kind ?? ""] ?? row.details.kind ?? "Wiadomość"}{row.details.recipients != null ? ` · odbiorców: ${row.details.recipients}` : ""}</span>
               <span className="text-xs text-faint">
                 {new Date(row.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}
               </span>

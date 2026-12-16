@@ -93,6 +93,14 @@ impl EntityRef {
         }
     }
 
+    pub fn event(event_id: Uuid) -> Self {
+        Self {
+            entity_type: "event",
+            entity_id: Some(event_id),
+            deep_link: format!("/events/{event_id}"),
+        }
+    }
+
     pub fn schedule(date: NaiveDate) -> Self {
         Self {
             entity_type: "schedule",

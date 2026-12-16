@@ -41,6 +41,22 @@ class DeepLinkTest {
     }
 
     @Test
+    fun eventNotificationsGoToEvents() {
+        assertEquals(
+            DeepLinkTarget.EVENTS,
+            NotificationDeepLink.target("event_new", "event", "/events/abc"),
+        )
+        assertEquals(
+            DeepLinkTarget.EVENTS,
+            NotificationDeepLink.target("event_result", "event", "/events/abc"),
+        )
+        assertEquals(
+            DeepLinkTarget.EVENTS,
+            NotificationDeepLink.target("event_confirmation", "event", "/events/abc"),
+        )
+    }
+
+    @Test
     fun unknownFallsBackToInbox() {
         assertEquals(DeepLinkTarget.INBOX, NotificationDeepLink.target(null, null, null))
         assertEquals(DeepLinkTarget.INBOX, NotificationDeepLink.target("test", null, ""))

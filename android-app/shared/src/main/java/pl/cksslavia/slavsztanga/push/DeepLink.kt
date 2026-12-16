@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Cel kliknięcia powiadomienia push w obu aplikacjach. */
-enum class DeepLinkTarget { INBOX, TODAY, RECORDS, ACHIEVEMENTS, ATTENDANCE, PLANS, MORE }
+enum class DeepLinkTarget { INBOX, TODAY, RECORDS, ACHIEVEMENTS, ATTENDANCE, PLANS, MORE, EVENTS }
 
 object NotificationDeepLink {
     const val EXTRA_KIND = "kind"
@@ -20,6 +20,8 @@ object NotificationDeepLink {
     ): DeepLinkTarget {
         val link = deepLink.orEmpty()
         return when {
+            kind?.startsWith("event_") == true || entityType == "event" || link.startsWith("/events") ->
+                DeepLinkTarget.EVENTS
             kind in setOf("plan_request", "presence", "wellbeing", "question", "announcement", "reminder", "test") ->
                 DeepLinkTarget.INBOX
             kind == "achievement" || entityType == "achievement" || link.startsWith("/achievements") ->

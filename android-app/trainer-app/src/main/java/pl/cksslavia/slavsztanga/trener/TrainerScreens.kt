@@ -94,6 +94,7 @@ import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.push.DeepLinkBus
 import pl.cksslavia.slavsztanga.push.DeepLinkTarget
 import pl.cksslavia.slavsztanga.push.PushRegistrar
+import pl.cksslavia.slavsztanga.ui.EventsScreen
 import pl.cksslavia.slavsztanga.ui.InboxScreen
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.successColor
@@ -279,6 +280,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
             DeepLinkTarget.INBOX -> inbox = true
             DeepLinkTarget.TODAY -> { inbox = false; tab = "day" }
             DeepLinkTarget.PLANS -> { inbox = false; tab = "plans" }
+            DeepLinkTarget.EVENTS -> { inbox = false; tab = "events" }
             DeepLinkTarget.ATTENDANCE, DeepLinkTarget.RECORDS,
             DeepLinkTarget.ACHIEVEMENTS, DeepLinkTarget.MORE -> { inbox = false; tab = "more" }
             null -> Unit
@@ -295,10 +297,36 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
         InboxScreen(onBack = { inbox = false; model.refresh() })
         return
     }
+    if (tab == "events") {
+        EventsScreen(
+            trainer = true,
+            onBack = { tab = "day" },
+            bottomBar = {
+                NavigationBar {
+                    listOf(
+                        Tab("day", "Dzień", Icons.Filled.CalendarMonth),
+                        Tab("athletes", "Zawodnicy", Icons.Filled.People),
+                        Tab("plans", "Plany", Icons.Filled.FitnessCenter),
+                        Tab("events", "Zawody", Icons.Filled.EmojiEvents),
+                        Tab("more", "Więcej", Icons.Filled.Leaderboard),
+                    ).forEach { item ->
+                        NavigationBarItem(
+                            selected = tab == item.id,
+                            onClick = { tab = item.id },
+                            icon = { Icon(item.icon, contentDescription = item.label) },
+                            label = { Text(item.label) },
+                        )
+                    }
+                }
+            },
+        )
+        return
+    }
     val tabs = listOf(
         Tab("day", "Dzień", Icons.Filled.CalendarMonth),
         Tab("athletes", "Zawodnicy", Icons.Filled.People),
         Tab("plans", "Plany", Icons.Filled.FitnessCenter),
+        Tab("events", "Zawody", Icons.Filled.EmojiEvents),
         Tab("more", "Więcej", Icons.Filled.Leaderboard),
     )
     Scaffold(

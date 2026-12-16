@@ -259,3 +259,96 @@ data class MessageResult(
     @SerializedName("push_accepted") val pushAccepted: Int = 0,
     @SerializedName("push_error") val pushError: String? = null,
 )
+
+// --- Zawody i wydarzenia ---
+
+data class SportEvent(
+    val id: String,
+    @SerializedName("coach_id") val coachId: String = "",
+    val name: String = "",
+    val kind: String = "competition",
+    @SerializedName("starts_at") val startsAt: String = "",
+    @SerializedName("ends_at") val endsAt: String? = null,
+    val location: String = "",
+    val organizer: String = "",
+    val description: String = "",
+    val url: String? = null,
+    @SerializedName("registration_deadline") val registrationDeadline: String? = null,
+    val categories: String = "",
+    val status: String = "draft",
+    val visibility: String = "all",
+    @SerializedName("group_name") val groupName: String? = null,
+    @SerializedName("coach_name") val coachName: String = "",
+    @SerializedName("entries_count") val entriesCount: Int = 0,
+    @SerializedName("confirmed_count") val confirmedCount: Int = 0,
+    @SerializedName("my_entry_status") val myEntryStatus: String? = null,
+    @SerializedName("can_manage") val canManage: Boolean = false,
+    val entries: List<EventEntry> = emptyList(),
+)
+
+data class EventEntry(
+    @SerializedName("event_id") val eventId: String = "",
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    val status: String = "invited",
+    @SerializedName("weight_category") val weightCategory: String? = null,
+    @SerializedName("weight_category_profile") val weightCategoryProfile: String? = null,
+    @SerializedName("group_name") val groupName: String? = null,
+    @SerializedName("declared_snatch_kg") val declaredSnatchKg: Double? = null,
+    @SerializedName("declared_clean_and_jerk_kg") val declaredCleanAndJerkKg: Double? = null,
+    @SerializedName("body_weight_kg") val bodyWeightKg: Double? = null,
+    @SerializedName("snatch_kg") val snatchKg: Double? = null,
+    @SerializedName("clean_and_jerk_kg") val cleanAndJerkKg: Double? = null,
+    @SerializedName("total_kg") val totalKg: Double? = null,
+    val sinclair: Double? = null,
+    val place: Int? = null,
+    val note: String = "",
+)
+
+data class EventList(val events: List<SportEvent> = emptyList())
+
+data class EventSaveResult(val event: SportEvent, val notified: Int = 0)
+
+data class EventBody(
+    val name: String,
+    val kind: String,
+    @SerializedName("starts_at") val startsAt: String,
+    val location: String = "",
+    val organizer: String = "",
+    val description: String = "",
+    @SerializedName("registration_deadline") val registrationDeadline: String? = null,
+    val categories: String = "",
+    val status: String = "published",
+    val visibility: String = "all",
+)
+
+data class ConfirmEntryBody(
+    val present: Boolean,
+    @SerializedName("weight_category") val weightCategory: String? = null,
+    @SerializedName("declared_snatch_kg") val declaredSnatchKg: Double? = null,
+    @SerializedName("declared_clean_and_jerk_kg") val declaredCleanAndJerkKg: Double? = null,
+)
+
+data class AddEntriesBody(
+    @SerializedName("athlete_ids") val athleteIds: List<String>,
+    val status: String = "registered",
+)
+
+data class EntryUpdateBody(
+    val status: String? = null,
+    @SerializedName("weight_category") val weightCategory: String? = null,
+    @SerializedName("declared_snatch_kg") val declaredSnatchKg: Double? = null,
+    @SerializedName("declared_clean_and_jerk_kg") val declaredCleanAndJerkKg: Double? = null,
+    @SerializedName("body_weight_kg") val bodyWeightKg: Double? = null,
+    @SerializedName("snatch_kg") val snatchKg: Double? = null,
+    @SerializedName("clean_and_jerk_kg") val cleanAndJerkKg: Double? = null,
+    val place: Int? = null,
+)
+
+data class AthleteLite(
+    @SerializedName("user_id") val userId: String,
+    @SerializedName("display_name") val displayName: String = "",
+    val login: String = "",
+    @SerializedName("weight_category") val weightCategory: String? = null,
+    @SerializedName("group_name") val groupName: String? = null,
+)

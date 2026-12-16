@@ -984,4 +984,119 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
             && row["body"] == "W piątek trening o 16:00"),
         "{athlete_notes}"
     );
+
+    // --- Zawody i wydarzenia: publikacja, zgłoszenie, potwierdzenie, wynik.
+    let (status, created_event) = call(
+        &app,
+        "POST",
+        "/api/v1/events",
+        Some(&admin),
+        Some(json!({
+            "name": "Mistrzostwa TEST",
+            "kind": "competition",
+            "starts_at": "2027-06-12T08:00:00Z",
+            "location": "Ruda Śląska",
+            "organizer": "CKS Slavia",
+            "registration_deadline": "2027-06-01T20:00:00Z",
+            "categories": "U20 M 65 kg",
+            "status": "published",
+            "visibility": "all"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{created_event}");
+    let event_id = created_event["event"]["id"].as_str().unwrap().to_string();
+    assert!(
+        created_event["notified"].as_i64().unwrap_or(0) >= 1,
+        "{created_event}"
+    );
+
+    // Zawodnik widzi wydarzenie i powiadomienie personalne.
+    let (status, events) = call(&app, "GET", "/api/v1/events", Some(&athlete), None).await;
+    assert_eq!(status, StatusCode::OK, "{events}");
+    assert!(
+        events["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["id"] == event_id.as_str()),
+        "{events}"
+    );
+    let (status, notes) = call(&app, "GET", "/api/v1/notifications", Some(&athlete), None).await;
+    assert_eq!(status, StatusCode::OK, "{notes}");
+    assert!(
+        notes["notifications"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["kind"] == "event_new" && row["entity_type"] == "event"),
+        "{notes}"
+    );
+
+    // Trener zgłasza zawodnika, zawodnik potwierdza z deklaracjami.
+    let (status, added) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/events/{event_id}/entries"),
+        Some(&admin),
+        Some(json!({"athlete_ids": [athlete_id], "status": "registered", "weight_category": "65"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{added}");
+    let (status, confirmed) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/events/{event_id}/confirm"),
+        Some(&athlete),
+        Some(json!({"present": true, "declared_snatch_kg": 80.0, "declared_clean_and_jerk_kg": 95.0})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{confirmed}");
+    assert_eq!(confirmed["entry"]["status"], "confirmed", "{confirmed}");
+
+    // Wynik: dwubój i Sinclair liczone przez backend.
+    let (status, result) = call(
+        &app,
+        "PATCH",
+        &format!("/api/v1/events/{event_id}/entries/{athlete_id}"),
+        Some(&admin),
+        Some(json!({"status": "registered", "body_weight_kg": 64.5, "snatch_kg": 84.0, "clean_and_jerk_kg": 98.0, "place": 1})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    assert_eq!(result["entry"]["total_kg"], 182.0, "{result}");
+    assert!(
+        result["entry"]["sinclair"].as_f64().unwrap_or(0.0) > 200.0,
+        "{result}"
+    );
+
+    // Moje starty zawodnika zawierają wynik.
+    let (status, mine) = call(&app, "GET", "/api/v1/events/mine", Some(&athlete), None).await;
+    assert_eq!(status, StatusCode::OK, "{mine}");
+    assert!(
+        mine["entries"].as_array().unwrap().iter().any(|row| row["event"]["id"] == event_id.as_str()
+            && row["entry"]["total_kg"] == 182.0),
+        "{mine}"
+    );
+
+    // Szkic nie jest widoczny dla zawodnika.
+    let (status, draft) = call(
+        &app,
+        "POST",
+        "/api/v1/events",
+        Some(&admin),
+        Some(json!({"name": "Szkic TEST", "starts_at": "2027-07-01T08:00:00Z", "status": "draft"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{draft}");
+    let draft_id = draft["event"]["id"].as_str().unwrap().to_string();
+    let (status, _) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/events/{draft_id}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

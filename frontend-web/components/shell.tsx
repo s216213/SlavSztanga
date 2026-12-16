@@ -17,6 +17,7 @@ const links: Record<Mode, { href: string; label: string; icon: string }[]> = {
     { href: "/dictionary", label: t.dictionary, icon: "dictionary" },
     { href: "/attendance", label: t.attendance, icon: "attendance" },
     { href: "/ranking", label: t.ranking, icon: "ranking" },
+    { href: "/events", label: "Zawody", icon: "achievements" },
     { href: "/archive", label: t.archiveList, icon: "history" },
   ],
   athlete: [
@@ -26,6 +27,7 @@ const links: Record<Mode, { href: string; label: string; icon: string }[]> = {
     { href: "/progress", label: t.progress, icon: "progress" },
     { href: "/ranking", label: t.ranking, icon: "ranking" },
     { href: "/achievements", label: t.achievements, icon: "achievements" },
+    { href: "/events", label: "Zawody", icon: "achievements" },
   ],
   admin: [
     { href: "/admin", label: t.admin, icon: "admin" },
@@ -34,6 +36,7 @@ const links: Record<Mode, { href: string; label: string; icon: string }[]> = {
     { href: "/admin/achievements", label: t.achievements, icon: "achievements" },
     { href: "/admin/settings", label: t.settings, icon: "settings" },
     { href: "/admin/dev", label: t.devTools, icon: "dev" },
+    { href: "/events", label: "Zawody", icon: "achievements" },
     { href: "/admin/audit", label: t.audit, icon: "audit" },
     { href: "/archive", label: t.archiveList, icon: "history" },
   ],
