@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.trener
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +52,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.launch
+import pl.cksslavia.slavsztanga.BuildConfig
+import pl.cksslavia.slavsztanga.update.AppUpdater
 import pl.cksslavia.slavsztanga.data.AnnouncementBody
 import pl.cksslavia.slavsztanga.data.DeviceBody
 import pl.cksslavia.slavsztanga.data.RankRow
@@ -72,6 +76,8 @@ class TrainerViewModel @Inject constructor(
     private val api: TrainerApi,
     private val shared: SlavApi,
     private val push: PushRegistrar,
+    private val updater: AppUpdater,
+    @ApplicationContext private val context: Context,
     val session: SessionStore,
 ) : ViewModel() {
     var dashboard by mutableStateOf<DashboardOut?>(null)
@@ -84,6 +90,8 @@ class TrainerViewModel @Inject constructor(
     var error by mutableStateOf<String?>(null)
     var info by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
+    var updateMessage by mutableStateOf<String?>(null)
+    var updating by mutableStateOf(false)
 
     init {
         registerPush()
@@ -158,6 +166,34 @@ class TrainerViewModel @Inject constructor(
         act("Ogłoszenie wysłane do zawodników.") { shared.announcement(AnnouncementBody(title = title, body = body)) }
 
     fun logout() = session.clear()
+
+    fun checkAndInstall() {
+        if (updating) return
+        viewModelScope.launch {
+            updating = true
+            updateMessage = null
+            try {
+                if (!updater.canRequestPackageInstalls()) {
+                    updateMessage = "Zezwól na instalację z tej aplikacji w ustawieniach."
+                    context.startActivity(updater.settingsIntentForUnknownSources())
+                    return@launch
+                }
+                val info = updater.checkForUpdate()
+                if (info == null) {
+                    updateMessage = "Masz najnowszą wersję."
+                    return@launch
+                }
+                updateMessage = "Pobieram ${info.version}…"
+                val apk = updater.download(info)
+                updateMessage = "Instaluję ${info.version}…"
+                updater.install(apk)
+            } catch (err: Exception) {
+                updateMessage = err.message ?: "Aktualizacja nie powiodła się"
+            } finally {
+                updating = false
+            }
+        }
+    }
 }
 
 private data class Tab(val id: String, val label: String, val icon: ImageVector)
@@ -458,6 +494,24 @@ private fun MoreTab(model: TrainerViewModel) {
                     fontSize = 13.sp,
                 )
             }
+        }
+    }
+    Text("Aplikacja", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+    Card {
+        Text("Wersja ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        Button(
+            onClick = { model.checkAndInstall() },
+            enabled = !model.updating,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = Pill,
+        ) { Text(if (model.updating) "Aktualizacja…" else "Sprawdź aktualizację", fontWeight = FontWeight.Bold) }
+        model.updateMessage?.let { message ->
+            Text(
+                message,
+                color = if (message.contains("nie powiodła")) MaterialTheme.colorScheme.error else successColor(),
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+            )
         }
     }
 }

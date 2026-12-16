@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import pl.cksslavia.slavsztanga.BuildConfig
 import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -42,6 +41,7 @@ private data class GhAsset(
 class AppUpdater @Inject constructor(
     @ApplicationContext private val context: Context,
     private val gson: Gson,
+    private val config: UpdateConfig,
 ) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -80,14 +80,14 @@ class AppUpdater @Inject constructor(
     }
 
     suspend fun checkForUpdate(): UpdateInfo? = withContext(Dispatchers.IO) {
-        val repo = BuildConfig.UPDATE_REPO.trim()
+        val repo = config.repo.trim()
         if (repo.isEmpty() || !repo.contains('/')) return@withContext null
         val request = Request.Builder()
             .url("https://api.github.com/repos/$repo/releases/latest")
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
             .apply {
-                val token = BuildConfig.GITHUB_UPDATE_TOKEN.trim()
+                val token = config.token.trim()
                 if (token.isNotEmpty()) header("Authorization", "Bearer $token")
             }
             .get()
@@ -98,12 +98,11 @@ class AppUpdater @Inject constructor(
             val release = gson.fromJson(body, GhRelease::class.java) ?: return@withContext null
             val tag = release.tagName?.trim().orEmpty()
             val remote = tag.removePrefix("v").trim()
-            if (remote.isEmpty() || !isNewer(remote, BuildConfig.VERSION_NAME)) return@withContext null
-            val wanted = BuildConfig.UPDATE_APK_NAME
+            if (remote.isEmpty() || !isNewer(remote, config.versionName)) return@withContext null
+            val wanted = config.apkName
             val asset = release.assets.orEmpty().firstOrNull { it.name == wanted }
-                ?: release.assets.orEmpty().firstOrNull { it.name?.endsWith(".apk") == true }
                 ?: return@withContext null
-            val token = BuildConfig.GITHUB_UPDATE_TOKEN.trim()
+            val token = config.token.trim()
             val url = if (token.isNotEmpty() && !asset.url.isNullOrBlank()) {
                 asset.url
             } else {
@@ -120,7 +119,7 @@ class AppUpdater @Inject constructor(
             .url(info.downloadUrl)
             .header("Accept", "application/octet-stream")
             .apply {
-                val token = BuildConfig.GITHUB_UPDATE_TOKEN.trim()
+                val token = config.token.trim()
                 if (token.isNotEmpty()) header("Authorization", "Bearer $token")
             }
             .get()
@@ -166,7 +165,7 @@ class AppUpdater @Inject constructor(
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
             apk.inputStream().use { input ->
-                session.openWrite("slavsztanga.apk", 0, apk.length()).use { out ->
+                session.openWrite(config.apkName, 0, apk.length()).use { out ->
                     input.copyTo(out)
                     session.fsync(out)
                 }

@@ -16,12 +16,12 @@ android_version_code = 1
 1. Podnieś `version` i `android_version_code` w `VERSION.toml` (oraz `version` w `backend/Cargo.toml`, musi być taka sama).
 2. Wypchnij na `main`. Po zielonym CI:
    - **Deploy** buduje backend i web na OCI (`docker compose --build`).
-   - **Release** tworzy tag `vX.Y.Z` i GitHub Release z plikiem `slavsztanga.apk` (gdy tag jeszcze nie istnieje).
+   - **Release** tworzy tag `vX.Y.Z` i GitHub Release z plikami `slavsztanga.apk` oraz `slavsztanga-trener.apk` (gdy tag jeszcze nie istnieje).
 3. Jeśli tag już istnieje, release APK jest pomijany.
 
 ## Podpis APK (krytyczne dla aktualizacji)
 
-Aktualizacja w aplikacji działa tylko wtedy, gdy nowy APK ma **ten sam applicationId** (`pl.cksslavia.slavsztanga`) i **ten sam certyfikat podpisu** co zainstalowana aplikacja. Debug keystore ≠ release keystore.
+Aktualizacja w aplikacji działa tylko wtedy, gdy nowy APK ma **ten sam applicationId** (`pl.cksslavia.slavsztanga` albo `pl.cksslavia.slavsztanga.trener`) i **ten sam certyfikat podpisu** co zainstalowana aplikacja. Debug keystore ≠ release keystore.
 
 Wygeneruj keystore raz i trzymaj kopię poza gitem:
 
@@ -58,8 +58,8 @@ API_BASE_URL=https://slav-sztanga.duckdns.org
 
 ## Updater w Androidzie
 
-- Profil → „Sprawdź aktualizację”.
-- Pobiera najnowszy GitHub Release, asset `slavsztanga.apk`.
+- Zawodnik: Profil → „Sprawdź aktualizację”. Trener: zakładka Więcej → „Sprawdź aktualizację”.
+- Pobiera najnowszy GitHub Release. Zawodnik bierze asset `slavsztanga.apk`, trener `slavsztanga-trener.apk`. Innego APK z tego release nie instaluje.
 - Instaluje przez `PackageInstaller` (ten sam `applicationId`).
 - Po restarcie aplikacji kasuje `files/updates/*.apk`.
 

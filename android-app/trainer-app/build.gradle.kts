@@ -44,7 +44,7 @@ android {
         buildConfigField("String", "UPDATE_REPO", "\"${prop("UPDATE_REPO", "s216213/SlavSztanga")}\"")
         // Opcjonalny token tylko do prywatnych release (Contents: Read). Nie commituj.
         buildConfigField("String", "GITHUB_UPDATE_TOKEN", "\"${prop("GITHUB_UPDATE_TOKEN")}\"")
-        buildConfigField("String", "UPDATE_APK_NAME", "\"slavsztanga.apk\"")
+        buildConfigField("String", "UPDATE_APK_NAME", "\"slavsztanga-trener.apk\"")
     }
 
     signingConfigs {
