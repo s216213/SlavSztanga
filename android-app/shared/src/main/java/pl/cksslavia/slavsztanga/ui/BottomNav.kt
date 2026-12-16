@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
 
 /** Jedna zakładka dolnej nawigacji (wspólna dla aplikacji zawodnika i trenera). */
 data class BottomTab(
@@ -46,7 +47,7 @@ fun SlavBottomBar(
         enter = expandVertically(),
         exit = shrinkVertically(),
     ) {
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
             tabs.forEach { tab ->
                 NavigationBarItem(
                     selected = tab.id == selectedId,

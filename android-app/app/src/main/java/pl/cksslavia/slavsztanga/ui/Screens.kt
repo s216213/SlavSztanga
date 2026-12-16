@@ -31,7 +31,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -312,15 +311,15 @@ private fun attendanceLabel(mark: AttendanceMark): String = when {
 @Composable
 private fun attendanceColor(mark: AttendanceMark): Color = when {
     mark.present && !mark.late -> successColor()
-    mark.present && mark.late -> Color(0xFFF9A825)
-    mark.excused -> Color(0xFF42A5F5)
+    mark.present && mark.late -> warningColor()
+    mark.excused -> infoColor()
     else -> MaterialTheme.colorScheme.primary
 }
 
 @Composable
 private fun ShortcutCard(icon: ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         modifier = modifier.clickable(onClick = onClick),
@@ -798,7 +797,12 @@ private fun OutcomeSelector(outcome: SetOutcome, onSelect: (SetOutcome) -> Unit)
                 Surface(
                     shape = Pill,
                     color = if (selected) color else Color.Transparent,
-                    contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    contentColor = when {
+                        !selected -> MaterialTheme.colorScheme.onSurfaceVariant
+                        value == SetOutcome.SUCCESS -> onSuccessColor()
+                        value == SetOutcome.FAILED -> MaterialTheme.colorScheme.onPrimary
+                        else -> MaterialTheme.colorScheme.surface
+                    },
                     modifier = Modifier.weight(1f).height(44.dp).clickable { onSelect(value) },
                 ) {
                     Row(
@@ -890,7 +894,7 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
         )
         // Cel i talerze
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
             modifier = Modifier.fillMaxWidth(),
@@ -917,7 +921,7 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
         }
         if (item.loadType == "percent" && item.resolvedKg == null) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -944,7 +948,7 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
         draft.sets.forEachIndexed { setIndex, set ->
             val skipped = set.outcome == SetOutcome.SKIPPED
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(
                     1.dp,
@@ -965,7 +969,11 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
                                 SetOutcome.FAILED -> MaterialTheme.colorScheme.primary
                                 SetOutcome.SKIPPED -> MaterialTheme.colorScheme.surfaceVariant
                             },
-                            contentColor = if (skipped) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
+                            contentColor = when (set.outcome) {
+                                SetOutcome.SUCCESS -> onSuccessColor()
+                                SetOutcome.FAILED -> MaterialTheme.colorScheme.onPrimary
+                                SetOutcome.SKIPPED -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                             modifier = Modifier.size(38.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1075,7 +1083,7 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
         // Timer przerwy
         if (item.restSeconds > 0) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                 modifier = Modifier.fillMaxWidth(),
@@ -1147,7 +1155,7 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
         }
         // Podsumowanie + zapis
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -1303,7 +1311,7 @@ private fun PrCelebration(candidate: PrCandidate, onConfirm: () -> Unit) {
     )
     Box(Modifier.fillMaxWidth()) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -1485,7 +1493,7 @@ fun TodayScreen(
                     SkeletonBlock(64.dp)
                 }
                 is TodayState.Empty -> Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
@@ -1521,7 +1529,7 @@ fun TodayScreen(
                     val total = model.drafts.size
                     val doneCount = model.drafts.count { it.item.itemId in model.logged }
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth(),
@@ -1561,7 +1569,7 @@ fun TodayScreen(
                                     Surface(
                                         shape = CircleShape,
                                         color = if (done) successColor() else MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = if (done) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                                        contentColor = if (done) onSuccessColor() else MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(36.dp),
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -1621,7 +1629,7 @@ fun TodayScreen(
             // Jutro — zawsze widoczna sekcja, plan od 18:00
             SectionTitle("Jutro")
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                 modifier = Modifier.fillMaxWidth(),
@@ -1853,7 +1861,7 @@ private fun LiftRecordCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         modifier = modifier,
@@ -1929,7 +1937,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
             } else {
                 model.recordsError?.let { error ->
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth(),
@@ -2011,7 +2019,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
 
                 if (!hasAnyRecord) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth(),
@@ -2055,7 +2063,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                 if (otherRecords.isNotEmpty()) {
                     SectionTitle("Pozostałe rekordy")
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth(),
@@ -2078,7 +2086,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
 
                 SectionTitle("Trend dwuboju", "Najlepsza suma osiągana na kolejnych etapach historii")
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
@@ -2110,7 +2118,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                 SectionTitle("Historia rekordów", if (history.isEmpty()) null else "Ostatnie potwierdzone wyniki")
                 if (history.isEmpty()) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -2122,7 +2130,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     }
                 } else {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth(),
@@ -2156,7 +2164,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
 
                 SectionTitle("Masa ciała", "Aktualna masa wpływa na wynik Sinclair")
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
@@ -2337,7 +2345,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                 SkeletonBlock(88.dp)
             } else if (model.error != null && model.streak == null) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
@@ -2361,7 +2369,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
             } else {
                 // Hero: seria treningów
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -2417,7 +2425,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                 // Statystyki miesiąca + pierścień frekwencji
                 SectionTitle("Ten miesiąc", monthLabel)
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
@@ -2456,11 +2464,11 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Spóźnienia", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                                Text("$lateCount", fontWeight = FontWeight.Bold, color = Color(0xFFF9A825))
+                                Text("$lateCount", fontWeight = FontWeight.Bold, color = warningColor())
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Usprawiedliwione", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                                Text("$excusedCount", fontWeight = FontWeight.Bold, color = Color(0xFF42A5F5))
+                                Text("$excusedCount", fontWeight = FontWeight.Bold, color = infoColor())
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Nieobecne", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
@@ -2477,7 +2485,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                 }
                 // Kalendarz miesiąca
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
@@ -2567,8 +2575,8 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             StatusBadge("Obecny", successColor())
-                            StatusBadge("Spóźnienie", Color(0xFFF9A825))
-                            StatusBadge("Usprawiedliwiony", Color(0xFF42A5F5))
+                            StatusBadge("Spóźnienie", warningColor())
+                            StatusBadge("Usprawiedliwiony", infoColor())
                             StatusBadge("Nieobecny", MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -2577,7 +2585,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                 SectionTitle("Ostatnie wpisy")
                 if (model.marks.isEmpty()) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth(),
@@ -2607,7 +2615,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                 } else {
                     val recent = model.marks.sortedByDescending { it.date }.take(10)
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                         modifier = Modifier.fillMaxWidth(),
@@ -2845,7 +2853,7 @@ fun ProfileScreen(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
@@ -2880,7 +2888,7 @@ fun ProfileScreen(
 
                 SectionTitle("Trening", "Twoje wyniki, historia i rywalizacja")
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
@@ -2900,7 +2908,7 @@ fun ProfileScreen(
 
                 SectionTitle("Konto", "Bezpieczeństwo i aplikacja")
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
@@ -2934,8 +2942,26 @@ fun ProfileScreen(
                     }
                 }
 
+                SectionTitle("Wygląd", "Motyw aplikacji na tym telefonie")
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Motyw", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        ThemeModeSelector()
+                        Text(
+                            "Systemowy podąża za ustawieniem telefonu. Wybór zapisuje się na tym urządzeniu.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),

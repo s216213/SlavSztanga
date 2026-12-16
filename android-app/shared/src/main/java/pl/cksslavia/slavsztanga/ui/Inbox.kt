@@ -245,10 +245,10 @@ private fun kindIcon(kind: String): ImageVector = when {
 private fun kindColor(kind: String): Color = when {
     kind == "plan_request" -> MaterialTheme.colorScheme.primary
     kind == "presence" -> successColor()
-    kind == "wellbeing" -> Color(0xFFF9A825)
-    kind == "question" -> Color(0xFF42A5F5)
-    kind == "announcement" -> Color(0xFFAB47BC)
-    kind == "achievement" || kind.startsWith("event_") -> Color(0xFFFFCA28)
+    kind == "wellbeing" -> warningColor()
+    kind == "question" -> infoColor()
+    kind == "announcement" -> campColor()
+    kind == "achievement" || kind.startsWith("event_") -> warningColor()
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -436,7 +436,7 @@ fun InboxScreen(onBack: () -> Unit, showBack: Boolean = true, model: InboxViewMo
                 if (model.loading) {
                     items(5) {
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                             modifier = Modifier.fillMaxWidth().height(84.dp),
                         ) {}
@@ -607,20 +607,20 @@ private fun NotificationCard(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(MaterialTheme.colorScheme.error)
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Usuń", color = Color.White, fontWeight = FontWeight.ExtraBold)
-                    Icon(Icons.Filled.Delete, contentDescription = "Usuń powiadomienie", tint = Color.White)
+                    Text("Usuń", color = MaterialTheme.colorScheme.onError, fontWeight = FontWeight.ExtraBold)
+                    Icon(Icons.Filled.Delete, contentDescription = "Usuń powiadomienie", tint = MaterialTheme.colorScheme.onError)
                 }
             }
         },
     ) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(
                 1.dp,
@@ -719,7 +719,7 @@ fun CoachContactCard(model: InboxViewModel = hiltViewModel()) {
     var note by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf<String?>(null) }
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth(),

@@ -1,8 +1,10 @@
 <resources>
+    <!-- Aplikacja trenera domyślnie startuje w ciemnym motywie, więc okno
+         przed pierwszą klatką Compose też jest ciemne. Po starcie paski
+         systemowe ustawia SlavTheme według zapisanego wyboru. -->
     <style name="Theme.SlavSztanga" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#F6F7F9</item>
-        <item name="android:navigationBarColor">#F6F7F9</item>
-        <item name="android:windowBackground">#F6F7F9</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#0B0F14</item>
+        <item name="android:navigationBarColor">#0B0F14</item>
+        <item name="android:windowBackground">#0B0F14</item>
     </style>
 </resources>

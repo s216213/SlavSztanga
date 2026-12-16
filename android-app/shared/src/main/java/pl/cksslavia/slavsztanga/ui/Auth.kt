@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,12 +40,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,8 +61,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalAutofill
 import androidx.compose.ui.platform.LocalAutofillTree
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -92,36 +85,6 @@ import pl.cksslavia.slavsztanga.util.normalizeLoginInput
 import pl.cksslavia.slavsztanga.util.normalizePasswordInput
 import java.io.IOException
 import javax.inject.Inject
-
-val Pill = RoundedCornerShape(50)
-
-fun lightScheme() = lightColorScheme(
-    background = Color(0xFFF6F7F9),
-    surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFECEEF2),
-    onSurface = Color(0xFF101828),
-    onSurfaceVariant = Color(0xFF475467),
-    outline = Color(0xFFD9DEE6),
-    primary = Color(0xFFD32F2F),
-    onPrimary = Color(0xFFFFFFFF),
-    error = Color(0xFFB3261E),
-    primaryContainer = Color(0xFFFFDAD6),
-    onPrimaryContainer = Color(0xFF5F1410),
-)
-
-fun darkScheme() = darkColorScheme(
-    background = Color(0xFF101828),
-    surface = Color(0xFF1D2939),
-    surfaceVariant = Color(0xFF29364A),
-    onSurface = Color(0xFFF2F4F7),
-    onSurfaceVariant = Color(0xFFC3CAD4),
-    outline = Color(0xFF344054),
-    primary = Color(0xFFEF5350),
-    onPrimary = Color(0xFFFFFFFF),
-    error = Color(0xFFFFB4AB),
-    primaryContainer = Color(0xFF7A1F1F),
-    onPrimaryContainer = Color(0xFFFFD9D4),
-)
 
 /**
  * Czy system ma wyłączone animacje (skala animacji 0 w ustawieniach
@@ -156,43 +119,11 @@ fun StaggeredItem(index: Int, content: @Composable () -> Unit) {
         enter = if (reducedMotion) {
             fadeIn(tween(0))
         } else {
-            fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 6 }
+            fadeIn(tween(SLAV_MOTION_FAST_MS, easing = SlavEasing)) +
+                slideInVertically(tween(SLAV_MOTION_FAST_MS, easing = SlavEasing)) { it / 6 }
         },
     ) { content() }
 }
-
-@Composable
-fun successColor(): Color = if (isSystemInDarkTheme()) Color(0xFF81C784) else Color(0xFF2E7D32)
-
-@Composable
-fun SlavTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) darkScheme() else lightScheme(),
-        typography = Typography(
-            headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 26.sp),
-            titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 22.sp),
-            titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 16.sp),
-            bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp),
-            bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp),
-            labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium, fontSize = 15.sp),
-        ),
-        shapes = Shapes(
-            small = RoundedCornerShape(8.dp),
-            medium = RoundedCornerShape(12.dp),
-            large = RoundedCornerShape(16.dp),
-        ),
-    ) {
-        // Surface ustawia tło i LocalContentColor z motywu — bez tego gołe
-        // Texty dziedziczą czerń i znikają w ciemnym motywie (tytuł logowania).
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            content = content,
-        )
-    }
-}
-
 
 /**
  * Podpięcie pola pod systemowy autofill (menedżer haseł): login, hasło

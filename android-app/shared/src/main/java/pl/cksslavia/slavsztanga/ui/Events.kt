@@ -124,9 +124,9 @@ fun eventKindLabel(kind: String): String = when (kind) {
 @Composable
 fun eventKindColor(kind: String): Color = when (kind) {
     "competition" -> MaterialTheme.colorScheme.primary
-    "camp" -> Color(0xFF00897B)
-    "medical" -> Color(0xFF1E88E5)
-    else -> Color(0xFFFB8C00)
+    "camp" -> campColor()
+    "medical" -> infoColor()
+    else -> warningColor()
 }
 
 fun eventStatusLabel(status: String): String = when (status) {
@@ -344,7 +344,7 @@ class EventsViewModel @Inject constructor(private val api: SlavApi) : ViewModel(
 @Composable
 private fun EventCard(event: SportEvent, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth().clickable { onClick() },
@@ -674,7 +674,7 @@ fun EventsScreen(
                     when {
                         model.loading -> items(3) {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(20.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 modifier = Modifier.fillMaxWidth().height(92.dp),
                             ) {}
@@ -693,7 +693,7 @@ fun EventsScreen(
                             if (upcoming.isEmpty() && past.isEmpty()) {
                                 item {
                                     Surface(
-                                        shape = RoundedCornerShape(16.dp),
+                                        shape = RoundedCornerShape(20.dp),
                                         color = MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(
                                             1.dp,
@@ -863,7 +863,7 @@ private fun DaySheet(
             }
             events.forEach { event ->
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth().clickable { onOpen(event) },
@@ -1317,7 +1317,7 @@ private fun EventDetail(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
             modifier = Modifier.fillMaxWidth(),
@@ -1414,7 +1414,7 @@ private fun AddAthletesCard(event: SportEvent, model: EventsViewModel) {
     var selected by remember(event.id) { mutableStateOf<Set<String>>(emptySet()) }
     val entered = event.entries.map { it.athleteId }.toSet()
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth(),
@@ -1476,7 +1476,7 @@ private fun AddAthletesCard(event: SportEvent, model: EventsViewModel) {
 private fun EntryCard(event: SportEvent, entry: EventEntry, manage: Boolean, model: EventsViewModel) {
     var editing by remember(entry.athleteId) { mutableStateOf(false) }
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth(),

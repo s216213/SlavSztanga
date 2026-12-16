@@ -99,7 +99,10 @@ import pl.cksslavia.slavsztanga.ui.NotificationBell
 import pl.cksslavia.slavsztanga.ui.SlavBottomBar
 import pl.cksslavia.slavsztanga.ui.InboxScreen
 import pl.cksslavia.slavsztanga.ui.Pill
+import pl.cksslavia.slavsztanga.ui.ThemeModeSelector
+import pl.cksslavia.slavsztanga.ui.infoColor
 import pl.cksslavia.slavsztanga.ui.successColor
+import pl.cksslavia.slavsztanga.ui.warningColor
 import pl.cksslavia.slavsztanga.update.AppUpdater
 import java.time.Instant
 import java.time.LocalDate
@@ -379,7 +382,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
 @Composable
 private fun Card(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
@@ -391,7 +394,7 @@ private fun Card(onClick: (() -> Unit)? = null, content: @Composable () -> Unit)
 @Composable
 private fun SkeletonCard() {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
         modifier = Modifier.fillMaxWidth().height(92.dp),
     ) {}
@@ -465,7 +468,7 @@ private fun statusColor(status: String): Color = when (status) {
     "finished" -> successColor()
     "in_progress" -> MaterialTheme.colorScheme.primary
     "absent" -> MaterialTheme.colorScheme.error
-    "no_plan" -> Color(0xFFF9A825)
+    "no_plan" -> warningColor()
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -542,7 +545,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
         items(model.alerts) { alert ->
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = Color(0xFFF9A825))
+                    Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = warningColor())
                     Column(Modifier.weight(1f)) {
                         Text(alert.title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(alert.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
@@ -596,7 +599,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
 @Composable
 private fun StatCard(label: String, value: Int, modifier: Modifier = Modifier) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
         modifier = modifier,
@@ -684,7 +687,7 @@ private fun AthletesContent(model: TrainerViewModel) {
                                 },
                                 when {
                                     mark?.present == true -> successColor()
-                                    mark?.excused == true -> Color(0xFF42A5F5)
+                                    mark?.excused == true -> infoColor()
                                     mark?.present == false -> MaterialTheme.colorScheme.error
                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -922,14 +925,25 @@ private fun MoreContent(model: TrainerViewModel) {
                         },
                         when {
                             row.present == true -> successColor()
-                            row.excused == true -> Color(0xFF42A5F5)
+                            row.excused == true -> infoColor()
                             row.present == false -> MaterialTheme.colorScheme.error
-                            else -> Color(0xFFF9A825)
+                            else -> warningColor()
                         },
                     )
                 }
                 AttendanceActions(model, row.athleteId)
             }
+        }
+
+        SectionTitle("Wygląd")
+        Card {
+            Text("Motyw", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            ThemeModeSelector()
+            Text(
+                "Aplikacja trenera domyślnie startuje w ciemnym motywie. Systemowy podąża za ustawieniem telefonu, a wybór zapisuje się na tym urządzeniu.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
         }
 
         SectionTitle("Profil i aplikacja")

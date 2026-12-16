@@ -138,7 +138,9 @@ import pl.cksslavia.slavsztanga.data.ApiErrors
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.StaggeredItem
 import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
+import pl.cksslavia.slavsztanga.ui.SlavTokens
 import pl.cksslavia.slavsztanga.ui.successColor
+import pl.cksslavia.slavsztanga.ui.warningColor
 import pl.cksslavia.slavsztanga.util.formatKgInput
 import pl.cksslavia.slavsztanga.util.parseKg
 import pl.cksslavia.slavsztanga.util.sanitizeDecimalInput
@@ -469,7 +471,7 @@ private fun PlanHub(
                 label = { Text("Szukaj planu") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -591,13 +593,13 @@ private fun PlanHub(
 
 @Composable
 private fun CreatorHero(title: String, body: String, actionLabel: String, onAction: () -> Unit) {
-    val primary = MaterialTheme.colorScheme.primary
-    val container = MaterialTheme.colorScheme.primaryContainer
-    Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+    // Hero marki: stały gradient czerwieni Slavii w obu motywach, żeby
+    // biały tekst był czytelny także w jasnym (primaryContainer jest tam jasny).
+    Surface(shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
         Box(
             Modifier.background(
                 Brush.linearGradient(
-                    listOf(primary.copy(alpha = 0.92f), container.copy(alpha = 0.75f)),
+                    listOf(SlavTokens.BrandRed, SlavTokens.BrandRedDeep),
                 ),
             ).padding(20.dp),
         ) {
@@ -617,7 +619,7 @@ private fun CreatorHero(title: String, body: String, actionLabel: String, onActi
                     shape = Pill,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = Color.White,
-                        contentColor = primary,
+                        contentColor = SlavTokens.BrandRed,
                     ),
                     modifier = Modifier.height(50.dp),
                 ) {
@@ -1352,7 +1354,7 @@ private fun PlanEditorBody(
         if (draftRestored) {
             item {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1653,7 +1655,7 @@ private fun PlanItemRow(
                         Brush.linearGradient(
                             listOf(
                                 MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.primaryContainer,
+                                SlavTokens.BrandRedDeep,
                             ),
                         ),
                     ),
@@ -1906,7 +1908,7 @@ private fun PlanItemEditorSheet(
                     if (percent > 100.0 && item.sameExercisePercent) {
                         Text(
                             "Powyżej 100% rekordu — upewnij się, że to celowe.",
-                            color = Color(0xFFF9A825),
+                            color = warningColor(),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                         )
@@ -2199,7 +2201,7 @@ private fun ExercisePickerSheet(
                 label = { Text("Szukaj ćwiczenia") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(
@@ -2255,7 +2257,7 @@ private fun ExercisePickerSheet(
                 items(filtered, key = { it.id }) { exercise ->
                     val inPlan = exercise.id in alreadyInPlan
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                         modifier = Modifier.fillMaxWidth().clickable { onPick(exercise) },
@@ -2363,7 +2365,7 @@ private fun SourcePickerSheet(
                 label = { Text("Szukaj ćwiczenia źródłowego") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             LazyColumn(
@@ -2381,7 +2383,7 @@ private fun SourcePickerSheet(
                 }
                 items(withRecord, key = { it.id }) { exercise ->
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                         modifier = Modifier.fillMaxWidth().clickable { onPickExercise(exercise) },
@@ -2690,7 +2692,7 @@ private fun PlanPickerSheet(
                 label = { Text("Szukaj planu") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             LazyColumn(
@@ -2700,7 +2702,7 @@ private fun PlanPickerSheet(
             ) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.fillMaxWidth().clickable { onPick(null) },
                     ) {
@@ -2730,7 +2732,7 @@ private fun PlanPickerSheet(
                 }
                 items(filtered, key = { it.id }) { plan ->
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                         modifier = Modifier.fillMaxWidth().clickable { onPick(plan) },
@@ -2925,7 +2927,7 @@ private fun AssignScreen(
                 val checked = athlete.userId in selectedAthletes
                 val inGroup = groupId != null && athlete.groupId == groupId
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(
                         if (checked || inGroup) 2.dp else 1.dp,

@@ -27,6 +27,11 @@ import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
 import pl.cksslavia.slavsztanga.data.SessionStore
+import pl.cksslavia.slavsztanga.ui.SLAV_MOTION_FAST_MS
+import pl.cksslavia.slavsztanga.ui.SLAV_MOTION_MEDIUM_MS
+import pl.cksslavia.slavsztanga.ui.SlavEasing
+import pl.cksslavia.slavsztanga.ui.ThemeStore
+import pl.cksslavia.slavsztanga.ui.defaultThemeMode
 import pl.cksslavia.slavsztanga.ui.Home
 import pl.cksslavia.slavsztanga.ui.LoginScreen
 import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
@@ -39,6 +44,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var session: SessionStore
+    @Inject lateinit var themeStore: ThemeStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,7 +55,11 @@ class MainActivity : ComponentActivity() {
             NotificationChannel("alerts", "Powiadomienia", NotificationManager.IMPORTANCE_HIGH),
         )
         setContent {
-            SlavTheme {
+            val storedMode by themeStore.storedMode.collectAsState()
+            SlavTheme(
+                mode = storedMode ?: defaultThemeMode(trainerApp = false),
+                onModeChange = themeStore::setMode,
+            ) {
                 val access by session.access.collectAsState()
                 val must by session.mustChange.collectAsState()
                 val asked = remember { mutableStateOf(false) }
@@ -80,8 +90,10 @@ class MainActivity : ComponentActivity() {
                         if (reducedMotion) {
                             fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                         } else {
-                            (fadeIn(tween(300)) + slideInHorizontally(tween(300)) { it / 6 }) togetherWith
-                                (fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { -it / 10 })
+                            (fadeIn(tween(SLAV_MOTION_MEDIUM_MS, easing = SlavEasing)) +
+                                    slideInHorizontally(tween(SLAV_MOTION_MEDIUM_MS, easing = SlavEasing)) { it / 6 }) togetherWith
+                                (fadeOut(tween(SLAV_MOTION_FAST_MS, easing = SlavEasing)) +
+                                    slideOutHorizontally(tween(SLAV_MOTION_FAST_MS, easing = SlavEasing)) { -it / 10 })
                         }
                     },
                     label = "rootScreen",
