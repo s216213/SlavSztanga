@@ -359,9 +359,10 @@ fun PlanCreatorRoot(model: PlanCreatorViewModel = hiltViewModel()) {
             snackbar.showSnackbar(message)
         }
     }
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, contentWindowInsets = WindowInsets(0, 0, 0, 0), modifier = Modifier.fillMaxSize()) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             AnimatedContent(
+                modifier = Modifier.fillMaxSize(),
                 targetState = route,
                 transitionSpec = {
                     if (reducedMotion) {
@@ -1052,6 +1053,9 @@ private fun PlanEditorScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
+                // Ekran siedzi pod paskiem aplikacji trenera — bez insetu
+                // status bara, inaczej nad tytułem robi się pusta dziura.
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 title = {
                     Column {
                         Text(
@@ -1383,10 +1387,10 @@ private fun PlanEditorBody(
                     placeholder = { Text("np. Rwanie + przysiad A") },
                     singleLine = true,
                     isError = name.isNotBlank() && name.trim().length < 2,
-                    supportingText = {
-                        if (name.isNotBlank() && name.trim().length < 2) {
-                            Text("Nazwa ma mieć co najmniej 2 znaki")
-                        }
+                    supportingText = if (name.isNotBlank() && name.trim().length < 2) {
+                        { Text("Nazwa ma mieć co najmniej 2 znaki") }
+                    } else {
+                        null
                     },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
@@ -1399,7 +1403,8 @@ private fun PlanEditorBody(
                     value = notes,
                     onValueChange = onNotes,
                     label = { Text("Notatka dla zawodnika (opcjonalnie)") },
-                    minLines = 2,
+                    minLines = 1,
+                    maxLines = 3,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1418,13 +1423,6 @@ private fun PlanEditorBody(
                     fontSize = 12.sp,
                 )
             }
-        }
-        item {
-            AthleteKgSelector(
-                athletes = athletes,
-                selected = previewAthlete,
-                onSelect = onSelectAthlete,
-            )
         }
         item {
             Row(
@@ -1531,6 +1529,13 @@ private fun PlanEditorBody(
                 Spacer(Modifier.width(8.dp))
                 Text("Dodaj ćwiczenie ze słownika", fontWeight = FontWeight.Bold)
             }
+        }
+        item {
+            AthleteKgSelector(
+                athletes = athletes,
+                selected = previewAthlete,
+                onSelect = onSelectAthlete,
+            )
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
@@ -3119,6 +3124,8 @@ private fun CopyWeekSheet(model: PlanCreatorViewModel, onDismiss: () -> Unit) {
 @Composable
 internal fun CreatorTopBar(title: String, subtitle: String, onBack: () -> Unit) {
     TopAppBar(
+        // Pod paskiem aplikacji trenera: bez insetu status bara (pusta dziura nad tytułem).
+        windowInsets = WindowInsets(0, 0, 0, 0),
         title = {
             Column {
                 Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
