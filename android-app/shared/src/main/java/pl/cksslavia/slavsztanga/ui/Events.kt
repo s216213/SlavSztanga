@@ -1030,7 +1030,7 @@ private fun EventFormSheet(
             url = existing?.url ?: "",
             // Pusty string czyści termin w backendzie (null byłby pominięty przez Gson).
             registrationDeadline = deadline
-                ?.atTime(23, 59).atZone(WARSAW).toInstant().toString() ?: "",
+                ?.atTime(23, 59)?.atZone(WARSAW)?.toInstant()?.toString() ?: "",
             categories = categories.trim(),
             status = saveStatus,
             visibility = visibility,
