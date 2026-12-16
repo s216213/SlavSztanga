@@ -68,6 +68,7 @@ jobs:
         run: |
           if [ -n "${GOOGLE_SERVICES_JSON}" ]; then
             printf '%s\n' "$GOOGLE_SERVICES_JSON" > android-app/app/google-services.json
+            printf '%s\n' "$GOOGLE_SERVICES_JSON" > android-app/trainer-app/google-services.json
           fi
       - name: Testy i APK
         working-directory: android-app
@@ -78,10 +79,10 @@ jobs:
         run: |
           gradle :app:testNofcmDebugUnitTest -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
           if [ -f app/google-services.json ]; then
-            gradle :app:assembleFcmDebug -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
+            gradle :app:assembleFcmDebug :trainer-app:assembleFcmDebug -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
           else
             echo "Brak sekretu GOOGLE_SERVICES_JSON, buduję wariant nofcm."
-            gradle :app:assembleNofcmDebug -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
+            gradle :app:assembleNofcmDebug :trainer-app:assembleNofcmDebug -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
           fi
       - uses: actions/upload-artifact@v6
         with:
@@ -90,3 +91,5 @@ jobs:
           path: |
             android-app/app/build/outputs/apk/fcm/debug/*.apk
             android-app/app/build/outputs/apk/nofcm/debug/*.apk
+            android-app/trainer-app/build/outputs/apk/fcm/debug/*.apk
+            android-app/trainer-app/build/outputs/apk/nofcm/debug/*.apk

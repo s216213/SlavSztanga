@@ -77,6 +77,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android-app/release.keystore
           if [ -n "${GOOGLE_SERVICES_JSON}" ]; then
             printf '%s\n' "$GOOGLE_SERVICES_JSON" > android-app/app/google-services.json
+            printf '%s\n' "$GOOGLE_SERVICES_JSON" > android-app/trainer-app/google-services.json
             echo "FLAVOR=fcm" >> "$GITHUB_ENV"
           else
             echo "FLAVOR=nofcm" >> "$GITHUB_ENV"
@@ -95,7 +96,7 @@ jobs:
           API_BASE_URL: https://slav-sztanga.duckdns.org
         run: |
           if [ "$FLAVOR" = "fcm" ]; then
-            gradle :app:assembleFcmRelease \
+            gradle :app:assembleFcmRelease :trainer-app:assembleFcmRelease \
               -PANDROID_KEYSTORE_FILE="$ANDROID_KEYSTORE_FILE" \
               -PANDROID_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" \
               -PANDROID_KEY_ALIAS="$ANDROID_KEY_ALIAS" \
@@ -104,8 +105,9 @@ jobs:
               -PGITHUB_UPDATE_TOKEN="${GITHUB_UPDATE_TOKEN:-}" \
               -PAPI_BASE_URL="$API_BASE_URL"
             APK=$(ls app/build/outputs/apk/fcm/release/*.apk | head -n 1)
+            TRAINER_APK=$(ls trainer-app/build/outputs/apk/fcm/release/*.apk | head -n 1)
           else
-            gradle :app:assembleNofcmRelease \
+            gradle :app:assembleNofcmRelease :trainer-app:assembleNofcmRelease \
               -PANDROID_KEYSTORE_FILE="$ANDROID_KEYSTORE_FILE" \
               -PANDROID_KEYSTORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" \
               -PANDROID_KEY_ALIAS="$ANDROID_KEY_ALIAS" \
@@ -114,8 +116,10 @@ jobs:
               -PGITHUB_UPDATE_TOKEN="${GITHUB_UPDATE_TOKEN:-}" \
               -PAPI_BASE_URL="$API_BASE_URL"
             APK=$(ls app/build/outputs/apk/nofcm/release/*.apk | head -n 1)
+            TRAINER_APK=$(ls trainer-app/build/outputs/apk/nofcm/release/*.apk | head -n 1)
           fi
           cp "$APK" "$GITHUB_WORKSPACE/slavsztanga.apk"
+          cp "$TRAINER_APK" "$GITHUB_WORKSPACE/slavsztanga-trener.apk"
 
       - name: Tag i GitHub Release
         if: steps.ver.outputs.exists == 'false'
@@ -128,5 +132,6 @@ jobs:
           git push origin "${{ steps.ver.outputs.tag }}"
           gh release create "${{ steps.ver.outputs.tag }}" \
             slavsztanga.apk \
+            slavsztanga-trener.apk \
             --title "SlavSztanga ${{ steps.ver.outputs.version }}" \
             --notes "Wydanie platformy ${{ steps.ver.outputs.version }} (android_version_code=${{ steps.ver.outputs.code }}). APK podpisany tym samym keystore co poprzednie wydania — wymagane do aktualizacji w aplikacji."
