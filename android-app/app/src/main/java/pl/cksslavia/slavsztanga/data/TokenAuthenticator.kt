@@ -25,6 +25,11 @@ object SessionRefreshPolicy {
 
 class TokenAuthenticator(private val session: SessionStore) : Authenticator {
     override fun authenticate(route: Route?, response: Response): Request? {
+        val path = response.request.url.encodedPath
+        // 401 z logowania (np. błędne hasło tymczasowe) albo z samego
+        // odświeżania to nie wygaśnięcie sesji — nie odświeżamy i nie
+        // kasujemy sesji w odpowiedzi na nieudane logowanie.
+        if (path.endsWith("/auth/login") || path.endsWith("/auth/refresh")) return null
         if (responseCount(response) >= 2) return null
         // Single-flight: po restarcie aplikacji (np. po aktualizacji) wiele
         // równoległych zapytań dostaje 401 naraz. Bez blokady każde z nich

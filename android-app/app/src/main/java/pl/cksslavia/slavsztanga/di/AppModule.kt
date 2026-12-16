@@ -34,7 +34,12 @@ object AppModule {
         OkHttpClient.Builder()
             .authenticator(TokenAuthenticator(session))
             .addInterceptor { chain ->
-                val token = session.accessToken()
+                val path = chain.request().url.encodedPath
+                // Logowanie i odświeżanie nie mogą nieść starego tokenu
+                // poprzedniej sesji — 401 z logowania hasłem tymczasowym
+                // ma być błędem danych, a nie próbą odświeżenia sesji.
+                val isAuthCall = path.endsWith("/auth/login") || path.endsWith("/auth/refresh")
+                val token = if (isAuthCall) null else session.accessToken()
                 val request = if (token.isNullOrBlank()) {
                     chain.request()
                 } else {

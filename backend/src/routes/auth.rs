@@ -78,7 +78,7 @@ async fn login(
     };
     if user.blocked
         || auth::user_archived(&state, user.id).await?
-        || !auth::verify_password(&body.password, &user.password_hash)
+        || !auth::verify_password(body.password.trim(), &user.password_hash)
     {
         return Err(AppError::InvalidCredentials);
     }
@@ -133,19 +133,23 @@ async fn change_password(
     ValidatedJson(body): ValidatedJson<PasswordBody>,
 ) -> Result<impl IntoResponse, AppError> {
     let user = auth::load_user_by_id(&state, actor.id).await?;
+    // Wklejone hasło potrafi mieć spacje/nowe linie na brzegach (kopiowanie
+    // z weba/wiadomości) — przycinamy spójnie przy logowaniu i zmianie,
+    // inaczej hasło tymczasowe „nie przechodzi" w aplikacji mobilnej.
+    let new_password = body.new_password.trim();
     if let Some(confirm) = &body.new_password_confirm {
-        if confirm != &body.new_password {
+        if confirm.trim() != new_password {
             return Err(AppError::validation("Nowe hasła się różnią".into()));
         }
     }
     if !user.must_change_password {
-        let current = body.current_password.as_deref().unwrap_or_default();
+        let current = body.current_password.as_deref().unwrap_or_default().trim();
         if current.is_empty() || !auth::verify_password(current, &user.password_hash) {
             return Err(AppError::validation("Obecne hasło jest niepoprawne".into()));
         }
     }
     let forced = user.must_change_password;
-    crate::accounts::set_password(&state, user.id, &body.new_password, false).await?;
+    crate::accounts::set_password(&state, user.id, new_password, false).await?;
     let user = auth::load_user_by_id(&state, actor.id).await?;
     let access = auth::issue_access(&state, &user)?;
     let refresh = auth::issue_refresh(&state, user.id, Uuid::new_v4()).await?;

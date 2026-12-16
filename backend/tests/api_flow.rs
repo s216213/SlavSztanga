@@ -195,7 +195,7 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         "POST",
         "/api/v1/auth/login",
         None,
-        Some(json!({"login": athlete_login, "password": temp})),
+        Some(json!({"login": athlete_login, "password": format!("  {temp}\n")})),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{athlete_session}");
@@ -210,7 +210,7 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{changed}");
-    let athlete = token_of(&changed);
+    let _athlete_before_reset = token_of(&changed);
 
     // Po ustawieniu własnego hasła tymczasowe znika.
     let (status, gone) = call(
@@ -222,7 +222,51 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     )
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{gone}");
+    // Błędne hasło tymczasowe = 401, a po resecie działa nowe hasło
+    // tymczasowe i znów wymusza zmianę bez podawania starego.
+    let (status, reset) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/athletes/{athlete_id}/reset-password"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{reset}");
+    let temp2 = reset["temporary_password"].as_str().unwrap().to_string();
+    let (status, denied_login) = call(
+        &app,
+        "POST",
+        "/api/v1/auth/login",
+        None,
+        Some(json!({"login": athlete_login, "password": "ZleHaslo123"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "{denied_login}");
+    let (status, relogin) = call(
+        &app,
+        "POST",
+        "/api/v1/auth/login",
+        None,
+        Some(json!({"login": athlete_login, "password": format!(" {temp2} ")})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{relogin}");
+    assert_eq!(relogin["must_change_password"], true);
+    let second = token_of(&relogin);
+    let (status, changed2) = call(
+        &app,
+        "POST",
+        "/api/v1/auth/change-password",
+        Some(&second),
+        Some(json!({"new_password": "NoweHaslo123"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{changed2}");
+    assert_eq!(changed2["must_change_password"], false);
+
     // Zwykła zmiana hasła nadal wymaga starego.
+    let athlete = token_of(&changed2);
     let (status, denied) = call(
         &app,
         "POST",

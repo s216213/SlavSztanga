@@ -144,6 +144,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -194,6 +195,8 @@ import pl.cksslavia.slavsztanga.data.db.OutboxEntity
 import pl.cksslavia.slavsztanga.data.db.ScheduleCache
 import pl.cksslavia.slavsztanga.push.PushRegistrar
 import pl.cksslavia.slavsztanga.util.adjustKg
+import pl.cksslavia.slavsztanga.util.normalizeLoginInput
+import pl.cksslavia.slavsztanga.util.normalizePasswordInput
 import pl.cksslavia.slavsztanga.util.formatKgInput
 import pl.cksslavia.slavsztanga.util.parseKg
 import pl.cksslavia.slavsztanga.util.sanitizeDecimalInput
@@ -519,7 +522,7 @@ private fun PasswordField(
         enabled = enabled,
         supportingText = supportingText?.let { { Text(it) } },
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction, capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
         keyboardActions = KeyboardActions(onDone = { onImeAction() }, onNext = { onImeAction() }),
         trailingIcon = {
             IconButton(onClick = { visible = !visible }, enabled = enabled) {
@@ -546,11 +549,11 @@ class LoginViewModel @Inject constructor(
             busy = true
             error = null
             try {
-                val result = api.login(LoginBody(login.trim(), password))
+                val result = api.login(LoginBody(normalizeLoginInput(login), normalizePasswordInput(password)))
                 session.save(result.accessToken, result.refreshToken, result.mustChangePassword, result.user.id)
             } catch (e: retrofit2.HttpException) {
                 error = when (e.code()) {
-                    401, 403 -> "Błędny login lub hasło. Jeśli dane są poprawne, konto może być zablokowane — skontaktuj się z trenerem."
+                    401, 403 -> "Błędny login lub hasło. Hasło tymczasowe rozróżnia małe i wielkie litery — sprawdź je znak po znaku. Jeśli dane są poprawne, konto może być zablokowane; skontaktuj się z trenerem."
                     429 -> "Za dużo prób logowania z tej sieci. Odczekaj minutę."
                     else -> "Nie udało się zalogować (${e.code()})"
                 }
@@ -747,7 +750,7 @@ fun LoginScreen(model: LoginViewModel = hiltViewModel()) {
             isError = loginError != null,
             supportingText = loginError?.let { { Text(it) } },
             enabled = !model.busy,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next, capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
         )
         PasswordField(
             password,
@@ -811,7 +814,7 @@ class PasswordViewModel @Inject constructor(
             busy = true
             error = null
             try {
-                val result = api.changePassword(PasswordBody(current, next))
+                val result = api.changePassword(PasswordBody(current?.let(::normalizePasswordInput), normalizePasswordInput(next)))
                 session.save(result.accessToken, result.refreshToken, false, result.user.id)
                 done = true
             } catch (_: IOException) {

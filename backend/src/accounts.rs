@@ -49,7 +49,8 @@ fn prepare_account(account: NewAccount) -> Result<PreparedAccount, AppError> {
     if !matches!(account.role.as_str(), "superadmin" | "coach" | "athlete") {
         return Err(AppError::validation("Nieznana rola".into()));
     }
-    if !auth::password_ok(&account.password) {
+    let password = account.password.trim();
+    if !auth::password_ok(password) {
         return Err(AppError::validation(
             "Hasło ma mieć 10–128 znaków, w tym literę i cyfrę".into(),
         ));
@@ -63,7 +64,7 @@ fn prepare_account(account: NewAccount) -> Result<PreparedAccount, AppError> {
     Ok(PreparedAccount {
         login,
         display_name,
-        hash: hash_password(&account.password)?,
+        hash: hash_password(password)?,
         role: account.role,
         sex: account.sex,
         must_change_password: account.must_change_password,
@@ -105,7 +106,7 @@ pub async fn create_account(
 ) -> Result<UserRow, AppError> {
     let temp_plaintext = account
         .must_change_password
-        .then(|| account.password.clone());
+        .then(|| account.password.trim().to_string());
     let mut prepared = prepare_account(account)?;
     if let Some(plaintext) = temp_plaintext {
         // Hasło tymczasowe do podejrzenia przez superadmina — tylko szyfrogram.
@@ -146,6 +147,7 @@ pub async fn set_password(
     password: &str,
     must_change: bool,
 ) -> Result<(), AppError> {
+    let password = password.trim();
     if !auth::password_ok(password) {
         return Err(AppError::validation(
             "Hasło ma mieć 10–128 znaków, w tym literę i cyfrę".into(),
