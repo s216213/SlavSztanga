@@ -129,6 +129,9 @@ struct Health {
     version: &'static str,
     db: &'static str,
     redis: &'static str,
+    /// Czy serwer ma komplet zmiennych FCM (bez ujawniania wartości) —
+    /// pozwala odróżnić brak konfiguracji od błędu aplikacji.
+    fcm_configured: bool,
 }
 
 async fn health(State(state): State<AppState>) -> Result<Json<Health>, AppError> {
@@ -150,5 +153,6 @@ async fn health(State(state): State<AppState>) -> Result<Json<Health>, AppError>
         version: env!("SLAVSZTANGA_VERSION"),
         db: "ok",
         redis,
+        fcm_configured: crate::notify::fcm_configured(&state),
     }))
 }

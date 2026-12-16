@@ -98,6 +98,44 @@ data class AttendanceMarkBody(val date: String, val marks: List<AttendanceMark>)
 
 data class GroupRow(val id: String, val name: String)
 
+data class PlanItemRow(
+    @SerializedName("exercise_name") val exerciseName: String = "",
+    val sets: Int = 0,
+    val reps: Int = 0,
+    @SerializedName("load_type") val loadType: String = "",
+    @SerializedName("load_value") val loadValue: Double = 0.0,
+    @SerializedName("percent_exercise_name") val sourceName: String? = null,
+    @SerializedName("rest_seconds") val restSeconds: Int = 0,
+    val notes: String = "",
+)
+
+data class PlanDetail(
+    val id: String,
+    val name: String,
+    val notes: String = "",
+    val items: List<PlanItemRow> = emptyList(),
+)
+
+data class FormCurrent(
+    val snatch: Double? = null,
+    @SerializedName("clean_and_jerk") val cleanAndJerk: Double? = null,
+    val total: Double? = null,
+    @SerializedName("body_weight_kg") val bodyWeightKg: Double? = null,
+    val sinclair: Double? = null,
+)
+
+data class RecentPr(
+    val lift: String = "",
+    @SerializedName("weight_kg") val weightKg: Double = 0.0,
+    @SerializedName("achieved_on") val achievedOn: String = "",
+)
+
+data class AthleteForm(
+    @SerializedName("display_name") val displayName: String = "",
+    val current: FormCurrent = FormCurrent(),
+    @SerializedName("recent_prs") val recentPrs: List<RecentPr> = emptyList(),
+)
+
 interface TrainerApi {
     @GET("api/v1/dashboard")
     suspend fun dashboard(@Query("date") date: String? = null): DashboardOut
@@ -119,6 +157,12 @@ interface TrainerApi {
 
     @PUT("api/v1/attendance")
     suspend fun markAttendance(@Body body: AttendanceMarkBody)
+
+    @GET("api/v1/plans/{id}")
+    suspend fun plan(@Path("id") id: String): PlanDetail
+
+    @GET("api/v1/athletes/{id}/form")
+    suspend fun athleteForm(@Path("id") id: String): AthleteForm
 
     @GET("api/v1/groups")
     suspend fun groups(): List<GroupRow>

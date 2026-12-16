@@ -520,7 +520,7 @@ async fn push_user(
             });
         }
     };
-    let project = state.config.fcm_project_id.clone().unwrap_or_default();
+    let project = clean_env_value(state.config.fcm_project_id.as_deref().unwrap_or_default());
     let mut accepted = 0i64;
     let mut failed = false;
     let mut last_error: Option<String> = None;
@@ -538,7 +538,10 @@ async fn push_user(
                     "entity_id": entity.and_then(|e| e.entity_id).map(|id| id.to_string()).unwrap_or_default(),
                     "deep_link": entity.map(|e| e.deep_link.clone()).unwrap_or_default(),
                 },
-                "android": { "priority": "HIGH" }
+                "android": {
+                    "priority": "HIGH",
+                    "notification": { "channel_id": "alerts" }
+                }
             }
         });
         let response = match state
@@ -602,9 +605,10 @@ async fn fcm_access_token(state: &AppState) -> Result<Option<String>, AppError> 
             }
         }
     }
-    let pem = key.replace("\\n", "\n");
+    let pem = normalize_private_key(key);
+    let email = clean_env_value(email);
     let claims = GoogleClaims {
-        iss: email,
+        iss: &email,
         scope: "https://www.googleapis.com/auth/firebase.messaging",
         aud: "https://oauth2.googleapis.com/token",
         iat: now,
@@ -635,6 +639,36 @@ async fn fcm_access_token(state: &AppState) -> Result<Option<String>, AppError> 
     let exp = now + parsed.expires_in;
     *state.fcm_cache.lock().await = Some((parsed.access_token.clone(), exp));
     Ok(Some(parsed.access_token))
+}
+
+/// Wartości z panelu/env bywają wklejane z cudzysłowami i spacjami.
+fn clean_env_value(raw: &str) -> String {
+    raw.trim()
+        .trim_matches('"')
+        .trim_matches('\'')
+        .trim()
+        .to_string()
+}
+
+/// Klucz konta usługi Firebase bywa w env jako PEM z literalnymi `\n`,
+/// w cudzysłowach albo jako sam base64 treści klucza. Normalizujemy do
+/// PEM, bo inaczej podpis JWT pada i push kończy się FCM_AUTH.
+fn normalize_private_key(raw: &str) -> String {
+    let cleaned = clean_env_value(raw).replace("\\n", "\n");
+    if cleaned.contains("BEGIN") {
+        return cleaned;
+    }
+    let compact: String = cleaned.chars().filter(|c| !c.is_whitespace()).collect();
+    let mut pem = String::from("-----BEGIN PRIVATE KEY-----\n");
+    let mut rest = compact.as_str();
+    while !rest.is_empty() {
+        let take = rest.len().min(64);
+        pem.push_str(&rest[..take]);
+        pem.push('\n');
+        rest = &rest[take..];
+    }
+    pem.push_str("-----END PRIVATE KEY-----\n");
+    pem
 }
 
 #[derive(Serialize)]
@@ -674,7 +708,9 @@ struct MarkRow {
 
 #[cfg(test)]
 mod tests {
-    use super::{EntityRef, fcm_error_code, fcm_token_dead};
+    use super::{
+        EntityRef, clean_env_value, fcm_error_code, fcm_token_dead, normalize_private_key,
+    };
     use chrono::NaiveDate;
     use uuid::Uuid;
 
@@ -691,6 +727,23 @@ mod tests {
             format!("/history/{id}")
         );
         assert_eq!(EntityRef::achievement(id).entity_type, "achievement");
+    }
+
+    #[test]
+    fn private_key_normalization_accepts_env_variants() {
+        let pem = normalize_private_key(
+            "\"-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----\"",
+        );
+        assert!(
+            pem.starts_with("-----BEGIN PRIVATE KEY-----\nABC\n"),
+            "{pem}"
+        );
+        let bare = normalize_private_key("QUJD");
+        assert_eq!(
+            bare,
+            "-----BEGIN PRIVATE KEY-----\nQUJD\n-----END PRIVATE KEY-----\n"
+        );
+        assert_eq!(clean_env_value("  \"slav-sztanga\" "), "slav-sztanga");
     }
 
     #[test]

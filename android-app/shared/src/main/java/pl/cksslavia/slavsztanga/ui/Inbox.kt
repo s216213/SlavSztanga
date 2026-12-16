@@ -43,6 +43,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
+import pl.cksslavia.slavsztanga.data.ApiErrors
+import pl.cksslavia.slavsztanga.data.MessageResult
 import pl.cksslavia.slavsztanga.data.NotificationRow
 import pl.cksslavia.slavsztanga.data.PlanRequestBody
 import pl.cksslavia.slavsztanga.data.PresenceBody
@@ -81,22 +83,17 @@ class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel()
         }
     }
 
-    private fun send(block: suspend () -> Unit, ok: String) {
+    private fun send(block: suspend () -> MessageResult, ok: String) {
         if (busy) return
         viewModelScope.launch {
             busy = true
             info = null
             error = null
             try {
-                block()
-                info = ok
-            } catch (e: retrofit2.HttpException) {
-                error = when (e.code()) {
-                    422 -> "Za dużo zgłoszeń na dziś albo niepoprawne dane. Spróbuj później."
-                    else -> "Nie udało się wysłać (${e.code()})."
-                }
-            } catch (_: Exception) {
-                error = "Brak połączenia z serwerem."
+                val result = block()
+                info = ok + ApiErrors.pushNote(result)
+            } catch (e: Exception) {
+                error = ApiErrors.message(e)
             } finally {
                 busy = false
             }

@@ -775,12 +775,13 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         Some(json!({"date": today})),
     )
     .await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{again}");
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{again}");
     assert!(
         again.to_string().contains("prośbę o plan"),
         "polski komunikat anty-spamu: {again}"
     );
-    // Superadmin jest własnym trenerem — prośba do siebie nie przechodzi.
+    // Superadmin jest własnym trenerem (trener+zawodnik) — zgłoszenie
+    // trafia do jego skrzynki trenerskiej zamiast być odrzucane.
     let (status, own) = call(
         &app,
         "POST",
@@ -789,8 +790,19 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         Some(json!({})),
     )
     .await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{own}");
-    assert!(own.to_string().contains("własnym trenerem"), "{own}");
+    assert_eq!(status, StatusCode::OK, "{own}");
+    assert_eq!(own["self_coach"], true, "{own}");
+    assert_eq!(own["push_error"], "FCM_NOT_CONFIGURED", "{own}");
+    // Limit własnego zgłoszenia też działa (1/dzień).
+    let (status, own_again) = call(
+        &app,
+        "POST",
+        "/api/v1/messages/plan-request",
+        Some(&admin),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{own_again}");
 
     // Obecność, samopoczucie i pytanie też lądują u trenera.
     for (uri, payload) in [

@@ -2,6 +2,8 @@ package pl.cksslavia.slavsztanga.trener
 
 import android.Manifest
 import android.os.Build
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,6 +38,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Kanał musi istnieć przed pierwszym pushem w tle, inaczej system
+        // potrafi schować powiadomienie mimo przyjętej wysyłki FCM.
+        getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+            NotificationChannel("alerts", "Powiadomienia", NotificationManager.IMPORTANCE_HIGH),
+        )
         setContent {
             SlavTheme {
                 val access by session.access.collectAsState()

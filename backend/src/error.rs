@@ -24,6 +24,8 @@ pub enum AppError {
     #[error("Zbyt wiele prób logowania")]
     RateLimited,
     #[error("{0}")]
+    TooManyRequests(String),
+    #[error("{0}")]
     Conflict(String),
     #[error(transparent)]
     Sql(sqlx::Error),
@@ -34,6 +36,10 @@ pub enum AppError {
 impl AppError {
     pub fn validation(msg: String) -> Self {
         Self::Validation(msg)
+    }
+
+    pub fn too_many_requests(msg: String) -> Self {
+        Self::TooManyRequests(msg)
     }
 
     pub fn conflict(msg: String) -> Self {
@@ -115,6 +121,12 @@ impl IntoResponse for AppError {
             Self::NotFound => (StatusCode::NOT_FOUND, None, self.to_string(), None),
             Self::Validation(msg) => (StatusCode::UNPROCESSABLE_ENTITY, None, msg.clone(), None),
             Self::RateLimited => (StatusCode::TOO_MANY_REQUESTS, None, self.to_string(), None),
+            Self::TooManyRequests(msg) => (
+                StatusCode::TOO_MANY_REQUESTS,
+                Some("rate_limited"),
+                msg.clone(),
+                None,
+            ),
             Self::Conflict(msg) => (StatusCode::CONFLICT, None, msg.clone(), None),
             Self::Sql(err) => (
                 StatusCode::INTERNAL_SERVER_ERROR,

@@ -251,4 +251,11 @@ data class AnnouncementBody(
     val body: String,
 )
 
-data class MessageResult(val ok: Boolean = true, val recipients: Int? = null)
+data class MessageResult(
+    val ok: Boolean = true,
+    val recipients: Int? = null,
+    @SerializedName("self_coach") val selfCoach: Boolean = false,
+    @SerializedName("push_devices") val pushDevices: Int = 0,
+    @SerializedName("push_accepted") val pushAccepted: Int = 0,
+    @SerializedName("push_error") val pushError: String? = null,
+)

@@ -183,16 +183,17 @@ async fn question(
     .await
 }
 
-/// Profil zawodnika nadawcy; trener musi istnieć, być kimś innym
-/// i mieć aktywne konto (nie zablokowane / niezarchiwizowane).
+/// Profil zawodnika nadawcy. Własny trener (trener+zawodnik, np.
+/// superadmin) jest dozwolony: zgłoszenie trafia do jego skrzynki
+/// trenerskiej i na jego urządzenia, zamiast być odrzucane. Cudzy
+/// trener musi mieć aktywne konto.
 async fn sender_athlete(state: &AppState, actor: &Actor) -> Result<AthleteRow, AppError> {
     let Some(athlete) = access::load_athlete(state, actor.id).await? else {
-        return Err(AppError::validation("Nie masz profilu zawodnika".into()));
+        return Err(AppError::validation(
+            "Nie masz profilu zawodnika, więc nie możesz wysłać zgłoszenia do trenera".into(),
+        ));
     };
-    if athlete.coach_id == actor.id {
-        return Err(AppError::validation("Jesteś własnym trenerem".into()));
-    }
-    if !user_active(state, athlete.coach_id).await? {
+    if athlete.coach_id != actor.id && !user_active(state, athlete.coach_id).await? {
         return Err(AppError::validation(
             "Twój trener ma nieaktywne konto — wiadomość nie została wysłana".into(),
         ));
@@ -214,9 +215,9 @@ async fn send_to_coach(
 ) -> Result<Json<serde_json::Value>, AppError> {
     let sent_today = count_today(state, athlete.coach_id, kind, actor.id).await?;
     if sent_today >= daily_limit {
-        return Err(AppError::validation(limit_message.into()));
+        return Err(AppError::too_many_requests(limit_message.into()));
     }
-    let notification_id = notify::notify_user(
+    let (notification_id, push) = notify::deliver(
         state,
         athlete.coach_id,
         kind,
@@ -247,6 +248,10 @@ async fn send_to_coach(
         "ok": true,
         "recipients": 1,
         "notification_id": notification_id,
+        "self_coach": athlete.coach_id == actor.id,
+        "push_devices": push.devices,
+        "push_accepted": push.accepted,
+        "push_error": push.error,
     })))
 }
 
@@ -338,7 +343,7 @@ async fn reminder(
             targets.push(recipient);
         }
     }
-    let sent = send_to_athletes(&state, &targets, "reminder", &title, &text).await?;
+    let (sent, push) = send_to_athletes(&state, &targets, "reminder", &title, &text).await?;
     access::audit(
         &state,
         actor.id,
@@ -354,9 +359,14 @@ async fn reminder(
         }),
     )
     .await?;
-    Ok(Json(
-        json!({"ok": true, "recipients": sent, "skipped": skipped}),
-    ))
+    Ok(Json(json!({
+        "ok": true,
+        "recipients": sent,
+        "skipped": skipped,
+        "push_devices": push.devices,
+        "push_accepted": push.accepted,
+        "push_error": push.error,
+    })))
 }
 
 #[derive(Deserialize)]
@@ -375,7 +385,7 @@ async fn announcement(
     let title = validate::trimmed(&body.title, 1, 120, "Tytuł")?;
     let text = validate::trimmed(&body.body, 1, 1000, "Treść ogłoszenia")?;
     let recipients = resolve_recipients(&state, &actor, None, body.group_id).await?;
-    let sent = send_to_athletes(&state, &recipients, "announcement", &title, &text).await?;
+    let (sent, push) = send_to_athletes(&state, &recipients, "announcement", &title, &text).await?;
     access::audit(
         &state,
         actor.id,
@@ -389,7 +399,13 @@ async fn announcement(
         }),
     )
     .await?;
-    Ok(Json(json!({"ok": true, "recipients": sent})))
+    Ok(Json(json!({
+        "ok": true,
+        "recipients": sent,
+        "push_devices": push.devices,
+        "push_accepted": push.accepted,
+        "push_error": push.error,
+    })))
 }
 
 /// Aktywni odbiorcy trenera: wskazany zawodnik, członkowie grupy albo
@@ -452,12 +468,19 @@ async fn send_to_athletes(
     kind: &str,
     title: &str,
     text: &str,
-) -> Result<i64, AppError> {
+) -> Result<(i64, notify::PushStats), AppError> {
     let today = rules::warsaw_now().date_naive();
     let mut sent = 0_i64;
+    let mut push = notify::PushStats {
+        fcm: false,
+        devices: 0,
+        accepted: 0,
+        failed: false,
+        error: None,
+    };
     let mut first_error: Option<AppError> = None;
     for recipient in recipients {
-        match notify::notify_user(
+        match notify::deliver(
             state,
             *recipient,
             kind,
@@ -467,7 +490,16 @@ async fn send_to_athletes(
         )
         .await
         {
-            Ok(_) => sent += 1,
+            Ok((_, stats)) => {
+                sent += 1;
+                push.fcm |= stats.fcm;
+                push.devices += stats.devices;
+                push.accepted += stats.accepted;
+                push.failed |= stats.failed;
+                if push.error.is_none() {
+                    push.error = stats.error;
+                }
+            }
             Err(err) => {
                 tracing::warn!(error = %err, recipient = %recipient, "wiadomość nie wyszła");
                 if first_error.is_none() {
@@ -481,7 +513,10 @@ async fn send_to_athletes(
             return Err(err);
         }
     }
-    Ok(sent)
+    if push.accepted > 0 {
+        push.error = None;
+    }
+    Ok((sent, push))
 }
 
 // ---------------------------------------------------------------------------
