@@ -41,7 +41,7 @@ Next.js jest cienkim klientem API. Teksty są w `frontend-web/lib/i18n/pl.ts`. A
 
 ## Android
 
-Ekran „Dziś” jest startowy. Zmiana ciężaru idzie co 2,5 kg. Zapis trafia najpierw do Room, a WorkManager wysyła kolejkę na `/api/v1/sync`. Wariant `nofcm` buduje się bez `google-services.json`. Wariant `fcm` rejestruje token urządzenia.
+Moduły: `:shared` (API, sesja, motyw, logowanie, skrzynka, FCM, sync), `:app` zawodnika (`pl.cksslavia.slavsztanga`) i `:trainer-app` trenera (`pl.cksslavia.slavsztanga.trener`, logowanie tylko trener/superadmin). Ekran „Dziś” jest startowy. Zmiana ciężaru idzie co 2,5 kg. Zapis trafia najpierw do Room, a WorkManager wysyła kolejkę na `/api/v1/sync`. Wariant `nofcm` buduje się bez `google-services.json`. Wariant `fcm` rejestruje token urządzenia.
 
 ## Poza MVP
 

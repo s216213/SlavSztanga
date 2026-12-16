@@ -30,6 +30,7 @@ Nagłówek: `Authorization: Bearer <access>`. Web wysyła ciasteczko (`credentia
 - wykresy: `/progress`
 - odznaki: `/achievements`, `/athletes/{id}/achievements`
 - powiadomienia: `/notifications`, `/notifications/read`, WebSocket `/ws`
+- komunikacja trener–zawodnik: `POST /messages/plan-request|presence|wellbeing|question` (zawodnik do trenera, limity dzienne), `POST /messages/reminder|announcement` (trener do zawodników/grupy); wszystko ląduje w skrzynce powiadomień i pushu FCM, wysyłki są audytowane
 - urządzenia: `/devices`
 - superadmin: `/admin/users`, `/admin/audit`, `/admin/stats`, `/admin/settings`, `/admin/achievements`, `/admin/export`, `/admin/devices`, `/admin/notifications/test`
 - zdrowie procesu: `GET /health` (poza prefiksem)
