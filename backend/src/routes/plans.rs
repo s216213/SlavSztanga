@@ -39,7 +39,14 @@ pub fn router() -> Router<AppState> {
         .route("/week-templates/{id}/copy", post(copy_template))
         .route("/week-templates/{id}/assign", post(assign_template))
         .route("/groups", get(list_groups).post(create_group))
-        .route("/groups/{id}", axum::routing::patch(patch_group))
+        .route(
+            "/groups/{id}",
+            axum::routing::patch(patch_group).delete(delete_group),
+        )
+        .route(
+            "/groups/{id}/members",
+            axum::routing::put(set_group_members),
+        )
         .route("/athletes", get(list_athletes).post(create_athlete))
         .route("/athletes/{id}", get(get_athlete).patch(patch_athlete))
         .route(
@@ -127,6 +134,11 @@ struct NewGroup {
 #[derive(Deserialize)]
 struct PatchGroup {
     name: String,
+}
+
+#[derive(Deserialize)]
+struct GroupMembers {
+    athlete_ids: Vec<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -867,9 +879,36 @@ async fn list_groups(
         actor.is_superadmin(),
         actor.id
     )?;
+    // Członkowie grup w jednym zapytaniu (bez N+1), zakres jak lista grup.
+    let members = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, Uuid),
+        r#"select a.group_id, a.user_id from athletes a
+           join groups g on g.id = a.group_id
+           join users u on u.id = a.user_id
+           where ($1::bool or g.coach_id = $2)
+             and u.blocked = false and u.archived_at is null
+           order by u.display_name"#,
+        actor.is_superadmin(),
+        actor.id
+    )?;
     Ok(Json(
         rows.into_iter()
-            .map(|(id, coach_id, name)| serde_json::json!({"id": id, "coach_id": coach_id, "name": name}))
+            .map(|(id, coach_id, name)| {
+                let athlete_ids: Vec<Uuid> = members
+                    .iter()
+                    .filter(|(group_id, _)| *group_id == id)
+                    .map(|(_, athlete_id)| *athlete_id)
+                    .collect();
+                serde_json::json!({
+                    "id": id,
+                    "coach_id": coach_id,
+                    "name": name,
+                    "athlete_count": athlete_ids.len(),
+                    "athlete_ids": athlete_ids,
+                })
+            })
             .collect(),
     ))
 }
@@ -951,6 +990,158 @@ async fn patch_group(
     .await?;
     tx.commit().await?;
     Ok(Json(serde_json::json!({"id": id, "name": name})))
+}
+
+/// Grupa widoczna dla aktora: właściciel albo superadmin, inaczej 404
+/// (nie zdradzamy cudzych grup).
+async fn own_group(
+    state: &AppState,
+    actor: &crate::auth::Actor,
+    id: Uuid,
+) -> Result<(Uuid, String), AppError> {
+    let row: Option<(Uuid, String)> = dbq!(
+        fetch_optional,
+        pool & state.pool,
+        (Uuid, String),
+        "select coach_id, name from groups where id = $1",
+        id
+    )?;
+    let Some((owner, name)) = row else {
+        return Err(AppError::NotFound);
+    };
+    if !actor.is_superadmin() && owner != actor.id {
+        return Err(AppError::NotFound);
+    }
+    Ok((owner, name))
+}
+
+/// Usunięcie grupy NIE kasuje zawodników: odpinamy ich od grupy
+/// (group_id = null), a przypisania planów/wydarzenia tracą tylko
+/// powiązanie z grupą (FK on delete set null).
+async fn delete_group(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    let (_, name) = own_group(&state, &actor, id).await?;
+    let mut tx = state.pool.begin().await?;
+    let detached = dbq!(
+        execute,
+        tx tx,
+        "update athletes set group_id = null where group_id = $1",
+        id
+    )?
+    .rows_affected();
+    dbq!(execute, tx tx, "delete from groups where id = $1", id)?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "delete",
+        "group",
+        Some(id),
+        serde_json::json!({"name": name, "detached_athletes": detached}),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(
+        serde_json::json!({"ok": true, "detached_athletes": detached}),
+    ))
+}
+
+/// Ustawia skład grupy dokładnie na podaną listę: dopisani trafiają do
+/// grupy, pominięci dotychczasowi członkowie zostają odpięci (konto i
+/// dziennik bez zmian). Trener może przypisywać tylko swoich zawodników,
+/// superadmin — wszystkich; cudzy zawodnik = błąd walidacji po polsku.
+async fn set_group_members(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    ValidatedJson(body): ValidatedJson<GroupMembers>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    let (owner, name) = own_group(&state, &actor, id).await?;
+    if body.athlete_ids.len() > 200 {
+        return Err(AppError::validation(
+            "Grupa może mieć co najwyżej 200 zawodników".into(),
+        ));
+    }
+    let mut wanted: Vec<Uuid> = Vec::new();
+    for athlete_id in &body.athlete_ids {
+        if !wanted.contains(athlete_id) {
+            wanted.push(*athlete_id);
+        }
+    }
+    // Weryfikacja przed zapisem: każdy zawodnik istnieje i należy do
+    // trenera grupy (superadmin może przypisać każdego).
+    for athlete_id in &wanted {
+        let coach: Option<Uuid> = dbq!(
+            scalar_opt,
+            pool & state.pool,
+            "select coach_id from athletes where user_id = $1",
+            athlete_id
+        )?;
+        match coach {
+            None => {
+                return Err(AppError::validation(
+                    "Jeden z wybranych zawodników nie istnieje".into(),
+                ));
+            }
+            Some(coach_id) if !actor.is_superadmin() && coach_id != owner => {
+                return Err(AppError::validation(
+                    "Możesz przypisać do grupy tylko swoich zawodników".into(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    let mut tx = state.pool.begin().await?;
+    let current: Vec<Uuid> = dbq!(
+        fetch_all,
+        tx tx,
+        (Uuid,),
+        "select user_id from athletes where group_id = $1",
+        id
+    )?
+    .into_iter()
+    .map(|(user_id,)| user_id)
+    .collect();
+    for athlete_id in &current {
+        if !wanted.contains(athlete_id) {
+            dbq!(
+                execute,
+                tx tx,
+                "update athletes set group_id = null where user_id = $1 and group_id = $2",
+                athlete_id,
+                id
+            )?;
+        }
+    }
+    for athlete_id in &wanted {
+        dbq!(
+            execute,
+            tx tx,
+            "update athletes set group_id = $2 where user_id = $1",
+            athlete_id,
+            id
+        )?;
+    }
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "set_members",
+        "group",
+        Some(id),
+        serde_json::json!({"name": name, "athlete_ids": wanted}),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(serde_json::json!({
+        "id": id,
+        "name": name,
+        "athlete_count": wanted.len(),
+        "athlete_ids": wanted,
+    })))
 }
 
 async fn list_athletes(

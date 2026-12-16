@@ -5,6 +5,7 @@ pub mod events;
 mod messages;
 mod plans;
 mod training;
+mod transfer;
 
 use crate::config::Config;
 use crate::error::AppError;
@@ -47,6 +48,7 @@ fn v1() -> axum::Router<AppState> {
         .merge(messages::router())
         .merge(events::router())
         .merge(admin::router())
+        .merge(transfer::router())
 }
 
 fn cors_layer(config: &Config) -> CorsLayer {

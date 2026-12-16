@@ -1497,7 +1497,7 @@ async fn progress(
     Query(query): Query<ScheduleQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let athlete_id = resolve_athlete(&state, &actor, query.athlete_id).await?;
-    require_athlete(&state, &actor, athlete_id).await?;
+    let athlete = require_athlete(&state, &actor, athlete_id).await?;
     let weights = dbq!(
         fetch_all,
         pool & state.pool,
@@ -1526,11 +1526,33 @@ async fn progress(
            order by l.session_date"#,
         athlete_id
     )?;
+    // Historia dwuboju/Sinclair do wykresu formy (aplikacje zawodnika i trenera).
+    let sinclair_history = rules::sinclair_history(
+        &records,
+        &weights,
+        athlete.sex.as_deref().and_then(Sex::parse),
+    );
+    // Heatmapa obecności: ostatnie ~26 tygodni oznaczeń.
+    let since = rules::warsaw_now().date_naive() - chrono::Duration::days(182);
+    let marks = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (NaiveDate, bool, bool, bool),
+        r#"select session_date, present, late, excused from attendance
+           where athlete_id = $1 and session_date >= $2 order by session_date"#,
+        athlete_id,
+        since
+    )?;
     Ok(Json(json!({
+        "athlete_id": athlete_id,
         "body_weight": weights.into_iter().map(|(date, kg)| json!({"date": date, "kg": kg})).collect::<Vec<_>>(),
         "records": records.into_iter().map(|(lift, date, kg)| json!({"lift": lift, "date": date, "kg": kg})).collect::<Vec<_>>(),
         "sessions": sessions.into_iter().map(|(date, wellbeing, volume)| json!({
             "date": date, "wellbeing": wellbeing, "volume_kg": volume.unwrap_or(0.0)
+        })).collect::<Vec<_>>(),
+        "sinclair_history": sinclair_history,
+        "attendance": marks.into_iter().map(|(date, present, late, excused)| json!({
+            "date": date, "present": present, "late": late, "excused": excused
         })).collect::<Vec<_>>(),
     })))
 }

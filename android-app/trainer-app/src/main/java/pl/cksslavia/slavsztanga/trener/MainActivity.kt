@@ -55,10 +55,13 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             val storedMode by themeStore.storedMode.collectAsState()
+            val accent by themeStore.accent.collectAsState()
             // Trener startuje w ciemnym motywie; zapisany wybór ma pierwszeństwo.
             SlavTheme(
                 mode = storedMode ?: defaultThemeMode(trainerApp = true),
                 onModeChange = themeStore::setMode,
+                accent = accent,
+                onAccentChange = themeStore::setAccent,
             ) {
                 val access by session.access.collectAsState()
                 val must by session.mustChange.collectAsState()

@@ -6,6 +6,7 @@ import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.PUT
 import retrofit2.http.Query
 
 interface SlavApi {
@@ -56,7 +57,7 @@ interface SlavApi {
     suspend fun achievements(): MedalList
 
     @GET("api/v1/progress")
-    suspend fun progress(): ProgressView
+    suspend fun progress(@Query("athlete_id") athleteId: String? = null): ProgressView
 
     @GET("api/v1/attendance/me")
     suspend fun attendance(): AttendanceMe
@@ -133,4 +134,19 @@ interface SlavApi {
 
     @GET("api/v1/groups")
     suspend fun groups(): List<GroupLite>
+
+    @POST("api/v1/groups")
+    suspend fun createGroup(@Body body: GroupBody): GroupLite
+
+    @PATCH("api/v1/groups/{id}")
+    suspend fun renameGroup(@Path("id") id: String, @Body body: GroupBody): GroupLite
+
+    @DELETE("api/v1/groups/{id}")
+    suspend fun deleteGroup(@Path("id") id: String): GroupDeleteResult
+
+    @PUT("api/v1/groups/{id}/members")
+    suspend fun setGroupMembers(
+        @Path("id") id: String,
+        @Body body: GroupMembersBody,
+    ): GroupLite
 }

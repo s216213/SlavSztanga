@@ -1230,3 +1230,190 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+/// Etap 1: grupy (skład + usuwanie bez kasowania zawodników), import
+/// planów CSV z podglądem, eksport dziennika i historia Sinclair.
+#[tokio::test]
+async fn groups_import_export_and_progress_history() {
+    let Ok(url) = std::env::var("DATABASE_URL") else {
+        return;
+    };
+    if !url.to_lowercase().contains("test") {
+        return;
+    }
+    let (_state, app) =
+        slavsztanga::bootstrap(slavsztanga::config::Config::from_env().expect("konfiguracja"))
+            .await
+            .expect("start");
+    let password = std::env::var("SUPERADMIN_PASSWORD").expect("SUPERADMIN_PASSWORD");
+    let login = std::env::var("SUPERADMIN_LOGIN").unwrap_or_else(|_| "admin".into());
+    let (status, session) = call(
+        &app,
+        "POST",
+        "/api/v1/auth/login",
+        None,
+        Some(json!({"login": login, "password": password})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{session}");
+    let admin = token_of(&session);
+
+    let stamp = uuid::Uuid::new_v4().simple().to_string();
+    let (status, created) = call(
+        &app,
+        "POST",
+        "/api/v1/athletes",
+        Some(&admin),
+        Some(json!({
+            "login": format!("g{}", &stamp[..10]),
+            "display_name": "Grupowy Testowy",
+            "sex": "male",
+            "weight_category": "65"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    let athlete_id = created["user"]["id"].as_str().unwrap().to_string();
+
+    let (status, group) = call(
+        &app,
+        "POST",
+        "/api/v1/groups",
+        Some(&admin),
+        Some(json!({"name": format!("Grupa TEST {}", &stamp[..6])})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{group}");
+    let group_id = group["id"].as_str().unwrap().to_string();
+
+    let (status, members) = call(
+        &app,
+        "PUT",
+        &format!("/api/v1/groups/{group_id}/members"),
+        Some(&admin),
+        Some(json!({"athlete_ids": [athlete_id]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{members}");
+    assert_eq!(members["athlete_count"], 1);
+
+    let (status, groups) = call(&app, "GET", "/api/v1/groups", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{groups}");
+    let listed = groups
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == group_id.as_str())
+        .expect("grupa na liście");
+    assert_eq!(listed["athlete_count"], 1);
+    assert_eq!(listed["athlete_ids"][0], athlete_id.as_str());
+
+    // Usunięcie grupy odpina zawodnika, ale go nie kasuje.
+    let (status, deleted) = call(
+        &app,
+        "DELETE",
+        &format!("/api/v1/groups/{group_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{deleted}");
+    assert_eq!(deleted["detached_athletes"], 1);
+    let (status, athlete) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/athletes/{athlete_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{athlete}");
+    assert!(athlete["group_id"].is_null(), "{athlete}");
+
+    // Import planów: podgląd nie zapisuje, import tworzy plan z pozycjami.
+    use base64::Engine;
+    let csv = "plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;przerwa_s;uwagi\n\
+               Import TEST;Rwanie;5;2;70;procent;;120;technika\n\
+               Import TEST;Zarzut + podrzut;4;2;80;procent;;180;\n";
+    let payload = json!({
+        "filename": "plan.csv",
+        "content_base64": base64::engine::general_purpose::STANDARD.encode(csv),
+    });
+    let (status, preview) = call(
+        &app,
+        "POST",
+        "/api/v1/plans/import/preview",
+        Some(&admin),
+        Some(payload.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(preview["valid_rows"], 2);
+    assert_eq!(preview["errors"].as_array().unwrap().len(), 0);
+    let (status, imported) = call(
+        &app,
+        "POST",
+        "/api/v1/plans/import",
+        Some(&admin),
+        Some(payload),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{imported}");
+    assert_eq!(imported["imported_plans"], 1);
+    let imported_id = imported["created"][0]["id"].as_str().unwrap().to_string();
+    let (status, plan) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/plans/{imported_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{plan}");
+    assert_eq!(plan["items"].as_array().unwrap().len(), 2);
+    assert_eq!(plan["items"][0]["percent_basis"], "snatch");
+
+    // Błędny import jest odrzucany w całości z polskim komunikatem.
+    let bad = json!({
+        "filename": "zly.csv",
+        "content_base64": base64::engine::general_purpose::STANDARD
+            .encode("plan;ćwiczenie;serie;powtórzenia;obciążenie\nX;Nie ma;5;2;70\n"),
+    });
+    let (status, rejected) = call(
+        &app,
+        "POST",
+        "/api/v1/plans/import",
+        Some(&admin),
+        Some(bad),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{rejected}");
+
+    // Eksport dziennika (pusty dziennik = sam nagłówek) i historia formy.
+    let (status, exported) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/journal/export?athlete_id={athlete_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{exported}");
+    assert!(
+        exported["csv"]
+            .as_str()
+            .unwrap()
+            .contains("data;zawodnik;ćwiczenie")
+    );
+    let (status, progress) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/progress?athlete_id={athlete_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{progress}");
+    assert!(progress["sinclair_history"].is_array());
+    assert!(progress["attendance"].is_array());
+}

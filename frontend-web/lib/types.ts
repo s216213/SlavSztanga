@@ -90,7 +90,13 @@ export type PlanListItem = {
   item_count: number;
 };
 
-export type Group = { id: string; coach_id: string; name: string };
+export type Group = {
+  id: string;
+  coach_id: string;
+  name: string;
+  athlete_count?: number;
+  athlete_ids?: string[];
+};
 
 export type TemplateDay = { weekday: number; plan_id: string; plan_name: string };
 

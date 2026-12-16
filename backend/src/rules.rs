@@ -98,6 +98,74 @@ pub fn sinclair_total(total_kg: f64, body_weight_kg: f64, sex: Sex) -> f64 {
     round3(total_kg * sinclair_coefficient(body_weight_kg, sex))
 }
 
+/// Punkt historii formy: dwubój i Sinclair na dzień rekordu.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct SinclairPoint {
+    pub date: NaiveDate,
+    pub total_kg: f64,
+    pub sinclair: Option<f64>,
+}
+
+/// Historia dwuboju/Sinclair z historii rekordów: dla każdego dnia, w którym
+/// poprawił się najlepszy wynik rwania albo podrzutu, liczymy sumę najlepszych
+/// wyników do tego dnia. Sinclair używa masy ciała z tego dnia lub ostatniej
+/// wcześniejszej (a gdy brak wcześniejszej — najstarszej znanej), bo masa
+/// zwykle jest zapisywana rzadziej niż rekordy.
+pub fn sinclair_history(
+    records: &[(String, NaiveDate, f64)],
+    body_weights: &[(NaiveDate, f64)],
+    sex: Option<Sex>,
+) -> Vec<SinclairPoint> {
+    let mut sorted: Vec<&(String, NaiveDate, f64)> = records
+        .iter()
+        .filter(|(lift, _, _)| lift == "snatch" || lift == "clean_and_jerk")
+        .collect();
+    sorted.sort_by_key(|(_, date, _)| *date);
+    let mut weights: Vec<&(NaiveDate, f64)> = body_weights.iter().collect();
+    weights.sort_by_key(|(date, _)| *date);
+    let body_on = |date: NaiveDate| -> Option<f64> {
+        weights
+            .iter()
+            .rev()
+            .find(|(day, _)| *day <= date)
+            .or_else(|| weights.first())
+            .map(|(_, kg)| *kg)
+    };
+    let (mut best_snatch, mut best_clean) = (None::<f64>, None::<f64>);
+    let mut out: Vec<SinclairPoint> = Vec::new();
+    for (lift, date, kg) in sorted {
+        let slot = if lift == "snatch" {
+            &mut best_snatch
+        } else {
+            &mut best_clean
+        };
+        if slot.is_some_and(|best| *kg <= best) {
+            continue;
+        }
+        *slot = Some(*kg);
+        let (Some(snatch), Some(clean)) = (best_snatch, best_clean) else {
+            continue;
+        };
+        let total = round2(snatch + clean);
+        let sinclair = match (body_on(*date), sex) {
+            (Some(body), Some(sex)) => Some(sinclair_total(total, body, sex)),
+            _ => None,
+        };
+        // Kilka rekordów jednego dnia = jeden punkt (ostatni, najlepszy).
+        if let Some(last) = out.last_mut().filter(|point| point.date == *date) {
+            last.total_kg = total;
+            last.sinclair = sinclair;
+        } else {
+            out.push(SinclairPoint {
+                date: *date,
+                total_kg: total,
+                sinclair,
+            });
+        }
+    }
+    out
+}
+
 pub fn round2(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
@@ -280,6 +348,37 @@ mod tests {
         assert!((sinclair_coefficient(MEN_B + 10.0, Sex::Male) - 1.0).abs() < f64::EPSILON);
         let total = sinclair_total(250.0, 81.0, Sex::Male);
         assert!((total - round3(250.0 * men_81)).abs() < 0.001);
+    }
+
+    #[test]
+    fn sinclair_history_tracks_best_total_per_day() {
+        let d = |day: u32| NaiveDate::from_ymd_opt(2026, 1, day).unwrap();
+        let records = vec![
+            ("snatch".to_string(), d(5), 80.0),
+            ("clean_and_jerk".to_string(), d(5), 100.0),
+            ("snatch".to_string(), d(12), 78.0), // słabszy — bez punktu
+            ("snatch".to_string(), d(19), 84.0),
+            ("back_squat".to_string(), d(20), 140.0), // inny bój — pomijany
+            ("clean_and_jerk".to_string(), d(19), 102.0), // ten sam dzień
+        ];
+        let weights = vec![(d(1), 65.0), (d(15), 66.0)];
+        let history = sinclair_history(&records, &weights, Some(Sex::Male));
+        assert_eq!(history.len(), 2);
+        assert_eq!(history[0].total_kg, 180.0);
+        assert_eq!(history[1].date, d(19));
+        assert_eq!(history[1].total_kg, 186.0);
+        assert_eq!(
+            history[0].sinclair,
+            Some(sinclair_total(180.0, 65.0, Sex::Male))
+        );
+        assert_eq!(
+            history[1].sinclair,
+            Some(sinclair_total(186.0, 66.0, Sex::Male))
+        );
+        // Bez masy ciała/płci dwubój dalej jest, Sinclair nie.
+        let bare = sinclair_history(&records, &[], None);
+        assert_eq!(bare.len(), 2);
+        assert!(bare.iter().all(|point| point.sinclair.is_none()));
     }
 
     #[test]

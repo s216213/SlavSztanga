@@ -6,9 +6,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.SettingsBrightness
@@ -126,6 +129,49 @@ fun defaultThemeMode(trainerApp: Boolean): ThemeMode =
     if (trainerApp) ThemeMode.DARK else ThemeMode.SYSTEM
 
 /**
+ * Akcent aplikacji wybierany w profilu/ustawieniach (propozycja 1):
+ * czerwień Slavii (domyślna), limonka albo niebieski. Tokeny osobno dla
+ * jasnego i ciemnego motywu, z kontrastem tekstu na akcencie.
+ */
+enum class AccentColor(
+    val storageValue: String,
+    val label: String,
+    val swatch: Color,
+    val lightPrimary: Color,
+    val lightOnPrimary: Color,
+    val lightContainer: Color,
+    val lightOnContainer: Color,
+    val lightInversePrimary: Color,
+    val darkPrimary: Color,
+    val darkOnPrimary: Color,
+    val darkContainer: Color,
+    val darkOnContainer: Color,
+    val darkInversePrimary: Color,
+) {
+    RED(
+        "czerwien", "Czerwień", Color(0xFFD32F2F),
+        Color(0xFFD32F2F), Color(0xFFFFFFFF), Color(0xFFFFDAD6), Color(0xFF5F1410), Color(0xFFFF8A7A),
+        Color(0xFFFF4B3E), Color(0xFFFFFFFF), Color(0xFF5A1A12), Color(0xFFFFD9D2), Color(0xFFC62828),
+    ),
+    LIME(
+        "limonka", "Limonka", Color(0xFF84CC16),
+        Color(0xFF4D7C0F), Color(0xFFFFFFFF), Color(0xFFECFCCB), Color(0xFF365314), Color(0xFFBEF264),
+        Color(0xFFD4F542), Color(0xFF263500), Color(0xFF3F6212), Color(0xFFECFCCB), Color(0xFF4D7C0F),
+    ),
+    BLUE(
+        "niebieski", "Niebieski", Color(0xFF2196F3),
+        Color(0xFF1565C0), Color(0xFFFFFFFF), Color(0xFFDCEBFD), Color(0xFF0B3556), Color(0xFF90CAF9),
+        Color(0xFF4DA3FF), Color(0xFF06263F), Color(0xFF14456E), Color(0xFFD6E9FF), Color(0xFF1565C0),
+    );
+
+    companion object {
+        /** Odczyt zapisanego akcentu; brak/nieznana wartość = czerwień. */
+        fun fromStorage(value: String?): AccentColor =
+            entries.firstOrNull { it.storageValue == value } ?: RED
+    }
+}
+
+/**
  * Zapisany wybór motywu. Osobny plik preferencji niż sesja, żeby
  * wylogowanie (SessionStore.clear) nie kasowało wyglądu.
  */
@@ -133,6 +179,7 @@ fun defaultThemeMode(trainerApp: Boolean): ThemeMode =
 class ThemeStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences("slavsztanga_wyglad", Context.MODE_PRIVATE)
     private val storedState = MutableStateFlow(ThemeMode.fromStorage(prefs.getString(KEY, null)))
+    private val accentState = MutableStateFlow(AccentColor.fromStorage(prefs.getString(ACCENT_KEY, null)))
 
     /** Zapisany wybór albo null, gdy użytkownik jeszcze nic nie wybrał. */
     val storedMode = storedState.asStateFlow()
@@ -142,13 +189,27 @@ class ThemeStore @Inject constructor(@ApplicationContext context: Context) {
         storedState.value = mode
     }
 
+    /** Zapisany akcent (domyślnie czerwień); zapis per urządzenie. */
+    val accent = accentState.asStateFlow()
+
+    fun setAccent(accent: AccentColor) {
+        prefs.edit().putString(ACCENT_KEY, accent.storageValue).commit()
+        accentState.value = accent
+    }
+
     private companion object {
         const val KEY = "motyw"
+        const val ACCENT_KEY = "akcent"
     }
 }
 
 /** Bieżący motyw i zmiana wyboru — dostępne w całej aplikacji pod SlavTheme. */
-data class ThemeController(val mode: ThemeMode, val onSelect: (ThemeMode) -> Unit)
+data class ThemeController(
+    val mode: ThemeMode,
+    val onSelect: (ThemeMode) -> Unit,
+    val accent: AccentColor = AccentColor.RED,
+    val onAccentSelect: (AccentColor) -> Unit = {},
+)
 
 val LocalThemeController = staticCompositionLocalOf<ThemeController?> { null }
 
@@ -160,11 +221,11 @@ val LocalSlavDarkTheme = compositionLocalOf { false }
 // nie dziedziczyły domyślnych fioletowych odcieni baseline.
 // ---------------------------------------------------------------------------
 
-fun slavLightScheme() = lightColorScheme(
-    primary = SlavTokens.BrandRed,
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFDAD6),
-    onPrimaryContainer = Color(0xFF5F1410),
+fun slavLightScheme(accent: AccentColor = AccentColor.RED) = lightColorScheme(
+    primary = accent.lightPrimary,
+    onPrimary = accent.lightOnPrimary,
+    primaryContainer = accent.lightContainer,
+    onPrimaryContainer = accent.lightOnContainer,
     secondary = Color(0xFF475467),
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFE4E9EF),
@@ -188,7 +249,7 @@ fun slavLightScheme() = lightColorScheme(
     scrim = Color(0xFF000000),
     inverseSurface = Color(0xFF1D2939),
     inverseOnSurface = Color(0xFFF2F4F7),
-    inversePrimary = Color(0xFFFF8A7A),
+    inversePrimary = accent.lightInversePrimary,
     surfaceDim = Color(0xFFE8EBEF),
     surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
@@ -198,11 +259,11 @@ fun slavLightScheme() = lightColorScheme(
     surfaceContainerHighest = Color(0xFFDFE5EB),
 )
 
-fun slavDarkScheme() = darkColorScheme(
-    primary = SlavTokens.BrandRedBright,
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF5A1A12),
-    onPrimaryContainer = Color(0xFFFFD9D2),
+fun slavDarkScheme(accent: AccentColor = AccentColor.RED) = darkColorScheme(
+    primary = accent.darkPrimary,
+    onPrimary = accent.darkOnPrimary,
+    primaryContainer = accent.darkContainer,
+    onPrimaryContainer = accent.darkOnContainer,
     secondary = SlavTokens.DarkSecondaryText,
     onSecondary = SlavTokens.DarkBackground,
     secondaryContainer = Color(0xFF24303D),
@@ -226,7 +287,7 @@ fun slavDarkScheme() = darkColorScheme(
     scrim = Color(0xFF000000),
     inverseSurface = Color(0xFFE8EEF3),
     inverseOnSurface = Color(0xFF14202B),
-    inversePrimary = Color(0xFFC62828),
+    inversePrimary = accent.darkInversePrimary,
     surfaceDim = SlavTokens.DarkBackground,
     surfaceBright = Color(0xFF24313F),
     surfaceContainerLowest = Color(0xFF070B0F),
@@ -279,10 +340,12 @@ fun campColor(): Color =
 fun SlavTheme(
     mode: ThemeMode,
     onModeChange: (ThemeMode) -> Unit,
+    accent: AccentColor = AccentColor.RED,
+    onAccentChange: (AccentColor) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val dark = resolveDarkTheme(mode, isSystemInDarkTheme())
-    val scheme = if (dark) slavDarkScheme() else slavLightScheme()
+    val scheme = if (dark) slavDarkScheme(accent) else slavLightScheme(accent)
 
     val view = LocalView.current
     val context = LocalContext.current
@@ -297,7 +360,7 @@ fun SlavTheme(
 
     CompositionLocalProvider(
         LocalSlavDarkTheme provides dark,
-        LocalThemeController provides ThemeController(mode, onModeChange),
+        LocalThemeController provides ThemeController(mode, onModeChange, accent, onAccentChange),
     ) {
         MaterialTheme(
             colorScheme = scheme,
@@ -394,6 +457,80 @@ fun ThemeModeSelector(modifier: Modifier = Modifier) {
                         maxLines = 1,
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Wybór akcentu aplikacji: Czerwień / Limonka / Niebieski (wspólny dla
+ * obu aplikacji). Zmiana działa od razu i zapisuje się przez
+ * ThemeController ze SlavTheme (per urządzenie).
+ */
+@Composable
+fun AccentSelector(modifier: Modifier = Modifier) {
+    val controller = LocalThemeController.current
+    val haptics = LocalHapticFeedback.current
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AccentColor.entries.forEach { accent ->
+            val selected = controller?.accent == accent
+            val container by animateColorAsState(
+                targetValue = if (selected) colors.primaryContainer else colors.surfaceVariant,
+                animationSpec = tween(SLAV_MOTION_FAST_MS, easing = SlavEasing),
+                label = "accentOptionContainer",
+            )
+            val content by animateColorAsState(
+                targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                animationSpec = tween(SLAV_MOTION_FAST_MS, easing = SlavEasing),
+                label = "accentOptionContent",
+            )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(container)
+                    .border(
+                        width = if (selected) 2.dp else 1.dp,
+                        color = if (selected) accent.swatch else colors.outline.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                    .selectable(selected = selected, role = Role.RadioButton) {
+                        if (!selected) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            controller?.onAccentSelect(accent)
+                        }
+                    }
+                    .padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(accent.swatch),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Text(
+                    accent.label,
+                    color = content,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                )
             }
         }
     }

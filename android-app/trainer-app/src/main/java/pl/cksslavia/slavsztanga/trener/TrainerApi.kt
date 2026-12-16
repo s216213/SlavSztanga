@@ -224,10 +224,29 @@ data class RecentPr(
     @SerializedName("achieved_on") val achievedOn: String = "",
 )
 
+data class FormTrendPoint(
+    val month: String = "",
+    val total: Double? = null,
+    val sinclair: Double? = null,
+)
+
+data class FormHeatmapMark(
+    val date: String = "",
+    val present: Boolean = false,
+    val late: Boolean = false,
+    val excused: Boolean = false,
+)
+
+data class FormAttendance(
+    val heatmap: List<FormHeatmapMark> = emptyList(),
+)
+
 data class AthleteForm(
     @SerializedName("display_name") val displayName: String = "",
     val current: FormCurrent = FormCurrent(),
     @SerializedName("recent_prs") val recentPrs: List<RecentPr> = emptyList(),
+    val trend: List<FormTrendPoint> = emptyList(),
+    val attendance: FormAttendance = FormAttendance(),
 )
 
 interface TrainerApi {

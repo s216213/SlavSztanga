@@ -31,6 +31,8 @@ const inbox: NavItem = { href: "/notifications", label: "Skrzynka", short: "Skrz
 const events: NavItem = { href: "/events", label: "Zawody i wydarzenia", short: "Zawody", icon: "events" };
 const dictionary: NavItem = { href: "/dictionary", label: "Słownik ćwiczeń", short: "Słownik", icon: "dictionary" };
 const archive: NavItem = { href: "/archive", label: t.archiveList, short: "Archiwum", icon: "history" };
+const groups: NavItem = { href: "/groups", label: "Grupy", short: "Grupy", icon: "athletes" };
+const transfer: NavItem = { href: "/transfer", label: "Import i eksport", short: "Import", icon: "plans" };
 
 const sections: Record<Mode, NavSection[]> = {
   coach: [
@@ -51,6 +53,8 @@ const sections: Record<Mode, NavSection[]> = {
       title: "Klub",
       items: [
         { href: "/attendance", label: t.attendance, short: "Obecność", icon: "attendance" },
+        groups,
+        transfer,
         dictionary,
         archive,
       ],
@@ -90,7 +94,7 @@ const sections: Record<Mode, NavSection[]> = {
     },
     {
       title: "Trening",
-      items: [events, dictionary, { href: "/admin/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" }, archive],
+      items: [events, groups, transfer, dictionary, { href: "/admin/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" }, archive],
     },
     { title: "Komunikacja", items: [inbox] },
   ],

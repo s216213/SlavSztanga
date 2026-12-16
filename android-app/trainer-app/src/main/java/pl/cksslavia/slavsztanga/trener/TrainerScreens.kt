@@ -31,6 +31,9 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
@@ -84,6 +87,9 @@ import pl.cksslavia.slavsztanga.BuildConfig
 import pl.cksslavia.slavsztanga.data.ApiErrors
 import pl.cksslavia.slavsztanga.data.AnnouncementBody
 import pl.cksslavia.slavsztanga.data.DeviceBody
+import pl.cksslavia.slavsztanga.data.GroupBody
+import pl.cksslavia.slavsztanga.data.GroupLite
+import pl.cksslavia.slavsztanga.data.GroupMembersBody
 import pl.cksslavia.slavsztanga.data.MeView
 import pl.cksslavia.slavsztanga.data.NotificationRow
 import pl.cksslavia.slavsztanga.data.RankRow
@@ -99,6 +105,11 @@ import pl.cksslavia.slavsztanga.ui.NotificationBell
 import pl.cksslavia.slavsztanga.ui.SlavBottomBar
 import pl.cksslavia.slavsztanga.ui.InboxScreen
 import pl.cksslavia.slavsztanga.ui.Pill
+import pl.cksslavia.slavsztanga.ui.AccentSelector
+import pl.cksslavia.slavsztanga.ui.AttendanceHeatmap
+import pl.cksslavia.slavsztanga.ui.ChartHeader
+import pl.cksslavia.slavsztanga.ui.GradientLineChart
+import pl.cksslavia.slavsztanga.ui.HeatmapDay
 import pl.cksslavia.slavsztanga.ui.ThemeModeSelector
 import pl.cksslavia.slavsztanga.ui.infoColor
 import pl.cksslavia.slavsztanga.ui.successColor
@@ -129,6 +140,7 @@ class TrainerViewModel @Inject constructor(
     var ranking by mutableStateOf<List<RankRow>>(emptyList())
     var requests by mutableStateOf<List<NotificationRow>>(emptyList())
     var me by mutableStateOf<MeView?>(null)
+    var groups by mutableStateOf<List<GroupLite>>(emptyList())
     var loading by mutableStateOf(true)
     var refreshing by mutableStateOf(false)
     var busy by mutableStateOf(false)
@@ -177,6 +189,7 @@ class TrainerViewModel @Inject constructor(
                     }
                 }.getOrDefault(emptyList())
                 me = runCatching { shared.me() }.getOrNull()
+                groups = runCatching { shared.groups() }.getOrDefault(emptyList())
             } catch (e: Exception) {
                 toast(ApiErrors.message(e, "Nie udało się wczytać danych trenera."))
             } finally {
@@ -224,6 +237,30 @@ class TrainerViewModel @Inject constructor(
     fun announcement(title: String, body: String) =
         act("Ogłoszenie wysłane do zawodników.") {
             ApiErrors.pushNote(shared.announcement(AnnouncementBody(title = title, body = body)))
+        }
+
+    fun createGroup(name: String) =
+        act("Grupa utworzona.") {
+            shared.createGroup(GroupBody(name.trim()))
+            null
+        }
+
+    fun renameGroup(groupId: String, name: String) =
+        act("Nazwa grupy zapisana.") {
+            shared.renameGroup(groupId, GroupBody(name.trim()))
+            null
+        }
+
+    fun deleteGroup(groupId: String) =
+        act("Grupa usunięta — zawodnicy zostali w klubie, tylko bez grupy.") {
+            shared.deleteGroup(groupId)
+            null
+        }
+
+    fun setGroupMembers(groupId: String, athleteIds: List<String>) =
+        act("Skład grupy zapisany.") {
+            shared.setGroupMembers(groupId, GroupMembersBody(athleteIds))
+            null
         }
 
     suspend fun planDetail(planId: String): PlanDetail? =
@@ -730,6 +767,36 @@ private fun AthletesContent(model: TrainerViewModel) {
                             fontSize = 13.sp,
                         )
                     }
+                    val trendPoints = form?.trend.orEmpty().filter { it.sinclair != null }
+                    if (trendPoints.size >= 2) {
+                        ChartHeader(
+                            "Forma i Sinclair (6 mies.)",
+                            trendPoints.last().sinclair?.let { "%.1f pkt".format(Locale("pl"), it) },
+                        )
+                        GradientLineChart(
+                            values = trendPoints.map { it.sinclair ?: 0.0 },
+                            chartDescription = "Trend Sinclair zawodnika ${athlete.displayName} " +
+                                "od ${trendPoints.first().month} do ${trendPoints.last().month}",
+                            scaleFromZero = false,
+                            heightDp = 140,
+                        )
+                    }
+                    val heatmap = form?.attendance?.heatmap.orEmpty()
+                    if (heatmap.isNotEmpty()) {
+                        Text("Heatmapa obecności", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        AttendanceHeatmap(
+                            marks = heatmap.mapNotNull { mark ->
+                                runCatching { LocalDate.parse(mark.date) }.getOrNull()?.let { date ->
+                                    date to when {
+                                        mark.present && mark.late -> HeatmapDay.LATE
+                                        mark.present -> HeatmapDay.PRESENT
+                                        mark.excused -> HeatmapDay.EXCUSED
+                                        else -> HeatmapDay.ABSENT
+                                    }
+                                }
+                            }.toMap(),
+                        )
+                    }
                     Text("Obecność dziś", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     AttendanceActions(model, athlete.userId)
                     OutlinedTextField(
@@ -935,10 +1002,15 @@ private fun MoreContent(model: TrainerViewModel) {
             }
         }
 
+        SectionTitle("Grupy")
+        GroupsContent(model)
+
         SectionTitle("Wygląd")
         Card {
             Text("Motyw", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             ThemeModeSelector()
+            Text("Akcent aplikacji", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            AccentSelector()
             Text(
                 "Aplikacja trenera domyślnie startuje w ciemnym motywie. Systemowy podąża za ustawieniem telefonu, a wybór zapisuje się na tym urządzeniu.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1003,6 +1075,221 @@ private fun MoreContent(model: TrainerViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = { confirmAnnouncement = false }) { Text("Anuluj") }
+            },
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Grupy: tworzenie, zmiana nazwy, skład i usuwanie (zawodnicy zostają).
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun GroupsContent(model: TrainerViewModel) {
+    var newName by remember { mutableStateOf("") }
+    var renameTarget by remember { mutableStateOf<GroupLite?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var membersTarget by remember { mutableStateOf<GroupLite?>(null) }
+    var deleteTarget by remember { mutableStateOf<GroupLite?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (model.groups.isEmpty()) {
+            EmptyState(
+                Icons.Filled.Groups,
+                "Brak grup",
+                "Utwórz pierwszą grupę, np. według kategorii wagowej albo poziomu, i przypisz do niej zawodników.",
+            )
+        }
+        model.groups.forEach { group ->
+            val members = model.athletes.filter { it.userId in group.athleteIds.orEmpty() }
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.Groups,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(group.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(
+                            when (group.athleteCount) {
+                                0 -> "Brak zawodników"
+                                1 -> "1 zawodnik"
+                                else -> "${group.athleteCount} zawodników"
+                            } + if (members.isNotEmpty()) {
+                                " · " + members.joinToString { it.displayName }
+                            } else {
+                                ""
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                    }
+                    IconButton(onClick = {
+                        renameTarget = group
+                        renameText = group.name
+                    }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Zmień nazwę grupy ${group.name}")
+                    }
+                    IconButton(onClick = { deleteTarget = group }) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = "Usuń grupę ${group.name}",
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = { membersTarget = group },
+                    enabled = !model.busy,
+                    shape = Pill,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                ) { Text("Przypisz zawodników", fontWeight = FontWeight.Bold) }
+            }
+        }
+        Card {
+            Text("Nowa grupa", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            OutlinedTextField(
+                newName,
+                { newName = it },
+                label = { Text("Nazwa grupy") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    model.createGroup(newName)
+                    newName = ""
+                },
+                enabled = !model.busy && newName.trim().length >= 2,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = Pill,
+            ) { Text("Utwórz grupę", fontWeight = FontWeight.Bold) }
+        }
+    }
+    renameTarget?.let { group ->
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text("Nazwa grupy") },
+            text = {
+                OutlinedTextField(
+                    renameText,
+                    { renameText = it },
+                    label = { Text("Nazwa") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        model.renameGroup(group.id, renameText)
+                        renameTarget = null
+                    },
+                    enabled = renameText.trim().length >= 2,
+                ) { Text("Zapisz") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) { Text("Anuluj") }
+            },
+        )
+    }
+    membersTarget?.let { group ->
+        var selected by remember(group.id) {
+            mutableStateOf(group.athleteIds.orEmpty().toSet())
+        }
+        AlertDialog(
+            onDismissRequest = { membersTarget = null },
+            title = { Text("Skład grupy „${group.name}”") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (model.athletes.isEmpty()) {
+                        Text(
+                            "Brak zawodników do przypisania.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    model.athletes.forEach { athlete ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selected = if (athlete.userId in selected) {
+                                        selected - athlete.userId
+                                    } else {
+                                        selected + athlete.userId
+                                    }
+                                }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Checkbox(
+                                checked = athlete.userId in selected,
+                                onCheckedChange = { checked ->
+                                    selected = if (checked) {
+                                        selected + athlete.userId
+                                    } else {
+                                        selected - athlete.userId
+                                    }
+                                },
+                            )
+                            Column {
+                                Text(athlete.displayName, fontWeight = FontWeight.Medium)
+                                athlete.groupName?.takeIf { it != group.name }?.let { other ->
+                                    Text(
+                                        "obecnie: $other",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        "Odznaczeni zawodnicy zostaną wypisani z grupy — ich konta i dzienniki zostają bez zmian.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    model.setGroupMembers(group.id, selected.toList())
+                    membersTarget = null
+                }) { Text("Zapisz skład") }
+            },
+            dismissButton = {
+                TextButton(onClick = { membersTarget = null }) { Text("Anuluj") }
+            },
+        )
+    }
+    deleteTarget?.let { group ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Usunąć grupę „${group.name}”?") },
+            text = {
+                Text(
+                    "Zawodnicy (${group.athleteCount}) nie zostaną usunięci — stracą tylko przypisanie do tej grupy. Planów i dzienników to nie rusza.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    model.deleteGroup(group.id)
+                    deleteTarget = null
+                }) {
+                    Text("Usuń grupę", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("Anuluj") }
             },
         )
     }

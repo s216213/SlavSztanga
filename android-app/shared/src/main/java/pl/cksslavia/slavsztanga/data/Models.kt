@@ -158,9 +158,17 @@ data class ProgressRecord(
     val kg: Double = 0.0,
 )
 
+data class SinclairPoint(
+    val date: String,
+    @SerializedName("total_kg") val totalKg: Double = 0.0,
+    val sinclair: Double? = null,
+)
+
 data class ProgressView(
     val sessions: List<ProgressSession> = emptyList(),
     val records: List<ProgressRecord>? = emptyList(),
+    @SerializedName("sinclair_history") val sinclairHistory: List<SinclairPoint>? = emptyList(),
+    val attendance: List<AttendanceMark>? = emptyList(),
 )
 
 data class AttendanceMark(
@@ -333,7 +341,16 @@ data class EventBody(
 data class GroupLite(
     val id: String,
     val name: String = "",
+    @SerializedName("coach_id") val coachId: String? = null,
+    @SerializedName("athlete_count") val athleteCount: Int = 0,
+    @SerializedName("athlete_ids") val athleteIds: List<String>? = emptyList(),
 )
+
+data class GroupBody(val name: String)
+
+data class GroupMembersBody(@SerializedName("athlete_ids") val athleteIds: List<String>)
+
+data class GroupDeleteResult(val ok: Boolean = true, @SerializedName("detached_athletes") val detachedAthletes: Int = 0)
 
 data class ConfirmEntryBody(
     val present: Boolean,

@@ -187,6 +187,7 @@ import pl.cksslavia.slavsztanga.data.ScheduleItem
 import pl.cksslavia.slavsztanga.data.ScheduleOut
 import pl.cksslavia.slavsztanga.data.ScheduleSession
 import pl.cksslavia.slavsztanga.data.SessionStore
+import pl.cksslavia.slavsztanga.data.SinclairPoint
 import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.data.SyncWorker
 import pl.cksslavia.slavsztanga.data.WeightBody
@@ -1729,6 +1730,8 @@ class ListViewModel @Inject constructor(private val api: SlavApi) : ViewModel() 
     var medals by mutableStateOf<List<Medal>>(emptyList())
     var volumes by mutableStateOf<List<ProgressSession>>(emptyList())
     var progressRecords by mutableStateOf<List<ProgressRecord>>(emptyList())
+    var sinclairHistory by mutableStateOf<List<SinclairPoint>>(emptyList())
+    var progressAttendance by mutableStateOf<List<AttendanceMark>>(emptyList())
     var records by mutableStateOf<RecordsView?>(null)
     var bodyEntries by mutableStateOf<List<BodyWeightEntry>>(emptyList())
     var ranking by mutableStateOf<List<RankRow>>(emptyList())
@@ -1774,6 +1777,8 @@ class ListViewModel @Inject constructor(private val api: SlavApi) : ViewModel() 
         runCatching { api.progress() }.onSuccess {
             volumes = it.sessions
             progressRecords = it.records.orEmpty()
+            sinclairHistory = it.sinclairHistory.orEmpty()
+            progressAttendance = it.attendance.orEmpty()
         }
         loading = false
     }
@@ -2097,7 +2102,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                                 Text("Początek ${kgText(totalTrend.first())}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                                 Text("Teraz ${kgText(totalTrend.last())}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
                             }
-                            MiniLineChart(
+                            GradientLineChart(
                                 values = totalTrend,
                                 chartDescription = "Trend dwuboju od ${kgText(totalTrend.first())} do ${kgText(totalTrend.last())}",
                                 scaleFromZero = false,
@@ -2196,7 +2201,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                             }
                         }
                         if (bodyEntries.size >= 2) {
-                            MiniLineChart(
+                            GradientLineChart(
                                 values = bodyEntries.map { it.weightKg },
                                 chartDescription = "Historia masy ciała od ${kgText(bodyEntries.first().weightKg)} do ${kgText(bodyEntries.last().weightKg)}",
                                 scaleFromZero = false,
@@ -2952,8 +2957,10 @@ fun ProfileScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Motyw", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         ThemeModeSelector()
+                        Text("Akcent aplikacji", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        AccentSelector()
                         Text(
-                            "Systemowy podąża za ustawieniem telefonu. Wybór zapisuje się na tym urządzeniu.",
+                            "Systemowy podąża za ustawieniem telefonu. Motyw i akcent zapisują się na tym urządzeniu i działają od razu.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,
                         )
@@ -3111,109 +3118,6 @@ private fun volumeLabel(volumeKg: Double): String =
 private fun shortDate(date: LocalDate): String =
     String.format(Locale.US, "%02d.%02d", date.dayOfMonth, date.monthValue)
 
-/**
- * Wspólny mini-wykres liniowy (objętość sesji, trend dwuboju): siatka,
- * wypełnienie pod linią i animowane odsłanianie z lewej do prawej.
- * scaleFromZero dla objętości; trend skaluje się do zakresu danych,
- * inaczej wzrost o kilka kg byłby niewidoczny.
- */
-@Composable
-private fun MiniLineChart(
-    values: List<Double>,
-    chartDescription: String,
-    scaleFromZero: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val reducedMotion = rememberReducedMotion()
-    val reveal = remember(values) { Animatable(if (reducedMotion) 1f else 0f) }
-    LaunchedEffect(values, reducedMotion) {
-        if (reducedMotion) {
-            reveal.snapTo(1f)
-        } else {
-            reveal.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
-        }
-    }
-    val lineColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.outline
-    Canvas(
-        modifier.fillMaxWidth().height(180.dp)
-            .semantics { contentDescription = chartDescription },
-    ) {
-        if (values.isEmpty()) return@Canvas
-        val rawMax = values.max()
-        val rawMin = values.min()
-        val maxValue: Double
-        val minValue: Double
-        if (scaleFromZero) {
-            minValue = 0.0
-            maxValue = (rawMax * 1.05).coerceAtLeast(1.0)
-        } else {
-            val range = (rawMax - rawMin).coerceAtLeast(2.0)
-            minValue = rawMin - range * 0.2
-            maxValue = rawMax + range * 0.2
-        }
-        val span = (maxValue - minValue).coerceAtLeast(1.0)
-        fun pointAt(index: Int): Offset {
-            val x = if (values.size == 1) {
-                size.width / 2f
-            } else {
-                10f + (size.width - 20f) * index.toFloat() / (values.size - 1).toFloat()
-            }
-            val fraction = ((values[index] - minValue) / span).toFloat().coerceIn(0f, 1f)
-            val y = size.height - 12f - fraction * (size.height - 24f)
-            return Offset(x, y)
-        }
-        // Siatka: dół, środek, góra.
-        listOf(0f, 0.5f, 1f).forEach { fraction ->
-            val y = 12f + fraction * (size.height - 24f)
-            drawLine(gridColor.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f)
-        }
-        val progress = reveal.value
-        val revealedSegments = progress * (values.size - 1).coerceAtLeast(0).toFloat()
-        val visiblePoints = mutableListOf<Offset>()
-        if (values.size == 1) {
-            visiblePoints += pointAt(0)
-        } else {
-            for (index in 1 until values.size) {
-                val segment = (revealedSegments - (index - 1).toFloat()).coerceIn(0f, 1f)
-                if (segment <= 0f) break
-                val from = pointAt(index - 1)
-                val to = pointAt(index)
-                val end = Offset(
-                    from.x + (to.x - from.x) * segment,
-                    from.y + (to.y - from.y) * segment,
-                )
-                if (visiblePoints.isEmpty()) visiblePoints += from
-                visiblePoints += end
-                if (segment < 1f) break
-            }
-            if (visiblePoints.isEmpty()) visiblePoints += pointAt(0)
-        }
-        if (visiblePoints.size > 1) {
-            val fill = Path().apply {
-                moveTo(visiblePoints.first().x, size.height)
-                visiblePoints.forEach { lineTo(it.x, it.y) }
-                lineTo(visiblePoints.last().x, size.height)
-                close()
-            }
-            drawPath(fill, lineColor.copy(alpha = 0.12f))
-            for (index in 1 until visiblePoints.size) {
-                drawLine(
-                    lineColor,
-                    visiblePoints[index - 1],
-                    visiblePoints[index],
-                    strokeWidth = 6f,
-                    cap = StrokeCap.Round,
-                )
-            }
-        }
-        visiblePoints.forEach { point ->
-            drawCircle(lineColor, radius = 7f, center = point)
-            drawCircle(Color.White, radius = 3f, center = point)
-        }
-    }
-}
-
 @Composable
 private fun WeeklyBars(weeks: List<WeekLoad>) {
     val reducedMotion = rememberReducedMotion()
@@ -3340,7 +3244,7 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             }
-                            MiniLineChart(
+                            GradientLineChart(
                                 values = trend.map { it.totalKg },
                                 chartDescription = "Trend dwuboju od ${kgText(trend.first().totalKg)} " +
                                     "(${shortDate(trend.first().date)}) do ${kgText(trend.last().totalKg)} " +
@@ -3362,6 +3266,65 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         }
                     }
                 }
+                Text("Forma i Sinclair", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val sinclairPoints = model.sinclairHistory.filter { it.sinclair != null }
+                        if (sinclairPoints.size < 2) {
+                            Text(
+                                "Wykres Sinclair pojawi się, gdy historia rekordów dwuboju będzie miała co najmniej dwa punkty i zapisaną masę ciała.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            sinclairPoints.lastOrNull()?.sinclair?.let { value ->
+                                ChartHeader("Sinclair", decimalText(value, 1))
+                            }
+                        } else {
+                            ChartHeader("Sinclair", decimalText(sinclairPoints.last().sinclair, 1))
+                            GradientLineChart(
+                                values = sinclairPoints.map { it.sinclair ?: 0.0 },
+                                chartDescription = "Historia wyniku Sinclair od ${decimalText(sinclairPoints.first().sinclair, 1)} " +
+                                    "do ${decimalText(sinclairPoints.last().sinclair, 1)}",
+                                scaleFromZero = false,
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(
+                                    "${sinclairPoints.first().date} · ${decimalText(sinclairPoints.first().sinclair, 1)} pkt",
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    "${sinclairPoints.last().date} · ${decimalText(sinclairPoints.last().sinclair, 1)} pkt",
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+                Text("Heatmapa obecności", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (model.progressAttendance.isEmpty()) {
+                            Text(
+                                "Brak oznaczeń obecności — heatmapa pojawi się, gdy trener oznaczy pierwsze treningi.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            AttendanceHeatmap(
+                                marks = model.progressAttendance.mapNotNull { mark ->
+                                    runCatching { LocalDate.parse(mark.date) }.getOrNull()?.let { date ->
+                                        date to when {
+                                            mark.present && mark.late -> HeatmapDay.LATE
+                                            mark.present -> HeatmapDay.PRESENT
+                                            mark.excused -> HeatmapDay.EXCUSED
+                                            else -> HeatmapDay.ABSENT
+                                        }
+                                    }
+                                }.toMap(),
+                            )
+                        }
+                    }
+                }
                 Text("Objętość treningów", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3371,7 +3334,7 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
-                            MiniLineChart(
+                            GradientLineChart(
                                 values = model.volumes.map { it.volumeKg },
                                 chartDescription = "Objętość ostatnich treningów, " +
                                     "ostatnia ${volumeLabel(model.volumes.last().volumeKg)}",
