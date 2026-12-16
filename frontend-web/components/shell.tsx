@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { Icon, Pending } from "@/components/ui";
+import { Icon, Pending, VersionTag } from "@/components/ui";
 import { api, readAccess, readView, writeView, wsUrl } from "@/lib/api";
 import { modes, t } from "@/lib/i18n/pl";
 import { homePath, useSession } from "@/lib/session";
@@ -42,18 +42,23 @@ const links: Record<Mode, { href: string; label: string; icon: string }[]> = {
 function NavLinks({
   items,
   pathname,
+  className = "flex w-full flex-wrap gap-1",
+  onNavigate,
 }: {
   items: { href: string; label: string; icon: string }[];
   pathname: string;
+  className?: string;
+  onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="Główne" className="flex w-full flex-wrap gap-1">
+    <nav aria-label="Główne" className={className}>
       {items.map((item) => {
         const active = pathname === item.href || (item.href !== "/admin" && pathname.startsWith(`${item.href}/`));
         return (
           <Link
             key={item.href}
             href={item.href}
+            onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors duration-150 ${active ? "bg-accent text-on-accent shadow-[0_8px_24px_-10px_rgba(212,245,66,0.8)]" : "text-paper hover:bg-raised"}`}
           >
@@ -76,6 +81,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
   const [viewAs, setViewAs] = useState<string | null>(() => (typeof window === "undefined" ? null : readView()));
   const [query, setQuery] = useState("");
+  // Menu otwarte tylko dla bieżącej ścieżki — nawigacja sama je zamyka.
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const menuOpen = menuPath === pathname;
 
   useEffect(() => {
     if (session.status === "anon") router.replace("/login");
@@ -115,6 +123,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  // Nowy ekran zawsze od góry (inaczej nagłówek lądował pod sticky topbarem).
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
   useEffect(() => {
     const sync = () => setViewAs(readView());
     window.addEventListener("slavsztanga-view", sync);
@@ -147,14 +160,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-40 border-b border-line bg-ink/80 shadow-[0_12px_32px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href={homePath(session.mode)} className="text-lg font-black tracking-[-0.02em]">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Link href={homePath(session.mode)} className="shrink-0 text-lg font-black tracking-[-0.02em]">
               {t.app}
               <span className="text-accent">.</span>
             </Link>
-            <span className="text-xs font-semibold tracking-wide text-mute uppercase">{role}</span>
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <span className="hidden text-xs font-semibold tracking-wide text-mute uppercase min-[420px]:inline">{role}</span>
+            <div className="ml-auto flex min-w-0 items-center justify-end gap-1 sm:gap-2">
               <form className="hidden lg:block" onSubmit={search}>
                 <label className="sr-only" htmlFor="global-search">
                   {t.search}
@@ -172,7 +185,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 {unread > 0 ? <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-accent" /> : null}
               </Link>
               {session.modes.length > 1 ? (
-                <label>
+                <label className="hidden md:block">
                   <span className="sr-only">Widok</span>
                   <select
                     className="min-h-11 rounded-full border border-line bg-ink px-3 text-sm text-paper"
@@ -191,30 +204,78 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   </select>
                 </label>
               ) : null}
-              <button type="button" className="min-h-11 rounded-full px-3 text-sm font-semibold" onClick={toggleTheme}>
+              <button type="button" className="hidden min-h-11 rounded-full px-3 text-sm font-semibold md:block" onClick={toggleTheme}>
                 {theme === "light" ? t.dark : t.light}
               </button>
-              <button type="button" className="min-h-11 rounded-full border border-line px-3 text-sm font-semibold" onClick={() => void session.logout()}>
+              <button type="button" className="hidden min-h-11 rounded-full border border-line px-3 text-sm font-semibold md:block" onClick={() => void session.logout()}>
                 {t.signOut}
+              </button>
+              <button
+                type="button"
+                className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line text-paper lg:hidden"
+                aria-label={menuOpen ? "Zamknij menu" : "Otwórz menu"}
+                aria-expanded={menuOpen}
+                onClick={() => setMenuPath(menuOpen ? null : pathname)}
+              >
+                <Icon name={menuOpen ? "close" : "menu"} />
               </button>
             </div>
           </div>
-          <form className="lg:hidden" onSubmit={search}>
-            <label className="sr-only" htmlFor="global-search-mobile">
-              {t.search}
-            </label>
-            <input
-              id="global-search-mobile"
-              className="min-h-11 w-full rounded-xl border border-line bg-ink px-3 text-sm"
-              placeholder={t.search}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </form>
-          <NavLinks items={nav} pathname={pathname} />
+          <NavLinks items={nav} pathname={pathname} className="hidden w-full flex-wrap gap-1 lg:flex" />
+          {menuOpen ? (
+            <div className="flex flex-col gap-3 border-t border-line pt-3 pb-1 lg:hidden">
+              <form onSubmit={search}>
+                <label className="sr-only" htmlFor="global-search-mobile">
+                  {t.search}
+                </label>
+                <input
+                  id="global-search-mobile"
+                  className="min-h-11 w-full rounded-xl border border-line bg-ink px-3 text-sm"
+                  placeholder={t.search}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </form>
+              <NavLinks
+                items={nav}
+                pathname={pathname}
+                className="grid grid-cols-2 gap-1"
+                onNavigate={() => setMenuPath(null)}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                {session.modes.length > 1 ? (
+                  <label>
+                    <span className="sr-only">Widok</span>
+                    <select
+                      className="min-h-11 rounded-full border border-line bg-ink px-3 text-sm text-paper"
+                      value={session.mode}
+                      onChange={(event) => {
+                        const next = event.target.value as Mode;
+                        session.setMode(next);
+                        setMenuPath(null);
+                        router.push(homePath(next));
+                      }}
+                    >
+                      {session.modes.map((item) => (
+                        <option key={item} value={item}>
+                          {modes[item]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm font-semibold" onClick={toggleTheme}>
+                  {theme === "light" ? t.dark : t.light}
+                </button>
+                <button type="button" className="min-h-11 rounded-full border border-line px-4 text-sm font-semibold" onClick={() => void session.logout()}>
+                  {t.signOut}
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       </header>
-      <main key={pathname} className="page-in mx-auto w-full max-w-6xl px-4 py-6">
+      <main key={pathname} className="page-in mx-auto w-full max-w-6xl px-4 py-5 sm:py-6">
         {viewAs ? (
           <p className="mb-4 rounded-xl border border-warn/30 bg-warn/15 px-4 py-3 text-sm" role="status">
             Podgląd jako zawodnik — tylko odczyt.{" "}
@@ -235,6 +296,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         ) : null}
         {children}
       </main>
+      <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 pb-6 text-xs text-faint">
+        <span>{t.club}</span>
+        <VersionTag />
+      </footer>
     </div>
   );
 }

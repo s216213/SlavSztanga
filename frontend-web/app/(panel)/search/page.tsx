@@ -35,7 +35,7 @@ function SearchBody() {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle title={t.search} hint={q ? `Wyniki dla „${q}”` : "Wpisz frazę w pasku u góry"} />
-      <div className="flex flex-wrap gap-3">
+      <div className="grid gap-3 sm:grid-cols-2 sm:max-w-xl">
         <Field label="Od">
           <input className={fieldClass} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
@@ -43,7 +43,7 @@ function SearchBody() {
           <input className={fieldClass} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
       </div>
-      {empty ? <Empty title={t.noResults} text="Spróbuj innej nazwy ćwiczenia, planu albo zawodnika." /> : null}
+      {empty ? <Empty title={t.noResults} text="Spróbuj innej nazwy ćwiczenia, planu albo zawodnika, albo usuń zakres dat." href="/dictionary" action="Przejrzyj słownik ćwiczeń" /> : null}
       {data.athletes.map((row) => (
         <Link key={row.id} href={`/athletes/${row.id}`}>
           <Card>Zawodnik · {row.name}</Card>

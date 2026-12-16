@@ -26,13 +26,17 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
             .putBoolean("must", must)
         // Odświeżenie tokenu nie zna userId i nie może go kasować.
         if (userId != null) editor.putString("user_id", userId)
-        editor.apply()
+        // commit(), nie apply(): rotacja refresh tokenu musi przetrwać
+        // natychmiastowe zabicie procesu (np. aktualizację aplikacji).
+        // Zapis asynchroniczny mógł zostawić stary, już unieważniony token,
+        // a jego ponowne użycie kasowało całą sesję po stronie backendu.
+        editor.commit()
         accessState.value = accessToken
         mustState.value = must
     }
 
     fun clear() {
-        prefs.edit().clear().apply()
+        prefs.edit().clear().commit()
         accessState.value = null
         mustState.value = false
     }

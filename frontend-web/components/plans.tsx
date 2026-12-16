@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useFeedback } from "@/components/feedback";
 import { Badge, Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { shiftDate, todayIso, weekdayPl } from "@/lib/format";
+import { plCount } from "@/lib/numbers";
 import { t } from "@/lib/i18n/pl";
 import type { Athlete, Group, Plan, PlanListItem, WeekTemplate } from "@/lib/types";
 
@@ -41,6 +42,7 @@ export function PlansScreen() {
   const [templateName, setTemplateName] = useState("Tydzień A");
   const [days, setDays] = useState<Record<string, string>>({ "1": "", "2": "", "3": "", "4": "", "5": "", "6": "", "7": "" });
   const [error, setError] = useState<string | null>(null);
+  const dateStrip = useRef<HTMLDivElement>(null);
 
   function reload() {
     return Promise.all([
@@ -129,7 +131,8 @@ export function PlansScreen() {
     <div className="flex flex-col gap-6">
       <PageTitle title={t.plans} hint="Plany przypisane na wybrany dzień" />
       {error ? <Banner kind="error">{error}</Banner> : null}
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="relative">
+        <div ref={dateStrip} className="scrollbar-none flex gap-2 overflow-x-auto scroll-smooth pr-10 pb-1">
         {[-1, 0, 1, 2, 3, 4, 5].map((offset) => {
           const iso = shiftDate(todayIso(), offset);
           const active = iso === day;
@@ -144,6 +147,17 @@ export function PlansScreen() {
             </button>
           );
         })}
+        </div>
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-8 w-10 bg-gradient-to-l from-[var(--bg)] to-transparent" />
+        <button
+          type="button"
+          aria-label="Przewiń dni w prawo"
+          title="Kolejne dni"
+          onClick={() => dateStrip.current?.scrollBy({ left: 220, behavior: "smooth" })}
+          className="absolute top-0 right-0 grid min-h-11 min-w-11 place-items-center rounded-full border border-line bg-card text-base font-bold"
+        >
+          →
+        </button>
       </div>
       <Field label={t.athletes}>
         <select className={fieldClass} value={athleteFilter} onChange={(e) => setAthleteFilter(e.target.value)}>
@@ -157,7 +171,7 @@ export function PlansScreen() {
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">
         {assignments.filter((row) => row.date.slice(0, 10) === day && (!athleteFilter || row.athlete_id === athleteFilter)).length === 0 ? (
-          <Empty title={t.noTraining} text="Na ten dzień nie ma przypisanego planu." />
+          <Empty className="sm:col-span-2" title={t.noTraining} text="Na ten dzień nie ma przypisanego planu. Utwórz plan poniżej albo przypisz szablon tygodnia." href="#nowy-plan" action="Utwórz plan" />
         ) : null}
         {assignments
           .filter((row) => row.date.slice(0, 10) === day && (!athleteFilter || row.athlete_id === athleteFilter))
@@ -186,7 +200,7 @@ export function PlansScreen() {
             </Card>
           ))}
       </div>
-      <form onSubmit={create} className="flex flex-wrap items-end gap-3">
+      <form id="nowy-plan" onSubmit={create} className="grid items-end gap-3 sm:grid-cols-[1fr_auto]">
         <Field label={t.name}>
           <input className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
@@ -194,10 +208,10 @@ export function PlansScreen() {
       </form>
       <div className="grid gap-3">
         {dayPlans.map((plan) => (
-          <div key={plan.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-5">
-            <Link href={`/plans/${plan.id}`}>
-              <p className="text-xl font-semibold">{plan.name}</p>
-              <p className="text-mute">{plan.item_count} ćwiczeń</p>
+          <div key={plan.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-4 sm:p-5">
+            <Link href={`/plans/${plan.id}`} className="min-w-0">
+              <p className="truncate text-lg font-semibold sm:text-xl">{plan.name}</p>
+              <p className="text-mute">{plCount(plan.item_count, "ćwiczenie", "ćwiczenia", "ćwiczeń")}</p>
             </Link>
             <Button
               tone="line"
@@ -223,6 +237,7 @@ export function PlansScreen() {
           <Field label={t.name}>
             <input className={fieldClass} value={templateName} onChange={(e) => setTemplateName(e.target.value)} />
           </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
           {weekdays.map(([weekday, label]) => (
             <Field key={weekday} label={label}>
               <select className={fieldClass} value={days[weekday]} onChange={(e) => setDays({ ...days, [weekday]: e.target.value })}>
@@ -235,6 +250,7 @@ export function PlansScreen() {
               </select>
             </Field>
           ))}
+          </div>
           <Button type="submit">{t.save}</Button>
         </form>
       </Card>
@@ -270,7 +286,7 @@ function TemplateAssign({
     <Card>
       <h3 className="text-lg font-semibold">{template.name}</h3>
       <p className="mb-3 text-mute">{template.days.map((day) => day.plan_name).join(" · ")}</p>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="grid items-end gap-3 sm:grid-cols-3">
         <Field label="Poniedziałek tygodnia">
           <input className={fieldClass} type="date" value={weekStart} onChange={(e) => setWeekStart(mondayOf(e.target.value))} />
         </Field>

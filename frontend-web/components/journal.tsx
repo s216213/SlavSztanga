@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { LineChart } from "@/components/charts";
 import { Banner, Button, Card, Empty, Field, Icon, PageTitle, Pending, fieldClass } from "@/components/ui";
@@ -30,8 +30,23 @@ function useAthleteQuery() {
 
 export function HistoryScreen() {
   const query = useAthleteQuery();
+  const feedback = useFeedback();
   const [logs, setLogs] = useState<WorkoutLog[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  async function remove(log: WorkoutLog) {
+    const ok = await feedback.confirm(
+      `Usunąć wpis z ${log.date}? Serie i komentarze znikną, a statystyki i osiągnięcia zostaną przeliczone.`,
+    );
+    if (!ok) return;
+    try {
+      await api(`/logs/${log.id}`, { method: "DELETE" });
+      setLogs((prev) => (prev ?? []).filter((row) => row.id !== log.id));
+      feedback.toast("Usunięto wpis");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
   useEffect(() => {
     api<WorkoutLog[]>(`/logs${query ? `?${query}` : ""}`)
       .then(setLogs)
@@ -45,14 +60,21 @@ export function HistoryScreen() {
       <div className="grid gap-3">
         {logs.length === 0 ? <Empty title="Brak wpisów" text="Po pierwszym zapisanym treningu historia pojawi się tutaj." href="/today" action="Przejdź do dziś" /> : null}
         {logs.map((log) => (
-          <Link key={log.id} href={`/history/${log.id}`} className="rounded-2xl border border-line bg-card p-5">
-            <p className="text-xl font-semibold">{log.date}</p>
-            <p className="text-mute">
-              {log.sets.filter((set) => !set.skipped).length} serii
-              {log.wellbeing ? ` · samopoczucie ${log.wellbeing}` : ""}
-            </p>
-            {log.comments?.length ? <p className="mt-2 text-sm">Komentarz: {log.comments[log.comments.length - 1]?.body}</p> : null}
-          </Link>
+          <div key={log.id} className="rounded-2xl border border-line bg-card p-5">
+            <Link href={`/history/${log.id}`} className="block">
+              <p className="text-xl font-semibold">{log.date}</p>
+              <p className="text-mute">
+                {log.sets.filter((set) => !set.skipped).length} serii
+                {log.wellbeing ? ` · samopoczucie ${log.wellbeing}` : ""}
+              </p>
+              {log.comments?.length ? <p className="mt-2 text-sm">Komentarz: {log.comments[log.comments.length - 1]?.body}</p> : null}
+            </Link>
+            <div className="mt-3 flex justify-end">
+              <Button tone="danger" onClick={() => void remove(log)}>
+                Usuń wpis
+              </Button>
+            </div>
+          </div>
         ))}
       </div>
     </div>
@@ -71,6 +93,8 @@ function groupSets(sets: LogSet[]) {
 
 export function LogScreen({ id }: { id: string }) {
   const session = useSession();
+  const router = useRouter();
+  const feedback = useFeedback();
   const [log, setLog] = useState<WorkoutLog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [comment, setComment] = useState("");
@@ -100,6 +124,28 @@ export function LogScreen({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle title={log.date} hint={log.notes} />
+      <div className="flex justify-end">
+        <Button
+          tone="danger"
+          onClick={() => {
+            void (async () => {
+              const ok = await feedback.confirm(
+                `Usunąć wpis z ${log.date}? Serie i komentarze znikną, a statystyki i osiągnięcia zostaną przeliczone.`,
+              );
+              if (!ok) return;
+              try {
+                await api(`/logs/${id}`, { method: "DELETE" });
+                feedback.toast("Usunięto wpis");
+                router.push("/history");
+              } catch (err) {
+                setError(err instanceof Error ? err.message : t.error);
+              }
+            })();
+          }}
+        >
+          Usuń wpis
+        </Button>
+      </div>
       <div className="grid gap-3">
         {groupSets(log.sets).map((group) => (
           <Card key={`${group.name}-${group.sets[0]?.id}`}>

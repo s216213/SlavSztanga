@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Banner, Button, Card, Field, fieldClass } from "@/components/ui";
+import { Banner, Button, Card, Field, PasswordInput, VersionTag, fieldClass } from "@/components/ui";
 import { t } from "@/lib/i18n/pl";
 import { homePath, useSession } from "@/lib/session";
 
@@ -58,22 +58,17 @@ export default function LoginPage() {
             />
           </Field>
           <Field label={t.password}>
-            <input
-              className={fieldClass}
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
+            <PasswordInput autoComplete="current-password" value={password} onChange={setPassword} />
           </Field>
           <Button type="submit" disabled={pending} className="w-full">
             {t.signIn}
           </Button>
         </form>
       </Card>
-      <a href={t.clubUrl} className="mt-6 text-sm text-mute">
-        {t.club}
-      </a>
+      <div className="mt-6 flex items-center justify-between gap-3 text-sm text-mute">
+        <a href={t.clubUrl}>{t.club}</a>
+        <VersionTag className="text-xs text-faint" />
+      </div>
     </main>
   );
 }

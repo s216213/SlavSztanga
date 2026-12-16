@@ -27,6 +27,10 @@ pub fn router() -> Router<AppState> {
             get(temporary_password),
         )
         .route("/admin/audit", get(audit))
+        .route(
+            "/admin/archive/{kind}/{id}",
+            axum::routing::delete(delete_archived),
+        )
         .route("/admin/stats", get(stats))
         .route("/admin/settings", get(admin_settings).patch(patch_settings))
         .route(
@@ -518,6 +522,116 @@ async fn restore_user(
 struct AuditQuery {
     limit: Option<i64>,
     offset: Option<i64>,
+}
+
+/// Trwałe usunięcie zarchiwizowanej pozycji (tylko superadmin).
+/// Działa wyłącznie na wierszach z archived_at — aktywnych danych
+/// nie da się tak skasować. Powiązania sprząta kaskadowo, a operacja
+/// trafia do audytu. Rodzaje: user, plan, assignment, exercise, tag,
+/// achievement, record.
+async fn delete_archived(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path((kind, id)): Path<(String, Uuid)>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_admin(&actor)?;
+    let (table, entity) = match kind.as_str() {
+        "user" => ("users", "user"),
+        "plan" => ("plans", "plan"),
+        "assignment" => ("plan_assignments", "assignment"),
+        "exercise" => ("exercises", "exercise"),
+        "tag" => ("tags", "tag"),
+        "achievement" => ("achievements", "achievement"),
+        "record" => ("personal_records", "record"),
+        _ => return Err(AppError::NotFound),
+    };
+    let mut tx = state.pool.begin().await?;
+    // Tylko zarchiwizowane pozycje; aktywne zostają nietknięte.
+    let archived: Option<bool> = match table {
+        "users" => {
+            dbq!(scalar_opt, tx tx, "select archived_at is not null from users where id = $1", id)?
+        }
+        "plans" => {
+            dbq!(scalar_opt, tx tx, "select archived_at is not null from plans where id = $1", id)?
+        }
+        "plan_assignments" => {
+            dbq!(scalar_opt, tx tx, "select archived_at is not null from plan_assignments where id = $1", id)?
+        }
+        "exercises" => {
+            dbq!(scalar_opt, tx tx, "select archived_at is not null from exercises where id = $1", id)?
+        }
+        "tags" => {
+            dbq!(scalar_opt, tx tx, "select archived_at is not null from tags where id = $1", id)?
+        }
+        "achievements" => {
+            dbq!(scalar_opt, tx tx, "select archived_at is not null from achievements where id = $1", id)?
+        }
+        _ => {
+            dbq!(scalar_opt, tx tx, "select archived_at is not null from personal_records where id = $1", id)?
+        }
+    };
+    match archived {
+        None => return Err(AppError::NotFound),
+        Some(false) => {
+            return Err(AppError::validation(
+                "Najpierw zarchiwizuj pozycję, dopiero potem można ją usunąć na stałe".into(),
+            ));
+        }
+        Some(true) => {}
+    }
+    // Sprzątanie powiązań blokujących kasowanie (FK restrict).
+    match table {
+        "users" => {
+            // Konto TEST mogło oznaczać obecność i pisać komentarze.
+            dbq!(execute, tx tx, "delete from attendance where marked_by = $1", id)?;
+            dbq!(execute, tx tx, "delete from workout_comments where author_id = $1", id)?;
+            let coached: i64 = dbq!(
+                scalar_one,
+                tx tx,
+                "select count(*) from athletes where coach_id = $1 and user_id <> $1",
+                id
+            )?;
+            if coached > 0 {
+                return Err(AppError::validation(
+                    "Konto jest trenerem innych zawodników — najpierw usuń lub przenieś ich konta"
+                        .into(),
+                ));
+            }
+            dbq!(execute, tx tx, "delete from users where id = $1", id)?;
+        }
+        "plans" => {
+            dbq!(execute, tx tx, "delete from week_template_days where plan_id = $1", id)?;
+            dbq!(execute, tx tx, "delete from plans where id = $1", id)?;
+        }
+        "plan_assignments" => {
+            dbq!(execute, tx tx, "delete from plan_assignments where id = $1", id)?;
+        }
+        "exercises" => {
+            dbq!(execute, tx tx, "delete from plan_items where exercise_id = $1", id)?;
+            dbq!(execute, tx tx, "delete from log_sets where exercise_id = $1", id)?;
+            dbq!(execute, tx tx, "delete from exercises where id = $1", id)?;
+        }
+        "tags" => {
+            dbq!(execute, tx tx, "delete from tags where id = $1", id)?;
+        }
+        "achievements" => {
+            dbq!(execute, tx tx, "delete from achievements where id = $1", id)?;
+        }
+        _ => {
+            dbq!(execute, tx tx, "delete from personal_records where id = $1", id)?;
+        }
+    }
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "delete_permanent",
+        entity,
+        Some(id),
+        json!({"kind": kind}),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"ok": true})))
 }
 
 async fn audit(

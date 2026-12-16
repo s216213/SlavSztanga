@@ -1,12 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { t } from "@/lib/i18n/pl";
+import { apiOrigin } from "@/lib/api";
+import { APP_VERSION } from "@/lib/version";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-5 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-shadow hover:shadow-[0_20px_48px_-28px_rgba(0,0,0,0.85)] ${className}`}>
+    <section className={`rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-4 sm:p-5 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-shadow hover:shadow-[0_20px_48px_-28px_rgba(0,0,0,0.85)] ${className}`}>
       {children}
     </section>
   );
@@ -14,9 +16,9 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 
 export function PageTitle({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-[30px] leading-tight font-extrabold tracking-[-0.02em]">{title}</h1>
+        <h1 className="text-2xl leading-tight sm:text-[30px] font-extrabold tracking-[-0.02em]">{title}</h1>
         {hint ? <p className="mt-1 text-sm text-mute">{hint}</p> : null}
       </div>
       {action}
@@ -50,7 +52,7 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <label className="flex flex-col gap-1.5">
+    <label className="flex w-full min-w-0 flex-col gap-1.5">
       <span className="text-xs font-semibold tracking-wide text-mute uppercase">{label}</span>
       {hint ? <span className="text-xs text-faint">{hint}</span> : null}
       {children}
@@ -64,7 +66,7 @@ export function Field({
 }
 
 export const fieldClass =
-  "min-h-11 rounded-xl border border-line bg-ink px-3 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)]";
+  "min-h-11 w-full min-w-0 rounded-xl border border-line bg-ink px-3 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)]";
 
 export function Banner({ kind, children }: { kind: "error" | "ok" | "warn"; children: ReactNode }) {
   const tone = {
@@ -139,20 +141,29 @@ export function Empty({
   text,
   href,
   action,
+  onAction,
+  className = "",
 }: {
   title?: string;
   text?: string;
   href?: string;
   action?: string;
+  onAction?: () => void;
+  className?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-line px-6 py-10 text-center">
+    <div className={`rounded-2xl border border-dashed border-line px-5 py-8 text-center ${className}`}>
       <p className="text-lg font-semibold">{title}</p>
       {text ? <p className="mt-1 text-sm text-mute">{text}</p> : null}
       {href && action ? (
         <Link href={href} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent">
           {action}
         </Link>
+      ) : null}
+      {onAction && action ? (
+        <button type="button" onClick={onAction} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent">
+          {action}
+        </button>
       ) : null}
     </div>
   );
@@ -202,6 +213,10 @@ const paths: Record<string, string> = {
   audit: "M6 4h12v16H6zM9 8h6M9 12h6M9 16h3",
   bell: "M6 16V10a6 6 0 1 1 12 0v6l1.5 2h-15zM10 19a2 2 0 0 0 4 0",
   search: "M11 6a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM15 15l4 4",
+  menu: "M4 7h16M4 12h16M4 17h16",
+  close: "M6 6l12 12M18 6L6 18",
+  eye: "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  eyeOff: "M4 4l16 16M9.9 6.2A9.4 9.4 0 0 1 12 6c5.5 0 9 6 9 6a17.6 17.6 0 0 1-2.7 3.2M6 8.5A16.9 16.9 0 0 0 3 12s3.5 6 9 6c1.2 0 2.3-.3 3.3-.7",
 };
 
 export function Icon({ name }: { name: keyof typeof paths | string }) {
@@ -211,4 +226,56 @@ export function Icon({ name }: { name: keyof typeof paths | string }) {
       <path d={d} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
+}
+
+/** Pole hasła z przełącznikiem pokaż/ukryj. */
+export function PasswordInput({
+  value,
+  onChange,
+  autoComplete,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  autoComplete: string;
+}) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="relative block w-full">
+      <input
+        className={`${fieldClass} pr-12`}
+        type={shown ? "text" : "password"}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <button
+        type="button"
+        aria-label={shown ? "Ukryj hasło" : "Pokaż hasło"}
+        aria-pressed={shown}
+        title={shown ? "Ukryj hasło" : "Pokaż hasło"}
+        onClick={() => setShown((current) => !current)}
+        className="absolute top-1/2 right-1 grid min-h-11 min-w-11 -translate-y-1/2 place-items-center rounded-full text-mute hover:text-paper"
+      >
+        <Icon name={shown ? "eyeOff" : "eye"} />
+      </button>
+    </span>
+  );
+}
+
+/** Wersja platformy: z /health backendu, awaryjnie stała z builda weba. */
+export function VersionTag({ className = "" }: { className?: string }) {
+  const [version, setVersion] = useState(APP_VERSION);
+  useEffect(() => {
+    let live = true;
+    fetch(`${apiOrigin()}/health`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { version?: string } | null) => {
+        if (live && data?.version) setVersion(data.version);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  return <span className={className}>SlavSztanga v{version}</span>;
 }

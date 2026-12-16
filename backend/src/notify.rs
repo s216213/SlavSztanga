@@ -139,6 +139,43 @@ pub async fn deliver(
     Ok((id, stats))
 }
 
+/// Przelicza osiągnięcia zawodnika od zera: cofa medale, których reguła
+/// nie jest już spełniona (np. po usunięciu wpisu dziennika TEST), a potem
+/// przyznaje brakujące. Zwraca liczbę cofniętych osiągnięć.
+pub async fn reevaluate(state: &AppState, athlete_id: Uuid) -> Result<usize, AppError> {
+    let snap = load_snapshot(state, athlete_id).await?;
+    let earned_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        AchRow,
+        r#"select a.id, a.name, a.description, a.rule
+           from achievements a
+           join athlete_achievements aa
+             on aa.achievement_id = a.id and aa.athlete_id = $1
+           where a.active and a.archived_at is null"#,
+        athlete_id
+    )?;
+    let mut revoked = 0_usize;
+    for row in earned_rows {
+        let Ok(rule) = serde_json::from_value::<AchievementRule>(row.rule.0.clone()) else {
+            continue;
+        };
+        if rules::rule_met(&rule, &snap) {
+            continue;
+        }
+        let deleted = dbq!(
+            execute,
+            pool & state.pool,
+            "delete from athlete_achievements where athlete_id = $1 and achievement_id = $2",
+            athlete_id,
+            row.id
+        )?;
+        revoked += deleted.rows_affected() as usize;
+    }
+    evaluate(state, athlete_id).await?;
+    Ok(revoked)
+}
+
 pub async fn evaluate(state: &AppState, athlete_id: Uuid) -> Result<Vec<Earned>, AppError> {
     let snap = load_snapshot(state, athlete_id).await?;
     let rows = dbq!(

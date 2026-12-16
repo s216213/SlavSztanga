@@ -221,20 +221,27 @@ pub async fn rotate_refresh(
         fetch_optional,
         pool & state.pool,
         RefreshRow,
-        r#"select id, user_id, family_id, expires_at, revoked_at
+        r#"select id, user_id, family_id, expires_at, revoked_at, replaced_by
            from refresh_tokens where token_hash = $1"#,
         &hash
     )?
     .ok_or(AppError::Unauthorized)?;
 
-    if row.revoked_at.is_some() {
-        dbq!(
-            execute,
-            pool & state.pool,
-            r#"update refresh_tokens set revoked_at = now()
-               where family_id = $1 and revoked_at is null"#,
-            row.family_id
-        )?;
+    if let Some(revoked_at) = row.revoked_at {
+        // Okres karencji rotacji: równoległe zapytania aplikacji mobilnej
+        // po restarcie (np. po aktualizacji) potrafią wysłać ten sam,
+        // przed chwilą zrotowany token. To nie kradzież — odrzucamy tylko
+        // to jedno zapytanie, bez unieważniania całej rodziny sesji,
+        // bo inaczej użytkownik był wylogowywany po każdej aktualizacji.
+        if !is_recent_rotation(revoked_at, row.replaced_by, Utc::now()) {
+            dbq!(
+                execute,
+                pool & state.pool,
+                r#"update refresh_tokens set revoked_at = now()
+                   where family_id = $1 and revoked_at is null"#,
+                row.family_id
+            )?;
+        }
         return Err(AppError::Unauthorized);
     }
     if row.expires_at < Utc::now() {
@@ -259,7 +266,12 @@ pub async fn rotate_refresh(
     let new_id = Uuid::new_v4();
     let expires = Utc::now() + Duration::seconds(state.config.refresh_ttl_secs);
     let mut tx = state.pool.begin().await?;
-    dbq!(execute, tx tx, r#"update refresh_tokens set revoked_at = now(), replaced_by = $2 where id = $1"#, row.id, new_id)?;
+    // Atomowe przejęcie tokenu: równoległa rotacja tego samego tokenu
+    // przegrywa i dostaje 401, zamiast tworzyć drugą ważną sesję.
+    let claimed = dbq!(execute, tx tx, r#"update refresh_tokens set revoked_at = now(), replaced_by = $2 where id = $1 and revoked_at is null"#, row.id, new_id)?;
+    if claimed.rows_affected() == 0 {
+        return Err(AppError::Unauthorized);
+    }
     dbq!(execute, tx tx, r#"insert into refresh_tokens (id, user_id, token_hash, family_id, expires_at)
            values ($1, $2, $3, $4, $5)"#, new_id, user.id, token_hash(&new_token), row.family_id, expires)?;
     tx.commit().await?;
@@ -316,6 +328,18 @@ struct RefreshRow {
     family_id: Uuid,
     expires_at: chrono::DateTime<Utc>,
     revoked_at: Option<chrono::DateTime<Utc>>,
+    replaced_by: Option<Uuid>,
+}
+
+/// Czy unieważniony token to świeża rotacja (zastąpiony nowym tokenem
+/// w okresie karencji), a nie ponowne użycie skradzionego tokenu.
+fn is_recent_rotation(
+    revoked_at: chrono::DateTime<Utc>,
+    replaced_by: Option<Uuid>,
+    now: chrono::DateTime<Utc>,
+) -> bool {
+    const GRACE_SECS: i64 = 120;
+    replaced_by.is_some() && (now - revoked_at).num_seconds() <= GRACE_SECS
 }
 
 pub fn login_ok(login: &str) -> bool {
@@ -324,4 +348,35 @@ pub fn login_ok(login: &str) -> bool {
         && bytes
             .iter()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recent_rotation_gets_grace() {
+        let now = Utc::now();
+        assert!(is_recent_rotation(
+            now - Duration::seconds(5),
+            Some(Uuid::new_v4()),
+            now
+        ));
+    }
+
+    #[test]
+    fn old_reuse_is_not_grace() {
+        let now = Utc::now();
+        assert!(!is_recent_rotation(
+            now - Duration::seconds(3600),
+            Some(Uuid::new_v4()),
+            now
+        ));
+    }
+
+    #[test]
+    fn revoked_without_replacement_is_not_grace() {
+        let now = Utc::now();
+        assert!(!is_recent_rotation(now, None, now));
+    }
 }

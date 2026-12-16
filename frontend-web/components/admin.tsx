@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
 import { LineChart } from "@/components/charts";
-import { Banner, Button, Card, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, VersionTag, fieldClass } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { api, apiOrigin } from "@/lib/api";
 import { readAccess } from "@/lib/api";
@@ -37,32 +37,52 @@ function auditLabel(action: string) {
   const labels: Record<string, string> = {
     create: "Utworzenie",
     update: "Zmiana",
+    update_items: "Zmiana ćwiczeń planu",
+    upsert: "Zapis",
     archive: "Archiwizacja",
     restore: "Przywrócenie",
-    block: "Blokada",
-    unblock: "Odblokowanie",
+    delete: "Usunięcie",
+    delete_permanent: "Usunięcie na stałe",
+    block: "Blokada konta",
+    unblock: "Odblokowanie konta",
     reset_password: "Reset hasła",
+    view_temporary_password: "Podgląd hasła tymczasowego",
+    change_password: "Zmiana hasła",
     assign: "Przypisanie",
+    copy: "Kopiowanie",
+    copy_week: "Kopiowanie tygodnia",
+    confirm: "Potwierdzenie",
+    mark: "Oznaczenie obecności",
     import: "Import",
     export: "Eksport",
     test_push: "Test powiadomienia",
   };
-  return labels[action] ?? action;
+  return labels[action] ?? `Inne zdarzenie (${action.replaceAll("_", " ")})`;
 }
 
 function entityLabel(entity: string) {
   const labels: Record<string, string> = {
     user: "konto",
+    athlete: "zawodnik",
     exercise: "ćwiczenie",
     achievement: "osiągnięcie",
     settings: "ustawienia",
     tag: "tag",
     plan: "plan",
-    visibility: "widoczność",
+    plans: "plany",
+    plan_assignment: "przypisanie planu",
+    week_template: "szablon tygodnia",
+    group: "grupa",
+    personal_record: "rekord",
+    body_weight: "masa ciała",
+    attendance: "obecność",
+    workout_log: "wpis dziennika",
+    workout_comment: "komentarz do treningu",
+    visibility: "widoczność planu",
     test_data: "dane testowe",
     platform: "platforma",
   };
-  return labels[entity] ?? entity;
+  return labels[entity] ?? entity.replaceAll("_", " ");
 }
 
 function modesLabel(role: string) {
@@ -74,39 +94,61 @@ function modesLabel(role: string) {
 
 export function AdminHome() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [coaches, setCoaches] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api<Stats>("/admin/stats")
       .then(setStats)
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
+    // Widok Trener mają konta coach i superadmin — liczymy obie role.
+    Promise.all([
+      api<{ total: number }>("/admin/users?role=coach&limit=1"),
+      api<{ total: number }>("/admin/users?role=superadmin&limit=1"),
+    ])
+      .then(([coachRows, adminRows]) => setCoaches(coachRows.total + adminRows.total))
+      .catch(() => setCoaches(null));
   }, []);
   if (error) return <Banner kind="error">{error}</Banner>;
   if (!stats) return <Pending />;
   const cards = [
     [t.users, stats.users],
+    ["Trenerzy", coaches ?? "—"],
     [t.athletes, stats.athletes],
-    ["Wpisy", stats.logs],
+    ["Wpisy dziennika", stats.logs],
     [t.dictionary, stats.exercises],
   ] as const;
   return (
     <div>
       <PageTitle title={t.admin} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {cards.map(([label, value]) => (
           <Card key={label}>
             <p className="text-mute">{label}</p>
-            <p className="text-4xl font-semibold">{value}</p>
+            <p className="text-3xl font-semibold sm:text-4xl">{value}</p>
           </Card>
         ))}
       </div>
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        <Card>
-          <LineChart points={(stats.series ?? []).map((row) => ({ x: row.date, y: row.logs }))} label="Wpisy dziennika, 14 dni" />
+        <Card className="p-4">
+          <LineChart
+            points={(stats.series ?? []).map((row) => ({ x: row.date, y: row.logs }))}
+            label="Wpisy dziennika, 14 dni"
+            unit="wpisów"
+            emptyText="Brak wpisów z ostatnich 14 dni. Wykres pojawi się po pierwszym zapisanym treningu."
+          />
         </Card>
-        <Card>
-          <LineChart points={(stats.series ?? []).map((row) => ({ x: row.date, y: row.present }))} label="Obecni, 14 dni" />
+        <Card className="p-4">
+          <LineChart
+            points={(stats.series ?? []).map((row) => ({ x: row.date, y: row.present }))}
+            label="Obecni, 14 dni"
+            unit="osób"
+            emptyText="Brak oznaczonej obecności z ostatnich 14 dni. Wykres pojawi się po odhaczeniu treningu."
+          />
         </Card>
       </div>
+      <p className="mt-4 text-xs text-faint">
+        <VersionTag />
+      </p>
     </div>
   );
 }
@@ -122,13 +164,11 @@ export function UsersScreen() {
   const [form, setForm] = useState({ login: "", display_name: "", role: "coach", sex: "male", coach_id: "" });
   const [coaches, setCoaches] = useState<User[]>([]);
 
-  function reload(nextQuery = query) {
-    const params = new URLSearchParams();
-    if (nextQuery.trim()) params.set("q", nextQuery.trim());
-    return api<{ users: User[] }>(`/admin/users?${params}`).then((data) => setUsers(data.users));
+  function reload() {
+    return api<{ users: User[] }>("/admin/users?limit=100").then((data) => setUsers(data.users));
   }
   useEffect(() => {
-    api<{ users: User[] }>("/admin/users")
+    api<{ users: User[] }>("/admin/users?limit=100")
       .then((data) => setUsers(data.users))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
     Promise.all([
@@ -237,6 +277,14 @@ export function UsersScreen() {
 
   if (!users && error) return <Banner kind="error">{error}</Banner>;
   if (!users) return <Pending />;
+  const needle = query.trim().toLocaleLowerCase("pl-PL");
+  const visibleUsers = needle
+    ? users.filter(
+        (user) =>
+          user.display_name.toLocaleLowerCase("pl-PL").includes(needle) ||
+          user.login.toLocaleLowerCase("pl-PL").includes(needle),
+      )
+    : users;
   return (
     <div className="flex flex-col gap-4">
       <PageTitle title={t.users} />
@@ -294,10 +342,23 @@ export function UsersScreen() {
         <Button type="submit">{t.add}</Button>
       </form>
       <Field label={t.search}>
-        <input className={fieldClass} value={query} onChange={(e) => setQuery(e.target.value)} onBlur={() => void reload()} />
+        <input
+          className={fieldClass}
+          value={query}
+          placeholder="Nazwa albo login, np. test"
+          onChange={(e) => setQuery(e.target.value)}
+        />
       </Field>
+      {visibleUsers.length === 0 ? (
+        <Empty
+          title={t.noResults}
+          text={`Żadne konto nie pasuje do frazy „${query.trim()}”. Sprawdź pisownię albo wyczyść wyszukiwarkę.`}
+          action="Wyczyść wyszukiwarkę"
+          onAction={() => setQuery("")}
+        />
+      ) : null}
       <div className="grid gap-3 lg:grid-cols-2">
-      {users.map((user) => {
+      {visibleUsers.map((user) => {
         const mine = user.id === session.user?.id;
         return (
         <Card key={user.id}>
@@ -312,7 +373,7 @@ export function UsersScreen() {
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <select
-              className={fieldClass}
+              className={`${fieldClass} sm:w-auto`}
               value={user.role}
               disabled={mine}
               aria-label={t.role}
@@ -579,6 +640,7 @@ export function SettingsScreen() {
     <>
     <form onSubmit={save} className="flex max-w-xl flex-col gap-4">
       <PageTitle title={t.settings} hint="Eksport zawiera konta, słownik i liczbę wpisów. Hasła nie są w pliku." />
+      <p className="text-sm text-mute">Wersja platformy: <VersionTag /></p>
       {info ? <Banner kind="ok">{info}</Banner> : null}
       <Field label="Nazwa platformy">
         <input className={fieldClass} value={String(values.platform_name ?? "")} onChange={(e) => setValues({ ...values, platform_name: e.target.value })} />
@@ -840,7 +902,7 @@ export function AuditScreen() {
   return (
     <div>
       <PageTitle title={t.audit} />
-      <div className="mb-4 flex max-w-xl flex-wrap gap-3">
+      <div className="mb-4 grid max-w-xl gap-3 sm:grid-cols-2">
         <Field label="Zdarzenie">
           <select className={fieldClass} value={action} onChange={(e) => setAction(e.target.value)}>
             <option value="">Wszystkie</option>
@@ -858,6 +920,17 @@ export function AuditScreen() {
           </select>
         </Field>
       </div>
+      {visible.length === 0 ? (
+        <Empty
+          title={t.noResults}
+          text="Żadne zdarzenie nie pasuje do wybranych filtrów."
+          action="Wyczyść filtry"
+          onAction={() => {
+            setAction("");
+            setEntity("");
+          }}
+        />
+      ) : null}
       <div className="grid gap-2">
         {visible.map((row) => (
           <p key={row.id} className="text-mute">

@@ -65,6 +65,7 @@ body {
 }
 
 body {
+  overflow-x: clip;
   font-family: var(--font-sans);
   font-size: 14px;
   background:
@@ -150,3 +151,12 @@ textarea:focus-visible {
   50% { box-shadow: 0 0 0 6px transparent; }
 }
 .live-dot { animation: live-pulse 1.6s ease-in-out infinite; }
+
+/* Pasek dat / zakładek: przewijany w bok bez widocznego paska (wskazówką są strzałki i fade). */
+.scrollbar-none {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}

@@ -209,7 +209,7 @@ export function TodayScreen() {
       ))}
       {!session ? (
         <Card>
-          <Empty title={schedule?.empty_message ?? t.empty} text="Gdy trener przypisze plan, pojawi się tutaj." />
+          <Empty title={schedule?.empty_message ?? t.empty} text="Gdy trener przypisze plan, pojawi się tutaj. Możesz w tym czasie zajrzeć do historii albo rekordów." href="/history" action="Zobacz historię treningów" />
         </Card>
       ) : null}
       {tomorrow ? (

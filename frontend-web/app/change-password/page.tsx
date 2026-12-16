@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Banner, Button, Card, Field, fieldClass } from "@/components/ui";
+import { Banner, Button, Card, Field, PasswordInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n/pl";
 import { homePath, useSession } from "@/lib/session";
@@ -64,14 +64,14 @@ export default function ChangePasswordPage() {
           {error ? <Banner kind="error">{error}</Banner> : null}
           {forced ? null : (
             <Field label={t.currentPassword}>
-              <input className={fieldClass} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+              <PasswordInput autoComplete="current-password" value={current} onChange={setCurrent} />
             </Field>
           )}
           <Field label={t.newPassword}>
-            <input className={fieldClass} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+            <PasswordInput autoComplete="new-password" value={next} onChange={setNext} />
           </Field>
           <Field label={t.repeatPassword}>
-            <input className={fieldClass} type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+            <PasswordInput autoComplete="new-password" value={repeat} onChange={setRepeat} />
           </Field>
           <Button type="submit" disabled={pending} className="w-full">
             {t.save}

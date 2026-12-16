@@ -92,7 +92,7 @@ export function DashboardScreen() {
   return (
     <div>
       <PageTitle title={greeting} hint={`${when} · centrum dowodzenia`} />
-      <div className="mb-5 max-w-xs">
+      <div className="mb-5 w-full sm:max-w-xs">
         <Field label={t.date}>
           <input className={fieldClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
@@ -113,9 +113,6 @@ export function DashboardScreen() {
             </div>
             <div className="mt-2 flex justify-between text-xs text-faint">
               <span>{data.training_start} start</span>
-              <span>w trakcie: {data.summary.in_progress}</span>
-              <span>nie zaczęło: {data.summary.not_started}</span>
-              <span>nieobecni: {data.summary.absent}</span>
               <span>{data.training_end} koniec</span>
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_16rem] sm:items-end">
@@ -123,10 +120,11 @@ export function DashboardScreen() {
                 <p className="mb-1 text-xs font-semibold tracking-wide text-faint uppercase">Obciążenie drużyny — tydzień (kg)</p>
                 <MiniBars points={data.team_week_load} label="Obciążenie drużyny w tygodniu" />
               </div>
-              <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="grid grid-cols-4 gap-2 text-center">
                 <div><p className="text-2xl font-black text-good">{data.summary.finished}</p><p className="text-xs text-mute">skończyło</p></div>
                 <div><p className="text-2xl font-black text-info">{data.summary.in_progress}</p><p className="text-xs text-mute">w trakcie</p></div>
                 <div><p className="text-2xl font-black text-warn">{data.summary.not_started}</p><p className="text-xs text-mute">nie zaczęło</p></div>
+                <div><p className="text-2xl font-black text-danger">{data.summary.absent}</p><p className="text-xs text-mute">nieobecni</p></div>
               </div>
             </div>
           </Card>
@@ -152,24 +150,28 @@ export function DashboardScreen() {
       ) : null}
       <h2 className="mb-3 text-base font-bold">{isToday ? "Zawodnicy dziś" : `Zawodnicy: ${when}`}</h2>
       <div className="grid gap-3 lg:grid-cols-2">
-        {rows?.length === 0 ? <Empty title={t.noTraining} text="Na ten dzień nie ma przypisanego treningu." /> : null}
+        {rows?.length === 0 ? <Empty className="lg:col-span-2" title={t.noTraining} text="Na ten dzień nie ma przypisanego treningu ani zawodników do pokazania." href="/plans" action="Przypisz plan treningowy" /> : null}
         {rows?.map((row) => {
           const meta = athleteStatusMeta[row.status ?? "no_plan"];
           const pct = row.sets_planned ? Math.min(100, ((row.sets_done ?? 0) / row.sets_planned) * 100) : 0;
           return (
-            <Link key={row.athlete_id} href={`/athletes/${row.athlete_id}`} className="rounded-2xl border border-line bg-card p-5 transition hover:border-accent/50">
+            <div key={row.athlete_id} className="rounded-2xl border border-line bg-card p-4 transition hover:border-accent/50 sm:p-5">
               <div className="flex items-center gap-3">
                 <Initials name={row.display_name} />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-base font-semibold">
-                    {row.display_name}
+                    <Link href={`/athletes/${row.athlete_id}`} className="min-w-0 truncate underline-offset-2 hover:underline">
+                      {row.display_name}
+                    </Link>
                     {row.status === "in_progress" ? <span className="live-dot h-2.5 w-2.5 rounded-full bg-info" aria-label="trening w trakcie" /> : null}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     <Badge tone={meta.tone}>{meta.label}</Badge>
-                    <Badge tone={row.has_plan ? "good" : "neutral"}>
-                      {row.has_plan ? `${t.hasPlan}${row.exercise_count ? ` · ${row.exercise_count} ćw.` : ""}` : t.noPlan}
-                    </Badge>
+                    {row.has_plan || row.status !== "no_plan" ? (
+                      <Badge tone={row.has_plan ? "good" : "neutral"}>
+                        {row.has_plan ? `${t.hasPlan}${row.exercise_count ? ` · ${row.exercise_count} ćw.` : ""}` : t.noPlan}
+                      </Badge>
+                    ) : null}
                     {row.wellbeing ? <Badge tone="info">Samopoczucie {row.wellbeing}/5</Badge> : null}
                     {row.volume_kg ? <Badge tone="neutral">{Math.round(row.volume_kg)} kg dziś</Badge> : null}
                   </div>
@@ -188,7 +190,23 @@ export function DashboardScreen() {
                   <p className="mt-1 text-xs text-mute">Serie: {row.sets_done ?? 0}/{row.sets_planned}</p>
                 </div>
               ) : null}
-            </Link>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link
+                  href={`/athletes/${row.athlete_id}`}
+                  className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold"
+                >
+                  Karta zawodnika
+                </Link>
+                {row.has_plan ? null : (
+                  <Link
+                    href="/plans"
+                    className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent"
+                  >
+                    Przypisz plan
+                  </Link>
+                )}
+              </div>
+            </div>
           );
         })}
       </div>
@@ -752,7 +770,7 @@ export function AttendanceScreen() {
       ) : (
         <Pending />
       )}
-      {marks?.length === 0 ? <Empty title={t.noTraining} text="Na ten dzień nie ma zawodników do odhaczenia." /> : null}
+      {marks?.length === 0 ? <Empty title={t.noTraining} text="Na ten dzień nie ma zawodników do odhaczenia. Sprawdź inną datę albo przypisz plan." href="/plans" action="Przejdź do planów" /> : null}
       <div className="grid gap-3 lg:grid-cols-2">
       {marks?.map((mark) => {
         const status = statusOf(mark);
@@ -765,7 +783,7 @@ export function AttendanceScreen() {
                 {mark.training_day === false && mark.has_plan !== true ? <p className="text-sm text-mute">Poza dniem treningowym</p> : null}
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <Button tone={status === "present" ? "accent" : "line"} onClick={() => setStatus(mark.athlete_id, "present")}>
                 {t.present}
               </Button>
@@ -775,7 +793,7 @@ export function AttendanceScreen() {
               <Button tone={status === "absent" ? "danger" : "line"} onClick={() => setStatus(mark.athlete_id, "absent")}>
                 {t.absent}
               </Button>
-              <Button tone={status === "excused" ? "line" : "ghost"} onClick={() => setStatus(mark.athlete_id, "excused")}>
+              <Button tone={status === "excused" ? "accent" : "line"} onClick={() => setStatus(mark.athlete_id, "excused")}>
                 {t.excused}
               </Button>
             </div>

@@ -366,7 +366,7 @@ export function PlanEditor({ id }: { id: string }) {
       {error ? <Banner kind="error">{error}</Banner> : null}
       {info ? <Banner kind="ok">{info}</Banner> : null}
       <Card>
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto]">
           <Field label={t.dictionary}>
             <select className={fieldClass} value={picked} onChange={(e) => setPicked(e.target.value)}>
               {exercises.map((exercise) => (

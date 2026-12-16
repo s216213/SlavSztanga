@@ -44,6 +44,36 @@ export default function ArchivePage() {
     load().catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, []);
 
+  const [confirmDelete, setConfirmDelete] = useState<{ kind: string; id: string; label: string } | null>(null);
+  const [typed, setTyped] = useState("");
+
+  async function removePermanent() {
+    if (!confirmDelete || typed.trim() !== confirmDelete.label) return;
+    try {
+      await api(`/admin/archive/${confirmDelete.kind}/${confirmDelete.id}`, { method: "DELETE" });
+      feedback.toast("Usunięto na stałe");
+      setConfirmDelete(null);
+      setTyped("");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  function deleteButton(kind: string, id: string, label: string) {
+    return (
+      <Button
+        tone="danger"
+        onClick={() => {
+          setConfirmDelete({ kind, id, label });
+          setTyped("");
+        }}
+      >
+        Usuń na stałe
+      </Button>
+    );
+  }
+
   async function restore(path: string) {
     try {
       await api(path, { method: "POST" });
@@ -60,19 +90,19 @@ export default function ArchivePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle title={t.archiveList} hint="Usunięte dane da się przywrócić. Nic nie znika na stałe." />
+      <PageTitle title={t.archiveList} hint="Zarchiwizowane dane da się przywrócić albo usunąć na stałe (tylko superadmin)." />
       <div className="grid gap-3 sm:grid-cols-2">
       {empty ? <Empty title="Archiwum jest puste" text="Zarchiwizowane konta, plany, tagi i ćwiczenia pojawią się tutaj." /> : null}
       {users.map((user) => (
         <Card key={user.id}>
           <p className="font-semibold">Konto · {user.display_name}</p>
-          <Button onClick={() => void restore(`/admin/users/${user.id}/restore`)}>{t.restore}</Button>
+          <div className="flex flex-wrap gap-2"><Button onClick={() => void restore(`/admin/users/${user.id}/restore`)}>{t.restore}</Button>{deleteButton("user", user.id, user.display_name)}</div>
         </Card>
       ))}
       {plans.map((plan) => (
         <Card key={plan.id}>
           <p className="font-semibold">Plan · {plan.name}</p>
-          <Button onClick={() => void restore(`/plans/${plan.id}/restore`)}>{t.restore}</Button>
+          <div className="flex flex-wrap gap-2"><Button onClick={() => void restore(`/plans/${plan.id}/restore`)}>{t.restore}</Button>{deleteButton("plan", plan.id, plan.name)}</div>
         </Card>
       ))}
       {assignments.map((row) => (
@@ -80,28 +110,57 @@ export default function ArchivePage() {
           <p className="font-semibold">
             Przypisanie · {row.plan_name} · {row.display_name} · {row.date}
           </p>
-          <Button onClick={() => void restore(`/assignments/${row.id}/restore`)}>{t.restore}</Button>
+          <div className="flex flex-wrap gap-2"><Button onClick={() => void restore(`/assignments/${row.id}/restore`)}>{t.restore}</Button>{deleteButton("assignment", row.id, row.plan_name)}</div>
         </Card>
       ))}
       {exercises.map((exercise) => (
         <Card key={exercise.id}>
           <p className="font-semibold">Ćwiczenie · {exercise.name}</p>
-          <Button onClick={() => void restore(`/exercises/${exercise.id}/restore`)}>{t.restore}</Button>
+          <div className="flex flex-wrap gap-2"><Button onClick={() => void restore(`/exercises/${exercise.id}/restore`)}>{t.restore}</Button>{deleteButton("exercise", exercise.id, exercise.name)}</div>
         </Card>
       ))}
       {tags.map((tag) => (
         <Card key={tag.id}>
           <p className="font-semibold">Tag · {tag.name}</p>
-          <Button onClick={() => void restore(`/tags/${tag.id}/restore`)}>{t.restore}</Button>
+          <div className="flex flex-wrap gap-2"><Button onClick={() => void restore(`/tags/${tag.id}/restore`)}>{t.restore}</Button>{deleteButton("tag", tag.id, tag.name)}</div>
         </Card>
       ))}
       {achievements.map((row) => (
         <Card key={row.id}>
           <p className="font-semibold">Osiągnięcie · {row.name}</p>
-          <Button onClick={() => void restore(`/admin/achievements/${row.id}/restore`)}>{t.restore}</Button>
+          <div className="flex flex-wrap gap-2"><Button onClick={() => void restore(`/admin/achievements/${row.id}/restore`)}>{t.restore}</Button>{deleteButton("achievement", row.id, row.name)}</div>
         </Card>
       ))}
       </div>
+      {confirmDelete ? (
+        <Card>
+          <p className="font-semibold">Usunąć na stałe: {confirmDelete.label}?</p>
+          <p className="text-mute">
+            Tej operacji nie da się cofnąć. Aby potwierdzić, wpisz dokładnie nazwę: <strong>{confirmDelete.label}</strong>
+          </p>
+          <input
+            className="mt-3 w-full rounded-xl border border-line bg-transparent px-3 py-2"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder={confirmDelete.label}
+            autoFocus
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button tone="danger" disabled={typed.trim() !== confirmDelete.label} onClick={() => void removePermanent()}>
+              Usuń na stałe
+            </Button>
+            <Button
+              tone="line"
+              onClick={() => {
+                setConfirmDelete(null);
+                setTyped("");
+              }}
+            >
+              Anuluj
+            </Button>
+          </div>
+        </Card>
+      ) : null}
     </div>
   );
 }

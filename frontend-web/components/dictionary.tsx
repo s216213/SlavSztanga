@@ -24,6 +24,7 @@ export function DictionaryScreen() {
   });
   const [tagName, setTagName] = useState("");
   const [formTagIds, setFormTagIds] = useState<string[]>([]);
+  const [manageTags, setManageTags] = useState(false);
 
   function reload(nextQuery = query, nextCategory = category, nextTags = tagIds) {
     const params = new URLSearchParams();
@@ -113,7 +114,7 @@ export function DictionaryScreen() {
     <div className="flex flex-col gap-5">
       <PageTitle title={t.dictionary} />
       {error ? <Banner kind="error">{error}</Banner> : null}
-      <div className="flex flex-wrap gap-3">
+      <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
         <Field label={t.search}>
           <input className={fieldClass} value={query} onChange={(e) => setQuery(e.target.value)} />
         </Field>
@@ -130,7 +131,19 @@ export function DictionaryScreen() {
         <Button onClick={() => void reload()}>{t.search}</Button>
       </div>
       <div>
-        <p className="mb-2 text-xs font-semibold tracking-wide text-mute uppercase">Filtr tagów</p>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold tracking-wide text-mute uppercase">
+            {manageTags ? "Zarządzanie tagami — ✕ archiwizuje tag" : "Filtr tagów"}
+          </p>
+          <button
+            type="button"
+            aria-pressed={manageTags}
+            onClick={() => setManageTags((current) => !current)}
+            className={`min-h-11 rounded-full px-4 text-sm font-semibold ${manageTags ? "bg-accent text-on-accent" : "border border-line"}`}
+          >
+            {manageTags ? "Gotowe" : "Zarządzaj tagami"}
+          </button>
+        </div>
         <div className="flex flex-wrap gap-2">
           {tags.map((tag) => {
             const on = tagIds.includes(tag.id);
@@ -144,15 +157,17 @@ export function DictionaryScreen() {
                 >
                   {tag.name}
                 </button>
-                <button
-                  type="button"
-                  aria-label={`Archiwizuj tag ${tag.name}`}
-                  title="Archiwizuj tag"
-                  className="grid min-h-11 min-w-11 place-items-center rounded-full text-mute hover:bg-danger/15 hover:text-danger"
-                  onClick={() => void archiveTag(tag)}
-                >
-                  ✕
-                </button>
+                {manageTags ? (
+                  <button
+                    type="button"
+                    aria-label={`Archiwizuj tag ${tag.name}`}
+                    title="Archiwizuj tag"
+                    className="ml-2 grid min-h-11 min-w-11 place-items-center rounded-full border border-danger/40 text-danger hover:bg-danger/15"
+                    onClick={() => void archiveTag(tag)}
+                  >
+                    ✕
+                  </button>
+                ) : null}
               </span>
             );
           })}
@@ -160,25 +175,35 @@ export function DictionaryScreen() {
       </div>
       {!exercises ? <Pending /> : null}
       {exercises && exercises.length === 0 ? (
-        <Empty title={t.noResults} text="Żadne ćwiczenie nie pasuje do wyszukiwania. Zmień frazę albo wyczyść filtr tagów." />
+        <Empty
+          title={t.noResults}
+          text="Żadne ćwiczenie nie pasuje do wyszukiwania. Zmień frazę albo wyczyść filtry."
+          action="Wyczyść filtry"
+          onAction={() => {
+            setQuery("");
+            setCategory("");
+            setTagIds([]);
+            void reload("", "", []);
+          }}
+        />
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {exercises?.map((exercise) => (
-          <Card key={exercise.id} className="p-4">
+          <Card key={exercise.id} className="p-3.5 sm:p-4">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xl font-semibold">{exercise.name}</p>
-                <p className="text-mute">
+              <div className="min-w-0">
+                <p className="text-base font-semibold sm:text-lg">{exercise.name}</p>
+                <p className="text-sm text-mute">
                   {categories[exercise.category] ?? exercise.category}
                   {exercise.record_lift ? ` · ${lifts[exercise.record_lift] ?? exercise.record_lift}` : ""}
                 </p>
-                {exercise.description ? <p className="mt-2">{exercise.description}</p> : null}
+                {exercise.description ? <p className="mt-1 line-clamp-3 text-sm">{exercise.description}</p> : null}
                 {exercise.video_url ? (
-                  <a className="mt-2 inline-flex min-h-11 items-center text-accent" href={exercise.video_url} target="_blank" rel="noreferrer">
+                  <a className="inline-flex min-h-11 items-center text-sm text-accent" href={exercise.video_url} target="_blank" rel="noreferrer">
                     {t.video}
                   </a>
                 ) : null}
-                <p className="mt-2 text-sm text-mute">{exercise.tags.map((tag) => tag.name).join(" · ")}</p>
+                {exercise.tags.length ? <p className="mt-1 text-xs text-mute">{exercise.tags.map((tag) => tag.name).join(" · ")}</p> : null}
               </div>
               <Button tone="line" onClick={() => void archive(exercise.id)}>
                 {t.archive}
@@ -244,7 +269,7 @@ export function DictionaryScreen() {
           <Button type="submit">{t.add}</Button>
         </form>
       </Card>
-      <form onSubmit={addTag} className="flex flex-wrap items-end gap-3">
+      <form onSubmit={addTag} className="grid max-w-xl items-end gap-3 sm:grid-cols-[1fr_auto]">
         <Field label="Nowy tag">
           <input className={fieldClass} value={tagName} onChange={(e) => setTagName(e.target.value)} />
         </Field>

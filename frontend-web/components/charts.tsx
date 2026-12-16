@@ -2,16 +2,18 @@ export function LineChart({
   points,
   label,
   unit = "kg",
+  emptyText = "Brak danych. Pojawią się po zapisie treningu, rekordu albo masy ciała.",
 }: {
   points: { x: string; y: number }[];
   label: string;
   unit?: string;
+  emptyText?: string;
 }) {
   if (points.length === 0) {
     return (
       <figure>
         <figcaption className="mb-2 font-semibold">{label}</figcaption>
-        <p className="text-mute">Brak danych. Pojawią się po zapisie treningu, rekordu albo masy ciała.</p>
+        <p className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-sm text-mute">{emptyText}</p>
       </figure>
     );
   }
@@ -22,7 +24,7 @@ export function LineChart({
   const min = rawMin - span * 0.15;
   const max = rawMax + span * 0.15;
   const width = 640;
-  const height = 220;
+  const height = 176;
   const padX = 44;
   const padY = 24;
   const coords = points.map((point, index) => {
@@ -41,7 +43,7 @@ export function LineChart({
       <figcaption className="mb-2 flex items-baseline justify-between gap-3">
         <span className="font-semibold">{label}</span>
         <span className="text-sm text-mute">
-          ostatnio {fmt(points[points.length - 1].y)} {unit}
+          ostatnio {fmt(points[points.length - 1].y)}{unit ? ` ${unit}` : ""}
         </span>
       </figcaption>
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={label}>
@@ -62,7 +64,7 @@ export function LineChart({
         {coords.map((c, index) => (
           <circle key={index} cx={c.x} cy={c.y} r="4" fill="#0b0d10" stroke="#d4f542" strokeWidth="2">
             <title>
-              {c.point.x}: {fmt(c.point.y)} {unit}
+              {c.point.x}: {fmt(c.point.y)}{unit ? ` ${unit}` : ""}
             </title>
           </circle>
         ))}

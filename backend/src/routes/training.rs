@@ -27,7 +27,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/schedule", get(schedule))
         .route("/logs", get(list_logs).post(create_log))
-        .route("/logs/{id}", get(get_log))
+        .route("/logs/{id}", get(get_log).delete(delete_log))
         .route("/sync", post(sync_logs))
         .route("/records", get(list_records).post(manual_record))
         .route("/records/confirm", post(confirm_record))
@@ -627,6 +627,46 @@ async fn get_log(
     let log = load_log(&state, id).await?;
     require_athlete(&state, &actor, log.athlete_id).await?;
     Ok(Json(log))
+}
+
+/// Usuwa wpis dziennika (właściciel, jego trener albo superadmin).
+/// Serie i komentarze znikają kaskadowo, rekordy z tego wpisu tracą
+/// powiązanie z serią, a osiągnięcia zawodnika są przeliczane —
+/// wpis TEST nie zawyża już statystyk ani medali.
+async fn delete_log(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let log = load_log(&state, id).await?;
+    require_athlete(&state, &actor, log.athlete_id).await?;
+    let mut tx = state.pool.begin().await?;
+    let deleted = dbq!(
+        execute,
+        tx tx,
+        "delete from workout_logs where id = $1",
+        id
+    )?;
+    if deleted.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "delete",
+        "workout_log",
+        Some(id),
+        json!({"athlete_id": log.athlete_id, "date": log.date}),
+    )
+    .await?;
+    tx.commit().await?;
+    let revoked = notify::reevaluate(&state, log.athlete_id)
+        .await
+        .unwrap_or_else(|err| {
+            tracing::error!(error = %err, "przeliczenie osiągnięć po usunięciu wpisu");
+            0
+        });
+    Ok(Json(json!({"ok": true, "revoked_achievements": revoked})))
 }
 
 async fn list_records(
