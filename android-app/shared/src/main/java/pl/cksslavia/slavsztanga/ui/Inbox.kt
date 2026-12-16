@@ -1,42 +1,86 @@
 package pl.cksslavia.slavsztanga.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.EventNote
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -51,21 +95,33 @@ import pl.cksslavia.slavsztanga.data.PlanRequestBody
 import pl.cksslavia.slavsztanga.data.PresenceBody
 import pl.cksslavia.slavsztanga.data.QuestionBody
 import pl.cksslavia.slavsztanga.data.ReadBody
+import pl.cksslavia.slavsztanga.data.ReminderBody
 import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.data.WellbeingBody
+import pl.cksslavia.slavsztanga.push.DeepLinkBus
+import pl.cksslavia.slavsztanga.push.DeepLinkTarget
+import pl.cksslavia.slavsztanga.push.NotificationDeepLink
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
 class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel() {
     var items by mutableStateOf<List<NotificationRow>>(emptyList())
     var loading by mutableStateOf(true)
+    var refreshing by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var info by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
 
-    fun load() {
+    val unreadCount: Int get() = items.count { it.readAt == null }
+
+    fun load(refresh: Boolean = false) {
         viewModelScope.launch {
-            loading = true
+            if (refresh) refreshing = true else loading = true
             try {
                 items = api.notifications().notifications
                 error = null
@@ -73,6 +129,7 @@ class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel()
                 error = "Nie udało się wczytać powiadomień."
             } finally {
                 loading = false
+                refreshing = false
             }
         }
     }
@@ -80,7 +137,65 @@ class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel()
     fun markAllRead() {
         viewModelScope.launch {
             runCatching { api.readNotifications(ReadBody()) }
+            val now = Instant.now().toString()
+            items = items.map { it.copy(readAt = it.readAt ?: now) }
+        }
+    }
+
+    fun markRead(item: NotificationRow) {
+        if (item.readAt != null) return
+        items = items.map { if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it }
+        viewModelScope.launch { runCatching { api.readNotifications(ReadBody(listOf(item.id))) } }
+    }
+
+    /** Usuwa lokalnie od razu; zwraca true, gdy backend potwierdził (Cofnij = restore). */
+    suspend fun delete(item: NotificationRow): Boolean {
+        items = items.filterNot { it.id == item.id }
+        return try {
+            api.deleteNotification(item.id)
+            true
+        } catch (e: Exception) {
+            error = ApiErrors.message(e)
             load()
+            false
+        }
+    }
+
+    fun restore(item: NotificationRow) {
+        viewModelScope.launch {
+            try {
+                api.restoreNotification(item.id)
+                load()
+            } catch (e: Exception) {
+                error = ApiErrors.message(e)
+            }
+        }
+    }
+
+    fun deleteRead(onDone: (Int) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val result = api.deleteReadNotifications()
+                items = items.filter { it.readAt == null }
+                onDone(result.deleted)
+            } catch (e: Exception) {
+                error = ApiErrors.message(e)
+            }
+        }
+    }
+
+    fun reply(athleteId: String, body: String, onDone: (String) -> Unit) {
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                val result = api.reminder(ReminderBody(athleteId = athleteId, title = "Odpowiedź trenera", body = body))
+                onDone("Odpowiedź wysłana. " + ApiErrors.pushNote(result))
+            } catch (e: Exception) {
+                error = ApiErrors.message(e)
+            } finally {
+                busy = false
+            }
         }
     }
 
@@ -110,23 +225,172 @@ class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel()
     fun question(body: String) = send({ api.question(QuestionBody(body)) }, "Pytanie wysłane do trenera.")
 }
 
+private val requestKinds = setOf("plan_request", "presence", "wellbeing", "question")
+
+private fun kindIcon(kind: String): ImageVector = when {
+    kind == "plan_request" -> Icons.AutoMirrored.Filled.EventNote
+    kind == "presence" -> Icons.Filled.EventAvailable
+    kind == "wellbeing" -> Icons.Filled.HealthAndSafety
+    kind == "question" -> Icons.AutoMirrored.Filled.Chat
+    kind == "announcement" -> Icons.Filled.Campaign
+    kind == "reminder" || kind == "plan_tomorrow" -> Icons.Filled.Schedule
+    kind == "plan" -> Icons.Filled.FitnessCenter
+    kind == "achievement" -> Icons.Filled.EmojiEvents
+    kind.startsWith("event_") -> Icons.Filled.EmojiEvents
+    kind == "test" -> Icons.Filled.NotificationsActive
+    else -> Icons.Filled.Notifications
+}
+
+@Composable
+private fun kindColor(kind: String): Color = when {
+    kind == "plan_request" -> MaterialTheme.colorScheme.primary
+    kind == "presence" -> successColor()
+    kind == "wellbeing" -> Color(0xFFF9A825)
+    kind == "question" -> Color(0xFF42A5F5)
+    kind == "announcement" -> Color(0xFFAB47BC)
+    kind == "achievement" || kind.startsWith("event_") -> Color(0xFFFFCA28)
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+private fun kindLabel(kind: String): String = when (kind) {
+    "plan_request" -> "Prośba o plan"
+    "presence" -> "Obecność"
+    "wellbeing" -> "Samopoczucie"
+    "question" -> "Pytanie"
+    "announcement" -> "Ogłoszenie"
+    "reminder" -> "Przypomnienie"
+    "plan" -> "Nowy plan"
+    "plan_tomorrow" -> "Plan na jutro"
+    "comment" -> "Komentarz trenera"
+    "achievement" -> "Osiągnięcie"
+    "test" -> "Test powiadomień"
+    else -> if (kind.startsWith("event_")) "Zawody" else "Powiadomienie"
+}
+
+private val warsaw: ZoneId = ZoneId.of("Europe/Warsaw")
+
+fun relativeTimePl(createdAt: String, now: Instant = Instant.now()): String {
+    val instant = runCatching { Instant.parse(createdAt) }.getOrNull() ?: return ""
+    val minutes = (now.epochSecond - instant.epochSecond) / 60
+    val date = instant.atZone(warsaw).toLocalDate()
+    val today = now.atZone(warsaw).toLocalDate()
+    val time = instant.atZone(warsaw).format(DateTimeFormatter.ofPattern("HH:mm"))
+    return when {
+        minutes < 1 -> "przed chwilą"
+        minutes < 60 -> "$minutes min temu"
+        date == today -> "dziś $time"
+        date == today.minusDays(1) -> "wczoraj $time"
+        else -> date.format(DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale("pl", "PL")))
+    }
+}
+
+private fun groupLabel(createdAt: String): String {
+    val date = runCatching { Instant.parse(createdAt).atZone(warsaw).toLocalDate() }.getOrNull()
+        ?: return "Wcześniejsze"
+    val today = LocalDate.now(warsaw)
+    return when (date) {
+        today -> "Dziś"
+        today.minusDays(1) -> "Wczoraj"
+        else -> "Wcześniejsze"
+    }
+}
+
+/** Dzwonek z licznikiem nieprzeczytanych — wspólny dla obu aplikacji. */
+@Composable
+fun NotificationBell(onClick: () -> Unit, model: InboxViewModel = hiltViewModel()) {
+    LaunchedEffect(Unit) { model.load() }
+    IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
+        BadgedBox(
+            badge = {
+                if (model.unreadCount > 0) {
+                    Badge { Text(if (model.unreadCount > 99) "99+" else "${model.unreadCount}") }
+                }
+            },
+        ) {
+            Icon(Icons.Filled.Notifications, contentDescription = "Powiadomienia")
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InboxScreen(onBack: () -> Unit, model: InboxViewModel = hiltViewModel()) {
     LaunchedEffect(Unit) { model.load() }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val snackbar = remember { SnackbarHostState() }
+    var filter by remember { mutableStateOf("all") }
+    var confirmClear by remember { mutableStateOf(false) }
+    var replyTo by remember { mutableStateOf<NotificationRow?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+
+    fun deleteWithUndo(item: NotificationRow) {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch {
+            if (model.delete(item)) {
+                val result = snackbar.showSnackbar(
+                    message = "Usunięto powiadomienie",
+                    actionLabel = "Cofnij",
+                    duration = SnackbarDuration.Short,
+                )
+                if (result == SnackbarResult.ActionPerformed) model.restore(item)
+            }
+        }
+    }
+
+    val visible = model.items.filter {
+        when (filter) {
+            "unread" -> it.readAt == null
+            "requests" -> it.kind in requestKinds
+            else -> true
+        }
+    }
+    val grouped = visible.groupBy { groupLabel(it.createdAt) }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("Powiadomienia", fontWeight = FontWeight.Bold, fontSize = 20.sp) },
+                title = {
+                    Column {
+                        Text("Powiadomienia", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                        Text(
+                            if (model.unreadCount > 0) "${model.unreadCount} nieprzeczytanych" else "Wszystko przeczytane",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                        )
+                    }
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
                     }
                 },
                 actions = {
-                    if (model.items.any { it.readAt == null }) {
-                        OutlinedButton(onClick = { model.markAllRead() }, shape = Pill) {
-                            Text("Przeczytane", color = MaterialTheme.colorScheme.primary)
+                    if (model.unreadCount > 0) {
+                        IconButton(onClick = { model.markAllRead() }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Filled.Check, contentDescription = "Oznacz wszystkie jako przeczytane")
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = "Więcej akcji")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Oznacz wszystkie jako przeczytane") },
+                                leadingIcon = { Icon(Icons.Filled.Check, contentDescription = null) },
+                                enabled = model.unreadCount > 0,
+                                onClick = { menuOpen = false; model.markAllRead() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Usuń wszystkie przeczytane", color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                },
+                                enabled = model.items.any { it.readAt != null },
+                                onClick = { menuOpen = false; confirmClear = true },
+                            )
                         }
                     }
                 },
@@ -137,53 +401,315 @@ fun InboxScreen(onBack: () -> Unit, model: InboxViewModel = hiltViewModel()) {
             )
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        PullToRefreshBox(
+            isRefreshing = model.refreshing,
+            onRefresh = { model.load(refresh = true) },
+            modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            model.error?.let { AuthErrorBanner(it) }
-            if (model.loading) {
-                Text("Ładowanie…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else if (model.items.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-                        Text("Brak powiadomień", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text("Wiadomości od trenera i systemu pojawią się tutaj.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                    }
-                }
-            } else {
-                model.items.forEach { item ->
-                    val unread = item.readAt == null
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (unread) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(item.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                                if (unread) Text("nowe", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                            Text(item.body, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                            Text(item.createdAt.take(16).replace("T", " "), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            LazyColumn(
+                Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
+            ) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "all" to "Wszystkie (${model.items.size})",
+                            "unread" to "Nieprzeczytane (${model.unreadCount})",
+                            "requests" to "Zgłoszenia (${model.items.count { it.kind in requestKinds }})",
+                        ).forEach { (key, label) ->
+                            FilterChip(
+                                selected = filter == key,
+                                onClick = { filter = key },
+                                label = { Text(label, fontWeight = FontWeight.Bold) },
+                                shape = Pill,
+                                modifier = Modifier.height(44.dp),
+                            )
                         }
                     }
+                }
+                model.error?.let { error ->
+                    item { AuthErrorBanner(error) }
+                }
+                if (model.loading) {
+                    items(5) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth().height(84.dp),
+                        ) {}
+                    }
+                } else if (visible.isEmpty()) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                Modifier.padding(28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Notifications,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(40.dp),
+                                )
+                                Text(
+                                    if (filter == "all") "Brak powiadomień" else "Nic tu nie ma",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp,
+                                )
+                                Text(
+                                    "Nowe plany, zgłoszenia i ogłoszenia pojawią się tutaj.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 14.sp,
+                                )
+                                OutlinedButton(onClick = onBack, shape = Pill, modifier = Modifier.height(48.dp)) {
+                                    Text("Wróć do treningu", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    listOf("Dziś", "Wczoraj", "Wcześniejsze").forEach { group ->
+                        val rows = grouped[group].orEmpty()
+                        if (rows.isNotEmpty()) {
+                            item(key = "group-$group") {
+                                Text(
+                                    group,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 6.dp),
+                                )
+                            }
+                            items(rows, key = { it.id }) { item ->
+                                NotificationCard(
+                                    item = item,
+                                    onOpen = {
+                                        model.markRead(item)
+                                        val target = NotificationDeepLink.target(item.kind, item.entityType, item.deepLink)
+                                        if (target != DeepLinkTarget.INBOX) {
+                                            DeepLinkBus.publish(target)
+                                            onBack()
+                                        }
+                                    },
+                                    onMarkRead = { model.markRead(item) },
+                                    onDelete = { deleteWithUndo(item) },
+                                    onAssignPlan = {
+                                        model.markRead(item)
+                                        DeepLinkBus.publish(DeepLinkTarget.PLANS)
+                                        onBack()
+                                    },
+                                    onReply = { replyTo = item },
+                                )
+                            }
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(16.dp)) }
+            }
+        }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Usunąć przeczytane powiadomienia?") },
+            text = { Text("Przeczytane powiadomienia znikną z Twojej skrzynki. Nieprzeczytane zostaną.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmClear = false
+                        model.deleteRead { deleted ->
+                            scope.launch { snackbar.showSnackbar("Usunięto przeczytane powiadomienia: $deleted") }
+                        }
+                    },
+                ) { Text("Usuń", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Anuluj") }
+            },
+        )
+    }
+
+    replyTo?.let { item ->
+        var text by remember(item.id) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { replyTo = null },
+            title = { Text("Odpowiedz zawodnikowi") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(item.title, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        label = { Text("Twoja odpowiedź") },
+                        minLines = 3,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = text.isNotBlank() && !model.busy && item.entityId != null,
+                    onClick = {
+                        val athleteId = item.entityId ?: return@TextButton
+                        model.reply(athleteId, text.trim()) { message ->
+                            scope.launch { snackbar.showSnackbar(message) }
+                        }
+                        model.markRead(item)
+                        replyTo = null
+                    },
+                ) { Text("Wyślij") }
+            },
+            dismissButton = {
+                TextButton(onClick = { replyTo = null }) { Text("Anuluj") }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NotificationCard(
+    item: NotificationRow,
+    onOpen: () -> Unit,
+    onMarkRead: () -> Unit,
+    onDelete: () -> Unit,
+    onAssignPlan: () -> Unit,
+    onReply: () -> Unit,
+) {
+    val unread = item.readAt == null
+    val haptics = LocalHapticFeedback.current
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onDelete()
+                true
+            } else {
+                false
+            }
+        },
+    )
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.error)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Usuń", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                    Icon(Icons.Filled.Delete, contentDescription = "Usuń powiadomienie", tint = Color.White)
+                }
+            }
+        },
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(
+                1.dp,
+                if (unread) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+            ),
+            modifier = Modifier.fillMaxWidth().clickable { onOpen() },
+        ) {
+            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(kindColor(item.kind).copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(kindIcon(item.kind), contentDescription = null, tint = kindColor(item.kind), modifier = Modifier.size(24.dp))
+                }
+                Column(
+                    Modifier.weight(1f).alpha(if (unread) 1f else 0.72f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            kindLabel(item.kind),
+                            color = kindColor(item.kind),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp,
+                        )
+                        Text(
+                            relativeTimePl(item.createdAt),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                        )
+                        if (unread) {
+                            Box(
+                                Modifier.size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                            )
+                        }
+                    }
+                    Text(
+                        item.title,
+                        fontWeight = if (unread) FontWeight.ExtraBold else FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (item.body.isNotBlank()) {
+                        Text(
+                            item.body,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        if (item.kind == "plan_request") {
+                            Button(onClick = onAssignPlan, shape = Pill, modifier = Modifier.height(42.dp)) {
+                                Text("Przypisz plan", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                        if (item.kind in requestKinds && item.entityId != null) {
+                            OutlinedButton(onClick = onReply, shape = Pill, modifier = Modifier.height(42.dp)) {
+                                Text("Odpowiedz", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                        if (unread) {
+                            OutlinedButton(onClick = onMarkRead, shape = Pill, modifier = Modifier.height(42.dp)) {
+                                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Przeczytane", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Usuń powiadomienie",
+                        tint = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }
     }
 }
+
 
 /** Akcje zawodnika do trenera: prośba o plan, obecność, samopoczucie, pytanie. */
 @Composable

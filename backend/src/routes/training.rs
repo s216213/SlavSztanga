@@ -15,7 +15,7 @@ use axum::{
     },
     http::HeaderMap,
     response::IntoResponse,
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
@@ -57,6 +57,12 @@ pub fn router() -> Router<AppState> {
         .route("/me/achievements", get(my_achievements))
         .route("/notifications", get(list_notifications))
         .route("/notifications/read", post(read_notifications))
+        .route("/notifications/{id}", delete(delete_notification))
+        .route("/notifications/{id}/restore", post(restore_notification))
+        .route(
+            "/notifications/delete-read",
+            post(delete_read_notifications),
+        )
         .route("/devices", post(register_device))
         .route("/devices/unregister", post(unregister_device))
         .route("/ws", get(ws_upgrade))
@@ -1644,8 +1650,8 @@ async fn list_notifications(
         pool & state.pool,
         NoteRow,
         r#"select id, kind, title, body, entity_type, entity_id, deep_link, read_at, created_at
-           from notifications where user_id = $1
-           order by created_at desc limit 50"#,
+           from notifications where user_id = $1 and deleted_at is null
+           order by created_at desc limit 100"#,
         actor.effective_id()
     )?;
     Ok(Json(json!({"notifications": rows})))
@@ -1694,6 +1700,95 @@ async fn read_notifications(
         )?;
     }
     Ok(Json(json!({"ok": true})))
+}
+
+/// Miękkie usunięcie własnego powiadomienia (Cofnij = restore).
+/// Personalnie: cudzych powiadomień nie da się usunąć, a w podglądzie
+/// (impersonacja) skrzynka jest tylko do odczytu.
+async fn delete_notification(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    if actor.preview_as.is_some() {
+        return Err(AppError::Forbidden);
+    }
+    let result = dbq!(
+        execute,
+        pool & state.pool,
+        "update notifications set deleted_at = now() where user_id = $1 and id = $2 and deleted_at is null",
+        actor.id,
+        id
+    )?;
+    if result.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    crate::access::audit(
+        &state,
+        actor.id,
+        "delete_notification",
+        "notification",
+        Some(id),
+        json!({}),
+    )
+    .await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn restore_notification(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    if actor.preview_as.is_some() {
+        return Err(AppError::Forbidden);
+    }
+    let result = dbq!(
+        execute,
+        pool & state.pool,
+        "update notifications set deleted_at = null where user_id = $1 and id = $2 and deleted_at is not null",
+        actor.id,
+        id
+    )?;
+    if result.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    crate::access::audit(
+        &state,
+        actor.id,
+        "restore_notification",
+        "notification",
+        Some(id),
+        json!({}),
+    )
+    .await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn delete_read_notifications(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<serde_json::Value>, AppError> {
+    if actor.preview_as.is_some() {
+        return Err(AppError::Forbidden);
+    }
+    let result = dbq!(
+        execute,
+        pool & state.pool,
+        "update notifications set deleted_at = now() where user_id = $1 and read_at is not null and deleted_at is null",
+        actor.id
+    )?;
+    let deleted = result.rows_affected();
+    crate::access::audit(
+        &state,
+        actor.id,
+        "delete_read_notifications",
+        "notification",
+        None,
+        json!({ "count": deleted }),
+    )
+    .await?;
+    Ok(Json(json!({ "ok": true, "deleted": deleted })))
 }
 
 #[derive(Deserialize)]

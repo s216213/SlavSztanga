@@ -221,6 +221,8 @@ data class NotificationRow(
     val kind: String,
     val title: String,
     val body: String,
+    @SerializedName("entity_type") val entityType: String? = null,
+    @SerializedName("entity_id") val entityId: String? = null,
     @SerializedName("deep_link") val deepLink: String? = null,
     @SerializedName("read_at") val readAt: String? = null,
     @SerializedName("created_at") val createdAt: String = "",
@@ -229,6 +231,8 @@ data class NotificationRow(
 data class NotificationList(val notifications: List<NotificationRow>)
 
 data class ReadBody(val ids: List<String>? = null)
+
+data class DeleteReadResult(val ok: Boolean = true, val deleted: Int = 0)
 
 data class PlanRequestBody(val date: String? = null, val note: String? = null)
 

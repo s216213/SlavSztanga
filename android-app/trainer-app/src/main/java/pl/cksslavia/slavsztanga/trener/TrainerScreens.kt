@@ -96,6 +96,7 @@ import pl.cksslavia.slavsztanga.push.DeepLinkBus
 import pl.cksslavia.slavsztanga.push.DeepLinkTarget
 import pl.cksslavia.slavsztanga.push.PushRegistrar
 import pl.cksslavia.slavsztanga.ui.EventsScreen
+import pl.cksslavia.slavsztanga.ui.NotificationBell
 import pl.cksslavia.slavsztanga.ui.InboxScreen
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.successColor
@@ -343,9 +344,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { inbox = true }, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Filled.Notifications, contentDescription = "Powiadomienia i prośby")
-                    }
+                    NotificationBell(onClick = { inbox = true })
                     IconButton(onClick = { model.logout() }, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Filled.Logout, contentDescription = "Wyloguj")
                     }

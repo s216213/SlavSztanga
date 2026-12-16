@@ -1414,9 +1414,7 @@ fun TodayScreen(
                     IconButton(onClick = onAttendance, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Filled.EventAvailable, contentDescription = "Obecność")
                     }
-                    IconButton(onClick = onInbox, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Filled.Notifications, contentDescription = "Powiadomienia")
-                    }
+                    NotificationBell(onClick = onInbox)
                     IconButton(onClick = onProfile, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Filled.Person, contentDescription = "Profil")
                     }

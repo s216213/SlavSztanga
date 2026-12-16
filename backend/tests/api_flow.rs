@@ -567,6 +567,67 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         preview_notes["notifications"].as_array().unwrap().len(),
         notes["notifications"].as_array().unwrap().len()
     );
+    // --- Usuwanie powiadomień: personalnie, miękko, z Cofnij ---
+    let note_id = notes["notifications"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (status, _) = call(
+        &app,
+        "DELETE",
+        &format!("/api/v1/notifications/{note_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "cudze powiadomienie");
+    let (status, _) = call(
+        &app,
+        "DELETE",
+        &format!("/api/v1/notifications/{note_id}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, after_delete) = call(&app, "GET", "/api/v1/notifications", Some(&athlete), None).await;
+    assert!(
+        after_delete["notifications"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["id"] != note_id.as_str()),
+        "{after_delete}"
+    );
+    let (status, _) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/notifications/{note_id}/restore"),
+        Some(&athlete),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = call(
+        &app,
+        "POST",
+        "/api/v1/notifications/read",
+        Some(&athlete),
+        Some(json!({ "ids": [note_id] })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, cleared) = call(
+        &app,
+        "POST",
+        "/api/v1/notifications/delete-read",
+        Some(&athlete),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cleared}");
+    assert!(cleared["deleted"].as_u64().unwrap() >= 1, "{cleared}");
+
     let (status, ranking) = call_view(&app, "/api/v1/ranking", &admin, &athlete_id).await;
     assert_eq!(status, StatusCode::OK, "{ranking}");
     assert!(

@@ -73,6 +73,15 @@ interface SlavApi {
     @POST("api/v1/notifications/read")
     suspend fun readNotifications(@Body body: ReadBody)
 
+    @DELETE("api/v1/notifications/{id}")
+    suspend fun deleteNotification(@Path("id") id: String)
+
+    @POST("api/v1/notifications/{id}/restore")
+    suspend fun restoreNotification(@Path("id") id: String)
+
+    @POST("api/v1/notifications/delete-read")
+    suspend fun deleteReadNotifications(): DeleteReadResult
+
     @POST("api/v1/messages/plan-request")
     suspend fun planRequest(@Body body: PlanRequestBody): MessageResult
 

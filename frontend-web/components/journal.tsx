@@ -713,6 +713,28 @@ export function NotificationsScreen() {
       setError(err instanceof Error ? err.message : t.error);
     }
   }
+  async function deleteOne(row: Note) {
+    setRows((current) => current?.filter((item) => item.id !== row.id) ?? null);
+    try {
+      await api(`/notifications/${row.id}`, { method: "DELETE" });
+      feedback.toast("Usunięto powiadomienie", () => {
+        void api(`/notifications/${row.id}/restore`, { method: "POST", body: "{}" }).then(load);
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+      load();
+    }
+  }
+  async function deleteRead() {
+    if (!window.confirm("Usunąć wszystkie przeczytane powiadomienia?")) return;
+    try {
+      const result = await api<{ deleted: number }>("/notifications/delete-read", { method: "POST", body: "{}" });
+      setRows((current) => current?.filter((row) => !row.read_at) ?? null);
+      feedback.toast(`Usunięto przeczytane powiadomienia: ${result.deleted}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
   async function readOne(row: Note) {
     if (row.read_at) return;
     try {
@@ -764,6 +786,9 @@ export function NotificationsScreen() {
         <Button tone="ghost" onClick={load}>
           Odśwież
         </Button>
+        <Button tone="ghost" disabled={!rows.some((row) => row.read_at)} onClick={() => void deleteRead()}>
+          Usuń wszystkie przeczytane
+        </Button>
       </div>
       {visible.length === 0 ? (
         <Empty
@@ -802,6 +827,9 @@ export function NotificationsScreen() {
                 Oznacz jako przeczytane
               </button>
             ) : null}
+            <button type="button" onClick={() => void deleteOne(row)} className="inline-flex min-h-11 items-center text-sm font-semibold text-danger">
+              Usuń
+            </button>
           </div>
         </Card>
       ))}
