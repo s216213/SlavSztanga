@@ -121,6 +121,20 @@ pub async fn deliver(
     body: &str,
     entity: Option<EntityRef>,
 ) -> Result<(Uuid, PushStats), AppError> {
+    deliver_app(state, user_id, kind, title, body, entity, None).await
+}
+
+/// Jak `deliver`, ale push tylko na tokeny jednej aplikacji
+/// ("athlete" / "trainer") — do testu z Dev tools.
+pub async fn deliver_app(
+    state: &AppState,
+    user_id: Uuid,
+    kind: &str,
+    title: &str,
+    body: &str,
+    entity: Option<EntityRef>,
+    app: Option<&str>,
+) -> Result<(Uuid, PushStats), AppError> {
     let (entity_type, entity_id, deep_link) = match &entity {
         Some(entity) => (
             Some(entity.entity_type),
@@ -156,7 +170,7 @@ pub async fn deliver(
             "deep_link": deep_link,
         }),
     );
-    let stats = push_user(state, user_id, title, body, kind, entity.as_ref()).await?;
+    let stats = push_user(state, user_id, title, body, kind, entity.as_ref(), app).await?;
     Ok((id, stats))
 }
 
@@ -481,12 +495,17 @@ async fn push_user(
     body: &str,
     kind: &str,
     entity: Option<&EntityRef>,
+    app: Option<&str>,
 ) -> Result<PushStats, AppError> {
+    // Push wyłącznie na tokeny odbiorcy (opcjonalnie jednej aplikacji).
     let devices: Vec<String> = dbq!(
         scalar_all,
         pool & state.pool,
-        "select token from device_tokens where user_id = $1 and platform = 'android'",
-        user_id
+        r#"select token from device_tokens
+           where user_id = $1 and platform = 'android'
+             and ($2::text is null or app = $2)"#,
+        user_id,
+        app
     )?;
     let device_count = i64::try_from(devices.len()).unwrap_or(i64::MAX);
     if !fcm_configured(state) {

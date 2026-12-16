@@ -62,6 +62,9 @@ interface SlavApi {
     @POST("api/v1/devices")
     suspend fun device(@Body body: DeviceBody)
 
+    @POST("api/v1/devices/unregister")
+    suspend fun unregisterDevice(@Body body: DeviceBody)
+
     @GET("api/v1/notifications")
     suspend fun notifications(): NotificationList
 

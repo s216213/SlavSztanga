@@ -273,7 +273,9 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         "POST",
         "/api/v1/devices",
         Some(&token_of(&changed2)),
-        Some(json!({"token": "test-fcm-token-1234567890", "platform": "Android"})),
+        Some(
+            json!({"token": "test-fcm-token-1234567890", "platform": "Android", "app": "athlete"}),
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{registered}");
@@ -300,6 +302,50 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         push.to_string().contains("nie są włączone"),
         "komunikat o braku konfiguracji FCM: {push}"
     );
+    // Personalizacja: ten sam token przepięty na konto trenera (aplikacja
+    // trenera) znika z konta zawodnika; wyrejestrowanie usuwa go całkiem,
+    // a cudzy token nie da się wyrejestrować.
+    let (status, moved) = call(
+        &app,
+        "POST",
+        "/api/v1/devices",
+        Some(&admin),
+        Some(json!({"token": "test-fcm-token-1234567890", "app": "trainer"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{moved}");
+    assert_eq!(moved["app"], "trainer");
+    let (status, devices) = call(&app, "GET", "/api/v1/admin/devices", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{devices}");
+    let targets = devices["targets"].as_array().unwrap();
+    assert!(
+        targets.iter().all(|row| row["id"] != athlete_id),
+        "stare konto nie może trzymać tokenu: {devices}"
+    );
+    assert!(
+        targets.iter().any(|row| row["devices"] == 1),
+        "token ma być pod kontem trenera: {devices}"
+    );
+    let (status, foreign) = call(
+        &app,
+        "POST",
+        "/api/v1/devices/unregister",
+        Some(&token_of(&changed2)),
+        Some(json!({"token": "test-fcm-token-1234567890", "app": "trainer"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{foreign}");
+    assert_eq!(foreign["removed"], 0, "cudzy token nie znika: {foreign}");
+    let (status, removed) = call(
+        &app,
+        "POST",
+        "/api/v1/devices/unregister",
+        Some(&admin),
+        Some(json!({"token": "test-fcm-token-1234567890", "app": "trainer"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{removed}");
+    assert_eq!(removed["removed"], 1, "{removed}");
 
     // Zwykła zmiana hasła nadal wymaga starego.
     let athlete = token_of(&changed2);

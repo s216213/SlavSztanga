@@ -19,6 +19,14 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     fun refreshToken(): String? = prefs.getString("refresh", null)
     fun userId(): String? = prefs.getString("user_id", null)
 
+    /** Token FCM tego urządzenia w tej aplikacji — do wyrejestrowania
+     *  przy wylogowaniu, żeby stare konto nie dostawało pushy. */
+    fun pushToken(): String? = prefs.getString("push_token", null)
+
+    fun savePushToken(token: String) {
+        prefs.edit().putString("push_token", token).commit()
+    }
+
     fun save(accessToken: String, refreshToken: String, must: Boolean, userId: String? = null) {
         val editor = prefs.edit()
             .putString("access", accessToken)

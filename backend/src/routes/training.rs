@@ -58,6 +58,7 @@ pub fn router() -> Router<AppState> {
         .route("/notifications", get(list_notifications))
         .route("/notifications/read", post(read_notifications))
         .route("/devices", post(register_device))
+        .route("/devices/unregister", post(unregister_device))
         .route("/ws", get(ws_upgrade))
 }
 
@@ -1699,6 +1700,7 @@ async fn read_notifications(
 struct DeviceBody {
     token: String,
     platform: Option<String>,
+    app: Option<String>,
 }
 
 async fn register_device(
@@ -1715,16 +1717,48 @@ async fn register_device(
         .map(|value| value.trim().to_lowercase())
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "android".into());
+    let app = body
+        .app
+        .map(|value| value.trim().to_lowercase())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "athlete".into());
+    if app != "athlete" && app != "trainer" {
+        return Err(AppError::validation("Nieznany rodzaj aplikacji".into()));
+    }
+    // Token jest unikalny: ponowna rejestracja na tym samym urządzeniu
+    // przepina go na aktualnie zalogowane konto i aplikację, więc stare
+    // konto przestaje dostawać pushy na to urządzenie.
     dbq!(
         execute,
         pool & state.pool,
-        r#"insert into device_tokens (user_id, token, platform) values ($1, $2, $3)
-           on conflict (token) do update set user_id = excluded.user_id, platform = excluded.platform"#,
+        r#"insert into device_tokens (user_id, token, platform, app) values ($1, $2, $3, $4)
+           on conflict (token) do update set user_id = excluded.user_id,
+             platform = excluded.platform, app = excluded.app"#,
         actor.id,
         token,
-        platform
+        platform,
+        app
     )?;
-    Ok(Json(json!({"ok": true})))
+    Ok(Json(json!({"ok": true, "app": app})))
+}
+
+/// Wylogowanie wyrejestrowuje token tego konta w tej aplikacji; cudzy
+/// token (innego konta) nie da się usunąć.
+async fn unregister_device(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    ValidatedJson(body): ValidatedJson<DeviceBody>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let deleted = dbq!(
+        execute,
+        pool & state.pool,
+        "delete from device_tokens where user_id = $1 and token = $2",
+        actor.id,
+        body.token.trim()
+    )?;
+    Ok(Json(
+        json!({"ok": true, "removed": deleted.rows_affected()}),
+    ))
 }
 
 #[derive(Deserialize)]

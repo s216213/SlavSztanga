@@ -772,6 +772,8 @@ type PushTarget = {
   login: string;
   display_name: string;
   devices: number;
+  athlete_devices?: number;
+  trainer_devices?: number;
 };
 
 type PushResult = {
@@ -811,6 +813,7 @@ function PushTest() {
   const [targets, setTargets] = useState<PushTarget[] | null>(null);
   const [fcmConfigured, setFcmConfigured] = useState<boolean | null>(null);
   const [userId, setUserId] = useState("");
+  const [app, setApp] = useState<"" | "athlete" | "trainer">("");
   const [title, setTitle] = useState("Test powiadomienia");
   const [text, setText] = useState("Wiadomość testowa ze SlavSztanga.");
   const [error, setError] = useState<string | null>(null);
@@ -846,7 +849,7 @@ function PushTest() {
     try {
       const result = await api<PushResult>("/admin/notifications/test", {
         method: "POST",
-        body: JSON.stringify({ user_id: userId, title, body: text }),
+        body: JSON.stringify({ user_id: userId, title, body: text, app: app || null }),
       });
       if (!result.fcm || result.accepted < 1) {
         setError(
@@ -889,9 +892,16 @@ function PushTest() {
             <select className={fieldClass} value={userId} onChange={(e) => setUserId(e.target.value)}>
               {targets.map((target) => (
                 <option key={target.id} value={target.id}>
-                  {target.display_name} ({target.login}) · {phoneCount(target.devices)}
+                  {target.display_name} ({target.login}) · {phoneCount(target.devices)} (zawodnik: {target.athlete_devices ?? 0}, trener: {target.trainer_devices ?? 0})
                 </option>
               ))}
+            </select>
+          </Field>
+          <Field label="Aplikacja" hint="Push jest personalny: trafia tylko na urządzenia wybranego konta, opcjonalnie tylko do jednej aplikacji.">
+            <select className={fieldClass} value={app} onChange={(e) => setApp(e.target.value as "" | "athlete" | "trainer")}>
+              <option value="">Obie aplikacje konta</option>
+              <option value="athlete">Tylko aplikacja zawodnika</option>
+              <option value="trainer">Tylko aplikacja trenera</option>
             </select>
           </Field>
           <Field label="Tytuł">

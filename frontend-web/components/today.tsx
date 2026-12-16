@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Banner, Button, Card, Empty, PageTitle, Pending } from "@/components/ui";
 import { AnimatedNumber, ConfettiBurst, Medal } from "@/components/premium";
+import { CoachContactCard } from "@/components/messages";
 import { api, readView } from "@/lib/api";
 import { parseKg } from "@/lib/numbers";
 import { adjustKg, formatKg, shiftDate, todayIso, weekdayPl } from "@/lib/format";
@@ -383,6 +384,7 @@ export function TodayScreen() {
           </Card>
         </>
       ) : null}
+      <CoachContactCard />
     </div>
   );
 }

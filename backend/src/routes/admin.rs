@@ -1591,6 +1591,8 @@ struct DeviceTarget {
     login: String,
     display_name: String,
     devices: i64,
+    athlete_devices: i64,
+    trainer_devices: i64,
 }
 
 async fn list_devices(
@@ -1602,7 +1604,9 @@ async fn list_devices(
         fetch_all,
         pool & state.pool,
         DeviceTarget,
-        r#"select u.id, u.login, u.display_name, count(d.token) as devices
+        r#"select u.id, u.login, u.display_name, count(d.token) as devices,
+                  sum(case when d.app = 'athlete' then 1 else 0 end) as athlete_devices,
+                  sum(case when d.app = 'trainer' then 1 else 0 end) as trainer_devices
            from users u
            join device_tokens d on d.user_id = u.id and d.platform = 'android'
            where u.archived_at is null and u.blocked = false
@@ -1616,6 +1620,8 @@ async fn list_devices(
             "login": row.login,
             "display_name": row.display_name,
             "devices": row.devices,
+            "athlete_devices": row.athlete_devices,
+            "trainer_devices": row.trainer_devices,
         })).collect::<Vec<_>>()
     })))
 }
@@ -1625,6 +1631,7 @@ struct TestPushBody {
     user_id: Uuid,
     title: Option<String>,
     body: Option<String>,
+    app: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -1664,23 +1671,39 @@ async fn test_notification(
             "Konto jest w archiwum i nie dostanie powiadomienia.".into(),
         ));
     }
+    let app = body
+        .app
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if let Some(app) = app {
+        if app != "athlete" && app != "trainer" {
+            return Err(AppError::validation("Nieznany rodzaj aplikacji".into()));
+        }
+    }
     let devices: i64 = dbq!(
         scalar_one,
         pool & state.pool,
-        "select count(*) from device_tokens where user_id = $1 and platform = 'android'",
-        body.user_id
+        r#"select count(*) from device_tokens
+           where user_id = $1 and platform = 'android'
+             and ($2::text is null or app = $2)"#,
+        body.user_id,
+        app
     )?;
     if devices == 0 {
-        return Err(AppError::validation(
-            "To konto nie ma zarejestrowanej aplikacji Android. Otwórz ją na telefonie i zaloguj się.".into(),
-        ));
+        return Err(AppError::validation(match app {
+            Some("trainer") => "To konto nie ma zarejestrowanej aplikacji trenera. Otwórz ją na telefonie i zaloguj się.".into(),
+            Some(_) => "To konto nie ma zarejestrowanej aplikacji zawodnika. Otwórz ją na telefonie i zaloguj się.".into(),
+            None => "To konto nie ma zarejestrowanej aplikacji Android. Otwórz ją na telefonie i zaloguj się.".into(),
+        }));
     }
     let title = optional_text(body.title.as_deref(), 1, 80, "Tytuł")?
         .unwrap_or_else(|| "Test powiadomienia".into());
     let message = optional_text(body.body.as_deref(), 1, 500, "Treść")?
         .unwrap_or_else(|| "Wiadomość testowa ze SlavSztanga.".into());
     let (id, stats) =
-        crate::notify::deliver(&state, body.user_id, "test", &title, &message, None).await?;
+        crate::notify::deliver_app(&state, body.user_id, "test", &title, &message, None, app)
+            .await?;
     crate::access::audit(
         &state,
         actor.id,

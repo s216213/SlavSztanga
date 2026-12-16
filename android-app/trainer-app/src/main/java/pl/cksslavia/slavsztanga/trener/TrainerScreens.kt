@@ -146,7 +146,8 @@ class TrainerViewModel @Inject constructor(
         push.start { token ->
             viewModelScope.launch {
                 repeat(3) { attempt ->
-                    if (runCatching { shared.device(DeviceBody(token)) }.isSuccess) return@launch
+                    session.savePushToken(token)
+                    if (runCatching { shared.device(DeviceBody(token, app = "trainer")) }.isSuccess) return@launch
                     kotlinx.coroutines.delay(3_000L * (attempt + 1))
                 }
             }
@@ -225,7 +226,16 @@ class TrainerViewModel @Inject constructor(
     suspend fun athleteForm(athleteId: String): AthleteForm? =
         runCatching { api.athleteForm(athleteId) }.getOrNull()
 
-    fun logout() = session.clear()
+    /** Wylogowanie wyrejestrowuje token FCM tego konta w aplikacji trenera. */
+    fun logout() {
+        val token = session.pushToken()
+        viewModelScope.launch {
+            if (token != null) {
+                runCatching { shared.unregisterDevice(DeviceBody(token, app = "trainer")) }
+            }
+            session.clear()
+        }
+    }
 
     fun checkAndInstall() {
         if (updating) return

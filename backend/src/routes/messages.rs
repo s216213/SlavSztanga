@@ -11,7 +11,11 @@ use crate::notify::{self, EntityRef};
 use crate::rules;
 use crate::state::AppState;
 use crate::validate;
-use axum::{Json, Router, extract::State, routing::post};
+use axum::{
+    Json, Router,
+    extract::State,
+    routing::{get, post},
+};
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use chrono_tz::Europe::Warsaw;
 use serde::Deserialize;
@@ -26,6 +30,7 @@ pub fn router() -> Router<AppState> {
         .route("/messages/question", post(question))
         .route("/messages/reminder", post(reminder))
         .route("/messages/announcement", post(announcement))
+        .route("/messages/sent", get(sent_history))
 }
 
 // ---------------------------------------------------------------------------
@@ -574,4 +579,34 @@ mod tests {
         let (from, to) = warsaw_day_bounds(dst);
         assert_eq!((to - from).num_hours(), 23);
     }
+}
+
+/// Historia wysyłek zalogowanego trenera (z audytu, bez treści wiadomości).
+async fn sent_history(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<serde_json::Value>, AppError> {
+    access::require_staff(&actor)?;
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Option<Uuid>,
+            sqlx::types::Json<serde_json::Value>,
+            chrono::DateTime<Utc>
+        ),
+        r#"select id, entity_id, details, created_at from audit_log
+           where actor_id = $1 and action = 'send' and entity = 'message'
+           order by created_at desc limit 50"#,
+        actor.id
+    )?;
+    Ok(Json(json!({
+        "sent": rows.into_iter().map(|(id, entity_id, details, created_at)| json!({
+            "id": id,
+            "entity_id": entity_id,
+            "details": details.0,
+            "created_at": created_at,
+        })).collect::<Vec<_>>()
+    })))
 }

@@ -177,7 +177,7 @@ data class WeightBody(
     @SerializedName("recorded_on") val recordedOn: String,
 )
 
-data class DeviceBody(val token: String, val platform: String = "android")
+data class DeviceBody(val token: String, val platform: String = "android", val app: String = "athlete")
 
 data class ConfirmBody(@SerializedName("log_set_id") val logSetId: String)
 

@@ -448,7 +448,8 @@ class TodayViewModel @Inject constructor(
         push.start { token ->
             viewModelScope.launch {
                 repeat(3) { attempt ->
-                    val ok = runCatching { api.device(DeviceBody(token)) }.isSuccess
+                    session.savePushToken(token)
+                    val ok = runCatching { api.device(DeviceBody(token, app = "athlete")) }.isSuccess
                     if (ok) return@launch
                     delay(3_000L * (attempt + 1))
                 }
@@ -2943,7 +2944,7 @@ fun ProfileScreen(
                         icon = Icons.Filled.Logout,
                         title = "Wyloguj się",
                         subtitle = "Zakończ sesję na tym urządzeniu",
-                        onClick = { model.session.clear() },
+                        onClick = { model.logout() },
                         danger = true,
                     )
                 }
@@ -2968,6 +2969,17 @@ class ProfileViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     var me by mutableStateOf<MeView?>(null)
+
+    /** Wylogowanie wyrejestrowuje token FCM tego konta w tej aplikacji. */
+    fun logout() {
+        val token = session.pushToken()
+        viewModelScope.launch {
+            if (token != null) {
+                runCatching { api.unregisterDevice(DeviceBody(token, app = "athlete")) }
+            }
+            session.clear()
+        }
+    }
     var records by mutableStateOf<RecordsView?>(null)
     var attendance by mutableStateOf<AttendanceMe?>(null)
     var loading by mutableStateOf(true)

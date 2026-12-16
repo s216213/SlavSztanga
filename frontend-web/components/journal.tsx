@@ -8,19 +8,13 @@ import { Banner, Button, Card, Empty, Field, Icon, PageTitle, Pending, fieldClas
 import { AnimatedNumber, Medal } from "@/components/premium";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
+import { CoachContactCard, CoachSendPanel, NoteActions, NoteKindBadge, SentHistory, noteHref } from "@/components/messages";
 import { formatKg, todayIso } from "@/lib/format";
 import { parseKg } from "@/lib/numbers";
 import { lifts, t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
 import type { AchievementView, LogSet, Note, Progress, RankRow, RecordsView, WorkoutLog } from "@/lib/types";
 
-function noteHref(note: Note) {
-  if (note.deep_link) return note.deep_link;
-  if (note.kind === "plan" || note.kind === "plan_tomorrow" || note.kind === "reminder" || note.kind === "test") return "/today";
-  if (note.kind === "comment") return "/history";
-  if (note.kind === "achievement") return "/achievements";
-  return "/notifications";
-}
 
 function useAthleteQuery() {
   const params = useSearchParams();
@@ -699,40 +693,119 @@ export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
 }
 
 export function NotificationsScreen() {
+  const { mode } = useSession();
+  const feedback = useFeedback();
   const [rows, setRows] = useState<Note[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  const [filter, setFilter] = useState<"all" | "unread" | "requests">("all");
+  const load = useCallback(() => {
     api<{ notifications: Note[] }>("/notifications")
       .then((data) => setRows(data.notifications))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, []);
+  useEffect(load, [load]);
   async function readAll() {
     try {
       await api("/notifications/read", { method: "POST", body: "{}" });
       setRows((current) => current?.map((row) => ({ ...row, read_at: row.read_at ?? new Date().toISOString() })) ?? null);
+      feedback.toast("Oznaczono wszystkie jako przeczytane");
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
     }
   }
+  async function readOne(row: Note) {
+    if (row.read_at) return;
+    try {
+      await api("/notifications/read", { method: "POST", body: JSON.stringify({ ids: [row.id] }) });
+      setRows((current) => current?.map((item) => (item.id === row.id ? { ...item, read_at: new Date().toISOString() } : item)) ?? null);
+    } catch {
+      // oznaczenie pojedynczego powiadomienia jest best-effort
+    }
+  }
   if (error) return <Banner kind="error">{error}</Banner>;
   if (!rows) return <Pending />;
+  const requestKinds = ["plan_request", "presence", "wellbeing", "question"];
+  const visible = rows.filter((row) =>
+    filter === "unread" ? !row.read_at : filter === "requests" ? requestKinds.includes(row.kind) : true,
+  );
+  const unread = rows.filter((row) => !row.read_at).length;
+  const requests = rows.filter((row) => requestKinds.includes(row.kind) && !row.read_at).length;
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle title={t.notifications} />
-      <Button disabled={!rows.some((row) => !row.read_at)} onClick={() => void readAll()}>
-        {t.markAll}
-      </Button>
-      {rows.length === 0 ? <Empty /> : null}
-      {rows.map((row) => (
+      <PageTitle
+        title={t.notifications}
+        hint={
+          mode === "athlete"
+            ? "Twoja osobista skrzynka — widzisz tylko powiadomienia swojego konta."
+            : "Zgłoszenia zawodników i powiadomienia Twojego konta. Każdy widzi tylko własne."
+        }
+      />
+      {mode === "athlete" ? <CoachContactCard /> : <CoachSendPanel />}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            ["all", `Wszystkie (${rows.length})`],
+            ["unread", `Nieprzeczytane (${unread})`],
+            ["requests", `Zgłoszenia zawodników (${requests})`],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setFilter(key)}
+            className={`min-h-11 rounded-full px-4 text-sm font-semibold ${filter === key ? "bg-accent text-on-accent" : "border border-line"}`}
+          >
+            {label}
+          </button>
+        ))}
+        <Button tone="line" disabled={unread === 0} onClick={() => void readAll()}>
+          {t.markAll}
+        </Button>
+        <Button tone="ghost" onClick={load}>
+          Odśwież
+        </Button>
+      </div>
+      {visible.length === 0 ? (
+        <Empty
+          title="Brak powiadomień"
+          text={
+            filter === "requests"
+              ? "Gdy zawodnik poprosi o plan albo zgłosi obecność, zobaczysz to tutaj i dostaniesz push w aplikacji trenera."
+              : "Nowe plany, komentarze i zgłoszenia pojawią się tutaj."
+          }
+          href={mode === "athlete" ? "/today" : "/plans"}
+          action={mode === "athlete" ? "Przejdź do treningu" : "Przejdź do planów"}
+        />
+      ) : null}
+      {visible.map((row) => (
         <Card key={row.id} className={row.read_at ? "opacity-60" : ""}>
-          <p className="text-xs text-faint">{new Date(row.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}</p>
-          <p className="font-semibold">{row.title}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <NoteKindBadge kind={row.kind} />
+            {!row.read_at ? <span className="text-xs font-semibold text-accent-text">Nowe</span> : null}
+            <span className="text-xs text-faint">
+              {new Date(row.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}
+            </span>
+          </div>
+          <p className="mt-2 font-semibold">{row.title}</p>
           <p className="text-mute">{row.body}</p>
-          <Link href={noteHref(row)} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text">
-            Otwórz
-          </Link>
+          <NoteActions note={row} />
+          <div className="mt-2 flex flex-wrap gap-3">
+            <Link
+              href={noteHref(row)}
+              onClick={() => void readOne(row)}
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-text"
+            >
+              Otwórz
+            </Link>
+            {!row.read_at ? (
+              <button type="button" onClick={() => void readOne(row)} className="inline-flex min-h-11 items-center text-sm font-semibold text-mute">
+                Oznacz jako przeczytane
+              </button>
+            ) : null}
+          </div>
         </Card>
       ))}
+      {mode !== "athlete" ? <SentHistory /> : null}
     </div>
   );
 }
