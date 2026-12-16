@@ -217,13 +217,16 @@ const paths: Record<string, string> = {
   menu: "M4 7h16M4 12h16M4 17h16",
   close: "M6 6l12 12M18 6L6 18",
   eye: "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  inbox: "M4 5h16v14H4zM4 13h5l1.5 2h3L15 13h5",
+  events: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
   eyeOff: "M4 4l16 16M9.9 6.2A9.4 9.4 0 0 1 12 6c5.5 0 9 6 9 6a17.6 17.6 0 0 1-2.7 3.2M6 8.5A16.9 16.9 0 0 0 3 12s3.5 6 9 6c1.2 0 2.3-.3 3.3-.7",
 };
 
 export function Icon({ name }: { name: keyof typeof paths | string }) {
   const d = paths[name] ?? paths.today;
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
       <path d={d} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );

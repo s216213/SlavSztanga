@@ -20,12 +20,12 @@
 
 :root,
 [data-theme="dark"] {
-  --bg: #0b0d10;
-  --card: #12151a;
-  --raised: #181c22;
+  --bg: #07090c;
+  --card: #10161d;
+  --raised: #171f29;
   --line: #262c35;
   --text: #f2f4f6;
-  --mute: #a1a1aa;
+  --mute: #9aa7b4;
   --faint: #71717a;
   --accent: #d4f542;
   --accent-hover: #e2ff5c;
@@ -34,7 +34,7 @@
   --good: #4ade80;
   --warn: #f5c451;
   --info: #7aa2ff;
-  --field: #0b0d10;
+  --field: #07090c;
   color-scheme: dark;
 }
 
@@ -160,3 +160,22 @@ textarea:focus-visible {
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
+/* Nawigacja 2.0: arkusz „Więcej" i paleta ⌘K (easing projektu 2.0). */
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(48px); }
+  to { opacity: 1; transform: none; }
+}
+.sheet-up { animation: sheet-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes palette-in {
+  from { opacity: 0; transform: translateY(-12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.palette-in { animation: palette-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.fade-in { animation: fade-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
