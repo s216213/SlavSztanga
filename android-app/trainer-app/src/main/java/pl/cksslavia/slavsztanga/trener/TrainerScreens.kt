@@ -368,6 +368,12 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
             }
         },
     ) { padding ->
+        if (tab == "plans") {
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                PlanCreatorRoot()
+            }
+            return@Scaffold
+        }
         PullToRefreshBox(
             isRefreshing = model.refreshing,
             onRefresh = { model.refresh() },
@@ -384,8 +390,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
                     when (tab) {
                         "day" -> dayTab(model, openInbox = { inbox = true }, openPlans = { tab = "plans" })
                         "athletes" -> athletesTab(model)
-                        "plans" -> plansTab(model)
-                        else -> moreTab(model)
+                                                else -> moreTab(model)
                     }
                 }
                 item { Spacer(Modifier.height(16.dp)) }
@@ -805,165 +810,6 @@ private fun AttendanceActions(model: TrainerViewModel, athleteId: String) {
         }
         OutlinedButton(onClick = { model.mark(athleteId, false, excused = true) }, enabled = !model.busy, shape = Pill, modifier = Modifier.weight(1f).height(42.dp)) {
             Text("Uspraw.", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Plany
-// ---------------------------------------------------------------------------
-
-private fun androidx.compose.foundation.lazy.LazyListScope.plansTab(model: TrainerViewModel) {
-    item { PlansContent(model) }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PlansContent(model: TrainerViewModel) {
-    var selectedPlan by remember { mutableStateOf<PlanRow?>(null) }
-    var detail by remember { mutableStateOf<PlanDetail?>(null) }
-    var selectedAthletes by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var date by remember { mutableStateOf(LocalDate.now(ZoneId.of("Europe/Warsaw"))) }
-    var showPicker by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedPlan?.id) {
-        detail = selectedPlan?.let { model.planDetail(it.id) }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Plany", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
-        Text(
-            "Wybierz plan, datę i zawodników. Pełna edycja planu jest w wersji webowej.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 14.sp,
-        )
-        if (model.plans.isEmpty()) {
-            EmptyState(
-                Icons.Filled.FitnessCenter,
-                "Brak planów",
-                "Utwórz pierwszy plan w wersji webowej, a potem przypiszesz go tutaj.",
-            )
-        }
-        model.plans.forEach { plan ->
-            val selected = selectedPlan?.id == plan.id
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    if (selected) 2.dp else 1.dp,
-                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
-                ),
-                modifier = Modifier.fillMaxWidth().clickable { selectedPlan = plan },
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(plan.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                        if (selected) Icon(Icons.Filled.Check, contentDescription = "Wybrany", tint = MaterialTheme.colorScheme.primary)
-                    }
-                    Text(
-                        "${plan.itemCount} ćwiczeń${if (plan.notes.isNotBlank()) " · ${plan.notes}" else ""}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
-                    )
-                    if (selected) {
-                        if (detail == null) {
-                            Text("Wczytuję podgląd ćwiczeń…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                        }
-                        detail?.items?.forEachIndexed { index, item ->
-                            Text(
-                                "${index + 1}. ${item.exerciseName} — ${item.sets}×${item.reps}" +
-                                    when (item.loadType) {
-                                        "percent" -> " · ${item.loadValue.toInt()}%${item.sourceName?.let { " $it" } ?: ""}"
-                                        "kg" -> " · ${kg(item.loadValue)}"
-                                        else -> ""
-                                    } +
-                                    if (item.restSeconds > 0) " · przerwa ${item.restSeconds}s" else "",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 13.sp,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        Card {
-            Text("Przypisz plan", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-            OutlinedButton(onClick = { showPicker = true }, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
-                Text(polishDate(date), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            }
-            Text("Zawodnicy (${selectedAthletes.size} wybranych)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            if (model.athletes.isEmpty()) {
-                Text("Brak zawodników do przypisania.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            }
-            model.athletes.forEach { athlete ->
-                val checked = athlete.userId in selectedAthletes
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            selectedAthletes = if (checked) selectedAthletes - athlete.userId else selectedAthletes + athlete.userId
-                        }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Checkbox(
-                        checked = checked,
-                        onCheckedChange = {
-                            selectedAthletes = if (checked) selectedAthletes - athlete.userId else selectedAthletes + athlete.userId
-                        },
-                    )
-                    Avatar(athlete.displayName, size = 36)
-                    Column(Modifier.weight(1f)) {
-                        Text(athlete.displayName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        athlete.weightCategory?.let {
-                            Text("kat. $it kg", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                        }
-                    }
-                    if (checked) Badge("Wybrany", successColor())
-                }
-            }
-            val ready = selectedPlan != null && selectedAthletes.isNotEmpty()
-            Text(
-                when {
-                    selectedPlan == null -> "Najpierw wybierz plan z listy powyżej."
-                    selectedAthletes.isEmpty() -> "Zaznacz co najmniej jednego zawodnika."
-                    else -> "„${selectedPlan?.name}” na ${polishDate(date)} dla ${selectedAthletes.size} zawodników."
-                },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
-            )
-            Button(
-                onClick = {
-                    selectedPlan?.let { plan ->
-                        model.assignPlan(plan.id, selectedAthletes.toList(), date.toString())
-                    }
-                },
-                enabled = !model.busy && ready,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = Pill,
-            ) { Text("Przypisz i powiadom zawodników", fontWeight = FontWeight.Bold) }
-        }
-    }
-    if (showPicker) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
-        DatePickerDialog(
-            onDismissRequest = { showPicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { millis ->
-                        date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                    }
-                    showPicker = false
-                }) { Text("Wybierz") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPicker = false }) { Text("Anuluj") }
-            },
-        ) {
-            DatePicker(state = pickerState)
         }
     }
 }
