@@ -44,8 +44,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -95,8 +93,10 @@ import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.push.DeepLinkBus
 import pl.cksslavia.slavsztanga.push.DeepLinkTarget
 import pl.cksslavia.slavsztanga.push.PushRegistrar
+import pl.cksslavia.slavsztanga.ui.BottomTab
 import pl.cksslavia.slavsztanga.ui.EventsScreen
 import pl.cksslavia.slavsztanga.ui.NotificationBell
+import pl.cksslavia.slavsztanga.ui.SlavBottomBar
 import pl.cksslavia.slavsztanga.ui.InboxScreen
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.successColor
@@ -269,8 +269,6 @@ class TrainerViewModel @Inject constructor(
     }
 }
 
-private data class Tab(val id: String, val label: String, val icon: ImageVector)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
@@ -299,38 +297,22 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
         InboxScreen(onBack = { inbox = false; model.refresh() })
         return
     }
+    val tabs = listOf(
+        BottomTab("day", "Dzień", Icons.Filled.CalendarMonth),
+        BottomTab("athletes", "Zawodnicy", Icons.Filled.People),
+        BottomTab("plans", "Plany", Icons.Filled.FitnessCenter),
+        BottomTab("events", "Zawody", Icons.Filled.EmojiEvents),
+        BottomTab("more", "Więcej", Icons.Filled.Leaderboard),
+    )
     if (tab == "events") {
         EventsScreen(
             trainer = true,
-            onBack = { tab = "day" },
             bottomBar = {
-                NavigationBar {
-                    listOf(
-                        Tab("day", "Dzień", Icons.Filled.CalendarMonth),
-                        Tab("athletes", "Zawodnicy", Icons.Filled.People),
-                        Tab("plans", "Plany", Icons.Filled.FitnessCenter),
-                        Tab("events", "Zawody", Icons.Filled.EmojiEvents),
-                        Tab("more", "Więcej", Icons.Filled.Leaderboard),
-                    ).forEach { item ->
-                        NavigationBarItem(
-                            selected = tab == item.id,
-                            onClick = { tab = item.id },
-                            icon = { Icon(item.icon, contentDescription = item.label) },
-                            label = { Text(item.label) },
-                        )
-                    }
-                }
+                SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
             },
         )
         return
     }
-    val tabs = listOf(
-        Tab("day", "Dzień", Icons.Filled.CalendarMonth),
-        Tab("athletes", "Zawodnicy", Icons.Filled.People),
-        Tab("plans", "Plany", Icons.Filled.FitnessCenter),
-        Tab("events", "Zawody", Icons.Filled.EmojiEvents),
-        Tab("more", "Więcej", Icons.Filled.Leaderboard),
-    )
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -356,16 +338,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
             )
         },
         bottomBar = {
-            NavigationBar {
-                tabs.forEach { item ->
-                    NavigationBarItem(
-                        selected = tab == item.id,
-                        onClick = { tab = item.id },
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label) },
-                    )
-                }
-            }
+            SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
         },
     ) { padding ->
         if (tab == "plans") {

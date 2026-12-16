@@ -158,6 +158,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.google.gson.Gson
@@ -207,6 +208,8 @@ import pl.cksslavia.slavsztanga.util.totalTrend
 import pl.cksslavia.slavsztanga.util.weeklyLoad
 import pl.cksslavia.slavsztanga.push.DeepLinkBus
 import pl.cksslavia.slavsztanga.push.DeepLinkTarget
+import pl.cksslavia.slavsztanga.push.athleteRouteFor
+import pl.cksslavia.slavsztanga.push.athleteTabFor
 import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
@@ -364,12 +367,14 @@ private fun AnimatedKgText(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SubBar(title: String, onBack: () -> Unit) {
+private fun SubBar(title: String, onBack: () -> Unit, showBack: Boolean = true) {
     TopAppBar(
         title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 20.sp) },
         navigationIcon = {
-            IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+            if (showBack) {
+                IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -1406,18 +1411,9 @@ fun TodayScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Mój trening", fontWeight = FontWeight.Bold, fontSize = 20.sp) },
+                title = { Text("SlavSztanga", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp) },
                 actions = {
-                    IconButton(onClick = onRecords, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Filled.EmojiEvents, contentDescription = "Rekordy")
-                    }
-                    IconButton(onClick = onAttendance, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Filled.EventAvailable, contentDescription = "Obecność")
-                    }
                     NotificationBell(onClick = onInbox)
-                    IconButton(onClick = onProfile, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Filled.Person, contentDescription = "Profil")
-                    }
                     IconButton(onClick = { model.refresh() }, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Odśwież")
                     }
@@ -1918,7 +1914,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
         null
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Rekordy życiowe", onBack) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Rekordy życiowe", onBack, showBack = false) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -2780,7 +2776,7 @@ fun ProfileScreen(
         (marks.count { it.present } * 100.0 / marks.size).toInt()
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Profil", onBack) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Profil", onBack, showBack = false) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -3368,96 +3364,118 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
 }
 
 @Composable
-fun Home() {
+fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
     val nav = rememberNavController()
     val deepLink by DeepLinkBus.pending.collectAsState()
     LaunchedEffect(deepLink) {
         val target = DeepLinkBus.consume() ?: return@LaunchedEffect
-        val route = when (target) {
-            DeepLinkTarget.INBOX -> "inbox"
-            DeepLinkTarget.TODAY -> "today"
-            DeepLinkTarget.RECORDS -> "records"
-            DeepLinkTarget.ACHIEVEMENTS -> "achievements"
-            DeepLinkTarget.ATTENDANCE -> "attendance"
-            DeepLinkTarget.EVENTS -> "events"
-            DeepLinkTarget.PLANS, DeepLinkTarget.MORE -> "inbox"
-        }
+        val route = athleteRouteFor(target)
         nav.navigate(route) {
             launchSingleTop = true
             popUpTo("today") { inclusive = route == "today" }
         }
     }
+    val backStackEntry by nav.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    // Licznik nieprzeczytanych na zakładce Powiadomień — odświeżany przy
+    // każdej zmianie ekranu (np. po przeczytaniu w skrzynce).
+    LaunchedEffect(currentRoute) { inboxModel.load(refresh = true) }
+    val tabs = listOf(
+        BottomTab("today", "Dziś", Icons.Filled.FitnessCenter),
+        BottomTab("records", "Rekordy", Icons.Filled.EmojiEvents),
+        BottomTab("events", "Zawody", Icons.Filled.CalendarMonth),
+        BottomTab("inbox", "Powiadomienia", Icons.Filled.Notifications, inboxModel.unreadCount),
+        BottomTab("profile", "Profil", Icons.Filled.Person),
+    )
+    fun openTab(route: String) {
+        if (route == currentRoute) return
+        nav.navigate(route) {
+            launchSingleTop = true
+            popUpTo("today") { saveState = true }
+            restoreState = true
+        }
+    }
     val reducedMotion = rememberReducedMotion()
-    NavHost(
-        nav,
-        startDestination = "today",
-        modifier = Modifier.fillMaxSize(),
-        enterTransition = {
-            if (reducedMotion) {
-                EnterTransition.None
-            } else {
-                fadeIn(tween(280)) + slideInHorizontally(tween(280)) { it / 5 }
-            }
-        },
-        exitTransition = {
-            if (reducedMotion) {
-                ExitTransition.None
-            } else {
-                fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { -it / 8 }
-            }
-        },
-        popEnterTransition = {
-            if (reducedMotion) {
-                EnterTransition.None
-            } else {
-                fadeIn(tween(280)) + slideInHorizontally(tween(280)) { -it / 5 }
-            }
-        },
-        popExitTransition = {
-            if (reducedMotion) {
-                ExitTransition.None
-            } else {
-                fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { it / 8 }
-            }
-        },
-    ) {
-        composable("today") {
-            TodayScreen(
-                onRecords = { nav.navigate("records") { launchSingleTop = true } },
-                onAttendance = { nav.navigate("attendance") { launchSingleTop = true } },
-                onProfile = { nav.navigate("profile") { launchSingleTop = true } },
-                onProgress = { nav.navigate("progress") { launchSingleTop = true } },
-                onAchievements = { nav.navigate("achievements") { launchSingleTop = true } },
-                onInbox = { nav.navigate("inbox") { launchSingleTop = true } },
-                onEvents = { nav.navigate("events") { launchSingleTop = true } },
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            SlavBottomBar(
+                tabs = tabs,
+                selectedId = athleteTabFor(currentRoute),
+                onSelect = { openTab(it) },
             )
+        },
+    ) { padding ->
+        NavHost(
+            nav,
+            startDestination = "today",
+            modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
+            enterTransition = {
+                if (reducedMotion) {
+                    EnterTransition.None
+                } else {
+                    fadeIn(tween(280)) + slideInHorizontally(tween(280)) { it / 5 }
+                }
+            },
+            exitTransition = {
+                if (reducedMotion) {
+                    ExitTransition.None
+                } else {
+                    fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { -it / 8 }
+                }
+            },
+            popEnterTransition = {
+                if (reducedMotion) {
+                    EnterTransition.None
+                } else {
+                    fadeIn(tween(280)) + slideInHorizontally(tween(280)) { -it / 5 }
+                }
+            },
+            popExitTransition = {
+                if (reducedMotion) {
+                    ExitTransition.None
+                } else {
+                    fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { it / 8 }
+                }
+            },
+        ) {
+            composable("today") {
+                TodayScreen(
+                    onRecords = { openTab("records") },
+                    onAttendance = { nav.navigate("attendance") { launchSingleTop = true } },
+                    onProfile = { openTab("profile") },
+                    onProgress = { nav.navigate("progress") { launchSingleTop = true } },
+                    onAchievements = { nav.navigate("achievements") { launchSingleTop = true } },
+                    onInbox = { openTab("inbox") },
+                    onEvents = { openTab("events") },
+                )
+            }
+            composable("inbox") { InboxScreen(onBack = { openTab("today") }, showBack = false) }
+            composable("events") { EventsScreen(trainer = false) }
+            composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
+            composable("records") { RecordsScreen(onBack = { openTab("today") }) }
+            composable("ranking") { RankingScreen(onBack = { nav.popBackStack() }) }
+            composable("profile") {
+                ProfileScreen(
+                    onBack = { openTab("today") },
+                    onChangePassword = { nav.navigate("password") },
+                    onHistory = { nav.navigate("history") },
+                    onRanking = { nav.navigate("ranking") },
+                    onAchievements = { nav.navigate("achievements") },
+                    onProgress = { nav.navigate("progress") },
+                    onEvents = { openTab("events") },
+                )
+            }
+            composable("password") {
+                PasswordScreen(
+                    mustChange = false,
+                    onDone = { nav.popBackStack() },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable("achievements") { AchievementsScreen(onBack = { nav.popBackStack() }) }
+            composable("progress") { ProgressScreen(onBack = { nav.popBackStack() }) }
+            composable("attendance") { AttendanceScreen(onBack = { nav.popBackStack() }) }
         }
-        composable("inbox") { InboxScreen(onBack = { nav.popBackStack() }) }
-        composable("events") { EventsScreen(trainer = false, onBack = { nav.popBackStack() }) }
-        composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
-        composable("records") { RecordsScreen(onBack = { nav.popBackStack() }) }
-        composable("ranking") { RankingScreen(onBack = { nav.popBackStack() }) }
-        composable("profile") {
-            ProfileScreen(
-                onBack = { nav.popBackStack() },
-                onChangePassword = { nav.navigate("password") },
-                onHistory = { nav.navigate("history") },
-                onRanking = { nav.navigate("ranking") },
-                onAchievements = { nav.navigate("achievements") },
-                onProgress = { nav.navigate("progress") },
-                onEvents = { nav.navigate("events") },
-            )
-        }
-        composable("password") {
-            PasswordScreen(
-                mustChange = false,
-                onDone = { nav.popBackStack() },
-                onBack = { nav.popBackStack() },
-            )
-        }
-        composable("achievements") { AchievementsScreen(onBack = { nav.popBackStack() }) }
-        composable("progress") { ProgressScreen(onBack = { nav.popBackStack() }) }
-        composable("attendance") { AttendanceScreen(onBack = { nav.popBackStack() }) }
     }
 }
-

@@ -314,7 +314,7 @@ fun NotificationBell(onClick: () -> Unit, model: InboxViewModel = hiltViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxScreen(onBack: () -> Unit, model: InboxViewModel = hiltViewModel()) {
+fun InboxScreen(onBack: () -> Unit, showBack: Boolean = true, model: InboxViewModel = hiltViewModel()) {
     LaunchedEffect(Unit) { model.load() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -362,8 +362,10 @@ fun InboxScreen(onBack: () -> Unit, model: InboxViewModel = hiltViewModel()) {
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+                    if (showBack) {
+                        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
+                        }
                     }
                 },
                 actions = {

@@ -61,4 +61,21 @@ class DeepLinkTest {
         assertEquals(DeepLinkTarget.INBOX, NotificationDeepLink.target(null, null, null))
         assertEquals(DeepLinkTarget.INBOX, NotificationDeepLink.target("test", null, ""))
     }
+
+    @Test
+    fun athleteRoutesAndTabs() {
+        assertEquals("today", athleteRouteFor(DeepLinkTarget.TODAY))
+        assertEquals("records", athleteRouteFor(DeepLinkTarget.RECORDS))
+        assertEquals("events", athleteRouteFor(DeepLinkTarget.EVENTS))
+        assertEquals("inbox", athleteRouteFor(DeepLinkTarget.INBOX))
+        assertEquals("achievements", athleteRouteFor(DeepLinkTarget.ACHIEVEMENTS))
+        assertEquals("attendance", athleteRouteFor(DeepLinkTarget.ATTENDANCE))
+        // Zakładka podświetlana dla tras podrzędnych i nieznanych.
+        assertEquals("today", athleteTabFor("attendance"))
+        assertEquals("profile", athleteTabFor("achievements"))
+        assertEquals("profile", athleteTabFor("history"))
+        assertEquals("events", athleteTabFor("events"))
+        assertEquals("inbox", athleteTabFor("inbox"))
+        assertEquals("profile", athleteTabFor(null))
+    }
 }

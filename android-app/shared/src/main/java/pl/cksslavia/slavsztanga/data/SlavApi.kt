@@ -109,6 +109,12 @@ interface SlavApi {
     @POST("api/v1/events")
     suspend fun createEvent(@Body body: EventBody): EventSaveResult
 
+    @PATCH("api/v1/events/{id}")
+    suspend fun updateEvent(@Path("id") id: String, @Body body: EventBody): EventSaveResult
+
+    @DELETE("api/v1/events/{id}")
+    suspend fun deleteEvent(@Path("id") id: String)
+
     @POST("api/v1/events/{id}/confirm")
     suspend fun confirmEntry(@Path("id") id: String, @Body body: ConfirmEntryBody)
 
@@ -124,4 +130,7 @@ interface SlavApi {
 
     @GET("api/v1/athletes")
     suspend fun athletes(): List<AthleteLite>
+
+    @GET("api/v1/groups")
+    suspend fun groups(): List<GroupLite>
 }

@@ -281,6 +281,7 @@ data class SportEvent(
     val categories: String = "",
     val status: String = "draft",
     val visibility: String = "all",
+    @SerializedName("group_id") val groupId: String? = null,
     @SerializedName("group_name") val groupName: String? = null,
     @SerializedName("coach_name") val coachName: String = "",
     @SerializedName("entries_count") val entriesCount: Int = 0,
@@ -317,13 +318,21 @@ data class EventBody(
     val name: String,
     val kind: String,
     @SerializedName("starts_at") val startsAt: String,
+    @SerializedName("ends_at") val endsAt: String? = null,
     val location: String = "",
     val organizer: String = "",
     val description: String = "",
+    val url: String? = null,
     @SerializedName("registration_deadline") val registrationDeadline: String? = null,
     val categories: String = "",
     val status: String = "published",
     val visibility: String = "all",
+    @SerializedName("group_id") val groupId: String? = null,
+)
+
+data class GroupLite(
+    val id: String,
+    val name: String = "",
 )
 
 data class ConfirmEntryBody(

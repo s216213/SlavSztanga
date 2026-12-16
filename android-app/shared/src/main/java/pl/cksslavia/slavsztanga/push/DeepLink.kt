@@ -54,6 +54,29 @@ object NotificationDeepLink {
     }
 }
 
+/**
+ * Trasa aplikacji zawodnika dla celu deep linka. Zakładki dolnej nawigacji:
+ * today / records / events / inbox / profile; osiągnięcia i obecność to
+ * ekrany podrzędne (dolny pasek podświetla wtedy Profil / Dziś).
+ */
+fun athleteRouteFor(target: DeepLinkTarget): String = when (target) {
+    DeepLinkTarget.TODAY -> "today"
+    DeepLinkTarget.RECORDS -> "records"
+    DeepLinkTarget.EVENTS -> "events"
+    DeepLinkTarget.ACHIEVEMENTS -> "achievements"
+    DeepLinkTarget.ATTENDANCE -> "attendance"
+    DeepLinkTarget.INBOX, DeepLinkTarget.PLANS, DeepLinkTarget.MORE -> "inbox"
+}
+
+/** Zakładka dolnej nawigacji zawodnika podświetlana dla bieżącej trasy. */
+fun athleteTabFor(route: String?): String = when (route) {
+    "today", "attendance" -> "today"
+    "records" -> "records"
+    "events" -> "events"
+    "inbox" -> "inbox"
+    else -> "profile"
+}
+
 /** Most między MainActivity (intent) a nawigacją Compose. */
 object DeepLinkBus {
     private val _pending = MutableStateFlow<DeepLinkTarget?>(null)
