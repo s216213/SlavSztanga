@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -31,6 +32,8 @@ import pl.cksslavia.slavsztanga.ui.LoginScreen
 import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
 import pl.cksslavia.slavsztanga.ui.PasswordScreen
 import pl.cksslavia.slavsztanga.ui.SlavTheme
+import pl.cksslavia.slavsztanga.push.DeepLinkBus
+import pl.cksslavia.slavsztanga.push.NotificationDeepLink
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -39,6 +42,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DeepLinkBus.publish(NotificationDeepLink.fromIntent(intent))
         // Kanał musi istnieć przed pierwszym pushem w tle, inaczej system
         // potrafi schować powiadomienie mimo przyjętej wysyłki FCM.
         getSystemService(NotificationManager::class.java)?.createNotificationChannel(
@@ -90,5 +94,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        DeepLinkBus.publish(NotificationDeepLink.fromIntent(intent))
     }
 }

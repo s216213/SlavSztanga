@@ -1,0 +1,48 @@
+package pl.cksslavia.slavsztanga.push
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class DeepLinkTest {
+    @Test
+    fun planRequestGoesToInbox() {
+        assertEquals(
+            DeepLinkTarget.INBOX,
+            NotificationDeepLink.target("plan_request", "athlete", "/athletes/123"),
+        )
+    }
+
+    @Test
+    fun newPlanGoesToToday() {
+        assertEquals(
+            DeepLinkTarget.TODAY,
+            NotificationDeepLink.target("plan", "plan_assignment", "/today?date=2026-12-16"),
+        )
+        assertEquals(
+            DeepLinkTarget.TODAY,
+            NotificationDeepLink.target("plan_tomorrow", "plan_assignment", "/today?date=2026-12-17"),
+        )
+    }
+
+    @Test
+    fun achievementAndCommentTargets() {
+        assertEquals(
+            DeepLinkTarget.ACHIEVEMENTS,
+            NotificationDeepLink.target("achievement", "achievement", "/achievements"),
+        )
+        assertEquals(
+            DeepLinkTarget.INBOX,
+            NotificationDeepLink.target("comment", "workout_log", "/history/abc"),
+        )
+        assertEquals(
+            DeepLinkTarget.INBOX,
+            NotificationDeepLink.target("announcement", "schedule", "/today?date=2026-12-16"),
+        )
+    }
+
+    @Test
+    fun unknownFallsBackToInbox() {
+        assertEquals(DeepLinkTarget.INBOX, NotificationDeepLink.target(null, null, null))
+        assertEquals(DeepLinkTarget.INBOX, NotificationDeepLink.target("test", null, ""))
+    }
+}

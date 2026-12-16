@@ -39,7 +39,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,6 +59,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +91,8 @@ import pl.cksslavia.slavsztanga.data.RankRow
 import pl.cksslavia.slavsztanga.data.ReminderBody
 import pl.cksslavia.slavsztanga.data.SessionStore
 import pl.cksslavia.slavsztanga.data.SlavApi
+import pl.cksslavia.slavsztanga.push.DeepLinkBus
+import pl.cksslavia.slavsztanga.push.DeepLinkTarget
 import pl.cksslavia.slavsztanga.push.PushRegistrar
 import pl.cksslavia.slavsztanga.ui.InboxScreen
 import pl.cksslavia.slavsztanga.ui.Pill
@@ -261,6 +263,17 @@ private data class Tab(val id: String, val label: String, val icon: ImageVector)
 fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
     var tab by remember { mutableStateOf("day") }
     var inbox by remember { mutableStateOf(false) }
+    val deepLink by DeepLinkBus.pending.collectAsState()
+    LaunchedEffect(deepLink) {
+        when (DeepLinkBus.consume()) {
+            DeepLinkTarget.INBOX -> inbox = true
+            DeepLinkTarget.TODAY -> { inbox = false; tab = "day" }
+            DeepLinkTarget.PLANS -> { inbox = false; tab = "plans" }
+            DeepLinkTarget.ATTENDANCE, DeepLinkTarget.RECORDS,
+            DeepLinkTarget.ACHIEVEMENTS, DeepLinkTarget.MORE -> { inbox = false; tab = "more" }
+            null -> Unit
+        }
+    }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(model) {
         model.toasts.collect { message ->
@@ -814,6 +827,9 @@ private fun PlansContent(model: TrainerViewModel) {
                         fontSize = 13.sp,
                     )
                     if (selected) {
+                        if (detail == null) {
+                            Text("Wczytuję podgląd ćwiczeń…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                        }
                         detail?.items?.forEachIndexed { index, item ->
                             Text(
                                 "${index + 1}. ${item.exerciseName} — ${item.sets}×${item.reps}" +
@@ -826,7 +842,7 @@ private fun PlansContent(model: TrainerViewModel) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 13.sp,
                             )
-                        } ?: Text("Wczytuję podgląd ćwiczeń…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                        }
                     }
                 }
             }

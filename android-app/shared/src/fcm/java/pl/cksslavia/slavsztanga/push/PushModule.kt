@@ -60,13 +60,22 @@ class SlavFirebaseService : FirebaseMessagingService() {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Powiadomienia", NotificationManager.IMPORTANCE_HIGH),
         )
+        val notificationId = (System.currentTimeMillis() and 0x7fffffff).toInt()
         val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
-            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_NEW_TASK
+            NotificationDeepLink.putExtras(this, message.data)
+            // Unikalny data URI: bez niego PendingIntenty różnych
+            // powiadomień nadpisywały się nawzajem i kliknięcie nie
+            // przenosiło do aplikacji / gubiło deep link.
+            data = android.net.Uri.parse(
+                "slavsztanga://notification/$notificationId/${message.data["kind"].orEmpty()}",
+            )
         }
         val pending = launch?.let { intent ->
             PendingIntent.getActivity(
                 this,
-                0,
+                notificationId,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -80,7 +89,7 @@ class SlavFirebaseService : FirebaseMessagingService() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pending)
             .build()
-        manager.notify((System.currentTimeMillis() and 0x7fffffff).toInt(), notification)
+        manager.notify(notificationId, notification)
     }
 }
 

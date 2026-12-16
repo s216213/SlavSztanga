@@ -114,6 +114,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -204,6 +205,8 @@ import pl.cksslavia.slavsztanga.util.sanitizeDecimalInput
 import pl.cksslavia.slavsztanga.util.WeekLoad
 import pl.cksslavia.slavsztanga.util.totalTrend
 import pl.cksslavia.slavsztanga.util.weeklyLoad
+import pl.cksslavia.slavsztanga.push.DeepLinkBus
+import pl.cksslavia.slavsztanga.push.DeepLinkTarget
 import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
@@ -3350,6 +3353,22 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
 @Composable
 fun Home() {
     val nav = rememberNavController()
+    val deepLink by DeepLinkBus.pending.collectAsState()
+    LaunchedEffect(deepLink) {
+        val target = DeepLinkBus.consume() ?: return@LaunchedEffect
+        val route = when (target) {
+            DeepLinkTarget.INBOX -> "inbox"
+            DeepLinkTarget.TODAY -> "today"
+            DeepLinkTarget.RECORDS -> "records"
+            DeepLinkTarget.ACHIEVEMENTS -> "achievements"
+            DeepLinkTarget.ATTENDANCE -> "attendance"
+            DeepLinkTarget.PLANS, DeepLinkTarget.MORE -> "inbox"
+        }
+        nav.navigate(route) {
+            launchSingleTop = true
+            popUpTo("today") { inclusive = route == "today" }
+        }
+    }
     val reducedMotion = rememberReducedMotion()
     NavHost(
         nav,
