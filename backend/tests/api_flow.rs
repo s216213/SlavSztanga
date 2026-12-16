@@ -752,4 +752,178 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         .expect("zawodnik w rankingu okresowym");
     assert_eq!(period_row["total"], 140.0);
     assert!(period_row["sinclair"].as_f64().is_some(), "{period_row}");
+
+    // --- Komunikacja trener <-> zawodnik (powiadomienia + skrzynka) ---
+    // Zawodnik prosi trenera o plan na dziś; druga prośba tego samego
+    // dnia wpada w anty-spam (422).
+    let (status, sent) = call(
+        &app,
+        "POST",
+        "/api/v1/messages/plan-request",
+        Some(&athlete),
+        Some(json!({"date": today, "note": "Czy będzie dziś plan?"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{sent}");
+    assert_eq!(sent["ok"], true);
+    assert_eq!(sent["recipients"], 1);
+    let (status, again) = call(
+        &app,
+        "POST",
+        "/api/v1/messages/plan-request",
+        Some(&athlete),
+        Some(json!({"date": today})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{again}");
+    assert!(
+        again.to_string().contains("prośbę o plan"),
+        "polski komunikat anty-spamu: {again}"
+    );
+    // Superadmin jest własnym trenerem — prośba do siebie nie przechodzi.
+    let (status, own) = call(
+        &app,
+        "POST",
+        "/api/v1/messages/plan-request",
+        Some(&admin),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{own}");
+    assert!(own.to_string().contains("własnym trenerem"), "{own}");
+
+    // Obecność, samopoczucie i pytanie też lądują u trenera.
+    for (uri, payload) in [
+        (
+            "/api/v1/messages/presence",
+            json!({"present": true, "date": today}),
+        ),
+        (
+            "/api/v1/messages/wellbeing",
+            json!({"score": 2, "note": "Boli mnie kolano"}),
+        ),
+        (
+            "/api/v1/messages/question",
+            json!({"body": "Czy mogę zacząć od lżejszego ciężaru?"}),
+        ),
+    ] {
+        let (status, sent) = call(&app, "POST", uri, Some(&athlete), Some(payload)).await;
+        assert_eq!(status, StatusCode::OK, "{uri}: {sent}");
+        assert_eq!(sent["recipients"], 1, "{uri}: {sent}");
+    }
+    // Puste zgłoszenie samopoczucia i puste pytanie są odrzucane.
+    for (uri, payload) in [
+        ("/api/v1/messages/wellbeing", json!({})),
+        ("/api/v1/messages/question", json!({"body": "   "})),
+    ] {
+        let (status, rejected) = call(&app, "POST", uri, Some(&athlete), Some(payload)).await;
+        assert_eq!(
+            status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{uri}: {rejected}"
+        );
+    }
+
+    // Trener widzi wiadomości zawodnika w swojej skrzynce.
+    let (status, coach_notes) =
+        call(&app, "GET", "/api/v1/notifications", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{coach_notes}");
+    let coach_kinds = coach_notes["notifications"].as_array().unwrap();
+    for kind in ["plan_request", "presence", "wellbeing", "question"] {
+        assert!(
+            coach_kinds.iter().any(|row| row["kind"] == kind
+                && row["entity_type"] == "athlete"
+                && row["entity_id"] == athlete_id.as_str()
+                && row["body"]
+                    .as_str()
+                    .is_some_and(|body| body.contains("Jan Testowy"))),
+            "brak powiadomienia {kind} u trenera: {coach_notes}"
+        );
+    }
+    assert!(
+        coach_kinds.iter().any(|row| row["kind"] == "plan_request"
+            && row["title"] == "Prośba o plan"
+            && row["body"]
+                .as_str()
+                .is_some_and(|body| body.contains(today.as_str()))),
+        "{coach_notes}"
+    );
+
+    // Zawodnik nie wyśle przypomnienia (tylko personel).
+    let (status, forbidden) = call(
+        &app,
+        "POST",
+        "/api/v1/messages/reminder",
+        Some(&athlete),
+        Some(json!({"athlete_id": athlete_id, "body": "Pamiętaj o dzienniku"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{forbidden}");
+
+    // Trener wysyła przypomnienie do zawodnika; identyczne w ciągu
+    // 2 godzin jest pomijane jako duplikat.
+    let reminder = json!({
+        "athlete_id": athlete_id,
+        "title": "Dziennik",
+        "body": "Uzupełnij dziennik po treningu"
+    });
+    let (status, sent) = call(
+        &app,
+        "POST",
+        "/api/v1/messages/reminder",
+        Some(&admin),
+        Some(reminder.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{sent}");
+    assert_eq!(sent["recipients"], 1, "{sent}");
+    let (status, duplicate) = call(
+        &app,
+        "POST",
+        "/api/v1/messages/reminder",
+        Some(&admin),
+        Some(reminder),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{duplicate}");
+    assert_eq!(duplicate["recipients"], 0, "{duplicate}");
+    assert_eq!(duplicate["skipped"], 1, "{duplicate}");
+
+    // Ogłoszenie bez grupy trafia do wszystkich własnych zawodników.
+    let (status, sent) = call(
+        &app,
+        "POST",
+        "/api/v1/messages/announcement",
+        Some(&admin),
+        Some(json!({"title": "Zmiana godziny", "body": "W piątek trening o 16:00"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{sent}");
+    assert!(sent["recipients"].as_i64().unwrap_or(0) >= 1, "{sent}");
+
+    // Zawodnik widzi przypomnienie i ogłoszenie w skrzynce.
+    let (status, athlete_notes) =
+        call(&app, "GET", "/api/v1/notifications", Some(&athlete), None).await;
+    assert_eq!(status, StatusCode::OK, "{athlete_notes}");
+    let athlete_kinds = athlete_notes["notifications"].as_array().unwrap();
+    assert!(
+        athlete_kinds.iter().any(|row| row["kind"] == "reminder"
+            && row["title"] == "Dziennik"
+            && row["body"] == "Uzupełnij dziennik po treningu"),
+        "{athlete_notes}"
+    );
+    assert_eq!(
+        athlete_kinds
+            .iter()
+            .filter(|row| row["kind"] == "reminder" && row["title"] == "Dziennik")
+            .count(),
+        1,
+        "duplikat przypomnienia nie może trafić do skrzynki: {athlete_notes}"
+    );
+    assert!(
+        athlete_kinds.iter().any(|row| row["kind"] == "announcement"
+            && row["title"] == "Zmiana godziny"
+            && row["body"] == "W piątek trening o 16:00"),
+        "{athlete_notes}"
+    );
 }

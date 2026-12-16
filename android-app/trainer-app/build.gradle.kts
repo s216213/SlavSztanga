@@ -1,0 +1,163 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+    id("com.google.dagger.hilt.android")
+}
+
+fun readPlatformVersion(): Pair<String, Int> {
+    val file = rootProject.file("../VERSION.toml")
+    require(file.exists()) { "Brak VERSION.toml w korzeniu repozytorium" }
+    val text = file.readText()
+    val version = Regex("""(?m)^\s*version\s*=\s*"([^"]+)"""").find(text)?.groupValues?.get(1)
+        ?: error("Brak version w VERSION.toml")
+    val code = Regex("""(?m)^\s*android_version_code\s*=\s*(\d+)""").find(text)?.groupValues?.get(1)?.toInt()
+        ?: error("Brak android_version_code w VERSION.toml")
+    return version to code
+}
+
+val (platformVersion, platformVersionCode) = readPlatformVersion()
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+fun prop(name: String, default: String = ""): String =
+    (project.findProperty(name) as String?)
+        ?: localProps.getProperty(name)
+        ?: System.getenv(name)
+        ?: default
+
+android {
+    namespace = "pl.cksslavia.slavsztanga"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "pl.cksslavia.slavsztanga.trener"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = platformVersionCode
+        versionName = platformVersion
+        // owner/repo dla GitHub Releases; puste = updater wyłączony
+        buildConfigField("String", "UPDATE_REPO", "\"${prop("UPDATE_REPO", "s216213/SlavSztanga")}\"")
+        // Opcjonalny token tylko do prywatnych release (Contents: Read). Nie commituj.
+        buildConfigField("String", "GITHUB_UPDATE_TOKEN", "\"${prop("GITHUB_UPDATE_TOKEN")}\"")
+        buildConfigField("String", "UPDATE_APK_NAME", "\"slavsztanga.apk\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            val storeFilePath = prop("ANDROID_KEYSTORE_FILE")
+            if (storeFilePath.isNotBlank()) {
+                storeFile = file(storeFilePath)
+                storePassword = prop("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = prop("ANDROID_KEY_ALIAS")
+                keyPassword = prop("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Emulator → host; na telefonie ustaw API_BASE_URL w local.properties / -P.
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${prop("API_BASE_URL", "http://10.0.2.2:8080")}\"",
+            )
+            // Ten sam applicationId i podpis co release tylko gdy jest keystore —
+            // inaczej debug keystore (nie nadaje się do aktualizacji z release).
+            val releaseCfg = signingConfigs.getByName("release")
+            if (releaseCfg.storeFile != null) {
+                signingConfig = releaseCfg
+            }
+        }
+        release {
+            isMinifyEnabled = false
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${prop("API_BASE_URL", "https://slav-sztanga.duckdns.org")}\"",
+            )
+            val releaseCfg = signingConfigs.getByName("release")
+            signingConfig = if (releaseCfg.storeFile != null) {
+                releaseCfg
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    flavorDimensions += "push"
+    productFlavors {
+        create("nofcm") {
+            dimension = "push"
+            matchingFallbacks += listOf("nofcm")
+        }
+        create("fcm") {
+            dimension = "push"
+            matchingFallbacks += listOf("fcm")
+        }
+    }
+
+    packaging {
+        jniLibs {
+            keepDebugSymbols += "**/*.so"
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation(project(":shared"))
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.navigation:navigation-compose:2.8.5")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.room:room-runtime:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.hilt:hilt-work:1.2.0")
+    ksp("androidx.hilt:hilt-compiler:1.2.0")
+    implementation("com.google.dagger:hilt-android:2.61")
+    ksp("com.google.dagger:hilt-compiler:2.61")
+    implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
+    "fcmImplementation"(platform("com.google.firebase:firebase-bom:33.7.0"))
+    "fcmImplementation"("com.google.firebase:firebase-messaging")
+    testImplementation("junit:junit:4.13.2")
+}
+
+configurations.configureEach {
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+}
+
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}

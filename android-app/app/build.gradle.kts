@@ -102,8 +102,14 @@ android {
 
     flavorDimensions += "push"
     productFlavors {
-        create("nofcm") { dimension = "push" }
-        create("fcm") { dimension = "push" }
+        create("nofcm") {
+            dimension = "push"
+            matchingFallbacks += listOf("nofcm")
+        }
+        create("fcm") {
+            dimension = "push"
+            matchingFallbacks += listOf("fcm")
+        }
     }
 
     packaging {
@@ -120,6 +126,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":shared"))
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")

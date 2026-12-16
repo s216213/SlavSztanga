@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "SlavSztanga"
-include(":app")
+include(":app", ":shared", ":trainer-app")
