@@ -1438,7 +1438,7 @@ fun TodayScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AnimatedContent(
@@ -1922,7 +1922,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Rekordy życiowe", onBack) }) { padding ->
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (model.loading && records == null) {
@@ -2334,7 +2334,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
     }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Moja obecność", onBack) }) { padding ->
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (model.loading && model.streak == null) {
@@ -2784,7 +2784,7 @@ fun ProfileScreen(
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Profil", onBack) }) { padding ->
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (model.loading && me == null) {
@@ -3266,7 +3266,7 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
     }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Postępy", onBack) }) { padding ->
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (model.loading && model.volumes.isEmpty() && model.progressRecords.isEmpty()) {

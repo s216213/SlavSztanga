@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -52,7 +54,6 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Groups
@@ -356,7 +357,7 @@ fun PlanCreatorRoot(model: PlanCreatorViewModel = hiltViewModel()) {
             snackbar.showSnackbar(message)
         }
     }
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             AnimatedContent(
                 targetState = route,
@@ -951,7 +952,7 @@ private fun PlanEditorScreen(
     var notes by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("day") }
     var items by remember { mutableStateOf<List<DraftItem>>(emptyList()) }
-    var expandedKey by remember { mutableStateOf<String?>(null) }
+    var editingKey by remember { mutableStateOf<String?>(null) }
     var pickerOpen by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf(false) }
     var previewAthlete by remember { mutableStateOf<AthleteRow?>(null) }
@@ -1046,6 +1047,7 @@ private fun PlanEditorScreen(
     val totalSets = items.sumOf { it.sets.trim().toIntOrNull() ?: 0 }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
@@ -1208,7 +1210,6 @@ private fun PlanEditorScreen(
                     notes = notes,
                     kind = kind,
                     items = items,
-                    expandedKey = expandedKey,
                     exercises = model.exercises,
                     athletes = model.athletes,
                     previewAthlete = previewAthlete,
@@ -1218,15 +1219,14 @@ private fun PlanEditorScreen(
                     onNotes = { notes = it; dirty = true },
                     onKind = { kind = it; dirty = true },
                     onSelectAthlete = { previewAthlete = it },
-                    onToggleExpand = { key -> expandedKey = if (expandedKey == key) null else key },
-                    onUpdateItem = ::updateItem,
+                    onEditItem = { key -> editingKey = key },
                     onRemoveItem = { key -> mutate(items.filterNot { it.key == key }) },
                     onDuplicateItem = { key ->
                         val index = items.indexOfFirst { it.key == key }
                         if (index >= 0 && items.size < PlanEditorLogic.MAX_ITEMS) {
                             val copy = items[index].copy(key = UUID.randomUUID().toString())
                             mutate(items.toMutableList().apply { add(index + 1, copy) })
-                            expandedKey = copy.key
+                            editingKey = copy.key
                         }
                     },
                     onMove = { from, to -> mutate(PlanEditorLogic.move(items, from, to)) },
@@ -1249,6 +1249,28 @@ private fun PlanEditorScreen(
         }
     }
 
+    items.firstOrNull { it.key == editingKey }?.let { editingItem ->
+        PlanItemEditorSheet(
+            item = editingItem,
+            exercises = model.exercises,
+            records = previewRecords,
+            athleteName = previewAthlete?.displayName,
+            onDismiss = { editingKey = null },
+            onUpdate = { transform -> updateItem(editingItem.key, transform) },
+            onRemove = {
+                mutate(items.filterNot { it.key == editingItem.key })
+                editingKey = null
+            },
+            onDuplicate = {
+                val index = items.indexOfFirst { it.key == editingItem.key }
+                if (index >= 0 && items.size < PlanEditorLogic.MAX_ITEMS) {
+                    val copy = items[index].copy(key = UUID.randomUUID().toString())
+                    mutate(items.toMutableList().apply { add(index + 1, copy) })
+                    editingKey = copy.key
+                }
+            },
+        )
+    }
     if (pickerOpen) {
         ExercisePickerSheet(
             exercises = model.exercises,
@@ -1269,7 +1291,7 @@ private fun PlanEditorScreen(
                         loadValue = if (exercise.recordLift != null) "70" else "40",
                     )
                     mutate(items + item)
-                    expandedKey = item.key
+                    editingKey = item.key
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     model.toast("Dodano: ${exercise.name}")
                 }
@@ -1297,7 +1319,6 @@ private fun PlanEditorBody(
     notes: String,
     kind: String,
     items: List<DraftItem>,
-    expandedKey: String?,
     exercises: List<ExerciseRow>,
     athletes: List<AthleteRow>,
     previewAthlete: AthleteRow?,
@@ -1307,8 +1328,7 @@ private fun PlanEditorBody(
     onNotes: (String) -> Unit,
     onKind: (String) -> Unit,
     onSelectAthlete: (AthleteRow?) -> Unit,
-    onToggleExpand: (String) -> Unit,
-    onUpdateItem: (String, (DraftItem) -> DraftItem) -> Unit,
+    onEditItem: (String) -> Unit,
     onRemoveItem: (String) -> Unit,
     onDuplicateItem: (String) -> Unit,
     onMove: (Int, Int) -> Unit,
@@ -1325,7 +1345,7 @@ private fun PlanEditorBody(
     val itemHeights = remember { mutableStateMapOf<String, Int>() }
 
     LazyColumn(
-        Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(vertical = 12.dp),
     ) {
@@ -1413,7 +1433,7 @@ private fun PlanEditorBody(
                 Column(Modifier.weight(1f)) {
                     Text("Ćwiczenia", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
                     Text(
-                        "Przytrzymaj uchwyt i przeciągnij, aby zmienić kolejność.",
+                        "Dotknij ćwiczenia, aby edytować je w arkuszu. Przytrzymaj uchwyt, aby zmienić kolejność.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                     )
@@ -1448,15 +1468,11 @@ private fun PlanEditorBody(
                     .onGloballyPositioned { itemHeights[item.key] = it.size.height }
                     .animateItem(),
             ) {
-                PlanItemEditorCard(
+                PlanItemRow(
                     index = index,
                     item = item,
-                    expanded = expandedKey == item.key,
-                    exercises = exercises,
                     records = previewRecords,
-                    athleteName = previewAthlete?.displayName,
-                    onToggle = { onToggleExpand(item.key) },
-                    onUpdate = { transform -> onUpdateItem(item.key, transform) },
+                    onEdit = { onEditItem(item.key) },
                     onRemove = { onRemoveItem(item.key) },
                     onDuplicate = { onDuplicateItem(item.key) },
                     dragModifier = Modifier.pointerInput(item.key, items.size) {
@@ -1615,30 +1631,24 @@ private fun SegmentedChoice(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlanItemEditorCard(
+private fun PlanItemRow(
     index: Int,
     item: DraftItem,
-    expanded: Boolean,
-    exercises: List<ExerciseRow>,
     records: Map<String, Double>,
-    athleteName: String?,
-    onToggle: () -> Unit,
-    onUpdate: ((DraftItem) -> DraftItem) -> Unit,
+    onEdit: () -> Unit,
     onRemove: () -> Unit,
     onDuplicate: () -> Unit,
     dragModifier: Modifier,
 ) {
     val errors = PlanEditorLogic.validateItem(item)
     val resolved = PlanEditorLogic.resolvedKg(item, records)
-    var sourcePickerOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
-
-    CreatorCard {
+    CreatorCard(onClick = onEdit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
+                Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
                     .background(
                         Brush.linearGradient(
                             listOf(
@@ -1653,7 +1663,7 @@ private fun PlanItemEditorCard(
                     "${index + 1}",
                     color = Color.White,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1678,11 +1688,29 @@ private fun PlanItemEditorCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onToggle, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = if (expanded) "Zwiń ćwiczenie" else "Edytuj ćwiczenie",
-                )
+            Box {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Akcje ćwiczenia")
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Edytuj") },
+                        leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                        onClick = { menuOpen = false; onEdit() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Duplikuj") },
+                        leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+                        onClick = { menuOpen = false; onDuplicate() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Usuń", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        },
+                        onClick = { menuOpen = false; confirmRemove = true },
+                    )
+                }
             }
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
@@ -1697,14 +1725,72 @@ private fun PlanItemEditorCard(
                 )
             }
         }
+    }
+    if (confirmRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text("Usunąć ćwiczenie z planu?") },
+            text = { Text("„${item.exerciseName}” zniknie z tego planu po zapisaniu.") },
+            confirmButton = {
+                TextButton(onClick = { confirmRemove = false; onRemove() }) { Text("Usuń") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRemove = false }) { Text("Anuluj") }
+            },
+        )
+    }
+}
 
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
-            exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlanItemEditorSheet(
+    item: DraftItem,
+    exercises: List<ExerciseRow>,
+    records: Map<String, Double>,
+    athleteName: String?,
+    onDismiss: () -> Unit,
+    onUpdate: ((DraftItem) -> DraftItem) -> Unit,
+    onRemove: () -> Unit,
+    onDuplicate: () -> Unit,
+) {
+    val errors = PlanEditorLogic.validateItem(item)
+    val resolved = PlanEditorLogic.resolvedKg(item, records)
+    var sourcePickerOpen by remember { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        item.exerciseName,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 22.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "Edycja ćwiczenia · zmiany zapisują się w szkicu planu",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                    )
+                }
+                Button(onClick = onDismiss, shape = Pill, modifier = Modifier.height(50.dp)) {
+                    Icon(Icons.Filled.Check, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Gotowe", fontWeight = FontWeight.ExtraBold)
+                }
+            }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NumberField(
                         value = item.sets,
@@ -1898,10 +1984,9 @@ private fun PlanItemEditorCard(
                         Text("Usuń", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                     }
                 }
-            }
+
         }
     }
-
     if (sourcePickerOpen) {
         SourcePickerSheet(
             item = item,
@@ -2425,6 +2510,7 @@ private fun WeekTemplateEditorScreen(
     val error = PlanEditorLogic.validateWeekTemplate(name, days)
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             CreatorTopBar(
                 title = if (templateId == null) "Nowy szablon tygodnia" else "Edytuj szablon tygodnia",
@@ -2462,7 +2548,7 @@ private fun WeekTemplateEditorScreen(
         },
     ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = 16.dp),
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(vertical = 12.dp),
         ) {
@@ -2708,6 +2794,7 @@ private fun AssignScreen(
     val ready = recipients > 0
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = { CreatorTopBar(title = title, subtitle = subtitle, onBack = onBack) },
         bottomBar = {
             CreatorBottomBar(

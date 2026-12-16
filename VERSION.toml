@@ -3,5 +3,5 @@
 # android_version_code musi rosnąć przy każdym wydaniu Androida.
 
 [slavsztanga]
-version = "0.6.1"
-android_version_code = 19
+version = "0.6.2"
+android_version_code = 20
