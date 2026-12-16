@@ -779,7 +779,25 @@ type PushResult = {
   devices: number;
   accepted: number;
   failed: boolean;
+  error?: string | null;
 };
+
+function pushErrorText(code?: string | null) {
+  switch (code) {
+    case "FCM_NOT_CONFIGURED":
+      return "Serwer nie ma konfiguracji Firebase (FCM_PROJECT_ID, FCM_CLIENT_EMAIL, FCM_PRIVATE_KEY). Ustaw zmienne na serwerze i zrestartuj backend.";
+    case "FCM_AUTH":
+      return "Serwer nie mógł uwierzytelnić się w Firebase — sprawdź klucz konta usługi (FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY).";
+    case "SENDER_ID_MISMATCH":
+      return "Projekt Firebase na serwerze nie pasuje do aplikacji Android (SENDER_ID_MISMATCH) — google-services.json i FCM_PROJECT_ID muszą być z tego samego projektu.";
+    case "UNREGISTERED":
+      return "Zarejestrowane tokeny były martwe i zostały usunięte. Otwórz aplikację na telefonie (zarejestruje się ponownie) i wyślij test jeszcze raz.";
+    case "NOT_FOUND":
+      return "Firebase zwrócił NOT_FOUND — najczęściej zły FCM_PROJECT_ID na serwerze. Tokeny telefonów zostały zachowane.";
+    default:
+      return code ? `Firebase odrzucił wysyłkę (${code}).` : null;
+  }
+}
 
 function phoneCount(count: number) {
   const mod10 = count % 10;
@@ -791,6 +809,7 @@ function phoneCount(count: number) {
 
 function PushTest() {
   const [targets, setTargets] = useState<PushTarget[] | null>(null);
+  const [fcmConfigured, setFcmConfigured] = useState<boolean | null>(null);
   const [userId, setUserId] = useState("");
   const [title, setTitle] = useState("Test powiadomienia");
   const [text, setText] = useState("Wiadomość testowa ze SlavSztanga.");
@@ -798,10 +817,22 @@ function PushTest() {
   const [info, setInfo] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
+  async function loadTargets(keepSelection = false) {
+    const data = await api<{ targets: PushTarget[]; fcm_configured?: boolean }>("/admin/devices");
+    setTargets(data.targets);
+    setFcmConfigured(data.fcm_configured ?? null);
+    setUserId((current) =>
+      keepSelection && data.targets.some((target) => target.id === current)
+        ? current
+        : data.targets[0]?.id ?? "",
+    );
+  }
+
   useEffect(() => {
-    api<{ targets: PushTarget[] }>("/admin/devices")
+    api<{ targets: PushTarget[]; fcm_configured?: boolean }>("/admin/devices")
       .then((data) => {
         setTargets(data.targets);
+        setFcmConfigured(data.fcm_configured ?? null);
         setUserId(data.targets[0]?.id ?? "");
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
@@ -817,10 +848,11 @@ function PushTest() {
         method: "POST",
         body: JSON.stringify({ user_id: userId, title, body: text }),
       });
-      if (!result.fcm) {
-        setError("Serwer nie wysyła powiadomień push.");
-      } else if (result.accepted < 1) {
-        setError("Telefon nie przyjął powiadomienia. Otwórz aplikację Android i spróbuj ponownie.");
+      if (!result.fcm || result.accepted < 1) {
+        setError(
+          pushErrorText(result.error) ??
+            "Telefon nie przyjął powiadomienia. Otwórz aplikację Android, zezwól na powiadomienia i spróbuj ponownie.",
+        );
       } else if (result.accepted < result.devices) {
         setInfo(`Wysłano na ${phoneCount(result.accepted)} z ${result.devices}.`);
       } else {
@@ -830,6 +862,9 @@ function PushTest() {
       setError(err instanceof Error ? err.message : t.error);
     } finally {
       setPending(false);
+      // Lista telefonów ma być świeża po wysyłce — martwe tokeny mogły
+      // zostać usunięte, a stara lista pokazywała nieaktualną liczbę.
+      loadTargets(true).catch(() => undefined);
     }
   }
 
@@ -839,6 +874,9 @@ function PushTest() {
       <p className="mt-1 text-sm text-mute">
         Wiadomość trafia na telefony z aplikacją, zalogowane na wybrane konto. Telefon musi pozwolić na powiadomienia.
       </p>
+      {fcmConfigured === false ? (
+        <div className="mt-3"><Banner kind="error">{pushErrorText("FCM_NOT_CONFIGURED")}</Banner></div>
+      ) : null}
       {error ? <div className="mt-3"><Banner kind="error">{error}</Banner></div> : null}
       {info ? <div className="mt-3"><Banner kind="ok">{info}</Banner></div> : null}
       {targets === null && !error ? <div className="mt-4"><Pending /></div> : null}

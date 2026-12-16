@@ -990,13 +990,26 @@ class TodayViewModel @Inject constructor(
                 if (count > 0) SyncWorker.enqueue(context)
             }
         }
-        push.start { token ->
-            viewModelScope.launch { runCatching { api.device(DeviceBody(token)) }.getOrNull() }
-        }
+        registerPush()
         refresh()
     }
 
+    /** Rejestracja tokenu FCM z ponawianiem — błąd sieci/auth przy starcie
+     *  nie może zostawiać telefonu niezarejestrowanego na zawsze. */
+    private fun registerPush() {
+        push.start { token ->
+            viewModelScope.launch {
+                repeat(3) { attempt ->
+                    val ok = runCatching { api.device(DeviceBody(token)) }.isSuccess
+                    if (ok) return@launch
+                    delay(3_000L * (attempt + 1))
+                }
+            }
+        }
+    }
+
     fun refresh() {
+        registerPush()
         viewModelScope.launch {
             refreshing = true
             val from = LocalDate.now().minusDays(6).toString()

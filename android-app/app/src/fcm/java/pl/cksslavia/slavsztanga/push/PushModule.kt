@@ -20,11 +20,39 @@ private const val CHANNEL_ID = "alerts"
 
 class FcmPushRegistrar @Inject constructor() : PushRegistrar {
     override fun start(onToken: (String) -> Unit) {
-        FirebaseMessaging.getInstance().token.addOnSuccessListener(onToken)
+        tokenCallback = onToken
+        fetchToken(onToken, attempt = 0)
+    }
+
+    private fun fetchToken(onToken: (String) -> Unit, attempt: Int) {
+        FirebaseMessaging.getInstance().token
+            .addOnSuccessListener(onToken)
+            .addOnFailureListener {
+                // Pobranie tokenu potrafi paść przejściowo (brak sieci przy
+                // starcie) — bez ponowienia telefon nigdy się nie rejestrował
+                // i Dev tools twierdziły, że konto nie ma aplikacji.
+                if (attempt < 3) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                        { fetchToken(onToken, attempt + 1) },
+                        5_000L * (attempt + 1),
+                    )
+                }
+            }
+    }
+
+    companion object {
+        @Volatile
+        var tokenCallback: ((String) -> Unit)? = null
     }
 }
 
 class SlavFirebaseService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) {
+        // Rotacja tokenu FCM: bez tego backend trzymał martwy token,
+        // wysyłka kończyła się UNREGISTERED i token znikał z bazy.
+        FcmPushRegistrar.tokenCallback?.invoke(token)
+    }
+
     override fun onMessageReceived(message: RemoteMessage) {
         val title = message.notification?.title ?: message.data["title"] ?: return
         val body = message.notification?.body ?: message.data["body"] ?: return

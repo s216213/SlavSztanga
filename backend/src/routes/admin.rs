@@ -1610,6 +1610,7 @@ async fn list_devices(
            order by u.display_name"#,
     )?;
     Ok(Json(json!({
+        "fcm_configured": crate::notify::fcm_configured(&state),
         "targets": rows.into_iter().map(|row| json!({
             "id": row.id,
             "login": row.login,
@@ -1700,6 +1701,7 @@ async fn test_notification(
         "devices": stats.devices,
         "accepted": stats.accepted,
         "failed": stats.failed,
+        "error": stats.error,
     })))
 }
 

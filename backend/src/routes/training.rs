@@ -1710,7 +1710,11 @@ async fn register_device(
     if token.len() < 8 || token.len() > 4096 {
         return Err(AppError::validation("Niepoprawny token urządzenia".into()));
     }
-    let platform = body.platform.unwrap_or_else(|| "android".into());
+    let platform = body
+        .platform
+        .map(|value| value.trim().to_lowercase())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "android".into());
     dbq!(
         execute,
         pool & state.pool,

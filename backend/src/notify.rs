@@ -21,6 +21,27 @@ pub struct PushStats {
     pub devices: i64,
     pub accepted: i64,
     pub failed: bool,
+    /// Kod błędu FCM (np. UNREGISTERED, SENDER_ID_MISMATCH) do pokazania
+    /// w Dev tools — bez treści odpowiedzi i bez sekretów.
+    pub error: Option<String>,
+}
+
+/// Klasyfikacja odpowiedzi błędu FCM v1. Token kasujemy wyłącznie przy
+/// UNREGISTERED (aplikacja odinstalowana / token martwy). Samo NOT_FOUND
+/// potrafi oznaczać zły projekt FCM po stronie serwera — kasowanie wtedy
+/// wszystkich tokenów sprawiało, że Dev tools pokazywały „2 telefony"
+/// z nieświeżej listy, a wysyłka twierdziła, że konto nie ma aplikacji.
+pub fn fcm_error_code(body: &str) -> Option<String> {
+    let parsed: Value = serde_json::from_str(body).ok()?;
+    parsed
+        .get("error")?
+        .get("status")?
+        .as_str()
+        .map(str::to_string)
+}
+
+pub fn fcm_token_dead(body: &str) -> bool {
+    fcm_error_code(body).as_deref() == Some("UNREGISTERED")
 }
 
 pub fn fcm_configured(state: &AppState) -> bool {
@@ -474,6 +495,7 @@ async fn push_user(
             devices: device_count,
             accepted: 0,
             failed: false,
+            error: Some("FCM_NOT_CONFIGURED".into()),
         });
     }
     let token = match fcm_access_token(state).await {
@@ -484,6 +506,7 @@ async fn push_user(
                 devices: device_count,
                 accepted: 0,
                 failed: false,
+                error: Some("FCM_NOT_CONFIGURED".into()),
             });
         }
         Err(err) => {
@@ -493,12 +516,14 @@ async fn push_user(
                 devices: device_count,
                 accepted: 0,
                 failed: true,
+                error: Some("FCM_AUTH".into()),
             });
         }
     };
     let project = state.config.fcm_project_id.clone().unwrap_or_default();
     let mut accepted = 0i64;
     let mut failed = false;
+    let mut last_error: Option<String> = None;
     for device in devices {
         let url = format!("https://fcm.googleapis.com/v1/projects/{project}/messages:send");
         let payload = json!({
@@ -528,6 +553,7 @@ async fn push_user(
             Err(err) => {
                 tracing::warn!(error = %err, "push FCM nie został wysłany");
                 failed = true;
+                last_error = Some("FCM_NETWORK".into());
                 continue;
             }
         };
@@ -537,7 +563,8 @@ async fn push_user(
         }
         failed = true;
         let text = response.text().await.unwrap_or_default();
-        if text.contains("UNREGISTERED") || text.contains("NOT_FOUND") {
+        last_error = fcm_error_code(&text).or_else(|| Some("FCM_REJECTED".into()));
+        if fcm_token_dead(&text) {
             dbq!(
                 execute,
                 pool & state.pool,
@@ -553,6 +580,7 @@ async fn push_user(
         devices: device_count,
         accepted,
         failed,
+        error: if accepted > 0 { None } else { last_error },
     })
 }
 
@@ -646,7 +674,7 @@ struct MarkRow {
 
 #[cfg(test)]
 mod tests {
-    use super::EntityRef;
+    use super::{EntityRef, fcm_error_code, fcm_token_dead};
     use chrono::NaiveDate;
     use uuid::Uuid;
 
@@ -663,5 +691,21 @@ mod tests {
             format!("/history/{id}")
         );
         assert_eq!(EntityRef::achievement(id).entity_type, "achievement");
+    }
+
+    #[test]
+    fn only_unregistered_kills_token() {
+        let dead = r#"{"error":{"code":404,"status":"UNREGISTERED"}}"#;
+        let project =
+            r#"{"error":{"code":404,"status":"NOT_FOUND","message":"project not found"}}"#;
+        let mismatch = r#"{"error":{"code":403,"status":"SENDER_ID_MISMATCH"}}"#;
+        assert!(fcm_token_dead(dead));
+        assert!(!fcm_token_dead(project));
+        assert!(!fcm_token_dead(mismatch));
+        assert_eq!(
+            fcm_error_code(mismatch).as_deref(),
+            Some("SENDER_ID_MISMATCH")
+        );
+        assert_eq!(fcm_error_code("nie-json"), None);
     }
 }

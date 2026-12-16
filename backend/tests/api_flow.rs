@@ -265,6 +265,42 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     assert_eq!(status, StatusCode::OK, "{changed2}");
     assert_eq!(changed2["must_change_password"], false);
 
+    // Rejestracja urządzenia FCM: token ląduje pod kontem zawodnika,
+    // lista Dev tools go widzi, a bez konfiguracji Firebase na serwerze
+    // test zwraca czytelny błąd zamiast „brak aplikacji".
+    let (status, registered) = call(
+        &app,
+        "POST",
+        "/api/v1/devices",
+        Some(&token_of(&changed2)),
+        Some(json!({"token": "test-fcm-token-1234567890", "platform": "Android"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{registered}");
+    let (status, devices) = call(&app, "GET", "/api/v1/admin/devices", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{devices}");
+    assert_eq!(devices["fcm_configured"], false, "{devices}");
+    let target = devices["targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == athlete_id)
+        .expect("zawodnik na liście urządzeń");
+    assert_eq!(target["devices"], 1);
+    let (status, push) = call(
+        &app,
+        "POST",
+        "/api/v1/admin/notifications/test",
+        Some(&admin),
+        Some(json!({"user_id": athlete_id})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{push}");
+    assert!(
+        push.to_string().contains("nie są włączone"),
+        "komunikat o braku konfiguracji FCM: {push}"
+    );
+
     // Zwykła zmiana hasła nadal wymaga starego.
     let athlete = token_of(&changed2);
     let (status, denied) = call(
