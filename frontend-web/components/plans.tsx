@@ -7,6 +7,7 @@ import { useFeedback } from "@/components/feedback";
 import { Badge, Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { shiftDate, todayIso, weekdayPl } from "@/lib/format";
+import { mondayOf as mondayOfWeek, weekLabel } from "@/lib/calendar";
 import { plCount } from "@/lib/numbers";
 import { t } from "@/lib/i18n/pl";
 import type { Athlete, Group, Plan, PlanListItem, WeekTemplate } from "@/lib/types";
@@ -20,13 +21,6 @@ const weekdays = [
   ["6", "Sobota"],
   ["7", "Niedziela"],
 ] as const;
-
-function mondayOf(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  const day = new Date(y, (m ?? 1) - 1, d ?? 1).getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  return shiftDate(iso, diff);
-}
 
 export function PlansScreen() {
   const router = useRouter();
@@ -254,41 +248,366 @@ export function PlansScreen() {
           <Button type="submit">{t.save}</Button>
         </form>
       </Card>
+      <CopyWeekCard athletes={athletes} onCopied={reload} />
+      {templates.length === 0 ? (
+        <Empty
+          title="Brak szablonów tygodnia"
+          text="Utwórz szablon powyżej: wybierz plany na dni tygodnia, a potem przypiszesz go zawodnikom jednym kliknięciem."
+          href="#nowy-plan"
+          action="Utwórz plan dnia"
+        />
+      ) : null}
       {templates.map((template) => (
-        <TemplateAssign
+        <TemplateCard
           key={template.id}
           template={template}
           athletes={athletes}
           groups={groups}
+          dayPlans={dayPlans}
           onAssign={assignTemplate}
+          onChanged={reload}
         />
       ))}
     </div>
   );
 }
 
-function TemplateAssign({
+/** Kopiowanie tygodnia przypisań: tydzień źródłowy → docelowy, konflikty pomijane. */
+function CopyWeekCard({
+  athletes,
+  onCopied,
+}: {
+  athletes: Athlete[];
+  onCopied: () => Promise<void>;
+}) {
+  const feedback = useFeedback();
+  const [from, setFrom] = useState(() => mondayOfWeek(todayIso()));
+  const [to, setTo] = useState(() => shiftDate(mondayOfWeek(todayIso()), 7));
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+
+  async function copy() {
+    if (selected.size === 0) return;
+    if (from === to) {
+      feedback.toast("Tydzień docelowy musi być inny niż źródłowy.");
+      return;
+    }
+    const ok = await feedback.confirm(
+      `Skopiować przypisania z tygodnia ${weekLabel(from)} na ${weekLabel(to)} ` +
+        `dla ${selected.size} zawodników? Istniejące przypisania tego samego planu zostaną pominięte.`,
+    );
+    if (!ok) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      const data = await api<{ copied: number; skipped: number }>("/assignments/copy-week", {
+        method: "POST",
+        body: JSON.stringify({ from, to, athlete_ids: [...selected] }),
+      });
+      const summary =
+        data.copied > 0
+          ? `Skopiowano ${plCount(data.copied, "przypisanie", "przypisania", "przypisań")} na tydzień ${weekLabel(to)}.`
+          : "Brak przypisań do skopiowania w tygodniu źródłowym.";
+      const conflicts =
+        data.skipped > 0
+          ? ` Pominięto ${plCount(data.skipped, "konflikt", "konflikty", "konfliktów")} (plan już przypisany w tygodniu docelowym).`
+          : "";
+      setResult(summary + conflicts);
+      feedback.toast(summary + conflicts);
+      await onCopied();
+    } catch (err) {
+      feedback.toast(err instanceof Error ? err.message : "Nie udało się skopiować tygodnia.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <h2 className="text-xl font-semibold">Kopiuj tydzień przypisań</h2>
+      <p className="mt-1 text-sm text-mute">
+        Przypisania z tygodnia źródłowego trafią na tydzień docelowy dla zaznaczonych
+        zawodników. Konflikty (ten sam plan już przypisany) są pomijane, nic się nie dubluje.
+      </p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Field label={`Tydzień źródłowy (${weekLabel(from)})`}>
+          <input
+            className={fieldClass}
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(mondayOfWeek(e.target.value))}
+          />
+        </Field>
+        <Field label={`Tydzień docelowy (${weekLabel(to)})`}>
+          <input
+            className={fieldClass}
+            type="date"
+            value={to}
+            onChange={(e) => setTo(mondayOfWeek(e.target.value))}
+          />
+        </Field>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          tone="line"
+          onClick={() => {
+            setFrom(mondayOfWeek(todayIso()));
+            setTo(shiftDate(mondayOfWeek(todayIso()), 7));
+          }}
+        >
+          Ten tydzień → następny
+        </Button>
+        <Button
+          tone="line"
+          onClick={() => {
+            setFrom(shiftDate(mondayOfWeek(todayIso()), -7));
+            setTo(mondayOfWeek(todayIso()));
+          }}
+        >
+          Poprzedni tydzień → ten
+        </Button>
+        <Button
+          tone="ghost"
+          onClick={() =>
+            setSelected(
+              selected.size === athletes.length
+                ? new Set()
+                : new Set(athletes.map((athlete) => athlete.user_id)),
+            )
+          }
+        >
+          {selected.size === athletes.length && athletes.length > 0
+            ? "Odznacz wszystkich"
+            : "Zaznacz wszystkich"}
+        </Button>
+      </div>
+      {athletes.length === 0 ? (
+        <p className="mt-3 text-sm text-mute">Brak zawodników do skopiowania przypisań.</p>
+      ) : (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {athletes.map((athlete) => {
+            const checked = selected.has(athlete.user_id);
+            return (
+              <label
+                key={athlete.user_id}
+                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 ${checked ? "border-accent bg-raised" : "border-line"}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) =>
+                    setSelected((current) => {
+                      const next = new Set(current);
+                      if (e.target.checked) next.add(athlete.user_id);
+                      else next.delete(athlete.user_id);
+                      return next;
+                    })
+                  }
+                />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{athlete.display_name}</span>
+                  {athlete.group_name ? (
+                    <span className="block text-xs text-faint">{athlete.group_name}</span>
+                  ) : null}
+                </span>
+                {checked ? <Badge tone="good">Wybrany</Badge> : null}
+              </label>
+            );
+          })}
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button disabled={busy || selected.size === 0 || from === to} onClick={() => void copy()}>
+          {busy ? "Kopiowanie…" : `Kopiuj tydzień (${selected.size})`}
+        </Button>
+        {selected.size === 0 ? (
+          <p className="text-xs text-faint">Zaznacz zawodników, którym kopiujesz przypisania.</p>
+        ) : null}
+        {from === to ? (
+          <p className="text-xs text-danger">Tydzień docelowy musi być inny niż źródłowy.</p>
+        ) : null}
+      </div>
+      {result ? <p className="mt-3 text-sm text-good">{result}</p> : null}
+    </Card>
+  );
+}
+
+/** Szablon tygodnia: układ dni, edycja, duplikowanie, usuwanie i przypisywanie. */
+function TemplateCard({
   template,
   athletes,
   groups,
+  dayPlans,
   onAssign,
+  onChanged,
 }: {
   template: WeekTemplate;
   athletes: Athlete[];
   groups: Group[];
+  dayPlans: PlanListItem[];
   onAssign: (id: string, weekStart: string, athleteId: string, groupId: string) => Promise<void>;
+  onChanged: () => Promise<void>;
 }) {
-  const [weekStart, setWeekStart] = useState(() => mondayOf(todayIso()));
+  const feedback = useFeedback();
+  const [weekStart, setWeekStart] = useState(() => mondayOfWeek(todayIso()));
   const [athleteId, setAthleteId] = useState("");
   const [groupId, setGroupId] = useState("");
   const [info, setInfo] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState(template.name);
+  const [editDays, setEditDays] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      weekdays.map(([weekday]) => [
+        weekday,
+        template.days.find((day) => day.weekday === Number(weekday))?.plan_id ?? "",
+      ]),
+    ),
+  );
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function saveEdit(event: FormEvent) {
+    event.preventDefault();
+    const days = weekdays
+      .map(([weekday]) => weekday)
+      .filter((weekday) => editDays[weekday])
+      .map((weekday) => ({ weekday: Number(weekday), plan_id: editDays[weekday] }));
+    if (days.length === 0) {
+      feedback.toast("Szablon musi mieć co najmniej jeden dzień z planem.");
+      return;
+    }
+    setBusy("edit");
+    try {
+      await api(`/week-templates/${template.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: editName, days }),
+      });
+      feedback.toast(`Zapisano szablon „${editName}”.`);
+      setEditing(false);
+      await onChanged();
+    } catch (err) {
+      feedback.toast(err instanceof Error ? err.message : "Nie udało się zapisać szablonu.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function duplicate() {
+    setBusy("copy");
+    try {
+      await api(`/week-templates/${template.id}/copy`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      feedback.toast(`Zduplikowano szablon „${template.name} (kopia)”.`);
+      await onChanged();
+    } catch (err) {
+      feedback.toast(err instanceof Error ? err.message : "Nie udało się zduplikować szablonu.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function remove() {
+    const ok = await feedback.confirm(
+      `Usunąć szablon „${template.name}”? Przypisania już utworzone z tego szablonu zostają bez zmian.`,
+    );
+    if (!ok) return;
+    setBusy("delete");
+    try {
+      await api(`/week-templates/${template.id}`, { method: "DELETE" });
+      feedback.toast(`Usunięto szablon „${template.name}”.`);
+      await onChanged();
+    } catch (err) {
+      feedback.toast(err instanceof Error ? err.message : "Nie udało się usunąć szablonu.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <Card>
-      <h3 className="text-lg font-semibold">{template.name}</h3>
-      <p className="mb-3 text-mute">{template.days.map((day) => day.plan_name).join(" · ")}</p>
-      <div className="grid items-end gap-3 sm:grid-cols-3">
-        <Field label="Poniedziałek tygodnia">
-          <input className={fieldClass} type="date" value={weekStart} onChange={(e) => setWeekStart(mondayOf(e.target.value))} />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-lg font-semibold">{template.name}</h3>
+          <p className="text-sm text-mute">
+            {plCount(template.days.length, "dzień treningowy", "dni treningowe", "dni treningowych")}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button tone="line" disabled={busy != null} onClick={() => setEditing((value) => !value)}>
+            {editing ? "Ukryj edycję" : "Edytuj"}
+          </Button>
+          <Button tone="line" disabled={busy != null} onClick={() => void duplicate()}>
+            {busy === "copy" ? "Duplikowanie…" : "Duplikuj"}
+          </Button>
+          <Button tone="danger" disabled={busy != null} onClick={() => void remove()}>
+            {busy === "delete" ? "Usuwanie…" : "Usuń"}
+          </Button>
+        </div>
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {weekdays.map(([weekday, label]) => {
+          const day = template.days.find((row) => row.weekday === Number(weekday));
+          return (
+            <div
+              key={weekday}
+              className={`rounded-xl border px-3 py-2 ${day ? "border-accent/40 bg-raised" : "border-line opacity-60"}`}
+            >
+              <p className="text-xs font-semibold tracking-wide text-faint uppercase">{label}</p>
+              <p className="truncate text-sm font-medium">{day ? day.plan_name : "Odpoczynek"}</p>
+            </div>
+          );
+        })}
+      </div>
+      {editing ? (
+        <form onSubmit={saveEdit} className="mt-4 grid gap-3 rounded-2xl border border-line bg-raised p-4">
+          <Field label="Nazwa szablonu">
+            <input
+              className={fieldClass}
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              required
+              minLength={2}
+              maxLength={80}
+            />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {weekdays.map(([weekday, label]) => (
+              <Field key={weekday} label={label}>
+                <select
+                  className={fieldClass}
+                  value={editDays[weekday]}
+                  onChange={(e) => setEditDays({ ...editDays, [weekday]: e.target.value })}
+                >
+                  <option value="">Odpoczynek</option>
+                  {dayPlans.map((plan) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy != null}>
+              {busy === "edit" ? "Zapisywanie…" : "Zapisz szablon"}
+            </Button>
+            <Button tone="ghost" onClick={() => setEditing(false)}>
+              Anuluj
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      <div className="mt-4 grid items-end gap-3 sm:grid-cols-3">
+        <Field label={`Poniedziałek tygodnia (${weekLabel(weekStart)})`}>
+          <input
+            className={fieldClass}
+            type="date"
+            value={weekStart}
+            onChange={(e) => setWeekStart(mondayOfWeek(e.target.value))}
+          />
         </Field>
         <Field label={t.athlete}>
           <select className={fieldClass} value={athleteId} onChange={(e) => setAthleteId(e.target.value)}>
@@ -314,7 +633,10 @@ function TemplateAssign({
           onClick={() => {
             setInfo(null);
             void onAssign(template.id, weekStart, athleteId, groupId)
-              .then(() => setInfo(t.saved))
+              .then(() => {
+                setInfo(t.saved);
+                feedback.toast(`Przypisano szablon „${template.name}” na tydzień ${weekLabel(weekStart)}.`);
+              })
               .catch((err: unknown) => setInfo(err instanceof Error ? err.message : t.error));
           }}
         >

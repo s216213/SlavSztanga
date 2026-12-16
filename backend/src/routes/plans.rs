@@ -1383,6 +1383,9 @@ struct PatchAssignment {
 #[derive(Deserialize)]
 struct CopyWeekBody {
     from: String,
+    /// Poniedziałek tygodnia docelowego; brak = następny tydzień (jak dotychczas).
+    #[serde(default)]
+    to: Option<String>,
     athlete_ids: Vec<Uuid>,
 }
 
@@ -1540,11 +1543,26 @@ async fn copy_week(
     ValidatedJson(body): ValidatedJson<CopyWeekBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
-    let start = validate::date(&body.from)?;
+    // Daty normalizujemy do poniedziałku tygodnia (aplikacja trenera
+    // wysyła dzień z pickera, web — poniedziałek).
+    let monday =
+        |date: NaiveDate| date - Duration::days(i64::from(date.weekday().num_days_from_monday()));
+    let start = monday(validate::date(&body.from)?);
+    let target = match &body.to {
+        Some(raw) => monday(validate::date(raw)?),
+        None => start + Duration::days(7),
+    };
+    if target == start {
+        return Err(AppError::validation(
+            "Tydzień docelowy musi być inny niż źródłowy".into(),
+        ));
+    }
+    let offset = target - start;
     let end = start + Duration::days(6);
     let athletes = resolve_athletes(&state, &actor, &body.athlete_ids, None).await?;
     let mut tx = state.pool.begin().await?;
     let mut copied = 0_i64;
+    let mut skipped = 0_i64;
     for athlete_id in &athletes {
         let rows = dbq!(
             fetch_all,
@@ -1563,7 +1581,7 @@ async fn copy_week(
             actor.id
         )?;
         for (plan_id, date, group_id) in rows {
-            let next = date + Duration::days(7);
+            let next = date + offset;
             let exists: Option<Uuid> = dbq!(
                 scalar_opt,
                 tx tx,
@@ -1574,6 +1592,9 @@ async fn copy_week(
                 next
             )?;
             if exists.is_some() {
+                // Konflikt: ten plan jest już przypisany temu zawodnikowi
+                // w tygodniu docelowym — pomijamy i raportujemy licznik.
+                skipped += 1;
                 continue;
             }
             dbq!(
@@ -1595,11 +1616,16 @@ async fn copy_week(
         "copy_week",
         "plan_assignment",
         None,
-        serde_json::json!({"from": start, "athletes": athletes.len(), "copied": copied}),
+        serde_json::json!({
+            "from": start, "to": target, "athletes": athletes.len(),
+            "copied": copied, "skipped": skipped
+        }),
     )
     .await?;
     tx.commit().await?;
-    Ok(Json(serde_json::json!({"copied": copied})))
+    Ok(Json(
+        serde_json::json!({"copied": copied, "skipped": skipped, "from": start, "to": target}),
+    ))
 }
 
 fn plan_kind(value: &str) -> Result<String, AppError> {

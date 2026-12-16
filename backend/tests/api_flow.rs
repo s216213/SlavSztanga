@@ -499,6 +499,75 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     assert_eq!(kept["name"], "Tydzień testowy");
     assert_eq!(kept["days"].as_array().unwrap().len(), 3);
 
+    // --- Kopiowanie tygodnia przypisań: źródłowy → docelowy + konflikty ---
+    // Plan jest przypisany na dziś; kopiujemy bieżący tydzień na następny.
+    let monday = {
+        let date = rules::warsaw_now().date_naive();
+        let offset = i64::from(chrono::Datelike::weekday(&date).num_days_from_monday());
+        date - chrono::Duration::days(offset)
+    };
+    let next_monday = monday + chrono::Duration::days(7);
+    let (status, copied) = call(
+        &app,
+        "POST",
+        "/api/v1/assignments/copy-week",
+        Some(&admin),
+        Some(json!({
+            "from": monday.format("%Y-%m-%d").to_string(),
+            "to": next_monday.format("%Y-%m-%d").to_string(),
+            "athlete_ids": [athlete_id]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{copied}");
+    assert!(copied["copied"].as_i64().unwrap_or(0) >= 1, "{copied}");
+    assert_eq!(copied["skipped"], 0, "{copied}");
+    // Drugie kopiowanie tego samego tygodnia = same konflikty, zero dubli.
+    let (status, again) = call(
+        &app,
+        "POST",
+        "/api/v1/assignments/copy-week",
+        Some(&admin),
+        Some(json!({
+            "from": monday.format("%Y-%m-%d").to_string(),
+            "to": next_monday.format("%Y-%m-%d").to_string(),
+            "athlete_ids": [athlete_id]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{again}");
+    assert_eq!(again["copied"], 0, "{again}");
+    assert!(again["skipped"].as_i64().unwrap_or(0) >= 1, "{again}");
+    // Ten sam tydzień źródłowy i docelowy jest odrzucany.
+    let (status, same) = call(
+        &app,
+        "POST",
+        "/api/v1/assignments/copy-week",
+        Some(&admin),
+        Some(json!({
+            "from": monday.format("%Y-%m-%d").to_string(),
+            "to": monday.format("%Y-%m-%d").to_string(),
+            "athlete_ids": [athlete_id]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{same}");
+    // Bez pola `to` działa jak dotychczas (następny tydzień) — zgodność
+    // z aplikacją trenera.
+    let (status, legacy) = call(
+        &app,
+        "POST",
+        "/api/v1/assignments/copy-week",
+        Some(&admin),
+        Some(json!({
+            "from": next_monday.format("%Y-%m-%d").to_string(),
+            "athlete_ids": [athlete_id]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{legacy}");
+    assert!(legacy["copied"].as_i64().unwrap_or(0) >= 1, "{legacy}");
+
     // --- Pusty plan nie znika z harmonogramu ---
     let (status, empty_plan) = call(
         &app,

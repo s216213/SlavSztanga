@@ -10,6 +10,7 @@ import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
 import { formatKg, todayIso } from "@/lib/format";
+import { monthGrid } from "@/lib/calendar";
 import { lifts, t, visibilities } from "@/lib/i18n/pl";
 import { categoriesFor } from "@/lib/numbers";
 import { writeView } from "@/lib/api";
@@ -517,6 +518,10 @@ function AthleteOverview({ id }: { id: string }) {
         <p className="mt-1 text-3xl font-black">{present == null || marks == null ? "—" : `${present}/${marks}`}</p>
         <p className="text-sm text-mute">{comment ? `Ostatni komentarz: ${comment.body}` : "Brak komentarza trenera."}</p>
       </Card>
+      <div className="lg:col-span-2">
+        <h2 className="mb-3 text-lg font-semibold">Kalendarz obecności zawodnika</h2>
+        <AthleteAttendanceCalendar athleteId={id} />
+      </div>
     </div>
   );
 }
@@ -676,7 +681,209 @@ function statusOf(mark: Mark): AttendanceStatus | null {
   return "absent";
 }
 
+type AttendanceMarkRow = {
+  date: string;
+  present: boolean;
+  late: boolean;
+  excused: boolean;
+  note?: string;
+};
+
+type AttendanceSummary = {
+  total: number;
+  present: number;
+  absent: number;
+  late: number;
+  excused: number;
+  rate_percent: number;
+  streak: number;
+  last_present: string | null;
+};
+
+/**
+ * Kalendarz obecności zawodnika: siatka miesiąca, seria i statystyki.
+ * Bez athleteId czyta /attendance/me (własna obecność), z athleteId —
+ * obecność zawodnika w karcie trenera.
+ */
+export function AthleteAttendanceCalendar({ athleteId }: { athleteId?: string }) {
+  const [marks, setMarks] = useState<AttendanceMarkRow[] | null>(null);
+  const [summary, setSummary] = useState<AttendanceSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+
+  useEffect(() => {
+    let live = true;
+    const url = athleteId ? `/attendance?athlete_id=${athleteId}` : "/attendance/me";
+    api<{ marks: AttendanceMarkRow[]; summary: AttendanceSummary }>(url)
+      .then((data) => {
+        if (!live) return;
+        setMarks(data.marks);
+        setSummary(data.summary);
+      })
+      .catch((err: unknown) => {
+        if (live) setError(err instanceof Error ? err.message : t.error);
+      });
+    return () => {
+      live = false;
+    };
+  }, [athleteId]);
+
+  if (error) return <Banner kind="error">{error}</Banner>;
+  if (!marks || !summary) return <Pending />;
+
+  const byDay = new Map(marks.map((mark) => [mark.date.slice(0, 10), mark]));
+  const monthLabel = new Date(month.year, month.month, 1).toLocaleDateString("pl-PL", {
+    month: "long",
+    year: "numeric",
+  });
+  const today = todayIso();
+
+  function markMeta(mark: AttendanceMarkRow | undefined) {
+    if (!mark) return null;
+    if (mark.present && mark.late) return { label: "Spóźnienie", className: "bg-warn/25 text-warn border-warn/40" };
+    if (mark.present) return { label: "Obecny", className: "bg-good/20 text-good border-good/40" };
+    if (mark.excused) return { label: "Usprawiedliwiony", className: "bg-info/20 text-info border-info/40" };
+    return { label: "Nieobecny", className: "bg-danger/20 text-danger border-danger/40" };
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <p className="text-xs font-semibold tracking-wide text-faint uppercase">Frekwencja</p>
+          <p className="mt-1 text-3xl font-black text-accent-text">{summary.rate_percent.toFixed(0)}%</p>
+          <p className="text-sm text-mute">
+            {summary.present}/{summary.total} treningów
+          </p>
+        </Card>
+        <Card>
+          <p className="text-xs font-semibold tracking-wide text-faint uppercase">Seria obecności</p>
+          <p className="mt-1 text-3xl font-black">{summary.streak}</p>
+          <p className="text-sm text-mute">
+            {summary.last_present ? `Ostatnio obecny: ${summary.last_present}` : "Brak obecności w historii"}
+          </p>
+        </Card>
+        <Card>
+          <p className="text-xs font-semibold tracking-wide text-faint uppercase">Spóźnienia</p>
+          <p className="mt-1 text-3xl font-black">{summary.late}</p>
+          <p className="text-sm text-mute">z {summary.present} obecności</p>
+        </Card>
+        <Card>
+          <p className="text-xs font-semibold tracking-wide text-faint uppercase">Nieobecności</p>
+          <p className="mt-1 text-3xl font-black">{summary.absent}</p>
+          <p className="text-sm text-mute">usprawiedliwione: {summary.excused}</p>
+        </Card>
+      </div>
+      <Card>
+        <div className="flex items-center justify-between gap-2">
+          <Button
+            tone="line"
+            onClick={() =>
+              setMonth((current) =>
+                current.month === 0
+                  ? { year: current.year - 1, month: 11 }
+                  : { year: current.year, month: current.month - 1 },
+              )
+            }
+          >
+            ←
+          </Button>
+          <h2 className="text-lg font-semibold capitalize">{monthLabel}</h2>
+          <div className="flex gap-2">
+            <Button
+              tone="ghost"
+              onClick={() => {
+                const now = new Date();
+                setMonth({ year: now.getFullYear(), month: now.getMonth() });
+              }}
+            >
+              Dziś
+            </Button>
+            <Button
+              tone="line"
+              onClick={() =>
+                setMonth((current) =>
+                  current.month === 11
+                    ? { year: current.year + 1, month: 0 }
+                    : { year: current.year, month: current.month + 1 },
+                )
+              }
+            >
+              →
+            </Button>
+          </div>
+        </div>
+        {marks.length === 0 ? (
+          <Empty
+            className="mt-4"
+            title="Brak oznaczeń obecności"
+            text={
+              athleteId
+                ? "Trener nie oznaczył jeszcze obecności tego zawodnika. Oznacz ją w zakładce Obecność."
+                : "Trener nie oznaczył jeszcze Twojej obecności. Pojawi się tutaj po pierwszym treningu."
+            }
+            href={athleteId ? "/attendance" : "/today"}
+            action={athleteId ? "Oznacz obecność" : "Przejdź do treningu"}
+          />
+        ) : (
+          <div className="mt-3 grid grid-cols-7 gap-1 text-center text-xs text-faint">
+            {["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"].map((day) => (
+              <span key={day} className="py-1 font-semibold">
+                {day}
+              </span>
+            ))}
+            {monthGrid(month.year, month.month).map((day) => {
+              const mark = byDay.get(day.key);
+              const meta = markMeta(mark);
+              const isToday = day.key === today;
+              return (
+                <div
+                  key={day.key}
+                  title={meta ? `${day.key}: ${meta.label}${mark?.note ? ` — ${mark.note}` : ""}` : day.key}
+                  className={`min-h-14 rounded-xl border p-1 text-left ${meta ? meta.className : "border-line"} ${isToday ? "ring-2 ring-accent/60" : ""} ${day.inMonth ? "" : "opacity-40"}`}
+                >
+                  <span className={`text-xs font-semibold ${isToday ? "text-accent-text" : ""}`}>
+                    {day.dayOfMonth}
+                  </span>
+                  {meta ? (
+                    <span className="mt-0.5 block truncate text-[11px] font-semibold">{meta.label}</span>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Badge tone="good">Obecny</Badge>
+          <Badge tone="warn">Spóźnienie</Badge>
+          <Badge tone="danger">Nieobecny</Badge>
+          <Badge tone="info">Usprawiedliwiony</Badge>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 export function AttendanceScreen() {
+  const session = useSession();
+  if (session.mode === "athlete") {
+    return (
+      <div className="flex flex-col gap-4">
+        <PageTitle
+          title={t.attendance}
+          hint="Twój kalendarz obecności: seria, frekwencja i oznaczenia trenera."
+        />
+        <AthleteAttendanceCalendar />
+      </div>
+    );
+  }
+  return <CoachAttendanceScreen />;
+}
+
+function CoachAttendanceScreen() {
   const feedback = useFeedback();
   const [date, setDate] = useState(todayIso());
   const [marks, setMarks] = useState<Mark[] | null>(null);

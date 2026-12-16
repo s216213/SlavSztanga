@@ -27,6 +27,7 @@ const links: Record<Mode, { href: string; label: string; icon: string }[]> = {
     { href: "/progress", label: t.progress, icon: "progress" },
     { href: "/ranking", label: t.ranking, icon: "ranking" },
     { href: "/achievements", label: t.achievements, icon: "achievements" },
+    { href: "/attendance", label: t.attendance, icon: "attendance" },
     { href: "/events", label: "Zawody", icon: "achievements" },
   ],
   admin: [
@@ -183,9 +184,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   onChange={(event) => setQuery(event.target.value)}
                 />
               </form>
-              <Link href="/notifications" className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-paper" aria-label={t.notifications}>
+              <Link
+                href="/notifications"
+                className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-paper"
+                aria-label={unread > 0 ? `${t.notifications}: ${unread} nieprzeczytanych` : t.notifications}
+              >
                 <Icon name="bell" />
-                {unread > 0 ? <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-accent" /> : null}
+                {unread > 0 ? (
+                  <span className="absolute -top-0.5 -right-0.5 grid min-h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-black text-on-accent">
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                ) : null}
               </Link>
               {session.modes.length > 1 ? (
                 <label className="hidden md:block">

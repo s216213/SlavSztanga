@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { LineChart } from "@/components/charts";
 import { Banner, Button, Card, Empty, Field, Icon, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { AnimatedNumber, Medal } from "@/components/premium";
@@ -11,6 +11,7 @@ import { useFeedback } from "@/components/feedback";
 import { CoachContactCard, CoachSendPanel, NoteActions, NoteKindBadge, SentHistory, noteHref } from "@/components/messages";
 import { formatKg, todayIso } from "@/lib/format";
 import { parseKg } from "@/lib/numbers";
+import { groupNotes, relativeTimePl } from "@/lib/notifications";
 import { lifts, t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
 import type { AchievementView, LogSet, Note, Progress, RankRow, RecordsView, WorkoutLog } from "@/lib/types";
@@ -692,6 +693,65 @@ export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
   );
 }
 
+/**
+ * Swipe w bok (mysz/dotyk) usuwa powiadomienie — jak gest w aplikacjach.
+ * Przesunięcie odsłania czerwone tło z koszem; puszczenie za progiem usuwa,
+ * Cofnij jest w toaście.
+ */
+function SwipeToDelete({ onDelete, children }: { onDelete: () => void; children: ReactNode }) {
+  const [offset, setOffset] = useState(0);
+  const startX = useRef<number | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if ((event.target as HTMLElement).closest("a, button, input, select, textarea, label")) return;
+    startX.current = event.clientX;
+    setDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!dragging || startX.current == null) return;
+    const delta = event.clientX - startX.current;
+    setOffset(Math.max(-160, Math.min(0, delta)));
+  }
+  function finish() {
+    if (!dragging) return;
+    setDragging(false);
+    startX.current = null;
+    if (offset <= -90) {
+      setOffset(-160);
+      onDelete();
+    } else {
+      setOffset(0);
+    }
+  }
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl">
+      <div
+        aria-hidden
+        className="absolute inset-0 flex items-center justify-end gap-2 bg-danger/20 pr-5 font-semibold text-danger"
+        style={{ opacity: Math.min(1, Math.abs(offset) / 90) }}
+      >
+        <Icon name="trash" /> Usuń
+      </div>
+      <div
+        className="relative touch-pan-y"
+        style={{
+          transform: `translateX(${offset}px)`,
+          transition: dragging ? "none" : "transform 180ms ease",
+        }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={finish}
+        onPointerCancel={finish}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function NotificationsScreen() {
   const { mode } = useSession();
   const feedback = useFeedback();
@@ -802,36 +862,55 @@ export function NotificationsScreen() {
           action={mode === "athlete" ? "Przejdź do treningu" : "Przejdź do planów"}
         />
       ) : null}
-      {visible.map((row) => (
-        <Card key={row.id} className={row.read_at ? "opacity-60" : ""}>
-          <div className="flex flex-wrap items-center gap-2">
-            <NoteKindBadge kind={row.kind} />
-            {!row.read_at ? <span className="text-xs font-semibold text-accent-text">Nowe</span> : null}
-            <span className="text-xs text-faint">
-              {new Date(row.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}
-            </span>
-          </div>
-          <p className="mt-2 font-semibold">{row.title}</p>
-          <p className="text-mute">{row.body}</p>
-          <NoteActions note={row} />
-          <div className="mt-2 flex flex-wrap gap-3">
-            <Link
-              href={noteHref(row)}
-              onClick={() => void readOne(row)}
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-text"
-            >
-              Otwórz
-            </Link>
-            {!row.read_at ? (
-              <button type="button" onClick={() => void readOne(row)} className="inline-flex min-h-11 items-center text-sm font-semibold text-mute">
-                Oznacz jako przeczytane
-              </button>
-            ) : null}
-            <button type="button" onClick={() => void deleteOne(row)} className="inline-flex min-h-11 items-center text-sm font-semibold text-danger">
-              Usuń
-            </button>
-          </div>
-        </Card>
+      {groupNotes(visible).map((group) => (
+        <section key={group.label} className="flex flex-col gap-3">
+          <h2 className="text-sm font-bold tracking-wide text-mute uppercase">
+            {group.label} ({group.notes.length})
+          </h2>
+          {group.notes.map((row) => (
+            <SwipeToDelete key={row.id} onDelete={() => void deleteOne(row)}>
+              <Card className={row.read_at ? "opacity-60" : "border-accent/40"}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <NoteKindBadge kind={row.kind} />
+                  {!row.read_at ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-text">
+                      <span className="h-2 w-2 rounded-full bg-accent" /> Nowe
+                    </span>
+                  ) : null}
+                  <span
+                    className="ml-auto text-xs text-faint"
+                    title={new Date(row.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}
+                  >
+                    {relativeTimePl(row.created_at)}
+                  </span>
+                </div>
+                <p className="mt-2 font-semibold">{row.title}</p>
+                <p className="text-mute">{row.body}</p>
+                <NoteActions note={row} />
+                <div className="mt-2 flex flex-wrap gap-3">
+                  <Link
+                    href={noteHref(row)}
+                    onClick={() => void readOne(row)}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-text"
+                  >
+                    Otwórz
+                  </Link>
+                  {!row.read_at ? (
+                    <button type="button" onClick={() => void readOne(row)} className="inline-flex min-h-11 items-center text-sm font-semibold text-mute">
+                      Oznacz jako przeczytane
+                    </button>
+                  ) : null}
+                  <button type="button" onClick={() => void deleteOne(row)} className="inline-flex min-h-11 items-center text-sm font-semibold text-danger">
+                    Usuń
+                  </button>
+                  <span className="inline-flex min-h-11 items-center text-xs text-faint">
+                    Przesuń w lewo, aby usunąć
+                  </span>
+                </div>
+              </Card>
+            </SwipeToDelete>
+          ))}
+        </section>
       ))}
       {mode !== "athlete" ? <SentHistory /> : null}
     </div>
