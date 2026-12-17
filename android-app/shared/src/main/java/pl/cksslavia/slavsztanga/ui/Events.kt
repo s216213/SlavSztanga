@@ -100,6 +100,9 @@ import pl.cksslavia.slavsztanga.data.GroupLite
 import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.data.SportEvent
 import pl.cksslavia.slavsztanga.util.EventCalendar
+import pl.cksslavia.slavsztanga.widget.WidgetCache
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -175,7 +178,10 @@ private fun kgLabel(value: Double?): String =
     value?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString().replace(".", ",") } ?: "—"
 
 @HiltViewModel
-class EventsViewModel @Inject constructor(private val api: SlavApi) : ViewModel() {
+class EventsViewModel @Inject constructor(
+    private val api: SlavApi,
+    @ApplicationContext private val context: Context,
+) : ViewModel() {
     var events by mutableStateOf<List<SportEvent>>(emptyList())
     var detail by mutableStateOf<SportEvent?>(null)
     var athletes by mutableStateOf<List<AthleteLite>>(emptyList())
@@ -194,6 +200,7 @@ class EventsViewModel @Inject constructor(private val api: SlavApi) : ViewModel(
             try {
                 myId = runCatching { api.me().user.id }.getOrNull()
                 events = api.events().events
+                saveNextEventToWidget()
                 if (trainer && athletes.isEmpty()) {
                     athletes = runCatching { api.athletes() }.getOrDefault(emptyList())
                 }
@@ -209,11 +216,21 @@ class EventsViewModel @Inject constructor(private val api: SlavApi) : ViewModel(
         }
     }
 
+    /** Najbliższe opublikowane zawody trafiają do widgetu ekranu głównego. */
+    private fun saveNextEventToWidget() {
+        val today = LocalDate.now(WARSAW).toString()
+        val next = events
+            .filter { it.status == "published" && it.startsAt.take(10) >= today }
+            .minByOrNull { it.startsAt }
+        WidgetCache.saveEvent(context, next?.name, next?.startsAt)
+    }
+
     fun refresh(trainer: Boolean) {
         viewModelScope.launch {
             refreshing = true
             try {
                 events = api.events().events
+                saveNextEventToWidget()
                 if (trainer) {
                     athletes = runCatching { api.athletes() }.getOrDefault(athletes)
                     groups = runCatching { api.groups() }.getOrDefault(groups)

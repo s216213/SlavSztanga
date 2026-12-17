@@ -3,7 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Ikona 2.0: sztanga premium — talerze w czerwieni SlavSztangi,
+         gryf jasny, kropka akcentu nad środkiem. Strefa bezpieczna
+         adaptive icon zachowana (treść w 22..86). -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M14,46h6v16h-6zM24,40h7v28h-7zM77,40h7v28h-7zM88,46h6v16h-6zM31,50h46v8H31z" />
+        android:fillColor="#D32F2F"
+        android:pathData="M22,42h7v24h-7zM33,34h9v40h-9zM66,34h9v40h-9zM79,42h7v24h-7z" />
+    <path
+        android:fillColor="#F4F6F0"
+        android:pathData="M42,50h24v8H42z" />
+    <path
+        android:fillColor="#D32F2F"
+        android:pathData="M54,26m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
 </vector>

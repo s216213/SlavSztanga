@@ -186,6 +186,7 @@ import pl.cksslavia.slavsztanga.data.RankRow
 import pl.cksslavia.slavsztanga.data.RecordsView
 import pl.cksslavia.slavsztanga.data.ScheduleItem
 import pl.cksslavia.slavsztanga.data.ScheduleOut
+import pl.cksslavia.slavsztanga.widget.WidgetCache
 import pl.cksslavia.slavsztanga.data.ScheduleSession
 import pl.cksslavia.slavsztanga.data.SessionStore
 import pl.cksslavia.slavsztanga.data.SinclairPoint
@@ -427,6 +428,9 @@ class TodayViewModel @Inject constructor(
     var refreshing by mutableStateOf(false)
     var logged by mutableStateOf<Set<String>>(emptySet())
     var tomorrow by mutableStateOf<ScheduleSession?>(null)
+    var streak by mutableIntStateOf(0)
+    var nextEventLabel by mutableStateOf<String?>(null)
+    var lastLogLabel by mutableStateOf<String?>(null)
     var saveStates by mutableStateOf<Map<String, ItemSaveState>>(emptyMap())
     var saveMessages by mutableStateOf<Map<String, String>>(emptyMap())
     // itemId -> clientId wpisu czekającego w outboxie; ponowny zapis po edycji
@@ -475,6 +479,7 @@ class TodayViewModel @Inject constructor(
                 }
                 val streak = runCatching { api.attendance() }.getOrDefault(AttendanceMe(0))
                 show(plan, streak.streak)
+                loadShortcuts()
             } catch (_: IOException) {
                 val cached = session.userId()
                     ?.let { userId -> cache.read(userId) }
@@ -489,12 +494,49 @@ class TodayViewModel @Inject constructor(
         }
     }
 
+    /** Skróty informacyjne pod planem: zawody, seria, ostatni trening. */
+    private fun loadShortcuts() {
+        viewModelScope.launch {
+            val today = LocalDate.now(ZoneId.of("Europe/Warsaw"))
+            runCatching { api.events().events }.getOrNull()?.let { events ->
+                val next = events
+                    .filter { it.status == "published" && it.startsAt.take(10) >= today.toString() }
+                    .minByOrNull { it.startsAt }
+                nextEventLabel = next?.let { event ->
+                    val days = java.time.temporal.ChronoUnit.DAYS.between(
+                        today,
+                        LocalDate.parse(event.startsAt.take(10)),
+                    )
+                    val whenLabel = when (days) {
+                        0L -> "dzisiaj"
+                        1L -> "jutro"
+                        else -> "za $days dni"
+                    }
+                    "$whenLabel · ${event.name}"
+                }
+                WidgetCache.saveEvent(context, next?.name, next?.startsAt)
+            }
+            runCatching { api.logs() }.getOrNull()?.firstOrNull()?.let { log ->
+                lastLogLabel = runCatching {
+                    LocalDate.parse(log.date.take(10))
+                        .format(DateTimeFormatter.ofPattern("d MMMM", Locale("pl")))
+                }.getOrDefault(log.date)
+            }
+        }
+    }
+
     private fun show(plan: ScheduleOut, streak: Int) {
+        this.streak = streak
         val zone = ZoneId.of("Europe/Warsaw")
         val today = LocalDate.now(zone).toString()
         val next = LocalDate.now(zone).plusDays(1).toString()
         tomorrow = plan.sessions.firstOrNull { it.date == next }
         val session = plan.sessions.firstOrNull { it.date == today }
+        WidgetCache.savePlan(
+            context,
+            session?.planName,
+            session?.items?.map { it.exerciseName } ?: emptyList(),
+        )
         if (session == null) {
             state = TodayState.Empty(plan.emptyMessage ?: "Brak zajęć")
             drafts = emptyList()
@@ -1407,7 +1449,9 @@ fun TodayScreen(
     onInbox: () -> Unit = onProfile,
     onEvents: () -> Unit = onProfile,
     onReadiness: () -> Unit = onProfile,
+    onHistory: () -> Unit = onProfile,
     model: TodayViewModel = hiltViewModel(),
+    inboxModel: InboxViewModel = hiltViewModel(),
 ) {
     val zone = ZoneId.of("Europe/Warsaw")
     val warsawNow = ZonedDateTime.now(zone)
@@ -1497,35 +1541,81 @@ fun TodayScreen(
                     SkeletonBlock(64.dp)
                 }
                 is TodayState.Empty -> Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
+                    // Jedna karta stanu dnia: brak planu dziś + co z jutrem,
+                    // bez powtarzania tego samego w osobnej sekcji „Jutro".
                     Column(
                         Modifier.fillMaxWidth().padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Icon(
-                                Icons.Filled.FitnessCenter, contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(14.dp).size(30.dp),
-                            )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                                Icon(
+                                    Icons.Filled.FitnessCenter, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(14.dp).size(30.dp),
+                                )
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Brak zajęć dziś", fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
+                                Text(
+                                    when {
+                                        state.text.isNotBlank() && state.text != "Brak zajęć" -> state.text
+                                        warsawNow.hour < 18 ->
+                                            "Dzień regeneracji. Plan na jutro zobaczysz dziś o 18:00."
+                                        model.tomorrow != null ->
+                                            "Dzień regeneracji. Jutro czeka: ${model.tomorrow?.planName}."
+                                        else -> "Dzień regeneracji. Jutro też nie ma zaplanowanego treningu."
+                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 14.sp,
+                                )
+                            }
                         }
-                        Text("Brak zajęć", fontWeight = FontWeight.Bold, fontSize = 24.sp)
-                        Text(
-                            if (state.text.isBlank() || state.text == "Brak zajęć") {
-                                "Na dziś nie ma planu. Odpocznij i wróć jutro — plan na jutro pojawi się dziś o 18:00."
-                            } else state.text,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Center,
-                        )
-                        OutlinedButton(onClick = { model.refresh() }, shape = Pill, modifier = Modifier.height(40.dp)) {
-                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(" Odśwież", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                        if (warsawNow.hour >= 18 && model.tomorrow != null) {
+                            val next = model.tomorrow!!
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("JUTRO", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                    Text(next.planName, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                    Text(
+                                        next.items.take(4).joinToString(" · ") { it.exerciseName } +
+                                            if (next.items.size > 4) " +${next.items.size - 4}" else "",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                            }
+                        }
+                        inboxModel.info?.let {
+                            Text(it, color = successColor(), fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = { model.refresh() },
+                                shape = Pill,
+                                modifier = Modifier.weight(1f).height(46.dp),
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Text(" Odśwież", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = { inboxModel.requestPlan() },
+                                enabled = !inboxModel.busy,
+                                shape = Pill,
+                                modifier = Modifier.weight(1f).height(46.dp),
+                            ) { Text("Poproś o plan", fontWeight = FontWeight.Bold) }
                         }
                     }
                 }
@@ -1630,7 +1720,9 @@ fun TodayScreen(
                     PrCandidates(model)
                 }
             }
-            // Jutro — zawsze widoczna sekcja, plan od 18:00
+            // Jutro tylko przy planie na dziś — przy braku zajęć jutro jest
+            // częścią karty stanu dnia powyżej (bez duplikatu komunikatu).
+            if (model.state is TodayState.Ready) {
             SectionTitle("Jutro")
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -1704,19 +1796,32 @@ fun TodayScreen(
                     }
                 }
             }
-            // Szybkie akcje
+            }
+            // Skróty informacyjne (nie duplikują dolnej nawigacji)
             SectionTitle("Na skróty")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ShortcutCard(Icons.Filled.EmojiEvents, "Rekordy", "Dwubój i Sinclair", Modifier.weight(1f), onRecords)
-                ShortcutCard(Icons.Filled.EventAvailable, "Obecność", "Seria i frekwencja", Modifier.weight(1f), onAttendance)
+                ShortcutCard(
+                    Icons.Filled.EmojiEvents, "Najbliższe zawody",
+                    model.nextEventLabel ?: "Brak zaplanowanych",
+                    Modifier.weight(1f), onEvents,
+                )
+                ShortcutCard(
+                    Icons.Filled.EventAvailable, "Seria obecności",
+                    if (model.streak > 0) "${model.streak} treningów z rzędu" else "Zacznij serię na treningu",
+                    Modifier.weight(1f), onAttendance,
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ShortcutCard(Icons.Filled.TrendingUp, "Postępy", "Obciążenie i trend", Modifier.weight(1f), onProgress)
-                ShortcutCard(Icons.Filled.Leaderboard, "Osiągnięcia", "Medale do zdobycia", Modifier.weight(1f), onAchievements)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ShortcutCard(Icons.Filled.EmojiEvents, "Zawody", "Kalendarz, zgłoszenia i wyniki", Modifier.weight(1f), onEvents)
-                ShortcutCard(Icons.Filled.HealthAndSafety, "Gotowość", "Check-in, wykres formy i talerze", Modifier.weight(1f), onReadiness)
+                ShortcutCard(
+                    Icons.Filled.History, "Ostatni trening",
+                    model.lastLogLabel ?: "Brak wpisów w dzienniku",
+                    Modifier.weight(1f), onHistory,
+                )
+                ShortcutCard(
+                    Icons.Filled.HealthAndSafety, "Gotowość",
+                    "Check-in, wykres formy i talerze",
+                    Modifier.weight(1f), onReadiness,
+                )
             }
             CoachContactCard()
             Spacer(Modifier.height(8.dp))
@@ -3444,6 +3549,7 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
                     onInbox = { openTab("inbox") },
                     onEvents = { openTab("events") },
                     onReadiness = { nav.navigate("readiness") { launchSingleTop = true } },
+                    onHistory = { nav.navigate("history") { launchSingleTop = true } },
                 )
             }
             composable("readiness") { ReadinessScreen(onBack = { nav.popBackStack() }) }

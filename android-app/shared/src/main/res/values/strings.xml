@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Plan na dziś i zawody</string>
+    <string name="widget_description">Plan treningowy na dziś i odliczanie do najbliższych zawodów</string>
+</resources>

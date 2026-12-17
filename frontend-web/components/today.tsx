@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Banner, Button, Card, Empty, PageTitle, Pending } from "@/components/ui";
+import { Banner, Button, Card, PageTitle, Pending } from "@/components/ui";
 import { AnimatedNumber, ConfettiBurst, Medal } from "@/components/premium";
 import { CoachContactCard } from "@/components/messages";
 import { ReadinessCheckinCard } from "@/components/stage2";
@@ -71,6 +71,29 @@ export function TodayScreen() {
       live = false;
     };
   }, []);
+
+  async function reload() {
+    const today = todayIso();
+    try {
+      const plan = await api<Schedule>(
+        `/schedule?from=${shiftDate(today, -6)}&to=${shiftDate(today, 7)}&as_athlete=true`,
+      );
+      setSchedule(plan);
+      const todaySession = plan.sessions.find((session) => session.date === today);
+      setDrafts(draftsFrom(todaySession?.items ?? []));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  async function requestPlan() {
+    try {
+      await api("/messages/plan-request", { method: "POST", body: "{}" });
+      setInfo("Prośba o plan wysłana do trenera.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
 
   function patchSet(itemIndex: number, setIndex: number, patch: Partial<SetDraft>) {
     setDrafts((current) =>
@@ -212,10 +235,30 @@ export function TodayScreen() {
       ))}
       {!session ? (
         <Card>
-          <Empty title={schedule?.empty_message ?? t.empty} text="Gdy trener przypisze plan, pojawi się tutaj. Możesz w tym czasie zajrzeć do historii albo rekordów." href="/history" action="Zobacz historię treningów" />
+          {/* Jedna karta stanu dnia — jutro w środku, bez duplikatu. */}
+          <h2 className="text-2xl font-extrabold">Brak zajęć dziś</h2>
+          <p className="mt-2 text-mute">
+            {tomorrow
+              ? `Dzień regeneracji. Jutro czeka: ${tomorrow.plan_name}.`
+              : "Dzień regeneracji. Plan na jutro zobaczysz dziś o 18:00, jeśli trener go przypisze."}
+          </p>
+          {tomorrow ? (
+            <p className="mt-3 rounded-xl bg-[var(--raised)] p-3 text-sm">
+              <span className="font-bold text-accent-text">JUTRO</span>{" "}
+              <span className="font-semibold">{tomorrow.plan_name}</span>
+              {tomorrow.items.length > 0
+                ? ` · ${tomorrow.items.slice(0, 4).map((item) => item.exercise_name).join(" · ")}`
+                : ""}
+            </p>
+          ) : null}
+          {!readOnly ? (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button tone="line" onClick={() => void reload()}>Odśwież</Button>
+              <Button onClick={() => void requestPlan()}>Poproś o plan</Button>
+            </div>
+          ) : null}
         </Card>
-      ) : null}
-      {tomorrow ? (
+      ) : tomorrow ? (
         <Card>
           <p className="text-sm text-mute">Jutro</p>
           <p className="text-lg font-semibold">{tomorrow.plan_name}</p>
