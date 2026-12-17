@@ -93,3 +93,12 @@ jobs:
             android-app/app/build/outputs/apk/nofcm/debug/*.apk
             android-app/trainer-app/build/outputs/apk/fcm/debug/*.apk
             android-app/trainer-app/build/outputs/apk/nofcm/debug/*.apk
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@nightly
+      - name: E2E przepływu (logowanie, plan, powiadomienie, zawody)
+        working-directory: backend
+        run: cargo test --test e2e_flow
