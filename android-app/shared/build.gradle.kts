@@ -30,7 +30,7 @@ fun prop(name: String, default: String = ""): String =
 
 android {
     namespace = "pl.cksslavia.slavsztanga.shared"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 26

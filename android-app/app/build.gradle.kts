@@ -32,18 +32,19 @@ fun prop(name: String, default: String = ""): String =
 
 android {
     namespace = "pl.cksslavia.slavsztanga"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "pl.cksslavia.slavsztanga"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = platformVersionCode
         versionName = platformVersion
         // owner/repo dla GitHub Releases; puste = updater wyłączony
         buildConfigField("String", "UPDATE_REPO", "\"${prop("UPDATE_REPO", "s216213/SlavSztanga")}\"")
         // Opcjonalny token tylko do prywatnych release (Contents: Read). Nie commituj.
         buildConfigField("String", "GITHUB_UPDATE_TOKEN", "\"${prop("GITHUB_UPDATE_TOKEN")}\"")
+        buildConfigField("boolean", "IS_PLAY_BUILD", "false")
         buildConfigField("String", "UPDATE_APK_NAME", "\"slavsztanga.apk\"")
     }
 
@@ -110,6 +111,18 @@ android {
             dimension = "push"
             matchingFallbacks += listOf("fcm")
         }
+        // Wariant Google Play: FCM jak w fcm (matchingFallbacks na :shared),
+        // ale bez REQUEST_INSTALL_PACKAGES (manifest flavoru) i bez
+        // mechanizmu aktualizacji spoza sklepu — pusty UPDATE_REPO wyłącza
+        // sprawdzanie aktualizacji, aktualizacje tylko przez Google Play.
+        // Wariant fcm/nofcm (GitHub) zostaje bez zmian.
+        create("play") {
+            dimension = "push"
+            matchingFallbacks += listOf("fcm")
+            buildConfigField("String", "UPDATE_REPO", "\"\"")
+            buildConfigField("String", "GITHUB_UPDATE_TOKEN", "\"\"")
+            buildConfigField("boolean", "IS_PLAY_BUILD", "true")
+        }
     }
 
     packaging {
@@ -151,6 +164,8 @@ dependencies {
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
     "fcmImplementation"(platform("com.google.firebase:firebase-bom:33.7.0"))
     "fcmImplementation"("com.google.firebase:firebase-messaging")
+    "playImplementation"(platform("com.google.firebase:firebase-bom:33.7.0"))
+    "playImplementation"("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")
 }
 
@@ -169,8 +184,50 @@ listOf("Nofcm", "Fcm").forEach { flavor ->
                 ":trainer-app:test$flavor${buildType}UnitTest",
                 ":shared:test$flavor${buildType}UnitTest",
             )
+            if (flavor == "Nofcm" && buildType == "Debug") {
+                // Wariant Play też ma być testowany w CI (oba warianty równolegle).
+                dependsOn(
+                    ":app:testPlayDebugUnitTest",
+                    ":trainer-app:testPlayDebugUnitTest",
+                )
+            }
         }
     }
+}
+
+// Google Play: AAB buduje się z wariantu play (bez uprawnienia instalacji
+// pakietów) razem z APK release wariantu GitHub (workflow Release wywołuje
+// tylko assembleFcmRelease), a gotowy plik ląduje w korzeniu repo jako
+// slavsztanga.aab — do wgrania w Play Console i dołączenia do release.
+// W CI (assembleFcmDebug) buduje się też wariant play, więc oba warianty
+// są budowane i testowane równolegle bez zmian w workflow.
+val verifyPlayManifest = tasks.register("verifyPlayManifest") {
+    dependsOn("processPlayReleaseManifest")
+    doLast {
+        val manifests = fileTree(layout.buildDirectory.dir("intermediates")) {
+            include("**/playRelease/**/AndroidManifest.xml")
+        }.files
+        check(manifests.isNotEmpty()) { "Brak scalonego manifestu wariantu play" }
+        manifests.forEach { manifest ->
+            check(!manifest.readText().contains("REQUEST_INSTALL_PACKAGES")) {
+                "Wariant play nie może mieć REQUEST_INSTALL_PACKAGES: $manifest"
+            }
+        }
+    }
+}
+val copyPlayBundle = tasks.register<Copy>("copyPlayReleaseBundleForPlay") {
+    dependsOn("bundlePlayRelease", verifyPlayManifest)
+    from(layout.buildDirectory.dir("outputs/bundle/playRelease")) {
+        include("*.aab")
+    }
+    into(rootProject.file(".."))
+    rename { "slavsztanga.aab" }
+}
+tasks.matching { it.name == "assembleFcmRelease" }.configureEach {
+    finalizedBy(copyPlayBundle)
+}
+tasks.matching { it.name == "assembleFcmDebug" }.configureEach {
+    finalizedBy("assemblePlayDebug")
 }
 
 if (file("google-services.json").exists()) {
