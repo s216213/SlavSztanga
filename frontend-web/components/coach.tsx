@@ -6,6 +6,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { AchievementsScreen } from "@/components/journal";
 import { AnimatedNumber, AttendanceHeatmap, Medal, MiniBars, athleteStatusMeta } from "@/components/premium";
 import { LineChart } from "@/components/charts";
+import { ProgressionPanel } from "@/components/stage2";
 import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
@@ -149,6 +150,9 @@ export function DashboardScreen() {
           ) : null}
         </>
       ) : null}
+      <div className="mb-5">
+        <ProgressionPanel compact />
+      </div>
       <h2 className="mb-3 text-base font-bold">{isToday ? "Zawodnicy dziś" : `Zawodnicy: ${when}`}</h2>
       <div className="grid gap-3 lg:grid-cols-2">
         {rows?.length === 0 ? <Empty className="lg:col-span-2" title={t.noTraining} text="Na ten dzień nie ma przypisanego treningu ani zawodników do pokazania." href="/plans" action="Przypisz plan treningowy" /> : null}

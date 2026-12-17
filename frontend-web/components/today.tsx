@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Banner, Button, Card, Empty, PageTitle, Pending } from "@/components/ui";
 import { AnimatedNumber, ConfettiBurst, Medal } from "@/components/premium";
 import { CoachContactCard } from "@/components/messages";
+import { ReadinessCheckinCard } from "@/components/stage2";
 import { api, readView } from "@/lib/api";
 import { parseKg } from "@/lib/numbers";
 import { adjustKg, formatKg, shiftDate, todayIso, weekdayPl } from "@/lib/format";
@@ -186,6 +187,7 @@ export function TodayScreen() {
     <div className="flex flex-col gap-5">
       <ConfettiBurst active={celebrate} />
       <PageTitle title={t.today} hint={session ? weekdayPl(session.date) : undefined} />
+      <ReadinessCheckinCard compact />
       {streak != null ? (
         <p className="text-mute">
           {t.streak}: <span className="text-paper">{streak}</span>

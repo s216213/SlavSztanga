@@ -100,6 +100,7 @@ import pl.cksslavia.slavsztanga.push.DeepLinkBus
 import pl.cksslavia.slavsztanga.push.DeepLinkTarget
 import pl.cksslavia.slavsztanga.push.PushRegistrar
 import pl.cksslavia.slavsztanga.ui.BottomTab
+import pl.cksslavia.slavsztanga.ui.CoachStage2Section
 import pl.cksslavia.slavsztanga.ui.EventsScreen
 import pl.cksslavia.slavsztanga.ui.NotificationBell
 import pl.cksslavia.slavsztanga.ui.SlavBottomBar
@@ -873,6 +874,7 @@ private fun MoreContent(model: TrainerViewModel) {
     val ranked = model.ranking.filter { it.sinclair != null }
     val unranked = model.ranking.filter { it.sinclair == null }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CoachStage2Section()
         Text("Ranking Sinclair", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
         if (ranked.isEmpty()) {
             EmptyState(

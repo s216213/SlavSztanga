@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
@@ -1405,6 +1406,7 @@ fun TodayScreen(
     onAchievements: () -> Unit = onProfile,
     onInbox: () -> Unit = onProfile,
     onEvents: () -> Unit = onProfile,
+    onReadiness: () -> Unit = onProfile,
     model: TodayViewModel = hiltViewModel(),
 ) {
     val zone = ZoneId.of("Europe/Warsaw")
@@ -1486,6 +1488,7 @@ fun TodayScreen(
                 val failed = message.startsWith("Nie")
                 Text(message, color = if (failed) MaterialTheme.colorScheme.error else successColor(), fontWeight = FontWeight.Medium)
             }
+            ReadinessCard(compact = true)
             SectionTitle("Dziś")
             when (val state = model.state) {
                 TodayState.Loading -> {
@@ -1713,6 +1716,7 @@ fun TodayScreen(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ShortcutCard(Icons.Filled.EmojiEvents, "Zawody", "Kalendarz, zgłoszenia i wyniki", Modifier.weight(1f), onEvents)
+                ShortcutCard(Icons.Filled.HealthAndSafety, "Gotowość", "Check-in, wykres formy i talerze", Modifier.weight(1f), onReadiness)
             }
             CoachContactCard()
             Spacer(Modifier.height(8.dp))
@@ -2763,6 +2767,7 @@ fun ProfileScreen(
     onAchievements: () -> Unit,
     onProgress: () -> Unit,
     onEvents: () -> Unit = onRanking,
+    onReadiness: () -> Unit = onRanking,
     model: ProfileViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { model.load() }
@@ -2908,6 +2913,8 @@ fun ProfileScreen(
                         ProfileMenuRow(Icons.Filled.Leaderboard, "Ranking", "Porównanie dwuboju i Sinclair", onRanking)
                         HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                         ProfileMenuRow(Icons.Filled.EmojiEvents, "Zawody", "Kalendarz, zgłoszenia, wyniki i odliczanie", onEvents)
+                        HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        ProfileMenuRow(Icons.Filled.HealthAndSafety, "Gotowość zawodnika", "Codzienny check-in, wykres formy i kalkulator talerzy", onReadiness)
                     }
                 }
 
@@ -3436,8 +3443,10 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
                     onAchievements = { nav.navigate("achievements") { launchSingleTop = true } },
                     onInbox = { openTab("inbox") },
                     onEvents = { openTab("events") },
+                    onReadiness = { nav.navigate("readiness") { launchSingleTop = true } },
                 )
             }
+            composable("readiness") { ReadinessScreen(onBack = { nav.popBackStack() }) }
             composable("inbox") { InboxScreen(onBack = { openTab("today") }, showBack = false) }
             composable("events") { EventsScreen(trainer = false) }
             composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
@@ -3452,6 +3461,7 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
                     onAchievements = { nav.navigate("achievements") },
                     onProgress = { nav.navigate("progress") },
                     onEvents = { openTab("events") },
+                    onReadiness = { nav.navigate("readiness") { launchSingleTop = true } },
                 )
             }
             composable("password") {

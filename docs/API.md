@@ -33,6 +33,11 @@ Nagłówek: `Authorization: Bearer <access>`. Web wysyła ciasteczko (`credentia
 - komunikacja trener–zawodnik: `POST /messages/plan-request|presence|wellbeing|question` (zawodnik do trenera, limity dzienne), `POST /messages/reminder|announcement` (trener do zawodników/grupy); wszystko ląduje w skrzynce powiadomień i pushu FCM, wysyłki są audytowane
 - urządzenia: `/devices`
 - superadmin: `/admin/users`, `/admin/audit`, `/admin/stats`, `/admin/settings`, `/admin/achievements`, `/admin/export`, `/admin/devices`, `/admin/notifications/test`
+- zawody i wydarzenia: `/events`, `/events/mine`, `/events/{id}/entries`, `/events/{id}/confirm`
+- plan startu (etap 2): `GET /events/{id}/start-plans` (trener: wszyscy zgłoszeni; zawodnik: tylko własny, z podpowiedziami prób z rekordów i formy), `PUT /events/{id}/entries/{athlete_id}/start-plan` (tylko trener; rozgrzewka + maks. 3 próby na bój, gryf 15/20 kg, zaciski; pierwsza próba aktualizuje deklarację, zawodnik dostaje powiadomienie personalne), `GET /plate-calculator?kg=&bar_kg=&collar_kg=` (talerze na stronę)
+- automatyczna progresja (etap 2): `POST /progression/generate` (trener; propozycje z zaliczonych/nieudanych serii dziennika z 14 dni, bez zmiany planu), `GET /progression/proposals?status=pending|accepted|rejected|all`, `POST /progression/proposals/{id}/accept` (stosuje ciężar w przypisaniach zawodnika na najbliższe 7 dni przez klonowanie planu), `POST /progression/proposals/{id}/reject`
+- gotowość zawodnika (etap 2): `PUT /readiness/check-in` (zawodnik, 1 check-in/dzień z edycją, do 7 dni wstecz; sen godziny/jakość, ból 1–5, zmęczenie 1–5, notatka; alert trenera przy ból ≥ 4, sen < 5 h albo zmęczenie ≥ 4), `GET /readiness/me?days=`, `GET /readiness/athletes?days=` i `GET /readiness/alerts` (trener); alerty gotowości są też w `/alerts`
+- raport miesięczny (pozycja 8): `GET /athletes/{id}/monthly-report/summary?month=RRRR-MM` (podgląd: frekwencja, rekordy, Sinclair, objętość tygodniowa, gotowość, top ćwiczenia) i `GET /athletes/{id}/monthly-report?month=RRRR-MM` (PDF generowany na backendzie, `application/pdf` jako załącznik, pobranie audytowane); dostęp: zawodnik, jego trener albo superadmin, miesiąc przyszły odrzucany
 - zdrowie procesu: `GET /health` (poza prefiksem)
 
 Harmonogram zawodnika przycina daty po stronie serwera. Trener widzi pełny zakres, chyba że wyśle `as_athlete=true`.

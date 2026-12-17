@@ -2676,6 +2676,42 @@ async fn compute_alerts(state: &AppState, actor: &Actor) -> Result<Vec<AlertOut>
                 });
             }
         }
+        // 5) Gotowość z codziennego check-inu (dziś/wczoraj): ból >= 4,
+        // sen < 5 h albo zmęczenie >= 4.
+        let checkin = dbq!(
+            fetch_optional,
+            pool & state.pool,
+            (NaiveDate, f64, i16, i16, i16, i32),
+            r#"select checkin_date, sleep_hours, sleep_quality, pain, fatigue, score
+               from readiness_checkins
+               where athlete_id = $1 and checkin_date >= $2
+               order by checkin_date desc limit 1"#,
+            athlete.user_id,
+            today - chrono::Duration::days(1)
+        )?;
+        if let Some((date, sleep_hours, quality, pain, fatigue, score)) = checkin {
+            let result = crate::stage2::readiness(
+                sleep_hours,
+                i32::from(quality),
+                i32::from(pain),
+                i32::from(fatigue),
+            );
+            if result.alert {
+                out.push(AlertOut {
+                    athlete_id: athlete.user_id,
+                    display_name: athlete.display_name.clone(),
+                    kind: "readiness",
+                    severity: "danger",
+                    title: "Niska gotowość".into(),
+                    detail: format!(
+                        "{}: wynik gotowości {score}/100 ({})",
+                        athlete.display_name,
+                        result.reasons.join(", ")
+                    ),
+                    date: Some(date),
+                });
+            }
+        }
     }
     Ok(out)
 }

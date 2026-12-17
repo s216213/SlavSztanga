@@ -7,6 +7,7 @@
 //!   martwy ciąg (puste = rekord przypisany do ćwiczenia),
 //! - ćwiczenie musi istnieć w słowniku (dopasowanie po nazwie, bez
 //!   rozróżniania wielkości liter i polskich znaków).
+//!
 //! Plik jest parsowany i walidowany na serwerze; podgląd niczego nie
 //! zapisuje, a import jest transakcyjny (wszystko albo nic).
 

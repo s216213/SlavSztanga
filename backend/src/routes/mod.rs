@@ -4,6 +4,8 @@ mod catalog;
 pub mod events;
 mod messages;
 mod plans;
+mod report;
+mod stage2;
 mod training;
 mod transfer;
 
@@ -49,6 +51,8 @@ fn v1() -> axum::Router<AppState> {
         .merge(events::router())
         .merge(admin::router())
         .merge(transfer::router())
+        .merge(stage2::router())
+        .merge(report::router())
 }
 
 fn cors_layer(config: &Config) -> CorsLayer {

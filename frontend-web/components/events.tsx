@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Badge, Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { useFeedback } from "@/components/feedback";
+import { StartPlanPanel } from "@/components/stage2";
 import { api, readView } from "@/lib/api";
 import { formatKg } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -671,7 +672,7 @@ function EntryResultForm({
 }
 
 export function EventDetailScreen({ id }: { id: string }) {
-  const { mode } = useSession();
+  const { mode, user } = useSession();
   const router = useRouter();
   const feedback = useFeedback();
   const [event, setEvent] = useState<SportEvent | null>(null);
@@ -949,6 +950,9 @@ export function EventDetailScreen({ id }: { id: string }) {
                     Usuń zgłoszenie
                   </Button>
                 </div>
+              ) : null}
+              {event.kind === "competition" && (manage || entry.athlete_id === user?.id) ? (
+                <StartPlanPanel eventId={id} athleteId={entry.athlete_id} canManage={manage} />
               ) : null}
             </Card>
           ))

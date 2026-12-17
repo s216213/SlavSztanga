@@ -33,6 +33,9 @@ const dictionary: NavItem = { href: "/dictionary", label: "Słownik ćwiczeń", 
 const archive: NavItem = { href: "/archive", label: t.archiveList, short: "Archiwum", icon: "history" };
 const groups: NavItem = { href: "/groups", label: "Grupy", short: "Grupy", icon: "athletes" };
 const transfer: NavItem = { href: "/transfer", label: "Import i eksport", short: "Import", icon: "plans" };
+const readiness: NavItem = { href: "/readiness", label: "Gotowość zawodnika", short: "Gotowość", icon: "progress" };
+const progression: NavItem = { href: "/progression", label: "Automatyczna progresja", short: "Progresja", icon: "ranking" };
+const report: NavItem = { href: "/report", label: "Raport miesięczny", short: "Raport", icon: "progress" };
 
 const sections: Record<Mode, NavSection[]> = {
   coach: [
@@ -43,6 +46,9 @@ const sections: Record<Mode, NavSection[]> = {
         { href: "/athletes", label: t.athletes, short: "Zawodnicy", icon: "athletes" },
         { href: "/plans", label: "Kreator planów", short: "Plany", icon: "plans" },
         events,
+        progression,
+        readiness,
+        report,
       ],
     },
     {
@@ -69,6 +75,8 @@ const sections: Record<Mode, NavSection[]> = {
         { href: "/records", label: t.records, short: "Rekordy", icon: "records" },
         { href: "/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" },
         events,
+        readiness,
+        report,
       ],
     },
     { title: "Komunikacja", items: [inbox] },
@@ -94,7 +102,7 @@ const sections: Record<Mode, NavSection[]> = {
     },
     {
       title: "Trening",
-      items: [events, groups, transfer, dictionary, { href: "/admin/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" }, archive],
+      items: [events, progression, readiness, report, groups, transfer, dictionary, { href: "/admin/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" }, archive],
     },
     { title: "Komunikacja", items: [inbox] },
   ],

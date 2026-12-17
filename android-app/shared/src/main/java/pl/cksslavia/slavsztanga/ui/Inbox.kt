@@ -236,7 +236,9 @@ private fun kindIcon(kind: String): ImageVector = when {
     kind == "reminder" || kind == "plan_tomorrow" -> Icons.Filled.Schedule
     kind == "plan" -> Icons.Filled.FitnessCenter
     kind == "achievement" -> Icons.Filled.EmojiEvents
-    kind.startsWith("event_") -> Icons.Filled.EmojiEvents
+    kind.startsWith("event_") || kind == "start_plan" -> Icons.Filled.EmojiEvents
+    kind == "readiness_alert" -> Icons.Filled.HealthAndSafety
+    kind == "progression" -> Icons.Filled.FitnessCenter
     kind == "test" -> Icons.Filled.NotificationsActive
     else -> Icons.Filled.Notifications
 }
@@ -248,7 +250,9 @@ private fun kindColor(kind: String): Color = when {
     kind == "wellbeing" -> warningColor()
     kind == "question" -> infoColor()
     kind == "announcement" -> campColor()
-    kind == "achievement" || kind.startsWith("event_") -> warningColor()
+    kind == "achievement" || kind.startsWith("event_") || kind == "start_plan" -> warningColor()
+    kind == "readiness_alert" -> MaterialTheme.colorScheme.error
+    kind == "progression" -> successColor()
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -264,6 +268,9 @@ private fun kindLabel(kind: String): String = when (kind) {
     "comment" -> "Komentarz trenera"
     "achievement" -> "Osiągnięcie"
     "test" -> "Test powiadomień"
+    "start_plan" -> "Plan startu"
+    "readiness_alert" -> "Alert gotowości"
+    "progression" -> "Progresja"
     else -> if (kind.startsWith("event_")) "Zawody" else "Powiadomienie"
 }
 

@@ -179,6 +179,7 @@ class EventsViewModel @Inject constructor(private val api: SlavApi) : ViewModel(
     var events by mutableStateOf<List<SportEvent>>(emptyList())
     var detail by mutableStateOf<SportEvent?>(null)
     var athletes by mutableStateOf<List<AthleteLite>>(emptyList())
+    var myId by mutableStateOf<String?>(null)
     var groups by mutableStateOf<List<GroupLite>>(emptyList())
     var loading by mutableStateOf(true)
     var refreshing by mutableStateOf(false)
@@ -191,6 +192,7 @@ class EventsViewModel @Inject constructor(private val api: SlavApi) : ViewModel(
         viewModelScope.launch {
             loading = true
             try {
+                myId = runCatching { api.me().user.id }.getOrNull()
                 events = api.events().events
                 if (trainer && athletes.isEmpty()) {
                     athletes = runCatching { api.athletes() }.getOrDefault(emptyList())
@@ -1404,7 +1406,7 @@ private fun EventDetail(
             )
         }
         event.entries.forEach { entry ->
-            EntryCard(event, entry, trainer && event.canManage, model)
+            EntryCard(event, entry, trainer && event.canManage, model, model.myId)
         }
     }
 }
@@ -1473,7 +1475,7 @@ private fun AddAthletesCard(event: SportEvent, model: EventsViewModel) {
 }
 
 @Composable
-private fun EntryCard(event: SportEvent, entry: EventEntry, manage: Boolean, model: EventsViewModel) {
+private fun EntryCard(event: SportEvent, entry: EventEntry, manage: Boolean, model: EventsViewModel, myId: String? = null) {
     var editing by remember(entry.athleteId) { mutableStateOf(false) }
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -1541,6 +1543,10 @@ private fun EntryCard(event: SportEvent, entry: EventEntry, manage: Boolean, mod
                 if (editing) {
                     EntryEditForm(event, entry, model) { editing = false }
                 }
+            }
+            if (event.kind == "competition" && (manage || entry.athleteId == myId)) {
+                Spacer(Modifier.height(8.dp))
+                StartPlanSection(event.id, entry.athleteId, manage)
             }
         }
     }

@@ -106,3 +106,36 @@ export function wsUrl(token: string) {
   url.search = `access_token=${encodeURIComponent(token)}`;
   return url.toString();
 }
+
+/** Pobiera plik binarny z API (np. raport PDF) z autoryzacją i odświeżeniem sesji. */
+export async function apiDownload(path: string, retry = true): Promise<{ blob: Blob; filename: string }> {
+  const headers = new Headers();
+  const view = readView();
+  if (view) headers.set("x-view-as", view);
+  const token = readAccess();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${apiOrigin()}/api/v1${path}`, {
+    headers,
+    credentials: "include",
+  });
+  if (response.status === 401 && retry) {
+    const refreshed = await tryRefresh();
+    if (refreshed) return apiDownload(path, false);
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new ApiError(body?.error ?? "Nie udało się pobrać pliku", response.status);
+  }
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const match = disposition.match(/filename="([^"]+)"/);
+  return { blob: await response.blob(), filename: match?.[1] ?? "raport.pdf" };
+}
+
+export function saveBlob(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}

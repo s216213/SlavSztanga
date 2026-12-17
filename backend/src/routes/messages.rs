@@ -562,25 +562,6 @@ fn append_note(text: &mut String, note: Option<&str>) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::warsaw_day_bounds;
-    use chrono::NaiveDate;
-
-    #[test]
-    fn warsaw_day_bounds_handle_dst() {
-        // Zima (CET, UTC+1): północ warszawska = 23:00 UTC dnia poprzedniego.
-        let winter = NaiveDate::from_ymd_opt(2026, 12, 16).expect("data");
-        let (from, to) = warsaw_day_bounds(winter);
-        assert_eq!(from.to_rfc3339(), "2026-12-15T23:00:00+00:00");
-        assert_eq!(to.to_rfc3339(), "2026-12-16T23:00:00+00:00");
-        // Dzień zmiany czasu na letni jest o godzinę krótszy.
-        let dst = NaiveDate::from_ymd_opt(2026, 3, 29).expect("data");
-        let (from, to) = warsaw_day_bounds(dst);
-        assert_eq!((to - from).num_hours(), 23);
-    }
-}
-
 /// Historia wysyłek zalogowanego trenera (z audytu, bez treści wiadomości).
 async fn sent_history(
     State(state): State<AppState>,
@@ -609,4 +590,23 @@ async fn sent_history(
             "created_at": created_at,
         })).collect::<Vec<_>>()
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::warsaw_day_bounds;
+    use chrono::NaiveDate;
+
+    #[test]
+    fn warsaw_day_bounds_handle_dst() {
+        // Zima (CET, UTC+1): północ warszawska = 23:00 UTC dnia poprzedniego.
+        let winter = NaiveDate::from_ymd_opt(2026, 12, 16).expect("data");
+        let (from, to) = warsaw_day_bounds(winter);
+        assert_eq!(from.to_rfc3339(), "2026-12-15T23:00:00+00:00");
+        assert_eq!(to.to_rfc3339(), "2026-12-16T23:00:00+00:00");
+        // Dzień zmiany czasu na letni jest o godzinę krótszy.
+        let dst = NaiveDate::from_ymd_opt(2026, 3, 29).expect("data");
+        let (from, to) = warsaw_day_bounds(dst);
+        assert_eq!((to - from).num_hours(), 23);
+    }
 }

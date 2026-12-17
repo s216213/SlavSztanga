@@ -382,3 +382,216 @@ data class AthleteLite(
     @SerializedName("weight_category") val weightCategory: String? = null,
     @SerializedName("group_name") val groupName: String? = null,
 )
+
+// --- Etap 2: plan startu, progresja, gotowość ---
+
+data class StartStep(
+    val lift: String = "snatch",
+    val kind: String = "attempt",
+    @SerializedName("sort_order") val sortOrder: Int = 1,
+    @SerializedName("weight_kg") val weightKg: Double = 0.0,
+    val reps: Int = 1,
+    @SerializedName("minutes_before") val minutesBefore: Int? = null,
+    val note: String = "",
+)
+
+data class WarmupSuggestion(
+    @SerializedName("weight_kg") val weightKg: Double = 0.0,
+    val reps: Int = 1,
+    @SerializedName("minutes_before") val minutesBefore: Int = 10,
+)
+
+data class AttemptSuggestion(
+    val lift: String = "snatch",
+    @SerializedName("record_kg") val recordKg: Double? = null,
+    @SerializedName("recent_form_kg") val recentFormKg: Double? = null,
+    @SerializedName("base_kg") val baseKg: Double? = null,
+    @SerializedName("attempts_kg") val attemptsKg: List<Double> = emptyList(),
+    val warmup: List<WarmupSuggestion> = emptyList(),
+    val rationale: String = "",
+)
+
+data class StartPlan(
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    @SerializedName("bar_kg") val barKg: Double = 20.0,
+    @SerializedName("collar_kg") val collarKg: Double = 2.5,
+    val notes: String = "",
+    val saved: Boolean = false,
+    val steps: List<StartStep> = emptyList(),
+    val suggestions: List<AttemptSuggestion> = emptyList(),
+)
+
+data class StartPlansResponse(
+    @SerializedName("event_id") val eventId: String = "",
+    @SerializedName("can_manage") val canManage: Boolean = false,
+    val plans: List<StartPlan> = emptyList(),
+)
+
+data class StartStepBody(
+    val lift: String,
+    val kind: String,
+    @SerializedName("weight_kg") val weightKg: Double,
+    val reps: Int = 1,
+    @SerializedName("minutes_before") val minutesBefore: Int? = null,
+    val note: String = "",
+)
+
+data class StartPlanBody(
+    @SerializedName("bar_kg") val barKg: Double,
+    @SerializedName("collar_kg") val collarKg: Double,
+    val notes: String = "",
+    val steps: List<StartStepBody> = emptyList(),
+)
+
+data class StartPlanSaveResult(val plan: StartPlan)
+
+data class ProgressionProposal(
+    val id: String = "",
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("athlete_name") val athleteName: String = "",
+    @SerializedName("exercise_id") val exerciseId: String = "",
+    @SerializedName("exercise_name") val exerciseName: String = "",
+    @SerializedName("current_kg") val currentKg: Double = 0.0,
+    @SerializedName("proposed_kg") val proposedKg: Double = 0.0,
+    @SerializedName("delta_kg") val deltaKg: Double = 0.0,
+    @SerializedName("delta_percent") val deltaPercent: Double = 0.0,
+    val direction: String = "hold",
+    val rationale: String = "",
+    @SerializedName("success_sets") val successSets: Int = 0,
+    @SerializedName("failed_sets") val failedSets: Int = 0,
+    @SerializedName("success_rate") val successRate: Double = 0.0,
+    val status: String = "pending",
+    @SerializedName("applied_assignments") val appliedAssignments: Int = 0,
+)
+
+data class ProgressionList(val proposals: List<ProgressionProposal> = emptyList())
+
+data class ProgressionDecisionResult(
+    val proposal: ProgressionProposal? = null,
+    @SerializedName("applied_assignments") val appliedAssignments: Int = 0,
+)
+
+data class GenerateProgressionBody(
+    @SerializedName("athlete_id") val athleteId: String? = null,
+)
+
+data class ReadinessCheckin(
+    val id: String = "",
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("athlete_name") val athleteName: String = "",
+    @SerializedName("checkin_date") val checkinDate: String = "",
+    @SerializedName("sleep_hours") val sleepHours: Double = 0.0,
+    @SerializedName("sleep_quality") val sleepQuality: Int = 3,
+    val pain: Int = 1,
+    val fatigue: Int = 1,
+    val score: Int = 0,
+    val note: String? = null,
+    val alert: Boolean = false,
+    @SerializedName("alert_reasons") val alertReasons: List<String> = emptyList(),
+)
+
+data class ReadinessMe(
+    @SerializedName("athlete_id") val athleteId: String = "",
+    val today: ReadinessCheckin? = null,
+    val history: List<ReadinessCheckin> = emptyList(),
+)
+
+data class CheckinBody(
+    val date: String? = null,
+    @SerializedName("sleep_hours") val sleepHours: Double,
+    @SerializedName("sleep_quality") val sleepQuality: Int,
+    val pain: Int,
+    val fatigue: Int,
+    val note: String = "",
+)
+
+data class CheckinResult(
+    val checkin: ReadinessCheckin,
+    @SerializedName("notified_coach") val notifiedCoach: Boolean = false,
+)
+
+data class AthleteReadiness(
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    @SerializedName("group_name") val groupName: String? = null,
+    val latest: ReadinessCheckin? = null,
+    @SerializedName("average_score") val averageScore: Double? = null,
+    val checkins: Int = 0,
+    val history: List<ReadinessCheckin> = emptyList(),
+)
+
+data class AthletesReadiness(val athletes: List<AthleteReadiness> = emptyList())
+
+data class ReadinessAlert(
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    val detail: String = "",
+    val date: String? = null,
+)
+
+data class ReadinessAlerts(val alerts: List<ReadinessAlert> = emptyList())
+
+// --- Raport miesięczny zawodnika (pozycja 8) ---
+
+data class ReportRecord(
+    val lift: String = "",
+    @SerializedName("lift_label") val liftLabel: String = "",
+    @SerializedName("weight_kg") val weightKg: Double = 0.0,
+    @SerializedName("achieved_on") val achievedOn: String = "",
+)
+
+data class ReportWeek(
+    val label: String = "",
+    @SerializedName("volume_kg") val volumeKg: Double = 0.0,
+    val sessions: Int = 0,
+    val present: Int = 0,
+)
+
+data class ReportTopExercise(
+    val name: String = "",
+    val sets: Int = 0,
+    @SerializedName("volume_kg") val volumeKg: Double = 0.0,
+    @SerializedName("best_kg") val bestKg: Double = 0.0,
+)
+
+data class ReportSinclairPoint(
+    val date: String = "",
+    @SerializedName("total_kg") val totalKg: Double = 0.0,
+    val sinclair: Double? = null,
+)
+
+data class MonthlyReport(
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("athlete_name") val athleteName: String = "",
+    @SerializedName("group_name") val groupName: String? = null,
+    @SerializedName("weight_category") val weightCategory: String? = null,
+    val month: String = "",
+    @SerializedName("month_label") val monthLabel: String = "",
+    @SerializedName("planned_sessions") val plannedSessions: Int = 0,
+    val present: Int = 0,
+    val late: Int = 0,
+    val excused: Int = 0,
+    val absent: Int = 0,
+    @SerializedName("attendance_rate") val attendanceRate: Double? = null,
+    @SerializedName("logged_sessions") val loggedSessions: Int = 0,
+    @SerializedName("volume_kg") val volumeKg: Double = 0.0,
+    val sets: Int = 0,
+    val reps: Int = 0,
+    @SerializedName("success_rate") val successRate: Double? = null,
+    @SerializedName("records_in_month") val recordsInMonth: List<ReportRecord> = emptyList(),
+    @SerializedName("snatch_kg") val snatchKg: Double? = null,
+    @SerializedName("clean_and_jerk_kg") val cleanAndJerkKg: Double? = null,
+    @SerializedName("total_kg") val totalKg: Double? = null,
+    @SerializedName("total_delta_kg") val totalDeltaKg: Double? = null,
+    @SerializedName("body_weight_kg") val bodyWeightKg: Double? = null,
+    val sinclair: Double? = null,
+    @SerializedName("sinclair_delta") val sinclairDelta: Double? = null,
+    @SerializedName("sinclair_points") val sinclairPoints: List<ReportSinclairPoint> = emptyList(),
+    @SerializedName("readiness_checkins") val readinessCheckins: Int = 0,
+    @SerializedName("readiness_avg_score") val readinessAvgScore: Double? = null,
+    @SerializedName("readiness_avg_sleep_hours") val readinessAvgSleepHours: Double? = null,
+    @SerializedName("readiness_alerts") val readinessAlerts: Int = 0,
+    val weeks: List<ReportWeek> = emptyList(),
+    @SerializedName("top_exercises") val topExercises: List<ReportTopExercise> = emptyList(),
+)

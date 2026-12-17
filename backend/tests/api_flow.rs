@@ -1209,6 +1209,298 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         "{mine}"
     );
 
+    // --- Etap 2 (6): plan startu, podpowiedzi prób i kalkulator talerzy.
+    let (status, plates) = call(
+        &app,
+        "GET",
+        "/api/v1/plate-calculator?kg=84&bar_kg=20&collar_kg=2.5",
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{plates}");
+    assert_eq!(plates["exact"], true, "{plates}");
+    let (status, start_plans) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/events/{event_id}/start-plans"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{start_plans}");
+    assert_eq!(start_plans["plans"].as_array().unwrap().len(), 1);
+    assert!(
+        start_plans["plans"][0]["suggestions"][0]["attempts_kg"]
+            .as_array()
+            .is_some_and(|attempts| attempts.len() == 3),
+        "{start_plans}"
+    );
+    let (status, saved_plan) = call(
+        &app,
+        "PUT",
+        &format!("/api/v1/events/{event_id}/entries/{athlete_id}/start-plan"),
+        Some(&admin),
+        Some(json!({
+            "bar_kg": 20,
+            "collar_kg": 2.5,
+            "notes": "Spokojne otwarcie",
+            "steps": [
+                {"lift": "snatch", "kind": "warmup", "weight_kg": 40, "reps": 3, "minutes_before": 20},
+                {"lift": "snatch", "kind": "warmup", "weight_kg": 60, "reps": 1, "minutes_before": 10},
+                {"lift": "snatch", "kind": "attempt", "weight_kg": 78, "reps": 1},
+                {"lift": "snatch", "kind": "attempt", "weight_kg": 82, "reps": 1},
+                {"lift": "clean_and_jerk", "kind": "attempt", "weight_kg": 95, "reps": 1}
+            ]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{saved_plan}");
+    assert_eq!(saved_plan["plan"]["saved"], true);
+    assert_eq!(saved_plan["plan"]["declared_snatch_kg"], 78.0);
+    // Zawodnik widzi własny plan startu, ale nie może go edytować.
+    let (status, my_plan) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/events/{event_id}/start-plans"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{my_plan}");
+    assert_eq!(my_plan["plans"][0]["steps"].as_array().unwrap().len(), 5);
+    let (status, denied) = call(
+        &app,
+        "PUT",
+        &format!("/api/v1/events/{event_id}/entries/{athlete_id}/start-plan"),
+        Some(&athlete),
+        Some(json!({"steps": []})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{denied}");
+
+    // --- Etap 2 (10): check-in gotowości, edycja tego samego dnia, alert.
+    let (status, checkin) = call(
+        &app,
+        "PUT",
+        "/api/v1/readiness/check-in",
+        Some(&athlete),
+        Some(json!({
+            "sleep_hours": 4.5, "sleep_quality": 2, "pain": 4, "fatigue": 5,
+            "note": "TEST ból barku"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{checkin}");
+    assert_eq!(checkin["checkin"]["alert"], true, "{checkin}");
+    assert_eq!(checkin["notified_coach"], true, "{checkin}");
+    let (status, edited) = call(
+        &app,
+        "PUT",
+        "/api/v1/readiness/check-in",
+        Some(&athlete),
+        Some(json!({
+            "sleep_hours": 7.5, "sleep_quality": 4, "pain": 1, "fatigue": 2, "note": ""
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{edited}");
+    assert_eq!(edited["checkin"]["alert"], false, "{edited}");
+    let (status, readiness) = call(
+        &app,
+        "GET",
+        "/api/v1/readiness/me?days=30",
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{readiness}");
+    assert_eq!(
+        readiness["history"].as_array().unwrap().len(),
+        1,
+        "jeden check-in na dzień: {readiness}"
+    );
+    let (status, coach_alerts) = call(&app, "GET", "/api/v1/alerts", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{coach_alerts}");
+
+    // --- Etap 2 (7): propozycja progresji i akceptacja jednym tapnięciem.
+    // Zaliczone serie rwania z dziennika + plan na jutro z tym ćwiczeniem.
+    let tomorrow = (rules::warsaw_now().date_naive() + chrono::Duration::days(1))
+        .format("%Y-%m-%d")
+        .to_string();
+    let (status, future_plan) = call(
+        &app,
+        "POST",
+        "/api/v1/plans",
+        Some(&admin),
+        Some(json!({"name": "Progresja TEST", "kind": "day"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{future_plan}");
+    let future_plan_id = future_plan["id"].as_str().unwrap().to_string();
+    let (status, _) = call(
+        &app,
+        "PUT",
+        &format!("/api/v1/plans/{future_plan_id}/items"),
+        Some(&admin),
+        Some(json!({"items": [
+            {"exercise_id": snatch, "sets": 4, "reps": 1, "load_type": "kg", "load_value": 80, "rest_seconds": 120}
+        ]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, assigned_future) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/plans/{future_plan_id}/assign"),
+        Some(&admin),
+        Some(json!({"date": tomorrow, "athlete_ids": [athlete_id]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{assigned_future}");
+    let (status, logged_sets) = call(
+        &app,
+        "POST",
+        "/api/v1/logs",
+        Some(&athlete),
+        Some(json!({
+            "date": today,
+            "wellbeing": 4,
+            "sets": [
+                {"exercise_id": snatch, "set_index": 1, "reps": 1, "weight_kg": 75, "success": true},
+                {"exercise_id": snatch, "set_index": 2, "reps": 1, "weight_kg": 80, "success": true},
+                {"exercise_id": snatch, "set_index": 3, "reps": 1, "weight_kg": 80, "success": true},
+                {"exercise_id": snatch, "set_index": 4, "reps": 1, "weight_kg": 80, "success": true}
+            ]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{logged_sets}");
+    let (status, generated) = call(
+        &app,
+        "POST",
+        "/api/v1/progression/generate",
+        Some(&admin),
+        Some(json!({"athlete_id": athlete_id})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{generated}");
+    let (status, proposals) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/progression/proposals?status=pending&athlete_id={athlete_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{proposals}");
+    let proposal = proposals["proposals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["exercise_name"] == "Rwanie")
+        .expect("propozycja rwania")
+        .clone();
+    assert_eq!(proposal["direction"], "up", "{proposal}");
+    assert_eq!(proposal["current_kg"], 80.0, "{proposal}");
+    assert_eq!(proposal["proposed_kg"], 81.5, "{proposal}");
+    let proposal_id = proposal["id"].as_str().unwrap().to_string();
+    // Zawodnik nie akceptuje własnej progresji.
+    let (status, denied) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/progression/proposals/{proposal_id}/accept"),
+        Some(&athlete),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{denied}");
+    let (status, accepted) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/progression/proposals/{proposal_id}/accept"),
+        Some(&admin),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{accepted}");
+    assert_eq!(accepted["proposal"]["status"], "accepted");
+    assert!(
+        accepted["applied_assignments"].as_i64().unwrap_or(0) >= 1,
+        "{accepted}"
+    );
+    // Plan na jutro zawodnika ma nowy ciężar; szablon źródłowy bez zmian.
+    let (status, tomorrow_schedule) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/schedule?date={tomorrow}&athlete_id={athlete_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{tomorrow_schedule}");
+    assert!(
+        tomorrow_schedule["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|session| {
+                session["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|item| item["exercise_name"] == "Rwanie" && item["resolved_kg"] == 81.5)
+            }),
+        "{tomorrow_schedule}"
+    );
+
+    // Raport miesięczny (pozycja 8): podgląd, PDF i uprawnienia.
+    let month = rules::warsaw_now().format("%Y-%m").to_string();
+    let (status, summary) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/athletes/{athlete_id}/monthly-report/summary?month={month}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{summary}");
+    assert_eq!(summary["month"], month);
+    assert!(summary["weeks"].as_array().unwrap().len() == 4, "{summary}");
+    assert!(summary["sinclair_points"].is_array(), "{summary}");
+    let (status, pdf) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/athletes/{athlete_id}/monthly-report?month={month}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        pdf.as_str().unwrap_or("").starts_with("%PDF-1.7"),
+        "raport ma być plikiem PDF"
+    );
+    // Cudzy raport i zły miesiąc są odrzucane.
+    let (status, _) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/athletes/{admin_id}/monthly-report/summary?month={month}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, bad) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/athletes/{athlete_id}/monthly-report/summary?month=2026-13"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_ne!(status, StatusCode::OK, "{bad}");
+
     // Szkic nie jest widoczny dla zawodnika.
     let (status, draft) = call(
         &app,

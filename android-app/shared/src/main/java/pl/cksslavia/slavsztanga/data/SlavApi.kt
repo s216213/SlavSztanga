@@ -7,7 +7,9 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.PUT
+import okhttp3.ResponseBody
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 interface SlavApi {
     @POST("api/v1/auth/login")
@@ -149,4 +151,57 @@ interface SlavApi {
         @Path("id") id: String,
         @Body body: GroupMembersBody,
     ): GroupLite
+
+    // --- Etap 2: plan startu, progresja, gotowość ---
+
+    @GET("api/v1/events/{id}/start-plans")
+    suspend fun startPlans(@Path("id") id: String): StartPlansResponse
+
+    @PUT("api/v1/events/{id}/entries/{athleteId}/start-plan")
+    suspend fun saveStartPlan(
+        @Path("id") id: String,
+        @Path("athleteId") athleteId: String,
+        @Body body: StartPlanBody,
+    ): StartPlanSaveResult
+
+    @POST("api/v1/progression/generate")
+    suspend fun generateProgression(@Body body: GenerateProgressionBody)
+
+    @GET("api/v1/progression/proposals")
+    suspend fun progressionProposals(
+        @Query("status") status: String = "pending",
+    ): ProgressionList
+
+    @POST("api/v1/progression/proposals/{id}/accept")
+    suspend fun acceptProposal(@Path("id") id: String): ProgressionDecisionResult
+
+    @POST("api/v1/progression/proposals/{id}/reject")
+    suspend fun rejectProposal(@Path("id") id: String): ProgressionDecisionResult
+
+    @PUT("api/v1/readiness/check-in")
+    suspend fun readinessCheckin(@Body body: CheckinBody): CheckinResult
+
+    @GET("api/v1/readiness/me")
+    suspend fun readinessMe(@Query("days") days: Int = 30): ReadinessMe
+
+    @GET("api/v1/readiness/athletes")
+    suspend fun readinessAthletes(@Query("days") days: Int = 30): AthletesReadiness
+
+    @GET("api/v1/readiness/alerts")
+    suspend fun readinessAlerts(): ReadinessAlerts
+
+    // --- Raport miesięczny (pozycja 8) ---
+
+    @GET("api/v1/athletes/{id}/monthly-report/summary")
+    suspend fun monthlyReportSummary(
+        @Path("id") id: String,
+        @Query("month") month: String,
+    ): MonthlyReport
+
+    @Streaming
+    @GET("api/v1/athletes/{id}/monthly-report")
+    suspend fun monthlyReportPdf(
+        @Path("id") id: String,
+        @Query("month") month: String,
+    ): ResponseBody
 }

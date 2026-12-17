@@ -299,3 +299,138 @@ export type EventEntry = {
   note: string;
   updated_at: string;
 };
+
+// --- Etap 2: plan startu, progresja, gotowość ---
+
+export type StartStep = {
+  lift: "snatch" | "clean_and_jerk";
+  kind: "warmup" | "attempt";
+  sort_order: number;
+  weight_kg: number;
+  reps: number;
+  minutes_before: number | null;
+  note: string;
+  plates?: {
+    plates_per_side: number[];
+    loaded_kg: number;
+    remainder_kg: number;
+    exact: boolean;
+  };
+};
+
+export type AttemptSuggestion = {
+  lift: string;
+  record_kg: number | null;
+  recent_form_kg: number | null;
+  base_kg: number | null;
+  attempts_kg: number[];
+  warmup: { weight_kg: number; reps: number; minutes_before: number }[];
+  rationale: string;
+};
+
+export type StartPlan = {
+  athlete_id: string;
+  display_name: string;
+  entry_status: string;
+  declared_snatch_kg: number | null;
+  declared_clean_and_jerk_kg: number | null;
+  bar_kg: number;
+  collar_kg: number;
+  notes: string;
+  saved: boolean;
+  updated_at: string | null;
+  steps: StartStep[];
+  suggestions: AttemptSuggestion[];
+};
+
+export type ProgressionProposal = {
+  id: string;
+  athlete_id: string;
+  athlete_name: string;
+  exercise_id: string;
+  exercise_name: string;
+  current_kg: number;
+  proposed_kg: number;
+  delta_kg: number;
+  delta_percent: number;
+  direction: "up" | "hold" | "deload";
+  rationale: string;
+  success_sets: number;
+  failed_sets: number;
+  success_rate: number;
+  based_from: string;
+  based_to: string;
+  status: string;
+  applied_assignments: number;
+  created_at: string;
+};
+
+export type ReadinessCheckin = {
+  id: string;
+  athlete_id: string;
+  athlete_name: string;
+  checkin_date: string;
+  sleep_hours: number;
+  sleep_quality: number;
+  pain: number;
+  fatigue: number;
+  score: number;
+  note?: string;
+  alert: boolean;
+  alert_reasons: string[];
+  updated_at: string;
+};
+
+export type AthleteReadiness = {
+  athlete_id: string;
+  display_name: string;
+  group_name: string | null;
+  latest: ReadinessCheckin | null;
+  average_score: number | null;
+  checkins: number;
+  history: ReadinessCheckin[];
+};
+
+/** Raport miesięczny zawodnika (pozycja 8) — podgląd z backendu. */
+export type MonthlyReport = {
+  athlete_id: string;
+  athlete_name: string;
+  group_name: string | null;
+  weight_category: string | null;
+  month: string;
+  month_label: string;
+  period_from: string;
+  period_to: string;
+  planned_sessions: number;
+  present: number;
+  late: number;
+  excused: number;
+  absent: number;
+  attendance_rate: number | null;
+  logged_sessions: number;
+  volume_kg: number;
+  sets: number;
+  reps: number;
+  success_rate: number | null;
+  records_in_month: {
+    lift: string;
+    lift_label: string;
+    weight_kg: number;
+    achieved_on: string;
+  }[];
+  snatch_kg: number | null;
+  clean_and_jerk_kg: number | null;
+  total_kg: number | null;
+  total_delta_kg: number | null;
+  body_weight_kg: number | null;
+  body_weight_delta_kg: number | null;
+  sinclair: number | null;
+  sinclair_delta: number | null;
+  sinclair_points: { date: string; total_kg: number; sinclair: number | null }[];
+  readiness_checkins: number;
+  readiness_avg_score: number | null;
+  readiness_avg_sleep_hours: number | null;
+  readiness_alerts: number;
+  weeks: { label: string; volume_kg: number; sessions: number; present: number }[];
+  top_exercises: { name: string; sets: number; volume_kg: number; best_kg: number }[];
+};
