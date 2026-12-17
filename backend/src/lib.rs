@@ -8,6 +8,7 @@ pub mod error;
 pub mod extract;
 pub mod notify;
 pub mod platform;
+pub mod programs;
 pub mod records;
 pub mod report;
 pub mod report_font;

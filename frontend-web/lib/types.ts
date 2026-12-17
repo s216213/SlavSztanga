@@ -480,3 +480,93 @@ export type MonthlyReport = {
   weeks: { label: string; volume_kg: number; sessions: number; present: number }[];
   top_exercises: { name: string; sets: number; volume_kg: number; best_kg: number }[];
 };
+
+export type ProgramBlock = {
+  id: string;
+  kind: string;
+  kind_label: string;
+  name: string;
+  start_week: number;
+  end_week: number;
+  goal: string;
+  status: string;
+  start_date: string;
+  end_date: string;
+};
+
+export type ProgramWeek = {
+  week_no: number;
+  block_id: string | null;
+  goal: string;
+  percent_delta: number;
+  kg_delta: number;
+  sets_delta: number;
+  reps_delta: number;
+  deload_factor: number | null;
+  is_test: boolean;
+  week_start: string;
+  planned_sessions: number;
+  planned_volume_reps: number;
+};
+
+export type Program = {
+  id: string;
+  coach_id: string;
+  athlete_id: string | null;
+  athlete_name: string | null;
+  group_id: string | null;
+  name: string;
+  weeks: number;
+  start_date: string;
+  end_date: string;
+  status: string;
+  visibility: string;
+  template_id: string | null;
+  notes: string;
+  blocks: ProgramBlock[];
+  week_rows: ProgramWeek[];
+};
+
+export type ProgramRealization = {
+  program_id: string;
+  name: string;
+  status: string;
+  weeks: number;
+  planned: number;
+  done: number;
+  missed: number;
+  extra_sessions: number;
+  completion_percent: number;
+  week_rows: {
+    week_no: number;
+    week_start: string;
+    planned: number;
+    done: number;
+    missed: number;
+    upcoming: number;
+  }[];
+};
+
+export type MyProgram = {
+  program: {
+    id: string;
+    name: string;
+    weeks: number;
+    start_date: string;
+    end_date: string;
+    visibility: string;
+    current_week: number;
+    week_goal: string;
+    block: {
+      id: string;
+      kind: string;
+      kind_label: string;
+      name: string;
+      start_week: number;
+      end_week: number;
+      goal: string;
+    } | null;
+    next_test_date: string | null;
+    days_to_test: number | null;
+  } | null;
+};

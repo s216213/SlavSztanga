@@ -458,30 +458,42 @@ async fn list_sessions(
         (Some(athlete_id), v_from, v_to)
     };
     let restrict_visibility = !(actor.is_staff() && actor.preview_as.is_none());
+    #[derive(sqlx::FromRow)]
+    struct SessionListRow {
+        id: Uuid,
+        athlete_id: Uuid,
+        display_name: String,
+        assigned_date: NaiveDate,
+        plan_id: Uuid,
+        plan_name: String,
+        location_type: String,
+        location_name: String,
+        session_type: String,
+        starts_at_time: Option<String>,
+        source: String,
+        confirmation_status: String,
+        has_log: bool,
+        program_id: Option<Uuid>,
+        program_week_no: Option<i32>,
+        program_status: Option<String>,
+        program_visibility: Option<String>,
+        program_block_status: Option<String>,
+    }
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
-        (
-            Uuid,
-            Uuid,
-            String,
-            NaiveDate,
-            Uuid,
-            String,
-            String,
-            String,
-            String,
-            Option<String>,
-            String,
-            String,
-            bool
-        ),
+        SessionListRow,
         r#"select pa.id, pa.athlete_id, u.display_name, pa.assigned_date,
-                  pa.plan_id, p.name, pa.location_type, pa.location_name,
+                  pa.plan_id, p.name as plan_name, pa.location_type, pa.location_name,
                   pa.session_type, pa.starts_at_time, pa.source,
                   pa.confirmation_status,
-                  exists(select 1 from workout_logs wl where wl.assignment_id = pa.id) as has_log
+                  exists(select 1 from workout_logs wl where wl.assignment_id = pa.id) as has_log,
+                  pa.program_id, pa.program_week_no,
+                  pr.status as program_status, pr.visibility as program_visibility,
+                  pb.status as program_block_status
            from plan_assignments pa
+           left join programs pr on pr.id = pa.program_id
+           left join program_blocks pb on pb.id = pa.program_block_id
            join athletes a on a.user_id = pa.athlete_id
            join users u on u.id = pa.athlete_id
            join plans p on p.id = pa.plan_id and p.archived_at is null
@@ -491,7 +503,7 @@ async fn list_sessions(
              and ($4::bool or a.coach_id = $5)
              and ($6::text is null or pa.location_type = $6)
              and ($7::text is null or pa.session_type = $7)
-             and (not $8::bool or pa.source = 'athlete'
+             and (not $8::bool or pa.source = 'athlete' or pa.program_id is not null
                   or pa.assigned_date between $9 and $10)
            order by pa.assigned_date, pa.starts_at_time, pa.created_at
            limit 1000"#,
@@ -506,25 +518,48 @@ async fn list_sessions(
         vis_from,
         vis_to
     )?;
+    let rows: Vec<SessionListRow> = if restrict_visibility {
+        rows.into_iter()
+            .filter(|row| {
+                if row.source == "athlete" {
+                    return true;
+                }
+                if row.program_id.is_some() {
+                    return crate::programs::session_visible(
+                        row.program_status.as_deref().unwrap_or("draft"),
+                        row.program_block_status.as_deref(),
+                        row.program_visibility.as_deref().unwrap_or("14_days"),
+                        row.assigned_date,
+                        today,
+                    );
+                }
+                row.assigned_date >= vis_from && row.assigned_date <= vis_to
+            })
+            .collect()
+    } else {
+        rows
+    };
     Ok(Json(json!({
         "from": from,
         "to": to,
-        "sessions": rows.into_iter().map(|(id, athlete_id, display_name, date, plan_id, plan_name, location_type, location_name, session_type, starts_at_time, source, confirmation_status, has_log)| json!({
-            "assignment_id": id,
-            "athlete_id": athlete_id,
-            "display_name": display_name,
-            "date": date,
-            "plan_id": plan_id,
-            "plan_name": plan_name,
-            "location_type": location_type,
-            "location_label": sessions::location_label(&location_type),
-            "location_name": location_name,
-            "session_type": session_type,
-            "session_type_label": sessions::session_type_label(&session_type),
-            "starts_at_time": starts_at_time,
-            "source": source,
-            "confirmation_status": confirmation_status,
-            "has_log": has_log,
+        "sessions": rows.into_iter().map(|row| json!({
+            "assignment_id": row.id,
+            "athlete_id": row.athlete_id,
+            "display_name": row.display_name,
+            "date": row.assigned_date,
+            "plan_id": row.plan_id,
+            "plan_name": row.plan_name,
+            "location_type": row.location_type,
+            "location_label": sessions::location_label(&row.location_type),
+            "location_name": row.location_name,
+            "session_type": row.session_type,
+            "session_type_label": sessions::session_type_label(&row.session_type),
+            "starts_at_time": row.starts_at_time,
+            "source": row.source,
+            "confirmation_status": row.confirmation_status,
+            "has_log": row.has_log,
+            "program_id": row.program_id,
+            "program_week_no": row.program_week_no,
         })).collect::<Vec<_>>()
     })))
 }

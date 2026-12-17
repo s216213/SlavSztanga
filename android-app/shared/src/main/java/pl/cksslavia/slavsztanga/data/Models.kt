@@ -677,3 +677,60 @@ data class LocationStat(
 data class LocationStats(
     @SerializedName("by_location") val byLocation: List<LocationStat> = emptyList(),
 )
+
+// --- Etap B: program treningowy ---
+
+data class MyProgramBlock(
+    val id: String,
+    val kind: String,
+    @SerializedName("kind_label") val kindLabel: String,
+    val name: String,
+    @SerializedName("start_week") val startWeek: Int,
+    @SerializedName("end_week") val endWeek: Int,
+    val goal: String = "",
+)
+
+data class MyProgram(
+    val id: String,
+    val name: String,
+    val weeks: Int,
+    @SerializedName("start_date") val startDate: String,
+    @SerializedName("end_date") val endDate: String,
+    val visibility: String = "14_days",
+    @SerializedName("current_week") val currentWeek: Int,
+    @SerializedName("week_goal") val weekGoal: String = "",
+    val block: MyProgramBlock? = null,
+    @SerializedName("next_test_date") val nextTestDate: String? = null,
+    @SerializedName("days_to_test") val daysToTest: Int? = null,
+)
+
+data class MyProgramResponse(val program: MyProgram? = null)
+
+data class ProgramSummary(
+    val id: String,
+    val name: String,
+    val weeks: Int,
+    val status: String,
+    @SerializedName("athlete_name") val athleteName: String? = null,
+)
+
+data class ProgramList(val programs: List<ProgramSummary> = emptyList())
+
+data class ProgramRealizationWeek(
+    @SerializedName("week_no") val weekNo: Int,
+    val planned: Int = 0,
+    val done: Int = 0,
+    val missed: Int = 0,
+    val upcoming: Int = 0,
+)
+
+data class ProgramRealization(
+    @SerializedName("program_id") val programId: String,
+    val name: String,
+    val planned: Int = 0,
+    val done: Int = 0,
+    val missed: Int = 0,
+    @SerializedName("extra_sessions") val extraSessions: Int = 0,
+    @SerializedName("completion_percent") val completionPercent: Double = 0.0,
+    @SerializedName("week_rows") val weekRows: List<ProgramRealizationWeek> = emptyList(),
+)

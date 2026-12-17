@@ -197,6 +197,7 @@ import pl.cksslavia.slavsztanga.data.SyncWorker
 import pl.cksslavia.slavsztanga.data.WeightBody
 import pl.cksslavia.slavsztanga.data.ExerciseLite
 import pl.cksslavia.slavsztanga.data.OwnSessionBody
+import pl.cksslavia.slavsztanga.data.MyProgram
 import pl.cksslavia.slavsztanga.data.OwnSessionItem
 import pl.cksslavia.slavsztanga.data.WorkoutLog
 import pl.cksslavia.slavsztanga.util.Sessions
@@ -452,6 +453,7 @@ class TodayViewModel @Inject constructor(
     var todaySessions by mutableStateOf<List<ScheduleSession>>(emptyList())
     var tomorrowSessions by mutableStateOf<List<ScheduleSession>>(emptyList())
     var exercises by mutableStateOf<List<ExerciseLite>>(emptyList())
+    var myProgram by mutableStateOf<MyProgram?>(null)
     var ownBusy by mutableStateOf(false)
     var streak by mutableIntStateOf(0)
     var nextEventLabel by mutableStateOf<String?>(null)
@@ -541,6 +543,7 @@ class TodayViewModel @Inject constructor(
                 }
                 WidgetCache.saveEvent(context, next?.name, next?.startsAt)
             }
+            myProgram = runCatching { api.myProgram().program }.getOrNull()
             runCatching { api.logs() }.getOrNull()?.firstOrNull()?.let { log ->
                 lastLogLabel = runCatching {
                     LocalDate.parse(log.date.take(10))
@@ -1635,6 +1638,7 @@ fun TodayScreen(
                 Text(message, color = if (failed) MaterialTheme.colorScheme.error else successColor(), fontWeight = FontWeight.Medium)
             }
             ReadinessCard(compact = true)
+            model.myProgram?.let { program -> MyProgramCard(program) }
             SectionTitle("Dziś")
             when (val state = model.state) {
                 TodayState.Loading -> {
@@ -1957,6 +1961,75 @@ fun TodayScreen(
             }
             }
         }
+        }
+    }
+}
+
+/** Karta bieżącego programu: blok, tydzień, cel, odliczanie do sprawdzianu. */
+@Composable
+private fun MyProgramCard(program: MyProgram) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "PROGRAM TRENINGOWY",
+                        fontWeight = FontWeight.Bold, fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(program.name, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(
+                        "Tydzień ${program.currentWeek} z ${program.weeks}" +
+                            (program.block?.let {
+                                " · blok: ${it.name} (tyg. ${it.startWeek}–${it.endWeek})"
+                            } ?: "") +
+                            if (program.weekGoal.isNotBlank()) " · cel: ${program.weekGoal}" else "",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                    )
+                    program.block?.goal?.takeIf { it.isNotBlank() }?.let { goal ->
+                        Text(
+                            "Cel bloku: $goal",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                        )
+                    }
+                }
+                program.daysToTest?.let { days ->
+                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Column(
+                            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                "$days",
+                                fontWeight = FontWeight.ExtraBold, fontSize = 24.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                "dni do sprawdzianu",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp,
+                            )
+                        }
+                    }
+                }
+            }
+            LinearProgressIndicator(
+                progress = {
+                    (program.currentWeek.toFloat() / program.weeks.coerceAtLeast(1))
+                        .coerceIn(0f, 1f)
+                },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(Pill),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
         }
     }
 }

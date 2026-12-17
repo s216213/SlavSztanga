@@ -228,6 +228,17 @@ interface SlavApi {
     @GET("api/v1/exercises")
     suspend fun exercises(): List<ExerciseLite>
 
+    // --- Etap B: program treningowy ---
+
+    @GET("api/v1/programs/me/current")
+    suspend fun myProgram(): MyProgramResponse
+
+    @GET("api/v1/programs")
+    suspend fun programs(): ProgramList
+
+    @GET("api/v1/programs/{id}/realization")
+    suspend fun programRealization(@Path("id") id: String): ProgramRealization
+
     @Streaming
     @GET("api/v1/athletes/{id}/monthly-report")
     suspend fun monthlyReportPdf(

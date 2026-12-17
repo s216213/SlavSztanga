@@ -738,3 +738,295 @@ async fn e2e_sessions_locations_template_and_confirmation() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Etap B: program 12 tygodni — bloki, progresja, generowanie kopii planów,
+/// publikacja etapami, widoczność +14 dni, operacje zbiorcze i realizacja.
+#[tokio::test]
+async fn e2e_program_blocks_progression_visibility_and_bulk_ops() {
+    let dir = std::env::temp_dir().join(format!("slavsztanga-e2e-b-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).expect("katalog testu");
+    let db_path = dir.join("e2e.sqlite");
+    let config =
+        slavsztanga::config::Config::for_test(format!("sqlite:{}?mode=rwc", db_path.display()));
+    let (_state, app) = slavsztanga::bootstrap(config).await.expect("start");
+
+    let (_, session) = call(
+        &app,
+        "POST",
+        "/api/v1/auth/login",
+        None,
+        Some(json!({"login": "admin", "password": "Admin12345x"})),
+    )
+    .await;
+    let admin = token_of(&session);
+    let (_, athlete_session) = call(
+        &app,
+        "POST",
+        "/api/v1/auth/login",
+        None,
+        Some(json!({"login": "test-zawodnik", "password": "Test12345x"})),
+    )
+    .await;
+    let athlete = token_of(&athlete_session);
+    let athlete_id = athlete_session["user"]["id"].as_str().unwrap().to_string();
+
+    let today = slavsztanga::rules::warsaw_now().date_naive();
+    let monday = today
+        - chrono::Duration::days(i64::from(
+            chrono::Datelike::weekday(&today).num_days_from_monday(),
+        ));
+    let monday_s = monday.format("%Y-%m-%d").to_string();
+
+    let (_, exercises) = call(&app, "GET", "/api/v1/exercises", Some(&admin), None).await;
+    let snatch = exercises
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["name"] == "Rwanie")
+        .expect("Rwanie")["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Plan bazowy 70% + szablon pon klub / śr siłownia publiczna.
+    let (_, plan) = call(
+        &app,
+        "POST",
+        "/api/v1/plans",
+        Some(&admin),
+        Some(json!({"name": "E2E baza programu", "kind": "day"})),
+    )
+    .await;
+    let plan_id = plan["id"].as_str().unwrap().to_string();
+    let (status, _) = call(
+        &app,
+        "PUT",
+        &format!("/api/v1/plans/{plan_id}/items"),
+        Some(&admin),
+        Some(json!({"items": [
+            {"exercise_id": snatch, "sets": 4, "reps": 2, "load_type": "percent",
+             "load_value": 70, "percent_basis": "snatch"}
+        ]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, template) = call(
+        &app,
+        "POST",
+        "/api/v1/week-templates",
+        Some(&admin),
+        Some(json!({
+            "name": "E2E szablon programu",
+            "days": [
+                {"weekday": 1, "plan_id": plan_id, "location_type": "club",
+                 "session_type": "club", "starts_at_time": "15:00"},
+                {"weekday": 3, "plan_id": plan_id, "location_type": "public_gym",
+                 "location_name": "FitPark", "session_type": "additional",
+                 "starts_at_time": "19:30"}
+            ]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{template}");
+    let template_id = template["id"].as_str().unwrap().to_string();
+
+    // Program 12 tygodni z blokami i progresją tygodnia 2 (+2,5 pkt proc.).
+    let (status, program) = call(
+        &app,
+        "POST",
+        "/api/v1/programs",
+        Some(&admin),
+        Some(json!({
+            "name": "E2E program 12 tygodni",
+            "weeks": 12,
+            "start_date": monday_s,
+            "athlete_id": athlete_id,
+            "template_id": template_id,
+            "visibility": "14_days",
+            "blocks": [
+                {"kind": "accumulation", "start_week": 1, "end_week": 5, "goal": "Objętość"},
+                {"kind": "intensification", "start_week": 6, "end_week": 10, "goal": "Ciężary"},
+                {"kind": "deload", "start_week": 11, "end_week": 11},
+                {"kind": "competition", "start_week": 12, "end_week": 12, "goal": "Start"}
+            ],
+            "week_rows": [
+                {"week_no": 1, "goal": "Wejście", "percent_delta": 0},
+                {"week_no": 2, "goal": "Progresja", "percent_delta": 2.5},
+                {"week_no": 11, "deload_factor": 0.7, "sets_delta": -1},
+                {"week_no": 12, "is_test": true, "percent_delta": 5}
+            ]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{program}");
+    let program_id = program["id"].as_str().unwrap().to_string();
+    assert_eq!(program["blocks"].as_array().unwrap().len(), 4, "{program}");
+    assert_eq!(
+        program["week_rows"].as_array().unwrap().len(),
+        12,
+        "{program}"
+    );
+    let first_block = program["blocks"][0]["id"].as_str().unwrap().to_string();
+    let last_block = program["blocks"][3]["id"].as_str().unwrap().to_string();
+
+    // Generowanie bez publikacji: 12 tygodni × 2 sesje, anty-duplikat.
+    let (status, generated) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/programs/{program_id}/generate"),
+        Some(&admin),
+        Some(json!({"publish": false})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{generated}");
+    assert_eq!(generated["created"], 24, "{generated}");
+    let (status, generated) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/programs/{program_id}/generate"),
+        Some(&admin),
+        Some(json!({"publish": false})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{generated}");
+    assert_eq!(generated["created"], 0, "{generated}");
+    assert_eq!(generated["skipped_weeks"], 12, "{generated}");
+
+    // Przed publikacją zawodnik nie widzi sesji programu w grafiku.
+    let week2_monday = (monday + chrono::Duration::days(7))
+        .format("%Y-%m-%d")
+        .to_string();
+    let (_, schedule) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/schedule?date={week2_monday}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(
+        schedule["sessions"].as_array().unwrap().len(),
+        0,
+        "{schedule}"
+    );
+
+    // Publikacja etapami: tylko pierwszy blok.
+    let (status, published) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/programs/{program_id}/publish"),
+        Some(&admin),
+        Some(json!({"block_id": first_block})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{published}");
+
+    // Tydzień 2 widoczny (+14 dni, blok opublikowany) z progresją 72,5%.
+    let (status, schedule) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/schedule?date={week2_monday}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{schedule}");
+    let sessions = schedule["sessions"].as_array().unwrap();
+    assert_eq!(sessions.len(), 1, "{schedule}");
+    assert_eq!(sessions[0]["program_week_no"], 2, "{schedule}");
+    assert_eq!(sessions[0]["items"][0]["load_value"], 72.5, "{schedule}");
+
+    // Tydzień 8: blok nieopublikowany + poza +14 dni — ukryty.
+    let week8_monday = (monday + chrono::Duration::days(49))
+        .format("%Y-%m-%d")
+        .to_string();
+    let (_, schedule) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/schedule?date={week8_monday}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(
+        schedule["sessions"].as_array().unwrap().len(),
+        0,
+        "{schedule}"
+    );
+
+    // Karta programu zawodnika: blok akumulacji, tydzień 1, sprawdzian za ~11 tyg.
+    let (status, mine) = call(
+        &app,
+        "GET",
+        "/api/v1/programs/me/current",
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{mine}");
+    assert_eq!(mine["program"]["current_week"], 1, "{mine}");
+    assert_eq!(mine["program"]["block"]["kind"], "accumulation", "{mine}");
+    assert!(
+        mine["program"]["days_to_test"].as_i64().unwrap_or(0) > 60,
+        "{mine}"
+    );
+
+    // Operacja zbiorcza: zmień miejsce sesji dodatkowych na inną siłownię.
+    let (status, changed) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/programs/{program_id}/change-location"),
+        Some(&admin),
+        Some(json!({
+            "session_type": "additional",
+            "location_type": "public_gym",
+            "location_name": "Siłownia Miejska"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{changed}");
+    assert_eq!(changed["updated"], 12, "{changed}");
+
+    // Operacja zbiorcza: przesuń tydzień 12 o tydzień później.
+    let (status, shifted) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/programs/{program_id}/shift-week"),
+        Some(&admin),
+        Some(json!({"from_week": 12, "shift_weeks": 1})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{shifted}");
+    assert_eq!(shifted["moved"], 2, "{shifted}");
+
+    // Operacja zbiorcza: anuluj przyszły blok startowy.
+    let (status, cancelled) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/programs/{program_id}/cancel-block"),
+        Some(&admin),
+        Some(json!({"block_id": last_block})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{cancelled}");
+    assert_eq!(cancelled["archived"], 2, "{cancelled}");
+
+    // Realizacja: zaplanowane po anulowaniu bloku 22, wykonane 0.
+    let (status, realization) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/programs/{program_id}/realization"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{realization}");
+    assert_eq!(realization["planned"], 22, "{realization}");
+    assert_eq!(
+        realization["week_rows"].as_array().unwrap().len(),
+        12,
+        "{realization}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

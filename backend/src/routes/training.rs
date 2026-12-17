@@ -103,6 +103,8 @@ struct SessionOut {
     starts_at_time: Option<String>,
     source: String,
     confirmation_status: String,
+    program_id: Option<Uuid>,
+    program_week_no: Option<i32>,
     items: Vec<ItemOut>,
 }
 
@@ -132,6 +134,11 @@ struct SchedRow {
     starts_at_time: Option<String>,
     source: String,
     confirmation_status: String,
+    program_id: Option<Uuid>,
+    program_week_no: Option<i32>,
+    program_status: Option<String>,
+    program_visibility: Option<String>,
+    program_block_status: Option<String>,
     plan_id: Uuid,
     plan_name: String,
     plan_notes: String,
@@ -291,24 +298,17 @@ async fn schedule(
     }
     let restrict =
         actor.preview_as.is_some() || query.as_athlete.unwrap_or(false) || !actor.is_staff();
-    let (from, to) = if restrict {
+    // Widoczność zawodnika: plany trenera wg plan_visibility, sesje programu
+    // wg widoczności programu (+14 dni / cały blok), własne zawsze.
+    // Zapytanie idzie na pełny zakres, filtrowanie per sesja poniżej.
+    let (vis_from, vis_to) = if restrict {
         let visibility = PlanVisibility::parse(&athlete.plan_visibility)
             .unwrap_or(PlanVisibility::TodayAndTomorrowAfter18);
-        let (vis_from, vis_to) = rules::visible_range(visibility, rules::warsaw_now());
-        let from = req_from.max(vis_from);
-        let to = req_to.min(vis_to);
-        (from, to)
+        rules::visible_range(visibility, rules::warsaw_now())
     } else {
         (req_from, req_to)
     };
-    if from > to {
-        return Ok(Json(ScheduleOut {
-            from: req_from,
-            to: req_to,
-            empty_message: Some("Brak zajęć"),
-            sessions: Vec::new(),
-        }));
-    }
+    let (from, to) = (req_from, req_to);
     // Pusty plan też jest sesją (LEFT JOIN), a zarchiwizowane plany
     // i ćwiczenia znikają, chyba że jawnie poproszono o archiwum.
     let filter = crate::access::ArchiveFilter::resolve(query.archived, query.include_archived);
@@ -319,12 +319,17 @@ async fn schedule(
         r#"select pa.id as assignment_id, pa.assigned_date,
                   pa.location_type, pa.location_name, pa.session_type, pa.starts_at_time,
                   pa.source, pa.confirmation_status,
+                  pa.program_id, pa.program_week_no,
+                  pr.status as program_status, pr.visibility as program_visibility,
+                  pb.status as program_block_status,
                   p.id as plan_id, p.name as plan_name,
                   p.notes as plan_notes, pi.id as item_id, e.id as exercise_id, e.name as exercise_name,
                   e.category, pi.sets, pi.reps, pi.load_type, pi.load_value, pi.percent_basis,
                   e.record_lift, src.name as source_name, src.record_lift as source_lift,
                   pi.rest_seconds, pi.notes as item_notes
            from plan_assignments pa
+           left join programs pr on pr.id = pa.program_id
+           left join program_blocks pb on pb.id = pa.program_block_id
            join plans p on p.id = pa.plan_id
              and (($4::bool and p.archived_at is null) or ($5::bool and p.archived_at is not null))
            left join plan_items pi on pi.plan_id = p.id
@@ -341,6 +346,27 @@ async fn schedule(
         filter.show_archived
     )?;
     let prs = current_prs(&state, athlete_id).await?;
+    let rows: Vec<SchedRow> = if restrict {
+        rows.into_iter()
+            .filter(|row| {
+                if row.source == "athlete" {
+                    return true;
+                }
+                if row.program_id.is_some() {
+                    return crate::programs::session_visible(
+                        row.program_status.as_deref().unwrap_or("draft"),
+                        row.program_block_status.as_deref(),
+                        row.program_visibility.as_deref().unwrap_or("14_days"),
+                        row.assigned_date,
+                        today,
+                    );
+                }
+                row.assigned_date >= vis_from && row.assigned_date <= vis_to
+            })
+            .collect()
+    } else {
+        rows
+    };
     let mut sessions: Vec<SessionOut> = Vec::new();
     for row in rows {
         if sessions
@@ -361,6 +387,8 @@ async fn schedule(
                 starts_at_time: row.starts_at_time,
                 source: row.source,
                 confirmation_status: row.confirmation_status,
+                program_id: row.program_id,
+                program_week_no: row.program_week_no,
                 items: Vec::new(),
             });
         }

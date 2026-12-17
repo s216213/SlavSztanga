@@ -5,6 +5,7 @@ pub mod events;
 mod messages;
 mod plans;
 mod platform;
+mod programs;
 mod report;
 mod sessions;
 mod stage2;
@@ -60,6 +61,7 @@ fn v1() -> axum::Router<AppState> {
         .merge(report::router())
         .merge(sessions::router())
         .merge(platform::router())
+        .merge(programs::router())
 }
 
 fn cors_layer(config: &Config) -> CorsLayer {

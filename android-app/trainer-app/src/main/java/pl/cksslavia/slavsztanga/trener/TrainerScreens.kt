@@ -96,6 +96,7 @@ import pl.cksslavia.slavsztanga.data.RankRow
 import pl.cksslavia.slavsztanga.data.ReminderBody
 import pl.cksslavia.slavsztanga.data.ConfirmSessionBody
 import pl.cksslavia.slavsztanga.data.LocationStat
+import pl.cksslavia.slavsztanga.data.ProgramRealization
 import pl.cksslavia.slavsztanga.data.SessionRow
 import pl.cksslavia.slavsztanga.data.SessionStore
 import pl.cksslavia.slavsztanga.util.Sessions
@@ -148,6 +149,7 @@ class TrainerViewModel @Inject constructor(
     var groups by mutableStateOf<List<GroupLite>>(emptyList())
     var pendingSessions by mutableStateOf<List<SessionRow>>(emptyList())
     var locationStats by mutableStateOf<List<LocationStat>>(emptyList())
+    var programRealizations by mutableStateOf<List<ProgramRealization>>(emptyList())
     var loading by mutableStateOf(true)
     var refreshing by mutableStateOf(false)
     var busy by mutableStateOf(false)
@@ -201,6 +203,14 @@ class TrainerViewModel @Inject constructor(
                     .getOrDefault(emptyList())
                 locationStats = runCatching { shared.statsByLocation().byLocation }
                     .getOrDefault(emptyList())
+                programRealizations = runCatching {
+                    shared.programs().programs
+                        .filter { it.status == "published" }
+                        .take(5)
+                        .mapNotNull { program ->
+                            runCatching { shared.programRealization(program.id) }.getOrNull()
+                        }
+                }.getOrDefault(emptyList())
             } catch (e: Exception) {
                 toast(ApiErrors.message(e, "Nie udało się wczytać danych trenera."))
             } finally {
@@ -656,6 +666,37 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
                             } else "",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
                     )
+                }
+            }
+        }
+    }
+    if (model.programRealizations.isNotEmpty()) {
+        item { SectionTitle("Realizacja programów") }
+        items(model.programRealizations) { realization ->
+            Card {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(realization.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(
+                        "Wykonane ${realization.done}/${realization.planned} " +
+                            "(${realization.completionPercent.toInt()}%) · pominięte " +
+                            "${realization.missed} · dodatkowe własne ${realization.extraSessions}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                    )
+                    LinearProgressIndicator(
+                        progress = {
+                            (realization.completionPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(Pill),
+                    )
+                    val current = realization.weekRows.firstOrNull { it.upcoming > 0 }
+                        ?: realization.weekRows.lastOrNull()
+                    current?.let { week ->
+                        Text(
+                            "Tydzień ${week.weekNo}: wykonane ${week.done}, pominięte " +
+                                "${week.missed}, nadchodzące ${week.upcoming}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
+                        )
+                    }
                 }
             }
         }

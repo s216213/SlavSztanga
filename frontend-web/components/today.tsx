@@ -12,6 +12,7 @@ import {
 import { AnimatedNumber, ConfettiBurst, Medal } from "@/components/premium";
 import { CoachContactCard } from "@/components/messages";
 import { ReadinessCheckinCard } from "@/components/stage2";
+import { MyProgramCard } from "@/components/programs";
 import { api, readView } from "@/lib/api";
 import { parseKg } from "@/lib/numbers";
 import { adjustKg, formatKg, shiftDate, todayIso, weekdayPl } from "@/lib/format";
@@ -232,6 +233,7 @@ export function TodayScreen() {
     <div className="flex flex-col gap-5">
       <ConfettiBurst active={celebrate} />
       <PageTitle title={t.today} hint={session ? weekdayPl(session.date) : undefined} />
+      <MyProgramCard />
       <ReadinessCheckinCard compact />
       {streak != null ? (
         <p className="text-mute">
