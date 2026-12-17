@@ -235,8 +235,6 @@ export function TodayScreen() {
     <div className="flex flex-col gap-5">
       <ConfettiBurst active={celebrate} />
       <PageTitle title={t.today} hint={session ? weekdayPl(session.date) : undefined} />
-      <MyProgramCard />
-      <ReadinessCheckinCard compact />
       {streak != null ? (
         <p className="text-mute">
           {t.streak}: <span className="text-paper">{streak}</span>
@@ -286,16 +284,6 @@ export function TodayScreen() {
               <Button onClick={() => void requestPlan()}>Poproś o plan</Button>
             </div>
           ) : null}
-        </Card>
-      ) : tomorrowSessions.length > 0 ? (
-        <Card>
-          <p className="text-sm text-mute">Jutro</p>
-          {tomorrowSessions.map((row) => (
-            <div key={row.assignment_id} className="mt-1 flex flex-wrap items-center gap-2">
-              <p className="text-lg font-semibold">{row.plan_name}</p>
-              <SessionBadge meta={row} />
-            </div>
-          ))}
         </Card>
       ) : null}
       {todaySessions.length > 1 ? (
@@ -496,6 +484,20 @@ export function TodayScreen() {
             </div>
           </Card>
         </>
+      ) : null}
+      {/* Plan zawsze pierwszy — gotowość i program dopiero po planie. */}
+      <ReadinessCheckinCard compact />
+      <MyProgramCard />
+      {session && tomorrowSessions.length > 0 ? (
+        <Card>
+          <p className="text-sm text-mute">Jutro</p>
+          {tomorrowSessions.map((row) => (
+            <div key={row.assignment_id} className="mt-1 flex flex-wrap items-center gap-2">
+              <p className="text-lg font-semibold">{row.plan_name}</p>
+              <SessionBadge meta={row} />
+            </div>
+          ))}
+        </Card>
       ) : null}
       {!readOnly ? <OwnTrainingCard onAdded={() => void reload()} /> : null}
       <CoachContactCard />

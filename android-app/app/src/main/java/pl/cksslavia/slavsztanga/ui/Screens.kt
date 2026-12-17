@@ -1654,8 +1654,7 @@ fun TodayScreen(
                 val failed = message.startsWith("Nie")
                 Text(message, color = if (failed) MaterialTheme.colorScheme.error else successColor(), fontWeight = FontWeight.Medium)
             }
-            ReadinessCard(compact = true)
-            model.myProgram?.let { program -> MyProgramCard(program) }
+            // Plan zawsze pierwszy — gotowość i program dopiero po planie.
             SectionTitle("Dziś")
             when (val state = model.state) {
                 TodayState.Loading -> {
@@ -1867,6 +1866,8 @@ fun TodayScreen(
                     PrCandidates(model)
                 }
             }
+            ReadinessCard(compact = true)
+            model.myProgram?.let { program -> MyProgramCard(program) }
             // Jutro tylko przy planie na dziś — przy braku zajęć jutro jest
             // częścią karty stanu dnia powyżej (bez duplikatu komunikatu).
             if (model.state is TodayState.Ready) {
