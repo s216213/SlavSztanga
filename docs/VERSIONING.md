@@ -4,16 +4,20 @@
 
 ```toml
 [slavsztanga]
-version = "0.1.0"
-android_version_code = 1
+version = "0.9.0"
+athlete_android_version_code = 29
+trainer_android_version_code = 29
+min_athlete_android_version_code = 29
+min_trainer_android_version_code = 29
 ```
 
-- `version` — semver całej platformy (backend `/health`, web, Android `versionName`, tag Git `v0.1.0`).
-- `android_version_code` — rosnąca liczba całkowita Androida. Przy każdym wydaniu APK musi być większa niż poprzednia, inaczej system odrzuci aktualizację.
+- `version` — semver całej platformy (backend `/health`, web, Android `versionName`, tag Git `vX.Y.Z`).
+- `athlete_android_version_code` / `trainer_android_version_code` — **osobny** rosnący kod każdej aplikacji. Podnoś tylko kod tej aplikacji, która się zmieniła; przy jej wydaniu musi być większy niż poprzedni, inaczej system odrzuci aktualizację.
+- `min_*_android_version_code` — najniższy obsługiwany kod (kompatybilność API). Backend zwraca je w `GET /health` (`min_client`), a starsza aplikacja pokazuje komunikat wymaganej aktualizacji z przyciskiem sprawdzenia update'u. Podnoś `min_*` tylko, gdy stare API przestaje być wspierane.
 
 ## Wydanie
 
-1. Podnieś `version` i `android_version_code` w `VERSION.toml` (oraz `version` w `backend/Cargo.toml`, musi być taka sama).
+1. Podnieś `version` i kody zmienionych aplikacji w `VERSION.toml` (oraz `version` w `backend/Cargo.toml` i `frontend-web/package.json`, muszą być takie same).
 2. Wypchnij na `main`. Po zielonym CI:
    - **Deploy** buduje backend i web na OCI (`docker compose --build`).
    - **Release** tworzy tag `vX.Y.Z` i GitHub Release z plikami `slavsztanga.apk` oraz `slavsztanga-trener.apk` (gdy tag jeszcze nie istnieje).

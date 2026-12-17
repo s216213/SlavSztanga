@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { FeedbackProvider } from "@/components/feedback";
 import { SessionProvider } from "@/lib/session";
+import { ServiceWorkerRegister } from "@/components/pwa";
 import { t } from "@/lib/i18n/pl";
 import "./globals.css";
 
@@ -20,6 +21,12 @@ export const metadata: Metadata = {
     apple: [{ url: "/apple-icon.png", type: "image/png" }],
   },
   applicationName: t.app,
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: t.app, statusBarStyle: "black-translucent" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b0d10",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -32,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               "try{var t=localStorage.getItem('slavsztanga.theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}",
           }}
         />
+        <ServiceWorkerRegister />
         <SessionProvider>
           <FeedbackProvider>{children}</FeedbackProvider>
         </SessionProvider>

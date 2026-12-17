@@ -367,6 +367,91 @@ pub async fn run(pool: &Db, config: &Config) -> anyhow::Result<()> {
     seed_achievements(pool).await?;
     seed_settings(pool).await?;
     seed_owner(pool, config).await?;
+    seed_test_accounts(pool, config).await?;
+    Ok(())
+}
+
+/// Konta TEST wyłącznie dla stagingu/dev: SEED_TEST_DATA=true i środowisko
+/// inne niż produkcja. Na produkcji flaga jest ignorowana z ostrzeżeniem,
+/// żeby dane testowe nigdy nie wymieszały się z prawdziwymi.
+async fn seed_test_accounts(pool: &Db, config: &Config) -> anyhow::Result<()> {
+    if !config.seed_test_data {
+        return Ok(());
+    }
+    if config.environment == "production" {
+        tracing::warn!("SEED_TEST_DATA=true na produkcji — pomijam konta TEST");
+        return Ok(());
+    }
+    let password = config.seed_test_password.as_deref().unwrap_or("Test12345x");
+    if !password_ok(password) {
+        return Err(anyhow!(
+            "SEED_TEST_PASSWORD musi spełniać reguły hasła (min. 10 znaków, litera i cyfra)"
+        ));
+    }
+    let hash = auth::hash_password(password).map_err(|err| anyhow!(err.to_string()))?;
+    for (login, name, role, sex, athlete_profile) in [
+        ("test-trener", "TEST Trener", "coach", "male", false),
+        ("test-zawodnik", "TEST Zawodnik", "athlete", "male", true),
+        (
+            "test-zawodniczka",
+            "TEST Zawodniczka",
+            "athlete",
+            "female",
+            true,
+        ),
+    ] {
+        dbq!(
+            execute,
+            pool pool,
+            r#"insert into users (login, password_hash, display_name, role, sex, has_athlete_profile)
+               values ($1, $2, $3, $4, $5, $6)
+               on conflict (login) do nothing"#,
+            login,
+            hash,
+            name,
+            role,
+            sex,
+            athlete_profile
+        )?;
+    }
+    // Zawodnicy TEST pod trenerem TEST, w jego grupie TEST.
+    let coach_id: Uuid = dbq!(
+        scalar_one,
+        pool pool,
+        "select id from users where login = 'test-trener'"
+    )?;
+    let group_id: Uuid = match dbq!(
+        scalar_opt,
+        pool pool,
+        "select id from groups where coach_id = $1 and name = 'TEST Grupa'",
+        coach_id
+    )? {
+        Some(id) => id,
+        None => dbq!(
+            scalar_one,
+            pool pool,
+            "insert into groups (coach_id, name) values ($1, 'TEST Grupa') returning id",
+            coach_id
+        )?,
+    };
+    for login in ["test-zawodnik", "test-zawodniczka"] {
+        let athlete_id: Uuid = dbq!(
+            scalar_one,
+            pool pool,
+            "select id from users where login = $1",
+            login
+        )?;
+        dbq!(
+            execute,
+            pool pool,
+            r#"insert into athletes (user_id, coach_id, group_id) values ($1, $2, $3)
+               on conflict (user_id) do nothing"#,
+            athlete_id,
+            coach_id,
+            group_id
+        )?;
+    }
+    tracing::info!("konta TEST stagingu są gotowe (test-trener, test-zawodnik, test-zawodniczka)");
     Ok(())
 }
 

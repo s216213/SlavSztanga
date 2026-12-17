@@ -37,6 +37,8 @@ import pl.cksslavia.slavsztanga.ui.PasswordScreen
 import pl.cksslavia.slavsztanga.ui.SlavTheme
 import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
 import pl.cksslavia.slavsztanga.push.DeepLinkBus
+import pl.cksslavia.slavsztanga.ui.RequiredUpdateGate
+import pl.cksslavia.slavsztanga.update.AppUpdater
 import pl.cksslavia.slavsztanga.push.NotificationDeepLink
 import javax.inject.Inject
 
@@ -44,6 +46,7 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject lateinit var session: SessionStore
     @Inject lateinit var themeStore: ThemeStore
+    @Inject lateinit var updater: AppUpdater
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +66,7 @@ class MainActivity : ComponentActivity() {
                 accent = accent,
                 onAccentChange = themeStore::setAccent,
             ) {
+                RequiredUpdateGate(trainerApp = true, updater = updater)
                 val access by session.access.collectAsState()
                 val must by session.mustChange.collectAsState()
                 val asked = remember { mutableStateOf(false) }

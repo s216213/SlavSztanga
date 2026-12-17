@@ -20,6 +20,9 @@ pub struct PushStats {
     pub fcm: bool,
     pub devices: i64,
     pub accepted: i64,
+    /// Subskrypcje przeglądarkowe (Web Push) tego samego konta.
+    pub web_devices: i64,
+    pub web_accepted: i64,
     pub failed: bool,
     /// Kod błędu FCM (np. UNREGISTERED, SENDER_ID_MISMATCH) do pokazania
     /// w Dev tools — bez treści odpowiedzi i bez sekretów.
@@ -505,7 +508,59 @@ async fn push_user(
     entity: Option<&EntityRef>,
     app: Option<&str>,
 ) -> Result<PushStats, AppError> {
-    // Push wyłącznie na tokeny odbiorcy (opcjonalnie jednej aplikacji).
+    // Push wyłącznie na urządzenia odbiorcy (opcjonalnie jednej aplikacji).
+    // "web" oznacza tylko przeglądarkę; brak filtra = Android + przeglądarka.
+    let mut stats = PushStats {
+        fcm: false,
+        devices: 0,
+        accepted: 0,
+        web_devices: 0,
+        web_accepted: 0,
+        failed: false,
+        error: None,
+    };
+    if app != Some("web") {
+        let fcm = push_user_fcm(state, user_id, title, body, kind, entity, app).await?;
+        stats.fcm = fcm.fcm;
+        stats.devices = fcm.devices;
+        stats.accepted = fcm.accepted;
+        stats.failed = fcm.failed;
+        stats.error = fcm.error;
+    }
+    if app.is_none() || app == Some("web") {
+        let web = crate::webpush::push_user_web(
+            state,
+            user_id,
+            title,
+            body,
+            kind,
+            entity.map(|entity| entity.deep_link.as_str()),
+        )
+        .await;
+        stats.web_devices = web.devices;
+        stats.web_accepted = web.accepted;
+        if web.failed {
+            stats.failed = true;
+        }
+        if stats.accepted == 0 && stats.web_accepted == 0 && stats.error.is_none() {
+            stats.error = web.error;
+        }
+        if stats.accepted > 0 || stats.web_accepted > 0 {
+            stats.error = None;
+        }
+    }
+    Ok(stats)
+}
+
+async fn push_user_fcm(
+    state: &AppState,
+    user_id: Uuid,
+    title: &str,
+    body: &str,
+    kind: &str,
+    entity: Option<&EntityRef>,
+    app: Option<&str>,
+) -> Result<PushStats, AppError> {
     let devices: Vec<String> = dbq!(
         scalar_all,
         pool & state.pool,
@@ -516,34 +571,36 @@ async fn push_user(
         app
     )?;
     let device_count = i64::try_from(devices.len()).unwrap_or(i64::MAX);
+    let base = PushStats {
+        fcm: false,
+        devices: device_count,
+        accepted: 0,
+        web_devices: 0,
+        web_accepted: 0,
+        failed: false,
+        error: None,
+    };
     if !fcm_configured(state) {
         return Ok(PushStats {
-            fcm: false,
-            devices: device_count,
-            accepted: 0,
-            failed: false,
             error: Some("FCM_NOT_CONFIGURED".into()),
+            ..base
         });
     }
     let token = match fcm_access_token(state).await {
         Ok(Some(token)) => token,
         Ok(None) => {
             return Ok(PushStats {
-                fcm: false,
-                devices: device_count,
-                accepted: 0,
-                failed: false,
                 error: Some("FCM_NOT_CONFIGURED".into()),
+                ..base
             });
         }
         Err(err) => {
             tracing::warn!(error = %err, "push FCM nie został wysłany");
             return Ok(PushStats {
                 fcm: true,
-                devices: device_count,
-                accepted: 0,
                 failed: true,
                 error: Some("FCM_AUTH".into()),
+                ..base
             });
         }
     };
@@ -607,10 +664,10 @@ async fn push_user(
     }
     Ok(PushStats {
         fcm: true,
-        devices: device_count,
         accepted,
         failed,
         error: if accepted > 0 { None } else { last_error },
+        ..base
     })
 }
 

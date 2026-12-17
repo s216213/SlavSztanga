@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, readAccess, tryRefresh, writeAccess, writeView } from "./api";
+import { disableWebPush, syncWebPushSubscription } from "./pwa";
 import type { Athlete, Me, Mode, Session, User } from "./types";
 
 const MODE_KEY = "slavsztanga.mode";
@@ -46,6 +47,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const stored = localStorage.getItem(MODE_KEY);
     setModeState(pickMode(data.modes, stored));
     setStatus("ready");
+    void syncWebPushSubscription();
     return data;
   }
 
@@ -88,6 +90,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function logout() {
+    // Push jest personalny: po wylogowaniu ta przeglądarka przestaje
+    // dostawać powiadomienia konta.
+    await disableWebPush().catch(() => undefined);
     try {
       await api("/auth/logout", { method: "POST", body: "{}" });
     } catch {

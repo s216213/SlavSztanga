@@ -7,6 +7,7 @@ pub mod config;
 pub mod error;
 pub mod extract;
 pub mod notify;
+pub mod platform;
 pub mod records;
 pub mod report;
 pub mod report_font;
@@ -17,6 +18,7 @@ pub mod stage2;
 pub mod state;
 pub mod temp_password;
 pub mod validate;
+pub mod webpush;
 
 use crate::config::Config;
 use crate::state::AppState;
@@ -36,6 +38,7 @@ pub async fn bootstrap(config: Config) -> anyhow::Result<(AppState, axum::Router
     tracing::info!("schemat bazy jest aktualny");
     seed::run(&pool, &config).await?;
     let app_state = AppState::new(pool, config).await;
+    platform::startup_check(&app_state).await;
     let router = routes::router(app_state.clone());
     Ok((app_state, router))
 }

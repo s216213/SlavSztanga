@@ -9,6 +9,7 @@ import { AnimatedNumber, Medal } from "@/components/premium";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
 import { CoachContactCard, CoachSendPanel, NoteActions, NoteKindBadge, SentHistory, noteHref } from "@/components/messages";
+import { WebPushCard } from "@/components/pwa";
 import { formatKg, todayIso } from "@/lib/format";
 import { parseKg } from "@/lib/numbers";
 import { groupNotes, relativeTimePl } from "@/lib/notifications";
@@ -822,6 +823,7 @@ export function NotificationsScreen() {
             : "Zgłoszenia zawodników i powiadomienia Twojego konta. Każdy widzi tylko własne."
         }
       />
+      <WebPushCard />
       {mode === "athlete" ? <CoachContactCard /> : <CoachSendPanel />}
       <div className="flex flex-wrap items-center gap-2">
         {(

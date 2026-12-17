@@ -4,6 +4,7 @@ mod catalog;
 pub mod events;
 mod messages;
 mod plans;
+mod platform;
 mod report;
 mod stage2;
 mod training;
@@ -33,7 +34,10 @@ pub fn router(state: AppState) -> axum::Router {
         .route("/health", get(health))
         .nest("/api/v1", v1())
         .layer(axum::middleware::from_fn(read_only_preview))
-        .layer(axum::middleware::from_fn(log_api_errors))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            log_api_errors,
+        ))
         .layer(axum::middleware::from_fn(security_headers))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
@@ -53,6 +57,7 @@ fn v1() -> axum::Router<AppState> {
         .merge(transfer::router())
         .merge(stage2::router())
         .merge(report::router())
+        .merge(platform::router())
 }
 
 fn cors_layer(config: &Config) -> CorsLayer {
@@ -88,7 +93,11 @@ async fn read_only_preview(request: Request<axum::body::Body>, next: Next) -> Re
     next.run(request).await
 }
 
-async fn log_api_errors(request: Request<axum::body::Body>, next: Next) -> Response {
+async fn log_api_errors(
+    axum::extract::State(state): axum::extract::State<AppState>,
+    request: Request<axum::body::Body>,
+    next: Next,
+) -> Response {
     let method = request.method().clone();
     let path = request
         .uri()
@@ -107,6 +116,18 @@ async fn log_api_errors(request: Request<axum::body::Body>, next: Next) -> Respo
                 cause = log.cause.as_deref().unwrap_or(""),
                 "błąd żądania"
             );
+            let state = state.clone();
+            let (method, path, message) = (method.to_string(), path.clone(), log.message.clone());
+            tokio::spawn(async move {
+                crate::platform::app_log(
+                    &state,
+                    "error",
+                    "api",
+                    &format!("{method} {path} -> {status}: {message}"),
+                    serde_json::json!({ "status": status }),
+                )
+                .await;
+            });
         } else if matches!(status, 422 | 409 | 429) {
             tracing::warn!(%method, %path, status, message = %log.message, "błąd żądania");
         } else {
@@ -140,6 +161,24 @@ struct Health {
     /// Czy serwer ma komplet zmiennych FCM (bez ujawniania wartości) —
     /// pozwala odróżnić brak konfiguracji od błędu aplikacji.
     fcm_configured: bool,
+    /// Czy serwer ma klucze VAPID do Web Push w przeglądarce.
+    web_push_configured: bool,
+    environment: String,
+    uptime_seconds: i64,
+    /// Kompatybilność API: najniższe obsługiwane versionCode aplikacji.
+    /// Starsza aplikacja pokazuje komunikat wymaganej aktualizacji.
+    min_client: MinClient,
+    latest_client: MinClient,
+}
+
+#[derive(Serialize)]
+struct MinClient {
+    athlete_android_version_code: u32,
+    trainer_android_version_code: u32,
+}
+
+fn env_code(raw: &str) -> u32 {
+    raw.parse().unwrap_or(0)
 }
 
 async fn health(State(state): State<AppState>) -> Result<Json<Health>, AppError> {
@@ -162,5 +201,16 @@ async fn health(State(state): State<AppState>) -> Result<Json<Health>, AppError>
         db: "ok",
         redis,
         fcm_configured: crate::notify::fcm_configured(&state),
+        web_push_configured: crate::webpush::configured(&state),
+        environment: state.config.environment.clone(),
+        uptime_seconds: crate::platform::uptime_seconds(),
+        min_client: MinClient {
+            athlete_android_version_code: env_code(env!("SLAVSZTANGA_MIN_ATHLETE_CODE")),
+            trainer_android_version_code: env_code(env!("SLAVSZTANGA_MIN_TRAINER_CODE")),
+        },
+        latest_client: MinClient {
+            athlete_android_version_code: env_code(env!("SLAVSZTANGA_ATHLETE_CODE")),
+            trainer_android_version_code: env_code(env!("SLAVSZTANGA_TRAINER_CODE")),
+        },
     }))
 }

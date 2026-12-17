@@ -120,26 +120,9 @@ mod tests {
     use crate::config::Config;
 
     fn config(temp_key: Option<&str>) -> Config {
-        Config {
-            database_url: "sqlite::memory:".into(),
-            redis_url: None,
-            bind: "127.0.0.1:0".into(),
-            jwt_secret: "test-secret-test-secret-test-secret-1234".into(),
-            temp_password_key: temp_key.map(str::to_string),
-            access_ttl_secs: 900,
-            refresh_ttl_secs: 3600,
-            cors_origins: Vec::new(),
-            cookie_secure: false,
-            trust_proxy: false,
-            login_limit: 10,
-            superadmin_login: "admin".into(),
-            superadmin_password: String::new(),
-            superadmin_name: "Admin".into(),
-            superadmin_sex: "male".into(),
-            fcm_project_id: None,
-            fcm_client_email: None,
-            fcm_private_key: None,
-        }
+        let mut config = Config::for_test("sqlite::memory:".into());
+        config.temp_password_key = temp_key.map(str::to_string);
+        config
     }
 
     #[test]

@@ -29,4 +29,32 @@ fn main() {
         })
         .expect("brak version w VERSION.toml");
     println!("cargo:rustc-env=SLAVSZTANGA_VERSION={version}");
+    // Najniższe obsługiwane versionCode aplikacji (kompatybilność API,
+    // zwracane w GET /health). Brak = 0, czyli bez wymuszania aktualizacji.
+    for (key, env_name) in [
+        (
+            "min_athlete_android_version_code",
+            "SLAVSZTANGA_MIN_ATHLETE_CODE",
+        ),
+        (
+            "min_trainer_android_version_code",
+            "SLAVSZTANGA_MIN_TRAINER_CODE",
+        ),
+        ("athlete_android_version_code", "SLAVSZTANGA_ATHLETE_CODE"),
+        ("trainer_android_version_code", "SLAVSZTANGA_TRAINER_CODE"),
+    ] {
+        let code = text
+            .lines()
+            .find_map(|line| {
+                let line = line.trim();
+                line.strip_prefix(key)?
+                    .trim()
+                    .strip_prefix('=')?
+                    .trim()
+                    .parse::<u32>()
+                    .ok()
+            })
+            .unwrap_or(0);
+        println!("cargo:rustc-env={env_name}={code}");
+    }
 }

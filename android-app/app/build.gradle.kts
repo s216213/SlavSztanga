@@ -13,8 +13,8 @@ fun readPlatformVersion(): Pair<String, Int> {
     val text = file.readText()
     val version = Regex("""(?m)^\s*version\s*=\s*"([^"]+)"""").find(text)?.groupValues?.get(1)
         ?: error("Brak version w VERSION.toml")
-    val code = Regex("""(?m)^\s*android_version_code\s*=\s*(\d+)""").find(text)?.groupValues?.get(1)?.toInt()
-        ?: error("Brak android_version_code w VERSION.toml")
+    val code = Regex("""(?m)^\s*athlete_android_version_code\s*=\s*(\d+)""").find(text)?.groupValues?.get(1)?.toInt()
+        ?: error("Brak athlete_android_version_code w VERSION.toml")
     return version to code
 }
 

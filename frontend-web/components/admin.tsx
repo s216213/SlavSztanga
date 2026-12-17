@@ -754,6 +754,7 @@ export function DevToolsScreen() {
       {error ? <Banner kind="error">{error}</Banner> : null}
       {info ? <Banner kind="ok">{info}</Banner> : null}
       <PushTest />
+      <PlatformPanel />
       <Card>
         <h2 className="text-lg font-extrabold">Dane TEST z audytu</h2>
         <p className="mt-1 text-sm text-mute">
@@ -780,6 +781,8 @@ type PushResult = {
   fcm: boolean;
   devices: number;
   accepted: number;
+  web_devices?: number;
+  web_accepted?: number;
   failed: boolean;
   error?: string | null;
 };
@@ -792,6 +795,8 @@ function pushErrorText(code?: string | null) {
       return "Serwer nie mógł uwierzytelnić się w Firebase — sprawdź klucz konta usługi (FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY).";
     case "SENDER_ID_MISMATCH":
       return "Projekt Firebase na serwerze nie pasuje do aplikacji Android (SENDER_ID_MISMATCH) — google-services.json i FCM_PROJECT_ID muszą być z tego samego projektu.";
+    case "WEB_PUSH_NOT_CONFIGURED":
+      return "Serwer nie ma kluczy VAPID (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY). Wygeneruj je skryptem scripts/generate-vapid.mjs, ustaw w .env na serwerze i zrestartuj backend.";
     case "UNREGISTERED":
       return "Zarejestrowane tokeny były martwe i zostały usunięte. Otwórz aplikację na telefonie (zarejestruje się ponownie) i wyślij test jeszcze raz.";
     case "NOT_FOUND":
@@ -813,7 +818,7 @@ function PushTest() {
   const [targets, setTargets] = useState<PushTarget[] | null>(null);
   const [fcmConfigured, setFcmConfigured] = useState<boolean | null>(null);
   const [userId, setUserId] = useState("");
-  const [app, setApp] = useState<"" | "athlete" | "trainer">("");
+  const [app, setApp] = useState<"" | "athlete" | "trainer" | "web">("");
   const [title, setTitle] = useState("Test powiadomienia");
   const [text, setText] = useState("Wiadomość testowa ze SlavSztanga.");
   const [error, setError] = useState<string | null>(null);
@@ -851,15 +856,17 @@ function PushTest() {
         method: "POST",
         body: JSON.stringify({ user_id: userId, title, body: text, app: app || null }),
       });
-      if (!result.fcm || result.accepted < 1) {
+      const acceptedTotal = result.accepted + (result.web_accepted ?? 0);
+      const devicesTotal = result.devices + (result.web_devices ?? 0);
+      if (acceptedTotal < 1) {
         setError(
           pushErrorText(result.error) ??
             "Telefon nie przyjął powiadomienia. Otwórz aplikację Android, zezwól na powiadomienia i spróbuj ponownie.",
         );
-      } else if (result.accepted < result.devices) {
-        setInfo(`Wysłano na ${phoneCount(result.accepted)} z ${result.devices}.`);
+      } else if (acceptedTotal < devicesTotal) {
+        setInfo(`Wysłano na ${acceptedTotal} z ${devicesTotal} urządzeń (Android: ${result.accepted}, przeglądarka: ${result.web_accepted ?? 0}).`);
       } else {
-        setInfo(`Wysłano na ${phoneCount(result.accepted)}.`);
+        setInfo(`Wysłano na ${acceptedTotal} urządzeń (Android: ${result.accepted}, przeglądarka: ${result.web_accepted ?? 0}).`);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t.error);
@@ -898,10 +905,11 @@ function PushTest() {
             </select>
           </Field>
           <Field label="Aplikacja" hint="Push jest personalny: trafia tylko na urządzenia wybranego konta, opcjonalnie tylko do jednej aplikacji.">
-            <select className={fieldClass} value={app} onChange={(e) => setApp(e.target.value as "" | "athlete" | "trainer")}>
-              <option value="">Obie aplikacje konta</option>
+            <select className={fieldClass} value={app} onChange={(e) => setApp(e.target.value as "" | "athlete" | "trainer" | "web")}>
+              <option value="">Wszystkie urządzenia konta (Android + przeglądarka)</option>
               <option value="athlete">Tylko aplikacja zawodnika</option>
               <option value="trainer">Tylko aplikacja trenera</option>
+              <option value="web">Tylko przeglądarka (Web Push)</option>
             </select>
           </Field>
           <Field label="Tytuł">
@@ -993,5 +1001,216 @@ export function AuditScreen() {
         </Button>
       ) : null}
     </div>
+  );
+}
+
+type SystemStatus = {
+  version: string;
+  environment: string;
+  uptime_seconds: number;
+  fcm_configured: boolean;
+  web_push_configured: boolean;
+  web_push_subscriptions: number;
+  backup_report_configured: boolean;
+  monitor_configured: boolean;
+  open_crashes: number;
+  backups: {
+    status: string;
+    destination: string;
+    object_key: string;
+    size_bytes: number;
+    detail: string;
+    created_at: string;
+  }[];
+};
+
+type CrashRow = {
+  id: string;
+  app: string;
+  app_version: string;
+  version_code: number;
+  platform: string;
+  message: string;
+  stack: string;
+  occurrences: number;
+  resolved: boolean;
+  last_seen_at: string;
+};
+
+type LogRow = {
+  id: string;
+  level: string;
+  target: string;
+  message: string;
+  created_at: string;
+};
+
+function formatUptime(seconds: number) {
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (days > 0) return `${days} d ${hours} h`;
+  if (hours > 0) return `${hours} h ${minutes} min`;
+  return `${minutes} min`;
+}
+
+function formatWhen(iso: string) {
+  return new Date(iso).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" });
+}
+
+/** Status platformy: uptime, Web Push, backupy, crashe i logi backendu. */
+function PlatformPanel() {
+  const [system, setSystem] = useState<SystemStatus | null>(null);
+  const [crashes, setCrashes] = useState<CrashRow[] | null>(null);
+  const [logs, setLogs] = useState<LogRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function load() {
+    try {
+      const [sys, crashData, logData] = await Promise.all([
+        api<SystemStatus>("/admin/system"),
+        api<{ crashes: CrashRow[] }>("/admin/crashes?limit=50"),
+        api<{ logs: LogRow[] }>("/admin/logs?limit=100"),
+      ]);
+      setSystem(sys);
+      setCrashes(crashData.crashes);
+      setLogs(logData.logs);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([
+      api<SystemStatus>("/admin/system"),
+      api<{ crashes: CrashRow[] }>("/admin/crashes?limit=50"),
+      api<{ logs: LogRow[] }>("/admin/logs?limit=100"),
+    ])
+      .then(([sys, crashData, logData]) => {
+        if (!live) return;
+        setSystem(sys);
+        setCrashes(crashData.crashes);
+        setLogs(logData.logs);
+      })
+      .catch((err: unknown) => {
+        if (live) setError(err instanceof Error ? err.message : t.error);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function toggleCrash(crash: CrashRow) {
+    await api(`/admin/crashes/${crash.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ resolved: !crash.resolved }),
+    }).catch(() => undefined);
+    await load();
+  }
+
+  if (error) return <Banner kind="error">{error}</Banner>;
+  if (!system) return <Pending />;
+  const lastBackup = system.backups[0];
+  return (
+    <>
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h2 className="text-lg font-extrabold">Platforma</h2>
+          <Button tone="ghost" onClick={() => void load()}>
+            Odśwież
+          </Button>
+        </div>
+        <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+          <div>Wersja backendu: <strong>{system.version}</strong> ({system.environment})</div>
+          <div>Uptime: <strong>{formatUptime(system.uptime_seconds)}</strong></div>
+          <div>Push Android (FCM): <strong>{system.fcm_configured ? "włączony" : "wyłączony"}</strong></div>
+          <div>
+            Web Push:{" "}
+            <strong>
+              {system.web_push_configured
+                ? `włączony (${system.web_push_subscriptions} subskrypcji)`
+                : "wyłączony — ustaw klucze VAPID w .env serwera"}
+            </strong>
+          </div>
+          <div>
+            Backup:{" "}
+            <strong>
+              {!system.backup_report_configured
+                ? "raportowanie wyłączone (BACKUP_REPORT_TOKEN)"
+                : lastBackup
+                  ? `${lastBackup.status === "ok" ? "ostatni udany" : "ostatni NIEUDANY"} ${formatWhen(lastBackup.created_at)}`
+                  : "brak raportów ze skryptu backupu"}
+            </strong>
+          </div>
+          <div>Monitoring zewnętrzny: <strong>{system.monitor_configured ? "skonfigurowany" : "nieskonfigurowany (MONITOR_TOKEN)"}</strong></div>
+          <div>Otwarte crashe: <strong>{system.open_crashes}</strong></div>
+        </dl>
+        {system.backups.length > 0 ? (
+          <ul className="mt-3 grid gap-1 text-xs text-mute">
+            {system.backups.slice(0, 5).map((backup, index) => (
+              <li key={`${backup.created_at}-${index}`}>
+                {formatWhen(backup.created_at)} · {backup.status === "ok" ? "OK" : "BŁĄD"} ·{" "}
+                {backup.object_key || backup.detail || backup.destination}
+                {backup.size_bytes > 0 ? ` · ${(backup.size_bytes / 1024 / 1024).toFixed(1)} MB` : ""}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Card>
+
+      <Card>
+        <h2 className="text-lg font-extrabold">Błędy aplikacji (crash reporting)</h2>
+        {crashes && crashes.length === 0 ? (
+          <p className="mt-2 text-sm text-mute">Brak zgłoszonych błędów. Aplikacje wysyłają raport automatycznie po awarii.</p>
+        ) : null}
+        <div className="mt-3 grid gap-3">
+          {(crashes ?? []).map((crash) => (
+            <article key={crash.id} className="rounded-xl border border-line p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="min-w-0 text-sm font-bold break-words">
+                  {crash.app === "trainer" ? "Trener" : crash.app === "web" ? "Web" : "Zawodnik"}{" "}
+                  {crash.app_version} (kod {crash.version_code}) · {crash.message}
+                </p>
+                <Button tone="line" onClick={() => void toggleCrash(crash)}>
+                  {crash.resolved ? "Otwórz ponownie" : "Oznacz jako rozwiązany"}
+                </Button>
+              </div>
+              <p className="mt-1 text-xs text-mute">
+                {crash.occurrences}× · ostatnio {formatWhen(crash.last_seen_at)}
+                {crash.platform ? ` · ${crash.platform}` : ""}
+                {crash.resolved ? " · rozwiązany" : ""}
+              </p>
+              {crash.stack ? (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-accent-text">Stack trace</summary>
+                  <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-black/30 p-3 text-[11px] whitespace-pre-wrap break-words">
+                    {crash.stack}
+                  </pre>
+                </details>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <h2 className="text-lg font-extrabold">Logi backendu</h2>
+        <p className="mt-1 text-sm text-mute">Starty, błędy API, backupy, crashe i alerty uptime (30 dni).</p>
+        <ul className="mt-3 grid max-h-96 gap-1 overflow-auto text-xs">
+          {(logs ?? []).map((log) => (
+            <li key={log.id} className="flex flex-wrap gap-x-2">
+              <span className="text-faint">{formatWhen(log.created_at)}</span>
+              <span className={log.level === "error" ? "font-bold text-danger" : log.level === "warn" ? "font-bold" : "text-mute"}>
+                {log.level.toUpperCase()}
+              </span>
+              <span className="text-mute">[{log.target}]</span>
+              <span className="min-w-0 break-words">{log.message}</span>
+            </li>
+          ))}
+        </ul>
+        {logs && logs.length === 0 ? <p className="mt-2 text-sm text-mute">Brak wpisów.</p> : null}
+      </Card>
+    </>
   );
 }

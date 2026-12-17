@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import pl.cksslavia.slavsztanga.platform.CrashReporter
 import pl.cksslavia.slavsztanga.update.AppUpdater
 import javax.inject.Inject
 
@@ -14,6 +15,7 @@ class TrainerApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReporter.install(this, "trainer")
         updater.cleanupDownloadedApk()
     }
 

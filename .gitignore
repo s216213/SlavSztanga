@@ -49,3 +49,5 @@ ehthumbs.db
 Desktop.ini
 *.log
 *.stackdump
+
+!.env.staging.example
