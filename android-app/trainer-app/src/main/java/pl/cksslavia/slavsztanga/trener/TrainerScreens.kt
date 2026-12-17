@@ -23,6 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -347,6 +351,7 @@ class TrainerViewModel @Inject constructor(
 @Composable
 fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
     var tab by remember { mutableStateOf("day") }
+    var morePage by remember { mutableStateOf<String?>(null) }
     var inbox by remember { mutableStateOf(false) }
     val deepLink by DeepLinkBus.pending.collectAsState()
     LaunchedEffect(deepLink) {
@@ -355,8 +360,11 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
             DeepLinkTarget.TODAY -> { inbox = false; tab = "day" }
             DeepLinkTarget.PLANS -> { inbox = false; tab = "plans" }
             DeepLinkTarget.EVENTS -> { inbox = false; tab = "events" }
-            DeepLinkTarget.ATTENDANCE, DeepLinkTarget.RECORDS,
-            DeepLinkTarget.ACHIEVEMENTS, DeepLinkTarget.MORE -> { inbox = false; tab = "more" }
+            DeepLinkTarget.ATTENDANCE -> { inbox = false; tab = "more"; morePage = "attendance" }
+            DeepLinkTarget.RECORDS, DeepLinkTarget.ACHIEVEMENTS -> {
+                inbox = false; tab = "more"; morePage = "ranking"
+            }
+            DeepLinkTarget.MORE -> { inbox = false; tab = "more"; morePage = null }
             null -> Unit
         }
     }
@@ -437,7 +445,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
                     when (tab) {
                         "day" -> dayTab(model, openInbox = { inbox = true }, openPlans = { tab = "plans" })
                         "athletes" -> athletesTab(model)
-                                                else -> moreTab(model)
+                                                else -> moreTab(model, openInbox = { inbox = true }, page = morePage, onPage = { morePage = it })
                     }
                 }
                 item { Spacer(Modifier.height(16.dp)) }
@@ -982,208 +990,189 @@ private fun AttendanceActions(model: TrainerViewModel, athleteId: String) {
 }
 
 // ---------------------------------------------------------------------------
-// Więcej: ranking, ogłoszenie, obecność, profil/aplikacja
+// Więcej: hub kategorii i osobne strony (ranking/obecność/grupy/…)
 // ---------------------------------------------------------------------------
 
-private fun androidx.compose.foundation.lazy.LazyListScope.moreTab(model: TrainerViewModel) {
-    item { MoreContent(model) }
+private fun androidx.compose.foundation.lazy.LazyListScope.moreTab(
+    model: TrainerViewModel,
+    openInbox: () -> Unit,
+    page: String?,
+    onPage: (String?) -> Unit,
+) {
+    item { MoreContent(model, openInbox, page, onPage) }
+}
+
+/**
+ * „Więcej” to hub kategorii, nie jedna długa lista: każda podstrona ma
+ * tylko jedną kategorię (ranking / obecność / grupy / progresja /
+ * ogłoszenie / skrzynka / wygląd / profil).
+ */
+@Composable
+private fun MoreContent(
+    model: TrainerViewModel,
+    openInbox: () -> Unit,
+    page: String?,
+    onPage: (String?) -> Unit,
+) {
+    when (page) {
+        "ranking" -> MorePage("Ranking Sinclair", onPage) { RankingPage(model) }
+        "attendance" -> MorePage("Obecność dziś", onPage) { AttendancePage(model) }
+        "groups" -> MorePage("Grupy", onPage) { GroupsContent(model) }
+        "progression" -> MorePage("Progresja i gotowość", onPage) { CoachStage2Section() }
+        "announcement" -> MorePage("Ogłoszenie do zawodników", onPage) { AnnouncementPage(model) }
+        "appearance" -> MorePage("Wygląd", onPage) { AppearancePage() }
+        "profile" -> MorePage("Profil i aplikacja", onPage) { ProfilePage(model) }
+        else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Więcej", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
+            Text(
+                "Wybierz kategorię — każda ma własną stronę.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+            )
+            MoreCategoryRow(Icons.Filled.Leaderboard, "Ranking Sinclair", "Miejsca, dwubój i punkty Sinclair") { onPage("ranking") }
+            MoreCategoryRow(Icons.Filled.EventAvailable, "Obecność dziś", "Oznacz obecnych, nieobecnych i usprawiedliwionych") { onPage("attendance") }
+            MoreCategoryRow(Icons.Filled.Groups, "Grupy", "Składy grup i przypisywanie zawodników") { onPage("groups") }
+            MoreCategoryRow(Icons.Filled.TrendingUp, "Progresja i gotowość", "Propozycje ciężarów i alerty drużyny") { onPage("progression") }
+            MoreCategoryRow(Icons.Filled.Campaign, "Ogłoszenie do zawodników", "Wiadomość push i do skrzynki wszystkich zawodników") { onPage("announcement") }
+            MoreCategoryRow(Icons.Filled.Notifications, "Skrzynka powiadomień", "Zgłoszenia zawodników i powiadomienia") { openInbox() }
+            MoreCategoryRow(Icons.Filled.Palette, "Wygląd", "Motyw i akcent aplikacji") { onPage("appearance") }
+            MoreCategoryRow(Icons.Filled.Person, "Profil i aplikacja", "Konto, wersja, aktualizacja i wylogowanie") { onPage("profile") }
+        }
+    }
 }
 
 @Composable
-private fun MoreContent(model: TrainerViewModel) {
-    var title by remember { mutableStateOf("") }
-    var body by remember { mutableStateOf("") }
-    var confirmAnnouncement by remember { mutableStateOf(false) }
+private fun MorePage(title: String, onPage: (String?) -> Unit, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            IconButton(onClick = { onPage(null) }, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć do kategorii")
+            }
+            Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
+        }
+        content()
+    }
+}
+
+@Composable
+private fun MoreCategoryRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    Card(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            }
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RankingPage(model: TrainerViewModel) {
     val ranked = model.ranking.filter { it.sinclair != null }
     val unranked = model.ranking.filter { it.sinclair == null }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        CoachStage2Section()
-        Text("Ranking Sinclair", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
-        if (ranked.isEmpty()) {
-            EmptyState(
-                Icons.Filled.EmojiEvents,
-                "Brak wyników w rankingu",
-                "Miejsca i medale pojawią się, gdy zawodnicy będą mieli rekordy dwuboju i masę ciała.",
-            )
-        }
-        ranked.forEachIndexed { index, row ->
-            Card {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        Modifier.size(44.dp).clip(CircleShape)
-                            .background(
-                                when (index) {
-                                    0 -> Color(0xFFFFD54F).copy(alpha = 0.35f)
-                                    1 -> Color(0xFFB0BEC5).copy(alpha = 0.35f)
-                                    2 -> Color(0xFFFFAB91).copy(alpha = 0.35f)
-                                    else -> MaterialTheme.colorScheme.surfaceVariant
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("${index + 1}", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(row.displayName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text(
-                            "Rwanie ${kg(row.snatch)} · Podrzut ${kg(row.cleanAndJerk)} · Dwubój ${kg(row.total)}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            "%.1f".format(row.sinclair),
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp,
-                        )
-                        Text("Sinclair", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-                    }
-                }
-            }
-        }
-        if (unranked.isNotEmpty()) {
-            Text("Bez wyniku", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            unranked.forEach { row ->
-                Card {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Avatar(row.displayName, size = 40)
-                        Column(Modifier.weight(1f)) {
-                            Text(row.displayName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(
-                                "Brak rekordów dwuboju albo masy ciała",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 13.sp,
-                            )
-                        }
-                        Badge("Bez miejsca", MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-
-        SectionTitle("Ogłoszenie do zawodników")
-        Card {
-            Text(
-                "Odbiorcy: ${model.athletes.size} zawodników (push + skrzynka w aplikacji).",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
-            )
-            OutlinedTextField(title, { title = it }, label = { Text("Tytuł") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
-            OutlinedTextField(body, { body = it }, label = { Text("Treść") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), minLines = 3)
-            Button(
-                onClick = { confirmAnnouncement = true },
-                enabled = !model.busy && title.isNotBlank() && body.isNotBlank() && model.athletes.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = Pill,
-            ) { Text("Wyślij ogłoszenie", fontWeight = FontWeight.Bold) }
-            if (model.athletes.isEmpty()) {
-                Text("Brak zawodników — ogłoszenie nie ma odbiorców.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            }
-        }
-
-        SectionTitle("Obecność dziś")
-        if (model.attendance.isEmpty()) {
-            EmptyState(
-                Icons.Filled.EventAvailable,
-                "Brak listy obecności",
-                "Zawodnicy pojawią się tutaj, gdy będą mieli konta i plany.",
-            )
-        }
-        model.attendance.forEach { row ->
-            Card {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Avatar(row.displayName, size = 40)
-                    Column(Modifier.weight(1f)) {
-                        Text(row.displayName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text(
-                            when {
-                                row.present == true -> "Obecny"
-                                row.excused == true -> "Usprawiedliwiony"
-                                row.present == false -> "Nieobecny"
-                                else -> "Brak oznaczenia"
-                            },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
-                        )
-                    }
-                    Badge(
-                        when {
-                            row.present == true -> "Obecny"
-                            row.excused == true -> "Uspraw."
-                            row.present == false -> "Nieobecny"
-                            else -> "Do oznaczenia"
+if (ranked.isEmpty()) {
+    EmptyState(
+        Icons.Filled.EmojiEvents,
+        "Brak wyników w rankingu",
+        "Miejsca i medale pojawią się, gdy zawodnicy będą mieli rekordy dwuboju i masę ciała.",
+    )
+}
+ranked.forEachIndexed { index, row ->
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape)
+                    .background(
+                        when (index) {
+                            0 -> Color(0xFFFFD54F).copy(alpha = 0.35f)
+                            1 -> Color(0xFFB0BEC5).copy(alpha = 0.35f)
+                            2 -> Color(0xFFFFAB91).copy(alpha = 0.35f)
+                            else -> MaterialTheme.colorScheme.surfaceVariant
                         },
-                        when {
-                            row.present == true -> successColor()
-                            row.excused == true -> infoColor()
-                            row.present == false -> MaterialTheme.colorScheme.error
-                            else -> warningColor()
-                        },
-                    )
-                }
-                AttendanceActions(model, row.athleteId)
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("${index + 1}", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(row.displayName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    "Rwanie ${kg(row.snatch)} · Podrzut ${kg(row.cleanAndJerk)} · Dwubój ${kg(row.total)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    "%.1f".format(row.sinclair),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                )
+                Text("Sinclair", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
-
-        SectionTitle("Grupy")
-        GroupsContent(model)
-
-        SectionTitle("Wygląd")
-        Card {
-            Text("Motyw", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            ThemeModeSelector()
-            Text("Akcent aplikacji", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            AccentSelector()
-            Text(
-                "Aplikacja trenera domyślnie startuje w ciemnym motywie. Systemowy podąża za ustawieniem telefonu, a wybór zapisuje się na tym urządzeniu.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
-            )
-        }
-
-        SectionTitle("Profil i aplikacja")
+    }
+}
+if (unranked.isNotEmpty()) {
+    Text("Bez wyniku", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    unranked.forEach { row ->
         Card {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(model.me?.user?.displayName ?: "Trener")
+                Avatar(row.displayName, size = 40)
                 Column(Modifier.weight(1f)) {
-                    Text(model.me?.user?.displayName ?: "Trener", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(row.displayName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(
-                        listOfNotNull(
-                            model.me?.user?.login,
-                            when (model.me?.user?.role) {
-                                "superadmin" -> "Superadmin"
-                                "coach" -> "Trener"
-                                else -> model.me?.user?.role
-                            },
-                        ).joinToString(" · "),
+                        "Brak rekordów dwuboju albo masy ciała",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp,
                     )
                 }
-            }
-            Text("Wersja ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            Button(
-                onClick = { model.checkAndInstall() },
-                enabled = !model.updating,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = Pill,
-            ) { Text(if (model.updating) "Aktualizacja…" else "Sprawdź aktualizację", fontWeight = FontWeight.Bold) }
-            model.updateMessage?.let { message ->
-                Text(
-                    message,
-                    color = if (message.contains("nie powiodła")) MaterialTheme.colorScheme.error else successColor(),
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp,
-                )
-            }
-            OutlinedButton(onClick = { model.logout() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
-                Icon(Icons.Filled.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                Spacer(Modifier.width(8.dp))
-                Text("Wyloguj się", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                Badge("Bez miejsca", MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+    }
+}
+
+@Composable
+private fun AnnouncementPage(model: TrainerViewModel) {
+    var title by remember { mutableStateOf("") }
+    var body by remember { mutableStateOf("") }
+    var confirmAnnouncement by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+Card {
+    Text(
+        "Odbiorcy: ${model.athletes.size} zawodników (push + skrzynka w aplikacji).",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontSize = 13.sp,
+    )
+    OutlinedTextField(title, { title = it }, label = { Text("Tytuł") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), singleLine = true)
+    OutlinedTextField(body, { body = it }, label = { Text("Treść") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), minLines = 3)
+    Button(
+        onClick = { confirmAnnouncement = true },
+        enabled = !model.busy && title.isNotBlank() && body.isNotBlank() && model.athletes.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth().height(50.dp),
+        shape = Pill,
+    ) { Text("Wyślij ogłoszenie", fontWeight = FontWeight.Bold) }
+    if (model.athletes.isEmpty()) {
+        Text("Brak zawodników — ogłoszenie nie ma odbiorców.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    }
+}
     }
     if (confirmAnnouncement) {
         AlertDialog(
@@ -1202,6 +1191,118 @@ private fun MoreContent(model: TrainerViewModel) {
                 TextButton(onClick = { confirmAnnouncement = false }) { Text("Anuluj") }
             },
         )
+    }
+}
+
+@Composable
+private fun AttendancePage(model: TrainerViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+if (model.attendance.isEmpty()) {
+    EmptyState(
+        Icons.Filled.EventAvailable,
+        "Brak listy obecności",
+        "Zawodnicy pojawią się tutaj, gdy będą mieli konta i plany.",
+    )
+}
+model.attendance.forEach { row ->
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Avatar(row.displayName, size = 40)
+            Column(Modifier.weight(1f)) {
+                Text(row.displayName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(
+                    when {
+                        row.present == true -> "Obecny"
+                        row.excused == true -> "Usprawiedliwiony"
+                        row.present == false -> "Nieobecny"
+                        else -> "Brak oznaczenia"
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            }
+            Badge(
+                when {
+                    row.present == true -> "Obecny"
+                    row.excused == true -> "Uspraw."
+                    row.present == false -> "Nieobecny"
+                    else -> "Do oznaczenia"
+                },
+                when {
+                    row.present == true -> successColor()
+                    row.excused == true -> infoColor()
+                    row.present == false -> MaterialTheme.colorScheme.error
+                    else -> warningColor()
+                },
+            )
+        }
+        AttendanceActions(model, row.athleteId)
+    }
+}
+    }
+}
+
+@Composable
+private fun AppearancePage() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+Card {
+    Text("Motyw", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    ThemeModeSelector()
+    Text("Akcent aplikacji", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    AccentSelector()
+    Text(
+        "Aplikacja trenera domyślnie startuje w ciemnym motywie. Systemowy podąża za ustawieniem telefonu, a wybór zapisuje się na tym urządzeniu.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontSize = 13.sp,
+    )
+}
+    }
+}
+
+@Composable
+private fun ProfilePage(model: TrainerViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+Card {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Avatar(model.me?.user?.displayName ?: "Trener")
+        Column(Modifier.weight(1f)) {
+            Text(model.me?.user?.displayName ?: "Trener", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(
+                listOfNotNull(
+                    model.me?.user?.login,
+                    when (model.me?.user?.role) {
+                        "superadmin" -> "Superadmin"
+                        "coach" -> "Trener"
+                        else -> model.me?.user?.role
+                    },
+                ).joinToString(" · "),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
+        }
+    }
+    Text("Wersja ${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    Button(
+        onClick = { model.checkAndInstall() },
+        enabled = !model.updating,
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        shape = Pill,
+    ) { Text(if (model.updating) "Aktualizacja…" else "Sprawdź aktualizację", fontWeight = FontWeight.Bold) }
+    model.updateMessage?.let { message ->
+        Text(
+            message,
+            color = if (message.contains("nie powiodła")) MaterialTheme.colorScheme.error else successColor(),
+            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp,
+        )
+    }
+    OutlinedButton(onClick = { model.logout() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+        Icon(Icons.Filled.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.width(8.dp))
+        Text("Wyloguj się", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+    }
+}
+
     }
 }
 
