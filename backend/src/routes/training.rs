@@ -182,6 +182,12 @@ struct NewLog {
     client_id: Option<Uuid>,
     #[serde(default)]
     title: Option<String>,
+    /// true = zapis całego treningu (web): serie spoza body znikają.
+    /// false (aplikacja zawodnika, zapis per ćwiczenie i kolejka offline):
+    /// podmieniamy tylko serie ćwiczeń obecnych w body, reszta zostaje —
+    /// inaczej zapis drugiego ćwiczenia kasował pierwsze.
+    #[serde(default)]
+    replace_all_sets: bool,
     #[serde(flatten, default)]
     fields: SessionFields,
     sets: Vec<NewSet>,
@@ -465,12 +471,18 @@ async fn sync_logs(
         match write_log(&state, &actor, log).await {
             Ok(written) => results.push(json!({
                 "client_id": client_id,
+                "status": "ok",
                 "log_id": written.log.id,
                 "pr_candidates": written.pr_candidates,
                 "achievements": written.achievements,
             })),
+            // Błąd jednego wpisu nie blokuje reszty kolejki; kod mówi
+            // klientowi, co dalej (np. assignment_gone = dosyłać jako
+            // trening wolny, validation = wpis wymaga poprawki).
             Err(err) => results.push(json!({
                 "client_id": client_id,
+                "status": "error",
+                "code": err.code(),
                 "error": err.public_message(),
             })),
         }
@@ -494,21 +506,19 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
             ));
         }
     }
-    if let Some(client_id) = body.client_id {
-        if let Some(existing) = dbq!(
+    // Idempotencja kolejki offline: ten sam client_id aktualizuje ten sam
+    // wpis (ponowna wysyłka po utracie odpowiedzi nie dubluje treningu,
+    // a poprawka serii przed synchronizacją nie ginie).
+    let client_existing: Option<Uuid> = match body.client_id {
+        Some(client_id) => dbq!(
             scalar_opt,
             pool & state.pool,
             "select id from workout_logs where athlete_id = $1 and client_id = $2",
             athlete_id,
             client_id
-        )? {
-            return Ok(LogWrite {
-                log: load_log(state, existing).await?,
-                pr_candidates: Vec::new(),
-                achievements: Vec::new(),
-            });
-        }
-    }
+        )?,
+        None => None,
+    };
     if let Some(wellbeing) = body.wellbeing {
         if !(1..=5).contains(&wellbeing) {
             return Err(AppError::validation("Samopoczucie w skali 1–5".into()));
@@ -538,10 +548,12 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
         )?;
         let Some((owner, location_type, location_name, session_type, starts_at_time)) = assignment
         else {
-            return Err(AppError::NotFound);
+            // Trener usunął/zmienił plan, gdy wpis czekał offline:
+            // klient dosyła serie jako trening wolny, nic nie ginie.
+            return Err(AppError::AssignmentGone);
         };
         if owner != athlete_id {
-            return Err(AppError::NotFound);
+            return Err(AppError::AssignmentGone);
         }
         if !explicit_fields {
             // Snapshot miejsca/typu/godziny z sesji planu.
@@ -554,8 +566,9 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
         }
     }
     let mut tx = state.pool.begin().await?;
-    let existing: Option<Uuid> = match body.assignment_id {
-        Some(assignment_id) => dbq!(
+    let existing: Option<Uuid> = match (client_existing, body.assignment_id) {
+        (Some(id), _) => Some(id),
+        (None, Some(assignment_id)) => dbq!(
             scalar_opt,
             tx tx,
             r#"select id from workout_logs
@@ -565,7 +578,7 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
             date,
             assignment_id
         )?,
-        None => None,
+        (None, None) => None,
     };
     let log_id: Uuid = if let Some(existing) = existing {
         dbq!(
@@ -573,7 +586,9 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
             tx tx,
             r#"update workout_logs
                set wellbeing = $2, notes = $3, title = $4, location_type = $5,
-                   location_name = $6, session_type = $7, starts_at_time = $8
+                   location_name = $6, session_type = $7, starts_at_time = $8,
+                   assignment_id = coalesce($9, assignment_id),
+                   client_id = coalesce(client_id, $10)
                where id = $1"#,
             existing,
             body.wellbeing,
@@ -582,14 +597,30 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
             &meta.location_type,
             &meta.location_name,
             &meta.session_type,
-            &meta.starts_at_time
+            &meta.starts_at_time,
+            body.assignment_id,
+            body.client_id
         )?;
-        dbq!(
-            execute,
-            tx tx,
-            "delete from log_sets where log_id = $1",
-            existing
-        )?;
+        if body.replace_all_sets {
+            dbq!(execute, tx tx, "delete from log_sets where log_id = $1", existing)?;
+        } else {
+            // Zapis per ćwiczenie (aplikacja/kolejka offline): podmieniamy
+            // tylko serie ćwiczeń z tego zapisu, pozostałe zostają.
+            let mut seen: Vec<Uuid> = Vec::new();
+            for set in &body.sets {
+                if seen.contains(&set.exercise_id) {
+                    continue;
+                }
+                seen.push(set.exercise_id);
+                dbq!(
+                    execute,
+                    tx tx,
+                    "delete from log_sets where log_id = $1 and exercise_id = $2",
+                    existing,
+                    set.exercise_id
+                )?;
+            }
+        }
         existing
     } else {
         dbq!(

@@ -27,6 +27,10 @@ pub enum AppError {
     TooManyRequests(String),
     #[error("{0}")]
     Conflict(String),
+    /// Przypisanie planu zniknęło (trener usunął/zmienił plan), gdy wpis
+    /// zawodnika czekał offline. Klient dosyła wpis jako trening wolny.
+    #[error("Przypisanie planu już nie istnieje")]
+    AssignmentGone,
     #[error(transparent)]
     Sql(sqlx::Error),
     #[error(transparent)]
@@ -48,6 +52,21 @@ impl AppError {
 
     pub fn internal(err: impl Into<anyhow::Error>) -> Self {
         Self::Internal(err.into())
+    }
+
+    /// Stabilny kod maszynowy błędu (kolejka offline rozstrzyga po kodzie,
+    /// nie po treści komunikatu).
+    pub fn code(&self) -> Option<&'static str> {
+        match self {
+            Self::Blocked => Some("blocked"),
+            Self::PasswordChangeRequired => Some("password_change_required"),
+            Self::TooManyRequests(_) => Some("rate_limited"),
+            Self::AssignmentGone => Some("assignment_gone"),
+            Self::Conflict(_) => Some("conflict"),
+            Self::NotFound => Some("not_found"),
+            Self::Validation(_) => Some("validation"),
+            _ => None,
+        }
     }
 
     pub fn public_message(&self) -> String {
@@ -127,7 +146,13 @@ impl IntoResponse for AppError {
                 msg.clone(),
                 None,
             ),
-            Self::Conflict(msg) => (StatusCode::CONFLICT, None, msg.clone(), None),
+            Self::Conflict(msg) => (StatusCode::CONFLICT, Some("conflict"), msg.clone(), None),
+            Self::AssignmentGone => (
+                StatusCode::CONFLICT,
+                Some("assignment_gone"),
+                self.to_string(),
+                None,
+            ),
             Self::Sql(err) => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 None,

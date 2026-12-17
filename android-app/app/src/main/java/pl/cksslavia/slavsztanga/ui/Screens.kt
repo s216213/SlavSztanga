@@ -201,10 +201,11 @@ import pl.cksslavia.slavsztanga.data.MyProgram
 import pl.cksslavia.slavsztanga.data.OwnSessionItem
 import pl.cksslavia.slavsztanga.data.WorkoutLog
 import pl.cksslavia.slavsztanga.util.Sessions
-import pl.cksslavia.slavsztanga.data.db.CacheDao
+import pl.cksslavia.slavsztanga.data.OfflineStore
+import pl.cksslavia.slavsztanga.ui.OfflineBanner
+import com.google.gson.reflect.TypeToken
 import pl.cksslavia.slavsztanga.data.db.OutboxDao
 import pl.cksslavia.slavsztanga.data.db.OutboxEntity
-import pl.cksslavia.slavsztanga.data.db.ScheduleCache
 import pl.cksslavia.slavsztanga.push.PushRegistrar
 import pl.cksslavia.slavsztanga.util.adjustKg
 import pl.cksslavia.slavsztanga.util.normalizeLoginInput
@@ -434,7 +435,7 @@ sealed interface TodayState {
 class TodayViewModel @Inject constructor(
     private val api: SlavApi,
     private val outbox: OutboxDao,
-    private val cache: CacheDao,
+    private val offline: OfflineStore,
     private val gson: Gson,
     private val push: PushRegistrar,
     private val session: SessionStore,
@@ -447,6 +448,10 @@ class TodayViewModel @Inject constructor(
     var info by mutableStateOf<String?>(null)
     var candidates by mutableStateOf<List<PrCandidate>>(emptyList())
     var pending by mutableIntStateOf(0)
+    var conflicts by mutableIntStateOf(0)
+    var lastUpdatedAt by mutableStateOf<Long?>(null)
+    var fromCache by mutableStateOf(false)
+    var weekSessions by mutableStateOf<List<ScheduleSession>>(emptyList())
     var refreshing by mutableStateOf(false)
     var logged by mutableStateOf<Set<String>>(emptySet())
     var tomorrow by mutableStateOf<ScheduleSession?>(null)
@@ -469,11 +474,15 @@ class TodayViewModel @Inject constructor(
         // Licznik „czeka na wysłanie" żyje na Flow z Room, więc odświeża się
         // też po wysyłce przez SyncWorker w tle.
         viewModelScope.launch {
-            outbox.countFlow().collect { count ->
+            // Cache poprzedniego konta nie zostaje na urządzeniu.
+            offline.pruneOtherUsersCache()
+            offline.pendingFlow().collect { count ->
                 pending = count
                 if (count > 0) SyncWorker.enqueue(context)
             }
         }
+        viewModelScope.launch { offline.conflictFlow().collect { conflicts = it } }
+        viewModelScope.launch { offline.lastUpdatedFlow().collect { lastUpdatedAt = it } }
         registerPush()
         refresh()
     }
@@ -501,20 +510,25 @@ class TodayViewModel @Inject constructor(
             val to = LocalDate.now().plusDays(7).toString()
             try {
                 val plan = api.schedule(from, to)
-                session.userId()?.let { userId ->
-                    cache.write(ScheduleCache(userId = userId, json = gson.toJson(plan)))
-                }
-                val streak = runCatching { api.attendance() }.getOrDefault(AttendanceMe(0))
-                show(plan, streak.streak)
+                offline.write("schedule", plan)
+                fromCache = false
+                val attendance = runCatching { api.attendance() }.getOrNull()
+                if (attendance != null) offline.write("attendance", attendance)
+                show(plan, attendance?.streak ?: streak)
                 loadShortcuts()
-            } catch (_: IOException) {
-                val cached = session.userId()
-                    ?.let { userId -> cache.read(userId) }
-                    ?.let { gson.fromJson(it.json, ScheduleOut::class.java) }
-                if (cached == null) state = TodayState.Empty("Nie udało się wczytać planu.")
-                else show(cached, 0)
             } catch (_: Exception) {
-                state = TodayState.Empty("Nie udało się wczytać planu.")
+                // Offline: plan tygodnia i obecność z ostatniego pobrania.
+                val cached = offline.read("schedule", ScheduleOut::class.java)
+                if (cached == null) {
+                    state = TodayState.Empty(
+                        "Brak połączenia i brak zapisanych danych. " +
+                            "Połącz się z internetem, żeby pobrać plan.",
+                    )
+                } else {
+                    fromCache = true
+                    val attendance = offline.read("attendance", AttendanceMe::class.java)
+                    show(cached.value, attendance?.value?.streak ?: 0)
+                }
             } finally {
                 refreshing = false
             }
@@ -555,6 +569,8 @@ class TodayViewModel @Inject constructor(
 
     private fun show(plan: ScheduleOut, streak: Int) {
         this.streak = streak
+        // Plan tygodnia (cache obejmuje -6..+7 dni, działa offline).
+        weekSessions = plan.sessions.sortedBy { it.date }
         val zone = ZoneId.of("Europe/Warsaw")
         val today = LocalDate.now(zone).toString()
         val next = LocalDate.now(zone).plusDays(1).toString()
@@ -764,7 +780,7 @@ class TodayViewModel @Inject constructor(
                 },
             )
             try {
-                outbox.insert(OutboxEntity(clientId, gson.toJson(body), session.userId()))
+                outbox.insert(OutboxEntity(clientId, gson.toJson(body), session.userId(), createdAt = System.currentTimeMillis()))
                 val result = api.createLog(body)
                 outbox.delete(clientId)
                 outboxClientIds.remove(itemId)
@@ -1613,6 +1629,7 @@ fun TodayScreen(
                 ExerciseLog(target, model, onBack = { openExercise = -1 })
             } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
             // Nagłówek dnia + status synchronizacji
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(dateLabel, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
@@ -1928,6 +1945,7 @@ fun TodayScreen(
                 }
             }
             }
+            WeekPlanCard(model.weekSessions)
             OwnTrainingCard(model)
             // Skróty informacyjne (nie duplikują dolnej nawigacji)
             SectionTitle("Na skróty")
@@ -1961,6 +1979,55 @@ fun TodayScreen(
             }
             }
         }
+        }
+    }
+}
+
+/** Plan tygodnia z cache: najbliższe sesje, czytelne także offline. */
+@Composable
+private fun WeekPlanCard(sessions: List<ScheduleSession>) {
+    val zone = ZoneId.of("Europe/Warsaw")
+    val today = LocalDate.now(zone)
+    val upcoming = sessions.filter {
+        runCatching { LocalDate.parse(it.date) }.getOrNull()
+            ?.let { date -> !date.isBefore(today) && date.isBefore(today.plusDays(7)) } == true
+    }
+    if (upcoming.isEmpty()) return
+    SectionTitle("Plan tygodnia")
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            upcoming.forEachIndexed { index, session ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            polishDate(session.date),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(session.planName, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        Text(
+                            session.items.take(3).joinToString(" · ") { it.exerciseName } +
+                                if (session.items.size > 3) " +${session.items.size - 3}" else "",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                    }
+                    SessionBadge(session)
+                }
+            }
         }
     }
 }
@@ -2220,7 +2287,36 @@ private fun OwnTrainingCard(model: TodayViewModel) {
 }
 
 @HiltViewModel
-class ListViewModel @Inject constructor(private val api: SlavApi) : ViewModel() {
+class ListViewModel @Inject constructor(
+    private val api: SlavApi,
+    private val offline: OfflineStore,
+) : ViewModel() {
+    var fromCache by mutableStateOf(false)
+
+    /** Pobranie z cache offline: sieć wygrywa, brak sieci = ostatnie dane. */
+    private suspend fun <T : Any> cached(
+        key: String,
+        type: java.lang.reflect.Type,
+        fetch: suspend () -> T,
+        apply: (T) -> Unit,
+    ): Boolean {
+        return try {
+            val fresh = fetch()
+            offline.write(key, fresh)
+            fromCache = false
+            apply(fresh)
+            true
+        } catch (_: Exception) {
+            val hit = offline.read<T>(key, type)
+            if (hit != null) {
+                fromCache = true
+                apply(hit.value)
+                true
+            } else {
+                false
+            }
+        }
+    }
     var logs by mutableStateOf<List<WorkoutLog>>(emptyList())
     var medals by mutableStateOf<List<Medal>>(emptyList())
     var volumes by mutableStateOf<List<ProgressSession>>(emptyList())
@@ -2241,35 +2337,57 @@ class ListViewModel @Inject constructor(private val api: SlavApi) : ViewModel() 
 
     fun loadLogs() = viewModelScope.launch {
         loading = true
-        runCatching { api.logs() }.onSuccess { logs = it }
+        cached(
+            "logs",
+            object : TypeToken<List<WorkoutLog>>() {}.type,
+            { api.logs() },
+        ) { logs = it }
         loading = false
     }
 
     fun loadRecords() = viewModelScope.launch {
         loading = true
         recordsError = null
-        val recordsResult = runCatching { api.records() }
-        recordsResult.onSuccess { records = it }
-            .onFailure { recordsError = "Nie udało się wczytać rekordów. Sprawdź połączenie i spróbuj ponownie." }
-        runCatching { api.bodyWeights() }.onSuccess { bodyEntries = it.entries.sortedBy { entry -> entry.recordedOn } }
+        val ok = cached("records", RecordsView::class.java, { api.records() }) { records = it }
+        if (!ok) {
+            recordsError =
+                "Nie udało się wczytać rekordów i brak zapisanych danych offline."
+        }
+        cached(
+            "body_weights",
+            pl.cksslavia.slavsztanga.data.BodyWeightList::class.java,
+            { api.bodyWeights() },
+        ) { bodyEntries = it.entries.sortedBy { entry -> entry.recordedOn } }
         loading = false
     }
 
     fun loadRanking() = viewModelScope.launch {
         loading = true
-        runCatching { api.ranking() }.onSuccess { ranking = it.rows }
+        cached(
+            "ranking",
+            pl.cksslavia.slavsztanga.data.RankResponse::class.java,
+            { api.ranking() },
+        ) { ranking = it.rows }
         loading = false
     }
 
     fun loadMedals() = viewModelScope.launch {
         loading = true
-        runCatching { api.achievements() }.onSuccess { medals = it.achievements }
+        cached(
+            "medals",
+            pl.cksslavia.slavsztanga.data.MedalList::class.java,
+            { api.achievements() },
+        ) { medals = it.achievements }
         loading = false
     }
 
     fun loadProgress() = viewModelScope.launch {
         loading = true
-        runCatching { api.progress() }.onSuccess {
+        cached(
+            "progress",
+            pl.cksslavia.slavsztanga.data.ProgressView::class.java,
+            { api.progress() },
+        ) {
             volumes = it.sessions
             progressRecords = it.records.orEmpty()
             sinclairHistory = it.sinclairHistory.orEmpty()
@@ -3152,7 +3270,10 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
 }
 
 @HiltViewModel
-class AttendanceViewModel @Inject constructor(private val api: SlavApi) : ViewModel() {
+class AttendanceViewModel @Inject constructor(
+    private val api: SlavApi,
+    private val offline: OfflineStore,
+) : ViewModel() {
     var streak by mutableStateOf<Int?>(null)
     var marks by mutableStateOf<List<AttendanceMark>>(emptyList())
     var loading by mutableStateOf(true)
@@ -3164,14 +3285,20 @@ class AttendanceViewModel @Inject constructor(private val api: SlavApi) : ViewMo
         viewModelScope.launch {
             loading = true
             error = null
-            runCatching { api.attendance() }
-                .onSuccess {
-                    streak = it.streak
-                    marks = it.marks.orEmpty()
+            try {
+                val fresh = api.attendance()
+                offline.write("attendance", fresh)
+                streak = fresh.streak
+                marks = fresh.marks.orEmpty()
+            } catch (_: Exception) {
+                val hit = offline.read("attendance", AttendanceMe::class.java)
+                if (hit != null) {
+                    streak = hit.value.streak
+                    marks = hit.value.marks.orEmpty()
+                } else {
+                    error = "Brak połączenia i brak zapisanej obecności offline."
                 }
-                .onFailure {
-                    error = "Sprawdź połączenie z internetem i spróbuj ponownie."
-                }
+            }
             loading = false
         }
     }
@@ -3496,6 +3623,7 @@ fun ProfileScreen(
 class ProfileViewModel @Inject constructor(
     val session: SessionStore,
     private val api: SlavApi,
+    private val offline: OfflineStore,
     private val updater: AppUpdater,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
@@ -3508,6 +3636,9 @@ class ProfileViewModel @Inject constructor(
             if (token != null) {
                 runCatching { api.unregisterDevice(DeviceBody(token, app = "athlete")) }
             }
+            // Cache odczytu znika przy wylogowaniu; kolejka zapisu zostaje
+            // per konto i wyśle się po ponownym zalogowaniu tego konta.
+            offline.clearCacheOnLogout()
             session.clear()
         }
     }
@@ -3522,11 +3653,16 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             loading = true
             loadError = null
-            val meResult = runCatching { api.me() }
-            meResult.onSuccess { me = it }
-                .onFailure { loadError = "Nie udało się wczytać danych profilu." }
-            runCatching { api.records() }.onSuccess { records = it }
-            runCatching { api.attendance() }.onSuccess { attendance = it }
+            try {
+                me = api.me().also { offline.write("me", it) }
+            } catch (_: Exception) {
+                me = offline.read("me", MeView::class.java)?.value
+                if (me == null) loadError = "Brak połączenia i brak danych profilu offline."
+            }
+            records = runCatching { api.records().also { offline.write("records", it) } }
+                .getOrElse { offline.read("records", RecordsView::class.java)?.value }
+            attendance = runCatching { api.attendance().also { offline.write("attendance", it) } }
+                .getOrElse { offline.read("attendance", AttendanceMe::class.java)?.value }
             loading = false
         }
     }

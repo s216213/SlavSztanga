@@ -78,9 +78,89 @@ data class NewLog(
     val wellbeing: Int?,
     val notes: String?,
     val sets: List<NewSet>,
+    val title: String? = null,
 )
 
 data class SyncBody(val logs: List<NewLog>)
+
+/** Wynik pojedynczego wpisu kolejki offline z POST /sync. */
+data class SyncResult(
+    @SerializedName("client_id") val clientId: String?,
+    val status: String = "ok",
+    val code: String? = null,
+    val error: String? = null,
+)
+
+data class SyncResponse(val results: List<SyncResult> = emptyList())
+
+// --- Kolejka zapisu trenera offline (plan, przypisanie, obecność) ---
+
+data class PlanSaveBody(
+    val name: String,
+    val kind: String = "day",
+    val notes: String = "",
+    @SerializedName("client_id") val clientId: String? = null,
+    @SerializedName("base_updated_at") val baseUpdatedAt: String? = null,
+)
+
+data class PlanItemSaveBody(
+    @SerializedName("exercise_id") val exerciseId: String,
+    val sets: Int,
+    val reps: Int,
+    @SerializedName("load_type") val loadType: String,
+    @SerializedName("load_value") val loadValue: Double,
+    @SerializedName("percent_basis") val percentBasis: String? = null,
+    @SerializedName("percent_exercise_id") val percentExerciseId: String? = null,
+    @SerializedName("rest_seconds") val restSeconds: Int = 0,
+    val notes: String = "",
+    val tempo: String = "",
+    @SerializedName("complex_key") val complexKey: String = "",
+    @SerializedName("set_loads") val setLoads: List<Double>? = null,
+)
+
+data class PlanItemsSaveBody(
+    val items: List<PlanItemSaveBody>,
+    @SerializedName("base_updated_at") val baseUpdatedAt: String? = null,
+)
+
+data class PlanSaveResult(
+    val id: String,
+    @SerializedName("updated_at") val updatedAt: String? = null,
+)
+
+/** Zapis planu w kolejce: planId null = nowy plan (clientId idempotencji). */
+data class QueuedPlanSave(
+    val planId: String?,
+    val clientId: String,
+    val body: PlanSaveBody,
+    val items: List<PlanItemSaveBody>,
+    val baseUpdatedAt: String? = null,
+)
+
+data class QueuedPlanAssign(
+    val planId: String,
+    val clientId: String,
+    val date: String,
+    @SerializedName("athlete_ids") val athleteIds: List<String>,
+    @SerializedName("group_id") val groupId: String? = null,
+)
+
+data class AssignSaveBody(
+    val date: String,
+    @SerializedName("athlete_ids") val athleteIds: List<String>,
+    @SerializedName("group_id") val groupId: String? = null,
+    @SerializedName("client_id") val clientId: String? = null,
+)
+
+data class AttendanceSaveMark(
+    @SerializedName("athlete_id") val athleteId: String,
+    val present: Boolean,
+    val late: Boolean = false,
+    val excused: Boolean = false,
+    @SerializedName("assignment_id") val assignmentId: String? = null,
+)
+
+data class AttendanceSaveBody(val date: String, val marks: List<AttendanceSaveMark>)
 
 data class PrCandidate(
     val lift: String,

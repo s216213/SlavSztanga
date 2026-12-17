@@ -62,6 +62,9 @@ struct NewPlan {
     name: String,
     kind: Option<String>,
     notes: Option<String>,
+    /// Idempotencja kolejki offline: ponowna wysyłka zwraca ten sam plan.
+    #[serde(default)]
+    client_id: Option<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -69,6 +72,11 @@ struct PatchPlan {
     name: Option<String>,
     notes: Option<String>,
     kind: Option<String>,
+    /// Wersja planu, na której oparto edycję (offline). Gdy serwer ma
+    /// nowszą, zapis z kolejki dostaje 409 — serwer wygrywa, szkic
+    /// zostaje na telefonie do ręcznego rozstrzygnięcia.
+    #[serde(default)]
+    base_updated_at: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -94,6 +102,8 @@ struct ItemIn {
 #[derive(Deserialize)]
 struct ItemsBody {
     items: Vec<ItemIn>,
+    #[serde(default)]
+    base_updated_at: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -106,6 +116,9 @@ struct AssignBody {
     date: String,
     athlete_ids: Vec<Uuid>,
     group_id: Option<Uuid>,
+    /// Idempotencja kolejki offline przypisania.
+    #[serde(default)]
+    client_id: Option<Uuid>,
     #[serde(flatten)]
     fields: SessionFields,
 }
@@ -215,6 +228,8 @@ struct PlanDto {
     kind: String,
     notes: String,
     archived: bool,
+    /// Wersja do wykrywania konfliktów edycji offline (base_updated_at).
+    updated_at: chrono::DateTime<chrono::Utc>,
     items: Vec<PlanItemDto>,
 }
 
@@ -226,6 +241,7 @@ struct PlanListItem {
     notes: String,
     archived: bool,
     item_count: i64,
+    updated_at: chrono::DateTime<chrono::Utc>,
 }
 
 #[derive(Serialize)]
@@ -242,6 +258,23 @@ struct PlanRow {
     kind: String,
     notes: String,
     archived_at: Option<chrono::DateTime<chrono::Utc>>,
+    updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// Konflikt edycji offline: serwer ma nowszą wersję planu niż ta,
+/// na której trener oparł szkic. Sekunda tolerancji na zaokrąglenia
+/// zapisu czasu (SQLite trzyma milisekundy).
+fn check_base_version(plan: &PlanRow, base: Option<&str>) -> Result<(), AppError> {
+    let Some(base) = base else { return Ok(()) };
+    let Ok(base) = chrono::DateTime::parse_from_rfc3339(base) else {
+        return Ok(());
+    };
+    if plan.updated_at > base.with_timezone(&chrono::Utc) + chrono::Duration::seconds(1) {
+        return Err(AppError::conflict(
+            "Plan zmienił się na serwerze, gdy byłeś offline. Szkic został na telefonie — otwórz plan i zapisz ponownie, jeśli Twoja wersja ma wygrać.".into(),
+        ));
+    }
+    Ok(())
 }
 
 #[derive(sqlx::FromRow)]
@@ -274,7 +307,7 @@ async fn own_plan(
         fetch_optional,
         pool & state.pool,
         PlanRow,
-        r#"select id, coach_id, name, kind, notes, archived_at from plans where id = $1"#,
+        r#"select id, coach_id, name, kind, notes, archived_at, updated_at from plans where id = $1"#,
         id
     )?
     .ok_or(AppError::NotFound)?;
@@ -308,9 +341,10 @@ async fn list_plans(
             String,
             Option<chrono::DateTime<chrono::Utc>>,
             i64,
+            chrono::DateTime<chrono::Utc>,
         ),
         r#"select p.id, p.name, p.kind, p.notes, p.archived_at,
-                  (select count(*) from plan_items i where i.plan_id = p.id)
+                  (select count(*) from plan_items i where i.plan_id = p.id), p.updated_at
            from plans p
            where ($1::bool or p.coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = p.coach_id))
              and (($3::bool and p.archived_at is null) or ($4::bool and p.archived_at is not null))
@@ -323,13 +357,14 @@ async fn list_plans(
     Ok(Json(
         rows.into_iter()
             .map(
-                |(id, name, kind, notes, archived_at, item_count)| PlanListItem {
+                |(id, name, kind, notes, archived_at, item_count, updated_at)| PlanListItem {
                     id,
                     name,
                     kind,
                     notes,
                     archived: archived_at.is_some(),
                     item_count,
+                    updated_at,
                 },
             )
             .collect(),
@@ -345,15 +380,28 @@ async fn create_plan(
     let name = validate::trimmed(&body.name, 2, 120, "Nazwa planu")?;
     let kind = plan_kind(body.kind.as_deref().unwrap_or("day"))?;
     let notes = notes(body.notes.as_deref().unwrap_or(""))?;
+    // Kolejka offline: ten sam client_id = ten sam plan, bez duplikatu.
+    if let Some(client_id) = body.client_id {
+        if let Some(existing) = dbq!(
+            scalar_opt,
+            pool & state.pool,
+            "select id from plans where coach_id = $1 and client_id = $2",
+            actor.id,
+            client_id
+        )? {
+            return load_plan(&state, existing).await.map(Json);
+        }
+    }
     let mut tx = state.pool.begin().await?;
     let id: Uuid = dbq!(
         scalar_one,
         tx tx,
-        r#"insert into plans (coach_id, name, kind, notes) values ($1, $2, $3, $4) returning id"#,
+        r#"insert into plans (coach_id, name, kind, notes, client_id) values ($1, $2, $3, $4, $5) returning id"#,
         actor.id,
         &name,
         &kind,
-        notes
+        notes,
+        body.client_id
     )?;
     crate::access::audit_tx(
         &mut tx,
@@ -385,7 +433,8 @@ async fn patch_plan(
     ValidatedJson(body): ValidatedJson<PatchPlan>,
 ) -> Result<Json<PlanDto>, AppError> {
     require_staff(&actor)?;
-    own_plan(&state, &actor, id).await?;
+    let plan = own_plan(&state, &actor, id).await?;
+    check_base_version(&plan, body.base_updated_at.as_deref())?;
     let name = match body.name {
         Some(value) => Some(validate::trimmed(&value, 2, 120, "Nazwa planu")?),
         None => None,
@@ -477,7 +526,8 @@ async fn replace_items(
     ValidatedJson(body): ValidatedJson<ItemsBody>,
 ) -> Result<Json<PlanDto>, AppError> {
     require_staff(&actor)?;
-    own_plan(&state, &actor, id).await?;
+    let plan = own_plan(&state, &actor, id).await?;
+    check_base_version(&plan, body.base_updated_at.as_deref())?;
     if body.items.len() > 40 {
         return Err(AppError::validation("Plan może mieć do 40 ćwiczeń".into()));
     }
@@ -567,6 +617,22 @@ async fn assign_plan(
     // Zawodników rozwiązujemy przed zapisem: błąd nie zostawia kopii planu
     // ani części przypisań.
     let athletes = resolve_athletes(&state, &actor, &body.athlete_ids, body.group_id).await?;
+    // Kolejka offline: przypisanie z tym client_id już doszło — nie
+    // dublujemy przypisań ani powiadomień (ważne przy planie-szablonie,
+    // który przy każdym przypisaniu tworzy kopię dnia).
+    if let Some(client_id) = body.client_id {
+        let done: Option<Uuid> = dbq!(
+            scalar_opt,
+            pool & state.pool,
+            "select id from plan_assignments where client_id = $1 limit 1",
+            client_id
+        )?;
+        if done.is_some() {
+            return Ok(Json(
+                serde_json::json!({"assigned": 0, "plan_id": plan.id, "duplicate": true}),
+            ));
+        }
+    }
     let mut tx = state.pool.begin().await?;
     let plan_id = if plan.kind == "template" {
         duplicate_plan_tx(&mut tx, &plan, actor.id, &plan.name, "day").await?
@@ -596,8 +662,8 @@ async fn assign_plan(
             tx tx,
             r#"insert into plan_assignments
                (plan_id, athlete_id, assigned_date, group_id, location_type, location_name,
-                session_type, starts_at_time, source, created_by)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, 'coach', $9) returning id"#,
+                session_type, starts_at_time, source, created_by, client_id)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, 'coach', $9, $10) returning id"#,
             plan_id,
             athlete_id,
             date,
@@ -606,7 +672,8 @@ async fn assign_plan(
             &meta.location_name,
             &meta.session_type,
             &meta.starts_at_time,
-            actor.id
+            actor.id,
+            body.client_id
         )?;
         created.push((athlete_id, assignment_id));
     }
@@ -1552,7 +1619,7 @@ async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, AppError> {
         fetch_optional,
         pool & state.pool,
         PlanRow,
-        "select id, coach_id, name, kind, notes, archived_at from plans where id = $1",
+        "select id, coach_id, name, kind, notes, archived_at, updated_at from plans where id = $1",
         id
     )?
     .ok_or(AppError::NotFound)?;
@@ -1577,6 +1644,7 @@ async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, AppError> {
         kind: plan.kind,
         notes: plan.notes,
         archived: plan.archived_at.is_some(),
+        updated_at: plan.updated_at,
         items: items
             .into_iter()
             .map(|item| PlanItemDto {

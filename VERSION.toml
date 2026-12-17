@@ -6,8 +6,8 @@
 # komunikat wymaganej aktualizacji (GET /health).
 
 [slavsztanga]
-version = "1.3.0"
-athlete_android_version_code = 35
-trainer_android_version_code = 36
+version = "1.4.0"
+athlete_android_version_code = 36
+trainer_android_version_code = 37
 min_athlete_android_version_code = 29
 min_trainer_android_version_code = 29

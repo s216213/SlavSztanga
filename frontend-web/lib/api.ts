@@ -1,3 +1,7 @@
+import {
+  cacheOfflineGet,
+  readOfflineGet,
+} from "./offline";
 import type { Session } from "./types";
 
 const ACCESS_KEY = "slavsztanga.access";
@@ -37,12 +41,18 @@ export function writeAccess(token: string | null) {
 }
 
 export async function tryRefresh() {
-  const response = await fetch(`${apiOrigin()}/api/v1/auth/refresh`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: "{}",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiOrigin()}/api/v1/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+  } catch {
+    // Brak sieci to nie wylogowanie: sesja i cache offline zostają.
+    return false;
+  }
   if (!response.ok) {
     writeAccess(null);
     return false;
@@ -77,11 +87,32 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   const token = readAccess();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const response = await fetch(`${apiOrigin()}/api/v1${path}`, {
-    ...init,
-    headers,
-    credentials: "include",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiOrigin()}/api/v1${path}`, {
+      ...init,
+      headers,
+      credentials: "include",
+    });
+  } catch {
+    // Offline: odczyt z ostatniego pobrania (per konto), zapis z błędem.
+    if (method === "GET") {
+      const cached = readOfflineGet(path, view);
+      if (cached) {
+        window.dispatchEvent(
+          new CustomEvent("slavsztanga-offline-data", { detail: cached.at }),
+        );
+        return cached.data as T;
+      }
+    }
+    throw new ApiError(
+      method === "GET"
+        ? "Brak połączenia i brak zapisanych danych offline."
+        : "Brak połączenia — zapis nie został wysłany. Spróbuj ponownie, gdy wróci internet.",
+      0,
+      "offline",
+    );
+  }
   if (response.status === 401 && retry && path !== "/auth/login") {
     const refreshed = await tryRefresh();
     if (refreshed) return api<T>(path, init, false);
@@ -95,7 +126,9 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   }
   const text = await response.text();
   if (!text) return undefined as T;
-  return JSON.parse(text) as T;
+  const data = JSON.parse(text) as T;
+  if (method === "GET") cacheOfflineGet(path, view, data);
+  return data;
 }
 
 export function wsUrl(token: string) {

@@ -1,7 +1,9 @@
-/* SlavSztanga service worker: tylko powłoka offline.
-   API nigdy nie jest cache'owane (dane osobiste i świeżość planu),
-   cache'ujemy tylko statyczną powłokę i stronę offline. */
-const CACHE = "slavsztanga-shell-v2";
+/* SlavSztanga service worker: powłoka offline + ostatnio odwiedzone
+   ekrany. API nigdy nie jest cache'owane tutaj (dane per konto trzyma
+   cache aplikacji w lib/offline.ts, czyszczony przy wylogowaniu);
+   cache'ujemy statyczną powłokę i HTML odwiedzonych nawigacji, żeby
+   PWA otwierała się offline na ostatnim ekranie zamiast martwej strony. */
+const CACHE = "slavsztanga-shell-v3";
 const SHELL = ["/offline.html", "/manifest.webmanifest", "/brand/icon.svg", "/brand/icon.png"];
 
 self.addEventListener("install", (event) => {
@@ -32,12 +34,25 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/") || url.pathname === "/health") return;
 
   if (request.mode === "navigate") {
-    // Nawigacja: najpierw sieć (świeży plan), offline — strona zapasowa.
+    // Nawigacja: najpierw sieć (świeży plan) i zapis kopii ekranu;
+    // offline — ostatnia kopia tego ekranu, potem strona zapasowa.
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cache = await caches.open(CACHE);
-        return (await cache.match("/offline.html")) || Response.error();
-      }),
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cache = await caches.open(CACHE);
+          return (
+            (await cache.match(request)) ||
+            (await cache.match("/offline.html")) ||
+            Response.error()
+          );
+        }),
     );
     return;
   }

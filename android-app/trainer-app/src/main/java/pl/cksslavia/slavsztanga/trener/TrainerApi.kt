@@ -64,6 +64,7 @@ data class PlanRow(
     val notes: String = "",
     val archived: Boolean = false,
     @SerializedName("item_count") val itemCount: Int = 0,
+    @SerializedName("updated_at") val updatedAt: String? = null,
 )
 
 data class AssignBody(
@@ -130,10 +131,17 @@ data class PlanDetail(
     val kind: String = "day",
     val notes: String = "",
     val archived: Boolean = false,
+    @SerializedName("updated_at") val updatedAt: String? = null,
     val items: List<PlanItemRow> = emptyList(),
 )
 
-data class PlanBody(val name: String, val kind: String = "day", val notes: String = "")
+data class PlanBody(
+    val name: String,
+    val kind: String = "day",
+    val notes: String = "",
+    @SerializedName("client_id") val clientId: String? = null,
+    @SerializedName("base_updated_at") val baseUpdatedAt: String? = null,
+)
 
 data class PlanItemBody(
     @SerializedName("exercise_id") val exerciseId: String,
@@ -150,7 +158,10 @@ data class PlanItemBody(
     @SerializedName("set_loads") val setLoads: List<Double>? = null,
 )
 
-data class PlanItemsBody(val items: List<PlanItemBody>)
+data class PlanItemsBody(
+    val items: List<PlanItemBody>,
+    @SerializedName("base_updated_at") val baseUpdatedAt: String? = null,
+)
 
 data class CopyBody(val name: String? = null)
 

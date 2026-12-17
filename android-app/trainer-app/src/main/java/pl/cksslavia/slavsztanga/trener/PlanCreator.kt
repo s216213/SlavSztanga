@@ -165,13 +165,35 @@ data class PlanDraft(
     val notes: String = "",
     val kind: String = "day",
     val items: List<DraftItem> = emptyList(),
+    /** Wersja planu z serwera, na której oparto edycję (konflikty offline). */
+    val baseUpdatedAt: String? = null,
+    /** Stabilny client_id kolejki zapisu (idempotencja nowego planu). */
+    val clientId: String? = null,
+    /** Czas zakolejkowania zapisu offline; null = zwykły szkic. */
+    val queuedAt: Long? = null,
+)
+
+/** Ostatnie dane kreatora do pracy offline (plany, słownik, zawodnicy). */
+data class CreatorSnapshot(
+    val plans: List<PlanRow> = emptyList(),
+    val templates: List<WeekTemplateRow> = emptyList(),
+    val exercises: List<ExerciseRow> = emptyList(),
+    val tags: List<TagRow> = emptyList(),
+    val athletes: List<AthleteRow> = emptyList(),
+    val groups: List<GroupRow> = emptyList(),
 )
 
 @HiltViewModel
 class PlanCreatorViewModel @Inject constructor(
     private val api: TrainerApi,
-    @ApplicationContext context: Context,
+    private val offline: pl.cksslavia.slavsztanga.data.OfflineStore,
+    private val outbox: pl.cksslavia.slavsztanga.data.db.OutboxDao,
+    private val session: pl.cksslavia.slavsztanga.data.SessionStore,
+    @ApplicationContext private val contextRef: Context,
 ) : ViewModel() {
+    /** true po ostatnim zapisie zakolejkowanym offline (toast w edytorze). */
+    var lastSaveQueued by mutableStateOf(false)
+    var fromCache by mutableStateOf(false)
     var plans by mutableStateOf<List<PlanRow>>(emptyList())
     var templates by mutableStateOf<List<WeekTemplateRow>>(emptyList())
     var exercises by mutableStateOf<List<ExerciseRow>>(emptyList())
@@ -183,7 +205,7 @@ class PlanCreatorViewModel @Inject constructor(
     var loadError by mutableStateOf<String?>(null)
 
     private val recordsCache = mutableMapOf<String, Map<String, Double>>()
-    private val prefs = context.getSharedPreferences("plan_creator_drafts", Context.MODE_PRIVATE)
+    private val prefs = contextRef.getSharedPreferences("plan_creator_drafts", Context.MODE_PRIVATE)
     private val gson = Gson()
 
     private val _toasts = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -208,15 +230,44 @@ class PlanCreatorViewModel @Inject constructor(
                 athletes = runCatching { api.athletes() }.getOrDefault(emptyList())
                 groups = runCatching { api.groups() }.getOrDefault(emptyList())
                 loadError = null
+                fromCache = false
+                offline.write(
+                    "creator_snapshot",
+                    CreatorSnapshot(plans, templates, exercises, tags, athletes, groups),
+                )
             } catch (e: Exception) {
-                loadError = ApiErrors.message(e, "Nie udało się wczytać planów.")
+                // Kreator offline: plany i słownik z ostatniego pobrania.
+                val hit = offline.read("creator_snapshot", CreatorSnapshot::class.java)
+                if (hit != null) {
+                    plans = hit.value.plans
+                    templates = hit.value.templates
+                    exercises = hit.value.exercises
+                    tags = hit.value.tags
+                    athletes = hit.value.athletes
+                    groups = hit.value.groups
+                    fromCache = true
+                    loadError = null
+                } else {
+                    loadError = ApiErrors.message(e, "Nie udało się wczytać planów.")
+                }
             } finally {
                 loading = false
             }
         }
     }
 
-    suspend fun planDetail(id: String): PlanDetail = api.plan(id)
+    suspend fun planDetail(id: String): PlanDetail = try {
+        api.plan(id).also { offline.write("plan_detail_$id", it) }
+    } catch (e: Exception) {
+        offline.read("plan_detail_$id", PlanDetail::class.java)?.value ?: throw e
+    }
+
+    /** Czy zakolejkowany zapis szkicu nadal czeka (albo ma konflikt). */
+    suspend fun draftStillQueued(draft: PlanDraft): Boolean {
+        val clientId = draft.clientId ?: return false
+        if (draft.queuedAt == null) return false
+        return outbox.all().any { it.clientId == clientId }
+    }
 
     suspend fun recordsFor(athleteId: String): Map<String, Double> {
         recordsCache[athleteId]?.let { return it }
@@ -225,14 +276,22 @@ class PlanCreatorViewModel @Inject constructor(
         return records
     }
 
-    /** Zapis planu: utworzenie/aktualizacja metadanych + pozycji w jednej operacji UI. */
+    /**
+     * Zapis planu: online od razu, offline do kolejki (szkic zostaje na
+     * telefonie do czasu synchronizacji albo rozstrzygnięcia konfliktu).
+     * Konflikt wersji (409) też zostawia szkic — serwer wygrywa do czasu
+     * ręcznego ponownego zapisu przez trenera.
+     */
     suspend fun savePlan(draft: PlanDraft): PlanDetail {
-        val body = PlanBody(draft.name.trim(), draft.kind, draft.notes.trim())
-        val saved = if (draft.planId == null) {
-            api.createPlan(body)
-        } else {
-            api.patchPlan(draft.planId, body)
-        }
+        lastSaveQueued = false
+        val clientId = draft.clientId ?: deterministicClientId(draft)
+        val body = PlanBody(
+            draft.name.trim(),
+            draft.kind,
+            draft.notes.trim(),
+            clientId = clientId,
+            baseUpdatedAt = draft.baseUpdatedAt,
+        )
         val items = draft.items.map { item ->
             PlanItemBody(
                 exerciseId = item.exerciseId,
@@ -249,10 +308,75 @@ class PlanCreatorViewModel @Inject constructor(
                 setLoads = item.setLoads.takeIf { it.isNotEmpty() },
             )
         }
-        val result = api.replacePlanItems(saved.id, PlanItemsBody(items))
-        clearDraft(draftKey(draft.planId))
-        refresh()
-        return result
+        try {
+            val saved = if (draft.planId == null) {
+                api.createPlan(body)
+            } else {
+                api.patchPlan(draft.planId, body)
+            }
+            val result = api.replacePlanItems(
+                saved.id,
+                PlanItemsBody(items, baseUpdatedAt = saved.updatedAt),
+            )
+            clearDraft(draftKey(draft.planId))
+            refresh()
+            return result
+        } catch (_: java.io.IOException) {
+            val queued = pl.cksslavia.slavsztanga.data.QueuedPlanSave(
+                planId = draft.planId,
+                clientId = clientId,
+                body = pl.cksslavia.slavsztanga.data.PlanSaveBody(
+                    name = body.name,
+                    kind = body.kind,
+                    notes = body.notes,
+                    clientId = clientId,
+                    baseUpdatedAt = draft.baseUpdatedAt,
+                ),
+                items = items.map { item ->
+                    pl.cksslavia.slavsztanga.data.PlanItemSaveBody(
+                        exerciseId = item.exerciseId,
+                        sets = item.sets,
+                        reps = item.reps,
+                        loadType = item.loadType,
+                        loadValue = item.loadValue,
+                        percentBasis = item.percentBasis,
+                        percentExerciseId = item.percentExerciseId,
+                        restSeconds = item.restSeconds,
+                        notes = item.notes,
+                        tempo = item.tempo,
+                        complexKey = item.complexKey,
+                        setLoads = item.setLoads,
+                    )
+                },
+                baseUpdatedAt = draft.baseUpdatedAt,
+            )
+            offline.enqueue(
+                pl.cksslavia.slavsztanga.data.db.OutboxEntity.KIND_PLAN_SAVE,
+                clientId,
+                queued,
+            )
+            persistDraft(
+                draftKey(draft.planId),
+                draft.copy(clientId = clientId, queuedAt = System.currentTimeMillis()),
+            )
+            pl.cksslavia.slavsztanga.data.SyncWorker.enqueue(contextRef)
+            lastSaveQueued = true
+            return PlanDetail(
+                id = draft.planId ?: clientId,
+                name = body.name,
+                kind = body.kind,
+                notes = body.notes,
+            )
+        }
+    }
+
+    /**
+     * Stabilny client_id zapisu: ponowne zakolejkowanie tego samego planu
+     * nadpisuje wpis kolejki zamiast tworzyć drugi plan po synchronizacji.
+     */
+    private fun deterministicClientId(draft: PlanDraft): String {
+        val seed = "${session.userId()}:${draft.planId ?: "new:${draft.name.trim().lowercase()}"}"
+        return UUID.nameUUIDFromBytes(seed.toByteArray(Charsets.UTF_8)).toString()
     }
 
     fun act(ok: String, block: suspend () -> Unit) {
@@ -323,16 +447,22 @@ class PlanCreatorViewModel @Inject constructor(
 
     // Szkic offline: zapis lokalny przy każdej zmianie, żeby utrata sieci
     // albo zamknięcie aplikacji nie kasowała pracy trenera na sali.
-    fun draftKey(planId: String?): String = "draft_${planId ?: "new"}"
+    /** Szkic per konto: inny trener na urządzeniu nie widzi cudzych szkiców. */
+    fun draftKey(planId: String?): String =
+        "draft_${session.userId() ?: "anon"}_${planId ?: "new"}"
 
     fun persistDraft(key: String, draft: PlanDraft) {
         prefs.edit().putString(key, gson.toJson(draft)).apply()
     }
 
-    fun loadDraft(key: String): PlanDraft? =
-        prefs.getString(key, null)?.let {
+    fun loadDraft(key: String): PlanDraft? {
+        val raw = prefs.getString(key, null)
+            // Szkice sprzed 1.4.0 (klucz bez konta) przejmujemy raz.
+            ?: prefs.getString("draft_${key.substringAfterLast("_")}", null)
+        return raw?.let {
             runCatching { gson.fromJson(it, PlanDraft::class.java) }.getOrNull()
         }
+    }
 
     fun clearDraft(key: String) {
         prefs.edit().remove(key).apply()
@@ -963,12 +1093,26 @@ private fun PlanEditorScreen(
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
     var draftRestored by remember { mutableStateOf(false) }
+    var baseUpdatedAt by remember { mutableStateOf<String?>(null) }
+    var draftClientId by remember { mutableStateOf<String?>(null) }
     var dirty by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     val draftKey = model.draftKey(planId)
 
     LaunchedEffect(planId) {
-        val draft = model.loadDraft(draftKey)
+        val stored = model.loadDraft(draftKey)
+        // Szkic zakolejkowany offline, który już się zsynchronizował,
+        // nie nadpisuje świeżej wersji z serwera.
+        val draft = if (stored != null && stored.queuedAt != null &&
+            !model.draftStillQueued(stored)
+        ) {
+            model.clearDraft(draftKey)
+            null
+        } else {
+            stored
+        }
+        baseUpdatedAt = draft?.baseUpdatedAt
+        draftClientId = draft?.clientId
         if (planId == null) {
             if (draft != null && (draft.name.isNotBlank() || draft.items.isNotEmpty())) {
                 name = draft.name
@@ -982,6 +1126,7 @@ private fun PlanEditorScreen(
         }
         try {
             val detail = model.planDetail(planId)
+            if (baseUpdatedAt == null) baseUpdatedAt = detail.updatedAt
             if (draft != null && draft.items.isNotEmpty()) {
                 name = draft.name
                 notes = draft.notes
@@ -1028,7 +1173,10 @@ private fun PlanEditorScreen(
         if (loading) return@LaunchedEffect
         delay(500)
         if (name.isNotBlank() || items.isNotEmpty()) {
-            model.persistDraft(draftKey, PlanDraft(planId, name, notes, kind, items))
+            model.persistDraft(
+                draftKey,
+                PlanDraft(planId, name, notes, kind, items, baseUpdatedAt, draftClientId),
+            )
         }
     }
 
@@ -1153,13 +1301,30 @@ private fun PlanEditorScreen(
                                     saving = true
                                     saveError = null
                                     try {
-                                        model.savePlan(PlanDraft(planId, name, notes, kind, items))
+                                        model.savePlan(
+                                            PlanDraft(
+                                                planId, name, notes, kind, items,
+                                                baseUpdatedAt, draftClientId,
+                                            ),
+                                        )
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        model.toast("Plan „${name.trim()}” zapisany.")
+                                        model.toast(
+                                            if (model.lastSaveQueued) {
+                                                "Zapisano offline — plan wyśle się po odzyskaniu sieci."
+                                            } else {
+                                                "Plan „${name.trim()}” zapisany."
+                                            },
+                                        )
                                         onSaved()
                                     } catch (e: Exception) {
                                         // Szkic zostaje na telefonie — zapis można ponowić.
-                                        model.persistDraft(draftKey, PlanDraft(planId, name, notes, kind, items))
+                                        model.persistDraft(
+                                            draftKey,
+                                            PlanDraft(
+                                                planId, name, notes, kind, items,
+                                                baseUpdatedAt, draftClientId,
+                                            ),
+                                        )
                                         saveError = ApiErrors.message(e) +
                                             " Szkic jest zapisany na telefonie — spróbuj zapisać ponownie."
                                     } finally {

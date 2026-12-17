@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, readAccess, tryRefresh, writeAccess, writeView } from "./api";
+import { clearOfflineCache, hasCachedMe } from "./offline";
 import type { Athlete, ClubMembership, Me, Mode, Session, User } from "./types";
 
 const MODE_KEY = "slavsztanga.mode";
@@ -65,7 +66,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       try {
         if (!readAccess()) {
           const ok = await tryRefresh();
-          if (!ok) {
+          // Offline z cache: ostatnie dane konta są czytelne bez sieci;
+          // sesja odświeży się po powrocie połączenia.
+          if (!ok && !hasCachedMe()) {
             if (live) setStatus("anon");
             return;
           }
@@ -105,6 +108,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
     writeAccess(null);
     writeView(null);
+    clearOfflineCache();
     localStorage.removeItem(MODE_KEY);
     localStorage.removeItem(CLUB_KEY);
     setActiveClubIdState(null);

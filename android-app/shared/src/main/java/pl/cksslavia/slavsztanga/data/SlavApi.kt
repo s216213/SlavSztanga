@@ -29,7 +29,32 @@ interface SlavApi {
     suspend fun createLog(@Body body: NewLog): LogWrite
 
     @POST("api/v1/sync")
-    suspend fun sync(@Body body: SyncBody)
+    suspend fun sync(@Body body: SyncBody): SyncResponse
+
+    // Kolejka zapisu trenera offline (SyncWorker w module shared).
+    @POST("api/v1/plans")
+    suspend fun createPlanQueued(@Body body: PlanSaveBody): PlanSaveResult
+
+    @PATCH("api/v1/plans/{id}")
+    suspend fun patchPlanQueued(
+        @Path("id") id: String,
+        @Body body: PlanSaveBody,
+    ): PlanSaveResult
+
+    @PUT("api/v1/plans/{id}/items")
+    suspend fun replacePlanItemsQueued(
+        @Path("id") id: String,
+        @Body body: PlanItemsSaveBody,
+    ): PlanSaveResult
+
+    @POST("api/v1/plans/{id}/assign")
+    suspend fun assignPlanQueued(
+        @Path("id") id: String,
+        @Body body: AssignSaveBody,
+    )
+
+    @PUT("api/v1/attendance")
+    suspend fun markAttendanceQueued(@Body body: AttendanceSaveBody)
 
     @GET("api/v1/records")
     suspend fun records(): RecordsView

@@ -190,6 +190,8 @@ export function TodayScreen() {
           assignment_id: session.assignment_id,
           wellbeing,
           notes,
+          // Web zapisuje cały trening naraz (aplikacja per ćwiczenie).
+          replace_all_sets: true,
           sets,
         }),
       });

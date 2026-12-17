@@ -109,7 +109,14 @@ import pl.cksslavia.slavsztanga.data.SessionRow
 import pl.cksslavia.slavsztanga.data.SessionStore
 import pl.cksslavia.slavsztanga.util.Clubs
 import pl.cksslavia.slavsztanga.util.Sessions
+import pl.cksslavia.slavsztanga.data.AttendanceSaveBody
+import pl.cksslavia.slavsztanga.data.AttendanceSaveMark
+import pl.cksslavia.slavsztanga.data.OfflineStore
+import pl.cksslavia.slavsztanga.data.QueuedPlanAssign
 import pl.cksslavia.slavsztanga.data.SlavApi
+import pl.cksslavia.slavsztanga.data.SyncWorker
+import pl.cksslavia.slavsztanga.data.db.OutboxEntity
+import pl.cksslavia.slavsztanga.ui.OfflineBanner
 import pl.cksslavia.slavsztanga.push.DeepLinkBus
 import pl.cksslavia.slavsztanga.push.DeepLinkTarget
 import pl.cksslavia.slavsztanga.push.PushRegistrar
@@ -138,10 +145,29 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
 
+/** Ostatni komplet danych panelu trenera do odczytu offline. */
+data class TrainerSnapshot(
+    val dashboard: DashboardOut? = null,
+    val alerts: List<AlertRow> = emptyList(),
+    val athletes: List<AthleteRow> = emptyList(),
+    val plans: List<PlanRow> = emptyList(),
+    val attendance: List<AttendanceRow> = emptyList(),
+    val ranking: List<RankRow> = emptyList(),
+    val requests: List<NotificationRow> = emptyList(),
+    val me: MeView? = null,
+    val groups: List<GroupLite> = emptyList(),
+    val clubs: List<ClubRow> = emptyList(),
+    val clubDetail: ClubDetail? = null,
+    val pendingSessions: List<SessionRow> = emptyList(),
+    val locationStats: List<LocationStat> = emptyList(),
+    val programRealizations: List<ProgramRealization> = emptyList(),
+)
+
 @HiltViewModel
 class TrainerViewModel @Inject constructor(
     private val api: TrainerApi,
     private val shared: SlavApi,
+    private val offline: OfflineStore,
     private val push: PushRegistrar,
     private val updater: AppUpdater,
     @ApplicationContext private val context: Context,
@@ -164,6 +190,10 @@ class TrainerViewModel @Inject constructor(
     var programRealizations by mutableStateOf<List<ProgramRealization>>(emptyList())
     var loading by mutableStateOf(true)
     var refreshing by mutableStateOf(false)
+    var fromCache by mutableStateOf(false)
+    var pending by mutableStateOf(0)
+    var conflicts by mutableStateOf(0)
+    var lastUpdatedAt by mutableStateOf<Long?>(null)
     var busy by mutableStateOf(false)
     var updateMessage by mutableStateOf<String?>(null)
     var updating by mutableStateOf(false)
@@ -174,6 +204,15 @@ class TrainerViewModel @Inject constructor(
 
     init {
         registerPush()
+        viewModelScope.launch {
+            offline.pruneOtherUsersCache()
+            offline.pendingFlow().collect {
+                pending = it
+                if (it > 0) SyncWorker.enqueue(context)
+            }
+        }
+        viewModelScope.launch { offline.conflictFlow().collect { conflicts = it } }
+        viewModelScope.launch { offline.lastUpdatedFlow().collect { lastUpdatedAt = it } }
         refresh()
     }
 
@@ -228,8 +267,40 @@ class TrainerViewModel @Inject constructor(
                             runCatching { shared.programRealization(program.id) }.getOrNull()
                         }
                 }.getOrDefault(emptyList())
+                fromCache = false
+                offline.write(
+                    "trainer_snapshot",
+                    TrainerSnapshot(
+                        dashboard, alerts, athletes, plans, attendance, ranking,
+                        requests, me, groups, clubs, clubDetail, pendingSessions,
+                        locationStats, programRealizations,
+                    ),
+                )
             } catch (e: Exception) {
-                toast(ApiErrors.message(e, "Nie udało się wczytać danych trenera."))
+                // Offline: zawodnicy, plany i kalendarz z ostatniego pobrania
+                // (cache per konto; panel klubu też, bez zmiany uprawnień —
+                // serwer nadal egzekwuje zakres przy każdej synchronizacji).
+                val hit = offline.read("trainer_snapshot", TrainerSnapshot::class.java)
+                if (hit != null) {
+                    val snap = hit.value
+                    dashboard = snap.dashboard
+                    alerts = snap.alerts
+                    athletes = snap.athletes
+                    plans = snap.plans
+                    attendance = snap.attendance
+                    ranking = snap.ranking
+                    requests = snap.requests
+                    me = snap.me
+                    groups = snap.groups
+                    clubs = snap.clubs
+                    clubDetail = snap.clubDetail
+                    pendingSessions = snap.pendingSessions
+                    locationStats = snap.locationStats
+                    programRealizations = snap.programRealizations
+                    fromCache = true
+                } else {
+                    toast(ApiErrors.message(e, "Nie udało się wczytać danych trenera."))
+                }
             } finally {
                 loading = false
                 refreshing = false
@@ -253,17 +324,73 @@ class TrainerViewModel @Inject constructor(
         }
     }
 
-    fun assignPlan(planId: String, athleteIds: List<String>, date: String) =
-        act("Plan przypisany — zawodnicy dostali powiadomienie.") {
-            api.assign(planId, AssignBody(date, athleteIds))
-            null
+    fun assignPlan(planId: String, athleteIds: List<String>, date: String) {
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                api.assign(planId, AssignBody(date, athleteIds))
+                toast("Plan przypisany — zawodnicy dostali powiadomienie.")
+                refresh()
+            } catch (_: java.io.IOException) {
+                // Kolejka offline: przypisanie dojdzie po odzyskaniu sieci,
+                // client_id chroni przed duplikatem i podwójnym powiadomieniem.
+                val clientId = java.util.UUID.randomUUID().toString()
+                offline.enqueue(
+                    OutboxEntity.KIND_PLAN_ASSIGN,
+                    clientId,
+                    QueuedPlanAssign(planId, clientId, date, athleteIds),
+                )
+                SyncWorker.enqueue(context)
+                toast("Zapisano offline — plan przypisze się po odzyskaniu sieci.")
+            } catch (e: Exception) {
+                toast(ApiErrors.message(e))
+            } finally {
+                busy = false
+            }
         }
+    }
 
     fun mark(athleteId: String, present: Boolean, excused: Boolean = false) {
         val today = LocalDate.now(ZoneId.of("Europe/Warsaw")).toString()
-        act("Obecność zapisana.") {
-            api.markAttendance(AttendanceMarkBody(today, listOf(AttendanceMark(athleteId, present, excused = excused))))
-            null
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                api.markAttendance(
+                    AttendanceMarkBody(
+                        today,
+                        listOf(AttendanceMark(athleteId, present, excused = excused)),
+                    ),
+                )
+                toast("Obecność zapisana.")
+                refresh()
+            } catch (_: java.io.IOException) {
+                // Obecność offline: upsert po stronie serwera, więc ponowna
+                // wysyłka z kolejki nie dubluje oznaczenia.
+                val clientId = "attendance-$today-$athleteId"
+                offline.enqueue(
+                    OutboxEntity.KIND_ATTENDANCE,
+                    clientId,
+                    AttendanceSaveBody(
+                        today,
+                        listOf(AttendanceSaveMark(athleteId, present, excused = excused)),
+                    ),
+                )
+                SyncWorker.enqueue(context)
+                attendance = attendance.map {
+                    if (it.athleteId == athleteId) {
+                        it.copy(present = present, excused = excused)
+                    } else {
+                        it
+                    }
+                }
+                toast("Obecność zapisana offline — wyśle się po odzyskaniu sieci.")
+            } catch (e: Exception) {
+                toast(ApiErrors.message(e))
+            } finally {
+                busy = false
+            }
         }
     }
 
@@ -366,6 +493,9 @@ class TrainerViewModel @Inject constructor(
             if (token != null) {
                 runCatching { shared.unregisterDevice(DeviceBody(token, app = "trainer")) }
             }
+            // Cache panelu znika przy wylogowaniu; kolejka zapisu zostaje
+            // per konto i wyśle się po zalogowaniu tego samego trenera.
+            offline.clearCacheOnLogout()
             session.clear()
         }
     }
@@ -439,12 +569,17 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
         BottomTab("more", "Więcej", Icons.Filled.Leaderboard),
     )
     if (tab == "events") {
-        EventsScreen(
+        Column(Modifier.fillMaxSize()) {
+            OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
+            Box(Modifier.weight(1f)) {
+                EventsScreen(
             trainer = true,
-            bottomBar = {
-                SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
-            },
-        )
+                    bottomBar = {
+                        SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
+                    },
+                )
+            }
+        }
         return
     }
     Scaffold(
@@ -490,6 +625,9 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
                 Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item {
+                    OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
+                }
                 item { Spacer(Modifier.height(4.dp)) }
                 if (model.loading && model.dashboard == null) {
                     items(4) { SkeletonCard() }

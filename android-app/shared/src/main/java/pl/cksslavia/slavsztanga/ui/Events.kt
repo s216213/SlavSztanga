@@ -180,8 +180,10 @@ private fun kgLabel(value: Double?): String =
 @HiltViewModel
 class EventsViewModel @Inject constructor(
     private val api: SlavApi,
+    private val offline: pl.cksslavia.slavsztanga.data.OfflineStore,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
+    var fromCache by mutableStateOf(false)
     var events by mutableStateOf<List<SportEvent>>(emptyList())
     var detail by mutableStateOf<SportEvent?>(null)
     var athletes by mutableStateOf<List<AthleteLite>>(emptyList())
@@ -199,7 +201,10 @@ class EventsViewModel @Inject constructor(
             loading = true
             try {
                 myId = runCatching { api.me().user.id }.getOrNull()
-                events = api.events().events
+                val fresh = api.events()
+                offline.write("events", fresh)
+                fromCache = false
+                events = fresh.events
                 saveNextEventToWidget()
                 if (trainer && athletes.isEmpty()) {
                     athletes = runCatching { api.athletes() }.getOrDefault(emptyList())
@@ -209,7 +214,19 @@ class EventsViewModel @Inject constructor(
                 }
                 error = null
             } catch (e: Exception) {
-                error = ApiErrors.message(e)
+                // Kalendarz zawodów offline z ostatniego pobrania.
+                val hit = offline.read(
+                    "events",
+                    pl.cksslavia.slavsztanga.data.EventList::class.java,
+                )
+                if (hit != null) {
+                    fromCache = true
+                    events = hit.value.events
+                    saveNextEventToWidget()
+                    error = null
+                } else {
+                    error = ApiErrors.message(e)
+                }
             } finally {
                 loading = false
             }
@@ -229,7 +246,10 @@ class EventsViewModel @Inject constructor(
         viewModelScope.launch {
             refreshing = true
             try {
-                events = api.events().events
+                val fresh = api.events()
+                offline.write("events", fresh)
+                fromCache = false
+                events = fresh.events
                 saveNextEventToWidget()
                 if (trainer) {
                     athletes = runCatching { api.athletes() }.getOrDefault(athletes)

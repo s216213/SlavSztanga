@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { Icon, Initials, Pending, VersionTag } from "@/components/ui";
 import { api, readAccess, readView, writeView, wsUrl } from "@/lib/api";
 import { modes, t } from "@/lib/i18n/pl";
+import { offlineTimeLabel } from "@/lib/offline";
 import { homePath, useSession } from "@/lib/session";
 import type { Mode, Note } from "@/lib/types";
 
@@ -207,6 +208,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [paletteHits, setPaletteHits] = useState<PaletteEntry[]>([]);
   const [paletteIndex, setPaletteIndex] = useState(0);
   const paletteInputRef = useRef<HTMLInputElement>(null);
+  const [online, setOnline] = useState(() =>
+    typeof window === "undefined" ? true : navigator.onLine,
+  );
+  const [offlineDataAt, setOfflineDataAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    const goOnline = () => {
+      setOnline(true);
+      setOfflineDataAt(null);
+    };
+    const goOffline = () => setOnline(false);
+    const stale = (event: Event) => {
+      setOnline(false);
+      setOfflineDataAt((event as CustomEvent<number>).detail ?? Date.now());
+    };
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    window.addEventListener("slavsztanga-offline-data", stale);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+      window.removeEventListener("slavsztanga-offline-data", stale);
+    };
+  }, []);
 
   useEffect(() => {
     if (session.status === "anon") router.replace("/login");
@@ -554,6 +579,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
           key={pathname}
           className="page-in mx-auto w-full max-w-[1200px] px-4 pt-5 pb-[calc(104px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-8 lg:px-8"
         >
+          {!online ? (
+            <p
+              className="mb-4 rounded-2xl border border-warn/30 bg-warn/15 px-4 py-3 text-sm font-semibold"
+              role="status"
+            >
+              Tryb offline
+              {offlineDataAt
+                ? ` — pokazuję ostatnie dane z ${offlineTimeLabel(offlineDataAt)}. Zapisy wrócą po odzyskaniu połączenia.`
+                : " — pokazuję ostatnie zapisane dane. Zapisy wrócą po odzyskaniu połączenia."}
+            </p>
+          ) : null}
           {viewAs ? (
             <p className="mb-4 rounded-2xl border border-warn/30 bg-warn/15 px-4 py-3 text-sm" role="status">
               Podgląd jako zawodnik — tylko odczyt.{" "}
