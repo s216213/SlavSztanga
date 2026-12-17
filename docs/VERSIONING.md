@@ -62,7 +62,9 @@ API_BASE_URL=https://slav-sztanga.duckdns.org
 
 ## Updater w Androidzie
 
-- Zawodnik: Profil → „Sprawdź aktualizację”. Trener: zakładka Więcej → „Sprawdź aktualizację”.
+- Przy starcie obie aplikacje same pytają `GET /health`. Kod poniżej `min_client` pokazuje wymagane okienko. Nowszy `latest_client` (API jeszcze działa) pokazuje okienko „Dostępna aktualizacja” z wersją i skrótem release.
+- Akcje: **Zaktualizuj** (pobranie i instalacja), **Później** (przypomnienie za 24 h; przy wymaganej aktualizacji tylko do następnego uruchomienia), a gdy brak zgody na instalację — przejście do ustawień. Po starcie instalacji: **Zamknij**.
+- Ręcznie nadal: zawodnik Profil → „Sprawdź aktualizację”, trener zakładka Więcej → „Sprawdź aktualizację”.
 - Pobiera najnowszy GitHub Release. Zawodnik bierze asset `slavsztanga.apk`, trener `slavsztanga-trener.apk`. Innego APK z tego release nie instaluje.
 - Instaluje przez `PackageInstaller` (ten sam `applicationId`).
 - Po restarcie aplikacji kasuje `files/updates/*.apk`.

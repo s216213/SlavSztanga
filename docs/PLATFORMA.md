@@ -65,6 +65,7 @@ alerty uptime, crashe; retencja 30 dni): Dev tools → „Logi backendu”.
 ## Kompatybilność API (pozycja 15)
 
 Osobne `versionCode` per aplikacja w `VERSION.toml`, `/health` zwraca
-`min_client` i `latest_client`. Aplikacja starsza niż `min_*` pokazuje
-ekran wymaganej aktualizacji z przyciskiem „Sprawdź aktualizację”
-(istniejący updater, bez zmian w podpisywaniu).
+`min_client` i `latest_client`. Przy starcie aplikacja sama to sprawdza:
+starsza niż `min_*` pokazuje wymagane okienko, a nowszy `latest_client`
+okienko z akcjami „Zaktualizuj” i „Później” (istniejący updater,
+bez zmian w podpisywaniu).

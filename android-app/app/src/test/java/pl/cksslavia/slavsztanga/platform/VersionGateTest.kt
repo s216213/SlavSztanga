@@ -29,4 +29,26 @@ class VersionGateTest {
         assertNull(VersionGate.minCodeFromHealth("{}", trainerApp = false))
         assertNull(VersionGate.minCodeFromHealth("nie-json", trainerApp = true))
     }
+
+    @Test
+    fun `najnowszy kod i wersja platformy sa osobno od minimum`() {
+        val health = """
+            {"status":"ok","version":"0.10.0","min_client":{
+              "athlete_android_version_code":29,
+              "trainer_android_version_code":29},
+             "latest_client":{
+              "athlete_android_version_code":31,
+              "trainer_android_version_code":34}}
+        """.trimIndent()
+        assertEquals(29L, VersionGate.minCodeFromHealth(health, trainerApp = false))
+        assertEquals(31L, VersionGate.latestCodeFromHealth(health, trainerApp = false))
+        assertEquals(34L, VersionGate.latestCodeFromHealth(health, trainerApp = true))
+        assertEquals("0.10.0", VersionGate.platformVersionFromHealth(health))
+        assertNull(VersionGate.platformVersionFromHealth("{}"))
+        assertTrue(VersionGate.updateAvailable(installedCode = 29, latestCode = 31))
+        assertFalse(VersionGate.updateAvailable(installedCode = 31, latestCode = 31))
+        assertFalse(VersionGate.updateAvailable(installedCode = 32, latestCode = 31))
+        assertFalse(VersionGate.updateAvailable(installedCode = 0, latestCode = 31))
+        assertFalse(VersionGate.updateAvailable(installedCode = 29, latestCode = 0))
+    }
 }

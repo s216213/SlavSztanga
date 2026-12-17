@@ -24,10 +24,12 @@ data class UpdateInfo(
     val version: String,
     val downloadUrl: String,
     val tag: String,
+    val notes: String? = null,
 )
 
 private data class GhRelease(
     @SerializedName("tag_name") val tagName: String?,
+    val body: String?,
     val assets: List<GhAsset>?,
 )
 
@@ -50,6 +52,8 @@ class AppUpdater @Inject constructor(
 
     private val updatesDir: File
         get() = File(context.filesDir, "updates").also { it.mkdirs() }
+
+    fun currentVersionName(): String = config.versionName
 
     fun pendingApk(): File = File(updatesDir, "pending.apk")
 
@@ -108,7 +112,12 @@ class AppUpdater @Inject constructor(
             } else {
                 asset.browserDownloadUrl
             } ?: return@withContext null
-            UpdateInfo(version = remote, downloadUrl = url, tag = tag)
+            UpdateInfo(
+                version = remote,
+                downloadUrl = url,
+                tag = tag,
+                notes = releaseNotesExcerpt(release.body),
+            )
         }
     }
 
@@ -181,6 +190,23 @@ class AppUpdater @Inject constructor(
     }
 
     companion object {
+        /** Krótki opis z treści release: bez nagłówków, pogrubień i linków. */
+        fun releaseNotesExcerpt(body: String?, maxChars: Int = 280): String? {
+            if (maxChars < 1 || body.isNullOrBlank()) return null
+            val clean = body
+                .replace(Regex("""\[([^\]\n]+)\]\([^)\n]+\)"""), "$1")
+                .replace(Regex("""(?m)^#{1,6}\s*"""), "")
+                .replace(Regex("""[*_`>]+"""), "")
+                .lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .joinToString("\n")
+                .trim()
+            if (clean.isEmpty()) return null
+            if (clean.length <= maxChars) return clean
+            return clean.take(maxChars).trimEnd() + "…"
+        }
+
         fun isNewer(remote: String, local: String): Boolean {
             val a = remote.split('.').mapNotNull { it.toIntOrNull() }
             val b = local.split('.').mapNotNull { it.toIntOrNull() }
