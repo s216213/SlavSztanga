@@ -146,6 +146,33 @@ interface SlavApi {
     @DELETE("api/v1/groups/{id}")
     suspend fun deleteGroup(@Path("id") id: String): GroupDeleteResult
 
+    // Panel klubu: lista klubów konta, szczegóły (zakres wg roli
+    // klubowej egzekwuje backend), konta trenerskie i członkostwa.
+    @GET("api/v1/clubs")
+    suspend fun clubs(): ClubList
+
+    @GET("api/v1/clubs/{id}")
+    suspend fun club(@Path("id") id: String): ClubDetail
+
+    @POST("api/v1/clubs/{id}/coaches")
+    suspend fun createClubCoach(
+        @Path("id") id: String,
+        @Body body: NewClubCoachBody,
+    ): CreatedClubAccount
+
+    @POST("api/v1/clubs/{id}/members")
+    suspend fun addClubMember(@Path("id") id: String, @Body body: ClubMemberBody)
+
+    @PATCH("api/v1/clubs/{id}/members/{userId}")
+    suspend fun patchClubMember(
+        @Path("id") id: String,
+        @Path("userId") userId: String,
+        @Body body: ClubMemberBody,
+    )
+
+    @DELETE("api/v1/clubs/{id}/members/{userId}")
+    suspend fun removeClubMember(@Path("id") id: String, @Path("userId") userId: String)
+
     @PUT("api/v1/groups/{id}/members")
     suspend fun setGroupMembers(
         @Path("id") id: String,

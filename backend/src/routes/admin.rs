@@ -96,6 +96,8 @@ struct NewUser {
     group_id: Option<Uuid>,
     weight_category: Option<String>,
     plan_visibility: Option<String>,
+    club_id: Option<Uuid>,
+    club_role: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -233,6 +235,9 @@ async fn create_user(
     if has_athlete && body.role == "athlete" && body.coach_id.is_none() {
         return Err(AppError::validation("Wybierz trenera zawodnika.".into()));
     }
+    // Bez wskazanego klubu konto trafia do klubu zakładającego
+    // (superadmin jest adminem CKS Slavia po migracji 014).
+    let club_id = body.club_id.or_else(|| actor.primary_club_id());
     let athlete = has_athlete.then_some(accounts::AthleteSetup {
         coach_id: body.coach_id,
         group_id: body.group_id,
@@ -240,6 +245,7 @@ async fn create_user(
         plan_visibility: body.plan_visibility,
         birth_date: None,
         training_days: None,
+        club_id,
     });
     let user = accounts::create_account(
         &state,
@@ -251,6 +257,8 @@ async fn create_user(
             sex: body.sex,
             must_change_password: true,
             has_athlete_profile: has_athlete,
+            club_id,
+            club_role: body.club_role.clone(),
         },
         athlete,
         Some((actor.id, json!({"role": body.role}))),
@@ -346,6 +354,7 @@ async fn patch_user(
             body.group_id,
             body.weight_category,
             body.plan_visibility,
+            None,
         )
         .await?;
     }

@@ -11,6 +11,14 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+/// Przynależność do klubu z rolą klubową (panel klubu 1.3.0).
+#[derive(Clone, Debug, Serialize, sqlx::FromRow)]
+pub struct ClubMembership {
+    pub club_id: Uuid,
+    pub club_name: String,
+    pub club_role: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct Actor {
     pub id: Uuid,
@@ -24,6 +32,11 @@ pub struct Actor {
     pub session_version: i32,
     /// Konto, które personel ogląda w trybie tylko do odczytu.
     pub preview_as: Option<Uuid>,
+    /// Kluby aktora z rolami klubowymi (club_admin / coach / athlete).
+    pub clubs: Vec<ClubMembership>,
+    /// Trenerzy klubów, w których aktor jest adminem klubu — ich
+    /// zawodnicy, grupy i plany są dla niego widoczne i zarządzalne.
+    pub managed_coach_ids: Vec<Uuid>,
 }
 
 impl Actor {
@@ -33,6 +46,38 @@ impl Actor {
 
     pub fn is_staff(&self) -> bool {
         self.role == "superadmin" || self.role == "coach"
+    }
+
+    pub fn is_club_admin(&self, club_id: Option<Uuid>) -> bool {
+        match club_id {
+            Some(club_id) => self
+                .clubs
+                .iter()
+                .any(|club| club.club_id == club_id && club.club_role == "club_admin"),
+            None => false,
+        }
+    }
+
+    pub fn is_club_admin_any(&self) -> bool {
+        self.clubs.iter().any(|club| club.club_role == "club_admin")
+    }
+
+    pub fn club_role(&self, club_id: Uuid) -> Option<&str> {
+        self.clubs
+            .iter()
+            .find(|club| club.club_id == club_id)
+            .map(|club| club.club_role.as_str())
+    }
+
+    /// Czy aktor zarządza zasobami danego trenera: superadmin wszystko,
+    /// trener swoje, admin klubu zasoby trenerów swojego klubu.
+    pub fn can_manage_coach(&self, coach_id: Uuid) -> bool {
+        self.is_superadmin() || coach_id == self.id || self.managed_coach_ids.contains(&coach_id)
+    }
+
+    /// Pierwszy klub aktora (kontekst domyślny przy tworzeniu grup/kont).
+    pub fn primary_club_id(&self) -> Option<Uuid> {
+        self.clubs.first().map(|club| club.club_id)
     }
 
     /// Konto, którego dotyczą endpointy „moich" danych: w podglądzie
@@ -55,6 +100,8 @@ impl From<&UserRow> for Actor {
             blocked: row.blocked,
             session_version: row.session_version,
             preview_as: None,
+            clubs: Vec::new(),
+            managed_coach_ids: Vec::new(),
         }
     }
 }
@@ -168,7 +215,35 @@ pub async fn authenticate(state: &AppState, token: &str) -> Result<Actor, AppErr
     {
         return Err(AppError::Unauthorized);
     }
-    Ok(Actor::from(&user))
+    let mut actor = Actor::from(&user);
+    actor.clubs = load_clubs(state, user.id).await?;
+    if actor.is_club_admin_any() {
+        actor.managed_coach_ids = dbq!(
+            scalar_all,
+            pool & state.pool,
+            r#"select distinct cm.user_id from club_members mine
+               join club_members cm on cm.club_id = mine.club_id
+               where mine.user_id = $1 and mine.club_role = 'club_admin'
+                 and cm.club_role in ('club_admin', 'coach')"#,
+            user.id
+        )?;
+    }
+    Ok(actor)
+}
+
+pub async fn load_clubs(state: &AppState, user_id: Uuid) -> Result<Vec<ClubMembership>, AppError> {
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        ClubMembership,
+        r#"select cm.club_id, c.name as club_name, cm.club_role
+           from club_members cm
+           join clubs c on c.id = cm.club_id
+           where cm.user_id = $1 and c.archived_at is null
+           order by c.name"#,
+        user_id
+    )?;
+    Ok(rows)
 }
 
 pub async fn load_user_by_id(state: &AppState, id: Uuid) -> Result<UserRow, AppError> {

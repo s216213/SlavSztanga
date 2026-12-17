@@ -1091,7 +1091,7 @@ async fn ranking(
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id
            where u.blocked = false and u.archived_at is null
-             and ($1::bool or a.coach_id = $2)
+             and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
              and ($3::uuid is null or a.group_id = $3)
              and (not $4::bool or $3::uuid is not null or a.user_id = $5)"#,
         actor.is_superadmin() || athlete_mode,
@@ -1285,7 +1285,7 @@ async fn list_attendance(
            from athletes a
            join users u on u.id = a.user_id
            left join attendance att on att.athlete_id = a.user_id and att.session_date = $3
-           where u.blocked = false and u.archived_at is null and ($1::bool or a.coach_id = $2)
+           where u.blocked = false and u.archived_at is null and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
            order by u.display_name"#,
         actor.is_superadmin(),
         actor.id,
@@ -1300,7 +1300,7 @@ async fn list_attendance(
            from attendance att
            join athletes a on a.user_id = att.athlete_id
            join users u on u.id = a.user_id
-           where u.blocked = false and u.archived_at is null and ($1::bool or a.coach_id = $2)"#,
+           where u.blocked = false and u.archived_at is null and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))"#,
         actor.is_superadmin(),
         actor.id
     )?;
@@ -1531,7 +1531,7 @@ async fn dashboard(
            from athletes a
            join users u on u.id = a.user_id
            left join attendance att on att.athlete_id = a.user_id and att.session_date = $3
-           where u.blocked = false and u.archived_at is null and ($1::bool or a.coach_id = $2)
+           where u.blocked = false and u.archived_at is null and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
              and ($4::uuid is null or a.user_id = $4)
            order by u.display_name"#,
         actor.is_superadmin() || actor.preview_as.is_some(),
@@ -1552,7 +1552,7 @@ async fn dashboard(
            left join log_sets ls on ls.log_id = wl.id
            join athletes a on a.user_id = wl.athlete_id
            where wl.session_date between $1 and $2
-             and ($3::bool or a.coach_id = $4)
+             and ($3::bool or a.coach_id = $4 or exists (select 1 from club_members cm where cm.user_id = $4 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
              and ($5::uuid is null or wl.athlete_id = $5)
            group by wl.athlete_id, wl.session_date"#,
         week_from,
@@ -2515,7 +2515,7 @@ async fn search(
                from athletes a
                join users u on u.id = a.user_id
                where u.archived_at is null and u.blocked = false
-                 and ($1::bool or a.coach_id = $2)
+                 and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
                  and ($3::text is null or u.display_name ilike $3 escape '\' or u.login ilike $3 escape '\')
                order by u.display_name limit 8"#,
             actor.is_superadmin(),
@@ -2531,7 +2531,7 @@ async fn search(
             pool & state.pool,
             (Uuid, String),
             r#"select id, name from plans
-               where archived_at is null and ($1::bool or coach_id = $2)
+               where archived_at is null and ($1::bool or coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = coach_id))
                  and ($3::text is null or name ilike $3 escape '\')
                order by name limit 8"#,
             actor.is_superadmin(),
@@ -2552,7 +2552,7 @@ async fn search(
                from workout_logs l
                join users u on u.id = l.athlete_id
                join athletes a on a.user_id = l.athlete_id
-               where ($1::bool or a.coach_id = $2)
+               where ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
                  and ($3::text is null or u.display_name ilike $3 escape '\')
                  and ($4::date is null or l.session_date >= $4)
                  and ($5::date is null or l.session_date <= $5)
@@ -2606,7 +2606,7 @@ async fn scoped_athletes(state: &AppState, actor: &Actor) -> Result<Vec<ScopedAt
            from athletes a
            join users u on u.id = a.user_id
            where u.blocked = false and u.archived_at is null
-             and ($1::bool or a.coach_id = $2)
+             and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
              and ($3::uuid is null or a.group_id = $3)
              and (not $4::bool or $3::uuid is not null or a.user_id = $5)
            order by u.display_name"#,

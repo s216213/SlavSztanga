@@ -97,9 +97,7 @@ async fn load_event_head(state: &AppState, id: Uuid) -> Result<EventHead, AppErr
 }
 
 fn can_manage(actor: &Actor, event: &EventHead) -> bool {
-    actor.preview_as.is_none()
-        && actor.is_staff()
-        && (actor.is_superadmin() || event.coach_id == actor.id)
+    actor.preview_as.is_none() && actor.is_staff() && (actor.can_manage_coach(event.coach_id))
 }
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
@@ -594,7 +592,7 @@ async fn scoped_athlete_ids(
         r#"select a.user_id, a.coach_id from athletes a
            join users u on u.id = a.user_id
            where u.blocked = false and u.archived_at is null
-             and ($1::bool or a.coach_id = $2)
+             and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
            order by u.display_name"#,
         actor.is_superadmin(),
         actor.id
@@ -789,7 +787,7 @@ async fn list_proposals(
         &format!(
             "{PROPOSAL_SELECT}
              where ($1 = 'all' or p.status = $1)
-               and ($2::bool or p.coach_id = $3)
+               and ($2::bool or p.coach_id = $3 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $3 and mine.club_role = 'club_admin' where cm.user_id = p.coach_id))
                and ($4::uuid is null or p.athlete_id = $4)
              order by p.created_at desc limit 200"
         ),
@@ -816,7 +814,7 @@ fn require_proposal_coach(actor: &Actor, proposal: &ProposalRow) -> Result<(), A
     if actor.preview_as.is_some() || !actor.is_staff() {
         return Err(AppError::Forbidden);
     }
-    if actor.is_superadmin() || proposal.coach_id == actor.id {
+    if actor.can_manage_coach(proposal.coach_id) {
         Ok(())
     } else {
         Err(AppError::NotFound)

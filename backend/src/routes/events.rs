@@ -216,9 +216,7 @@ async fn athlete_can_see(
 }
 
 fn staff_can_manage(actor: &Actor, event: &EventRow) -> bool {
-    actor.preview_as.is_none()
-        && actor.is_staff()
-        && (actor.is_superadmin() || event.coach_id == actor.id)
+    actor.preview_as.is_none() && actor.is_staff() && (actor.can_manage_coach(event.coach_id))
 }
 
 async fn require_event(state: &AppState, actor: &Actor, id: Uuid) -> Result<EventRow, AppError> {

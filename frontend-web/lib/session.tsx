@@ -2,9 +2,10 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, readAccess, tryRefresh, writeAccess, writeView } from "./api";
-import type { Athlete, Me, Mode, Session, User } from "./types";
+import type { Athlete, ClubMembership, Me, Mode, Session, User } from "./types";
 
 const MODE_KEY = "slavsztanga.mode";
+const CLUB_KEY = "slavsztanga.club";
 
 type Status = "loading" | "anon" | "ready";
 
@@ -15,6 +16,9 @@ type SessionState = {
   modes: Mode[];
   mode: Mode;
   setMode: (mode: Mode) => void;
+  clubs: ClubMembership[];
+  activeClubId: string | null;
+  setActiveClubId: (clubId: string) => void;
   login: (login: string, password: string) => Promise<Session>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<Me>;
@@ -39,10 +43,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [me, setMe] = useState<Me | null>(null);
   const [mode, setModeState] = useState<Mode>("athlete");
+  const [activeClubId, setActiveClubIdState] = useState<string | null>(null);
 
   async function refreshMe() {
     const data = await api<Me>("/me");
     setMe(data);
+    const storedClub = localStorage.getItem(CLUB_KEY);
+    const clubIds = (data.clubs ?? []).map((club) => club.club_id);
+    setActiveClubIdState(
+      storedClub && clubIds.includes(storedClub) ? storedClub : (clubIds[0] ?? null),
+    );
     const stored = localStorage.getItem(MODE_KEY);
     setModeState(pickMode(data.modes, stored));
     setStatus("ready");
@@ -96,6 +106,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     writeAccess(null);
     writeView(null);
     localStorage.removeItem(MODE_KEY);
+    localStorage.removeItem(CLUB_KEY);
+    setActiveClubIdState(null);
     setMe(null);
     setStatus("anon");
   }
@@ -103,6 +115,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   function setMode(next: Mode) {
     setModeState(next);
     localStorage.setItem(MODE_KEY, next);
+  }
+
+  function setActiveClubId(clubId: string) {
+    setActiveClubIdState(clubId);
+    localStorage.setItem(CLUB_KEY, clubId);
   }
 
   return (
@@ -114,6 +131,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         modes: me?.modes ?? [],
         mode,
         setMode,
+        clubs: me?.clubs ?? [],
+        activeClubId,
+        setActiveClubId,
         login,
         logout,
         refreshMe,

@@ -23,6 +23,13 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
      *  przy wylogowaniu, żeby stare konto nie dostawało pushy. */
     fun pushToken(): String? = prefs.getString("push_token", null)
 
+    /** Kontekst klubu panelu klubu (gdy konto należy do kilku klubów). */
+    fun activeClubId(): String? = prefs.getString("active_club", null)
+
+    fun saveActiveClubId(clubId: String) {
+        prefs.edit().putString("active_club", clubId).apply()
+    }
+
     fun savePushToken(token: String) {
         prefs.edit().putString("push_token", token).commit()
     }

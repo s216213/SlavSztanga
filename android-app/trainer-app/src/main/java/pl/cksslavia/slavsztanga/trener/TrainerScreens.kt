@@ -94,7 +94,11 @@ import pl.cksslavia.slavsztanga.data.DeviceBody
 import pl.cksslavia.slavsztanga.data.GroupBody
 import pl.cksslavia.slavsztanga.data.GroupLite
 import pl.cksslavia.slavsztanga.data.GroupMembersBody
+import pl.cksslavia.slavsztanga.data.ClubDetail
+import pl.cksslavia.slavsztanga.data.ClubMemberBody
+import pl.cksslavia.slavsztanga.data.ClubRow
 import pl.cksslavia.slavsztanga.data.MeView
+import pl.cksslavia.slavsztanga.data.NewClubCoachBody
 import pl.cksslavia.slavsztanga.data.NotificationRow
 import pl.cksslavia.slavsztanga.data.RankRow
 import pl.cksslavia.slavsztanga.data.ReminderBody
@@ -103,6 +107,7 @@ import pl.cksslavia.slavsztanga.data.LocationStat
 import pl.cksslavia.slavsztanga.data.ProgramRealization
 import pl.cksslavia.slavsztanga.data.SessionRow
 import pl.cksslavia.slavsztanga.data.SessionStore
+import pl.cksslavia.slavsztanga.util.Clubs
 import pl.cksslavia.slavsztanga.util.Sessions
 import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.push.DeepLinkBus
@@ -151,6 +156,9 @@ class TrainerViewModel @Inject constructor(
     var requests by mutableStateOf<List<NotificationRow>>(emptyList())
     var me by mutableStateOf<MeView?>(null)
     var groups by mutableStateOf<List<GroupLite>>(emptyList())
+    var clubs by mutableStateOf<List<ClubRow>>(emptyList())
+    var clubDetail by mutableStateOf<ClubDetail?>(null)
+    var clubTempPassword by mutableStateOf<String?>(null)
     var pendingSessions by mutableStateOf<List<SessionRow>>(emptyList())
     var locationStats by mutableStateOf<List<LocationStat>>(emptyList())
     var programRealizations by mutableStateOf<List<ProgramRealization>>(emptyList())
@@ -203,6 +211,11 @@ class TrainerViewModel @Inject constructor(
                 }.getOrDefault(emptyList())
                 me = runCatching { shared.me() }.getOrNull()
                 groups = runCatching { shared.groups() }.getOrDefault(emptyList())
+                clubs = runCatching { shared.clubs().clubs }.getOrDefault(emptyList())
+                val activeClub = Clubs.activeClubId(clubs.map { it.id }, session.activeClubId())
+                clubDetail = activeClub?.let { clubId ->
+                    runCatching { shared.club(clubId) }.getOrNull()
+                }
                 pendingSessions = runCatching { shared.pendingSessions().sessions }
                     .getOrDefault(emptyList())
                 locationStats = runCatching { shared.statsByLocation().byLocation }
@@ -298,6 +311,45 @@ class TrainerViewModel @Inject constructor(
     fun setGroupMembers(groupId: String, athleteIds: List<String>) =
         act("Skład grupy zapisany.") {
             shared.setGroupMembers(groupId, GroupMembersBody(athleteIds))
+            null
+        }
+
+    /** Przełączenie kontekstu klubu (konto w kilku klubach). */
+    fun selectClub(clubId: String) {
+        session.saveActiveClubId(clubId)
+        refresh()
+    }
+
+    fun createClubCoach(login: String, displayName: String, clubRole: String) =
+        act("Konto trenerskie utworzone.") {
+            val clubId = clubDetail?.club?.id ?: return@act null
+            val created = shared.createClubCoach(
+                clubId,
+                NewClubCoachBody(login.trim(), displayName.trim(), clubRole),
+            )
+            clubTempPassword =
+                "Hasło tymczasowe konta ${created.user.login}: ${created.temporaryPassword}"
+            null
+        }
+
+    fun inviteClubMember(login: String, clubRole: String) =
+        act("Konto dopisane do klubu.") {
+            val clubId = clubDetail?.club?.id ?: return@act null
+            shared.addClubMember(clubId, ClubMemberBody(login = login.trim(), clubRole = clubRole))
+            null
+        }
+
+    fun changeClubRole(userId: String, clubRole: String) =
+        act("Rola klubowa zmieniona.") {
+            val clubId = clubDetail?.club?.id ?: return@act null
+            shared.patchClubMember(clubId, userId, ClubMemberBody(clubRole = clubRole))
+            null
+        }
+
+    fun removeClubMember(userId: String) =
+        act("Konto usunięte z klubu.") {
+            val clubId = clubDetail?.club?.id ?: return@act null
+            shared.removeClubMember(clubId, userId)
             null
         }
 
@@ -1017,6 +1069,7 @@ private fun MoreContent(
     when (page) {
         "ranking" -> MorePage("Ranking Sinclair", onPage) { RankingPage(model) }
         "attendance" -> MorePage("Obecność dziś", onPage) { AttendancePage(model) }
+        "club" -> MorePage("Panel klubu", onPage) { ClubPage(model) }
         "groups" -> MorePage("Grupy", onPage) { GroupsContent(model) }
         "progression" -> MorePage("Progresja i gotowość", onPage) { CoachStage2Section() }
         "announcement" -> MorePage("Ogłoszenie do zawodników", onPage) { AnnouncementPage(model) }
@@ -1031,6 +1084,7 @@ private fun MoreContent(
             )
             MoreCategoryRow(Icons.Filled.Leaderboard, "Ranking Sinclair", "Miejsca, dwubój i punkty Sinclair") { onPage("ranking") }
             MoreCategoryRow(Icons.Filled.EventAvailable, "Obecność dziś", "Oznacz obecnych, nieobecnych i usprawiedliwionych") { onPage("attendance") }
+            MoreCategoryRow(Icons.Filled.Groups, "Panel klubu", "Trenerzy, grupy i zawodnicy klubu oraz role klubowe") { onPage("club") }
             MoreCategoryRow(Icons.Filled.Groups, "Grupy", "Składy grup i przypisywanie zawodników") { onPage("groups") }
             MoreCategoryRow(Icons.Filled.TrendingUp, "Progresja i gotowość", "Propozycje ciężarów i alerty drużyny") { onPage("progression") }
             MoreCategoryRow(Icons.Filled.Campaign, "Ogłoszenie do zawodników", "Wiadomość push i do skrzynki wszystkich zawodników") { onPage("announcement") }
@@ -1307,6 +1361,270 @@ Card {
 }
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Panel klubu: trenerzy, grupy i zawodnicy klubu, role klubowe.
+// Zakres egzekwuje backend: trener widzi tylko swoich zawodników i grupy,
+// admin klubu cały klub i może tworzyć konta trenerskie oraz zapraszać.
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun ClubPage(model: TrainerViewModel) {
+    val detail = model.clubDetail
+    var coachName by remember { mutableStateOf("") }
+    var coachLogin by remember { mutableStateOf("") }
+    var coachIsAdmin by remember { mutableStateOf(false) }
+    var inviteLogin by remember { mutableStateOf("") }
+    var removeCoach by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (model.clubs.size > 1) {
+            Card {
+                Text("Kontekst klubu", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                model.clubs.forEach { club ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { model.selectClub(club.id) }
+                            .padding(vertical = 6.dp),
+                    ) {
+                        Icon(
+                            if (club.id == detail?.club?.id) Icons.Filled.Check
+                            else Icons.Filled.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(club.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text(
+                                Clubs.roleLabel(club.myRole),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (detail == null) {
+            EmptyState(
+                Icons.Filled.Groups,
+                "Brak klubu",
+                "Twoje konto nie należy jeszcze do żadnego klubu. Admin klubu albo superadmin może dopisać Cię do klubu.",
+            )
+            return@Column
+        }
+
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(detail.club.name, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                    val place = listOf(detail.club.city, detail.club.address)
+                        .filter { it.isNotBlank() }.joinToString(" · ")
+                    if (place.isNotBlank()) {
+                        Text(place, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    }
+                }
+                Badge(
+                    Clubs.roleLabel(detail.club.myRole),
+                    if (detail.canManage) successColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                Clubs.scopeHint(detail.club.myRole, detail.canManage),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCard("Trenerzy", detail.counts.coaches, Modifier.weight(1f))
+                StatCard("Zawodnicy", detail.counts.athletes, Modifier.weight(1f))
+                StatCard("Grupy", detail.counts.groups, Modifier.weight(1f))
+            }
+        }
+
+        model.clubTempPassword?.let { note ->
+            Card {
+                Text(note, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "Przekaż je właścicielowi konta; przy pierwszym logowaniu ustawi własne hasło.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            }
+        }
+
+        SectionTitle("Trenerzy klubu")
+        if (detail.coaches.isEmpty()) {
+            Text("Brak trenerów w klubie.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        detail.coaches.forEach { coach ->
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(coach.displayName, size = 44)
+                    Column(Modifier.weight(1f)) {
+                        Text(coach.displayName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(
+                            "@${coach.login} · ${coach.athleteCount} zawodników · ${coach.groupCount} grup" +
+                                if (coach.blocked) " · konto zablokowane" else "",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                    }
+                    Badge(
+                        Clubs.roleLabel(coach.clubRole),
+                        if (coach.clubRole == "club_admin") successColor()
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (detail.canManage) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                model.changeClubRole(
+                                    coach.userId,
+                                    if (coach.clubRole == "club_admin") "coach" else "club_admin",
+                                )
+                            },
+                            enabled = !model.busy,
+                        ) {
+                            Text(
+                                if (coach.clubRole == "club_admin") "Zmień na trenera"
+                                else "Mianuj adminem klubu",
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { removeCoach = coach.userId to coach.displayName },
+                            enabled = !model.busy,
+                        ) {
+                            Text("Usuń z klubu")
+                        }
+                    }
+                }
+            }
+        }
+
+        SectionTitle("Grupy")
+        if (detail.groups.isEmpty()) {
+            Text("Brak grup w tym widoku.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        detail.groups.forEach { group ->
+            Card {
+                Text(group.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(
+                    "Trener: ${group.coachName} · ${group.athleteCount} zawodników",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            }
+        }
+
+        SectionTitle("Zawodnicy")
+        if (detail.athletes.isEmpty()) {
+            Text("Brak zawodników w tym widoku.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        detail.athletes.forEach { athlete ->
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(athlete.displayName, size = 40)
+                    Column(Modifier.weight(1f)) {
+                        Text(athlete.displayName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(
+                            "Trener: ${athlete.coachName}" +
+                                (athlete.groupName?.let { " · $it" } ?: " · bez grupy") +
+                                (athlete.weightCategory?.let { " · kat. $it" } ?: ""),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (detail.canManage) {
+            SectionTitle("Nowe konto trenerskie")
+            Card {
+                OutlinedTextField(
+                    value = coachName,
+                    onValueChange = { coachName = it },
+                    label = { Text("Imię i nazwisko trenera") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = coachLogin,
+                    onValueChange = { coachLogin = it },
+                    label = { Text("Login") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = coachIsAdmin, onCheckedChange = { coachIsAdmin = it })
+                    Text("Admin klubu (widzi cały klub)", fontSize = 14.sp)
+                }
+                Button(
+                    onClick = {
+                        model.createClubCoach(
+                            coachLogin,
+                            coachName,
+                            if (coachIsAdmin) "club_admin" else "coach",
+                        )
+                        coachName = ""
+                        coachLogin = ""
+                        coachIsAdmin = false
+                    },
+                    enabled = !model.busy && coachName.trim().length >= 2 && coachLogin.trim().length >= 3,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Utwórz konto trenera")
+                }
+            }
+
+            SectionTitle("Zaproszenie istniejącego konta")
+            Card {
+                OutlinedTextField(
+                    value = inviteLogin,
+                    onValueChange = { inviteLogin = it },
+                    label = { Text("Login istniejącego konta trenera") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = {
+                        model.inviteClubMember(inviteLogin, "coach")
+                        inviteLogin = ""
+                    },
+                    enabled = !model.busy && inviteLogin.trim().length >= 3,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Dopisz trenera do klubu")
+                }
+            }
+        }
+    }
+
+    removeCoach?.let { (userId, name) ->
+        AlertDialog(
+            onDismissRequest = { removeCoach = null },
+            title = { Text("Usunąć z klubu?") },
+            text = {
+                Text(
+                    "Konto $name straci przynależność do tego klubu. Konto i dziennik zostają. " +
+                        "Trenera z zawodnikami w klubie najpierw trzeba odciążyć.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    model.removeClubMember(userId)
+                    removeCoach = null
+                }) { Text("Usuń z klubu") }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeCoach = null }) { Text("Anuluj") }
+            },
+        )
+    }
+}
+
 // Grupy: tworzenie, zmiana nazwy, skład i usuwanie (zawodnicy zostają).
 // ---------------------------------------------------------------------------
 

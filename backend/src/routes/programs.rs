@@ -251,7 +251,7 @@ async fn own_program(
         id
     )?
     .ok_or(AppError::NotFound)?;
-    if actor.is_superadmin() || row.0 == actor.id {
+    if actor.can_manage_coach(row.0) {
         Ok(row)
     } else {
         Err(AppError::NotFound)
@@ -277,7 +277,7 @@ async fn create_program(
             group_id
         )?;
         match owner {
-            Some(owner) if actor.is_superadmin() || owner == actor.id => {}
+            Some(owner) if actor.can_manage_coach(owner) => {}
             _ => return Err(AppError::NotFound),
         }
     }
@@ -289,7 +289,7 @@ async fn create_program(
             template_id
         )?;
         match owner {
-            Some(owner) if actor.is_superadmin() || owner == actor.id => {}
+            Some(owner) if actor.can_manage_coach(owner) => {}
             _ => return Err(AppError::NotFound),
         }
     }
@@ -569,7 +569,7 @@ async fn list_programs(
         scalar_all,
         pool & state.pool,
         r#"select id from programs
-           where ($1::bool or coach_id = $2) and status != 'archived'
+           where ($1::bool or coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = coach_id)) and status != 'archived'
            order by start_date desc limit 100"#,
         actor.is_superadmin(),
         actor.id
@@ -703,7 +703,7 @@ async fn generate_program(
         template_id
     )?;
     match template_owner {
-        Some(owner) if actor.is_superadmin() || owner == actor.id => {}
+        Some(owner) if actor.can_manage_coach(owner) => {}
         _ => return Err(AppError::NotFound),
     }
     let days = dbq!(
@@ -728,7 +728,7 @@ async fn generate_program(
             plan_id
         )?
         .ok_or(AppError::NotFound)?;
-        if !actor.is_superadmin() && plan.0 != actor.id {
+        if !actor.can_manage_coach(plan.0) {
             return Err(AppError::NotFound);
         }
         if plan.2.is_some() {

@@ -225,10 +225,91 @@ data class MeAthlete(
     @SerializedName("training_days") val trainingDays: String = "",
 )
 
+data class ClubMembership(
+    @SerializedName("club_id") val clubId: String,
+    @SerializedName("club_name") val clubName: String = "",
+    @SerializedName("club_role") val clubRole: String = "athlete",
+)
+
 data class MeView(
     val user: MeUser,
     val athlete: MeAthlete? = null,
     val modes: List<String> = emptyList(),
+    val clubs: List<ClubMembership> = emptyList(),
+)
+
+// --- Panel klubu (1.3.0): trenerzy, grupy, zawodnicy, role klubowe ---
+
+data class ClubCounts(
+    val coaches: Int = 0,
+    val athletes: Int = 0,
+    val groups: Int = 0,
+)
+
+data class ClubRow(
+    val id: String,
+    val name: String = "",
+    val city: String = "",
+    val address: String = "",
+    val description: String = "",
+    @SerializedName("my_role") val myRole: String? = null,
+    val counts: ClubCounts? = null,
+)
+
+data class ClubList(val clubs: List<ClubRow> = emptyList())
+
+data class ClubCoach(
+    @SerializedName("user_id") val userId: String,
+    val login: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    val role: String = "coach",
+    @SerializedName("club_role") val clubRole: String = "coach",
+    val blocked: Boolean = false,
+    @SerializedName("athlete_count") val athleteCount: Int = 0,
+    @SerializedName("group_count") val groupCount: Int = 0,
+)
+
+data class ClubGroup(
+    val id: String,
+    @SerializedName("coach_id") val coachId: String = "",
+    @SerializedName("coach_name") val coachName: String = "",
+    val name: String = "",
+    @SerializedName("athlete_count") val athleteCount: Int = 0,
+)
+
+data class ClubAthlete(
+    @SerializedName("user_id") val userId: String,
+    val login: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    @SerializedName("coach_id") val coachId: String = "",
+    @SerializedName("coach_name") val coachName: String = "",
+    @SerializedName("group_name") val groupName: String? = null,
+    @SerializedName("weight_category") val weightCategory: String? = null,
+)
+
+data class ClubDetail(
+    val club: ClubRow,
+    val counts: ClubCounts = ClubCounts(),
+    @SerializedName("can_manage") val canManage: Boolean = false,
+    val coaches: List<ClubCoach> = emptyList(),
+    val groups: List<ClubGroup> = emptyList(),
+    val athletes: List<ClubAthlete> = emptyList(),
+)
+
+data class NewClubCoachBody(
+    val login: String,
+    @SerializedName("display_name") val displayName: String,
+    @SerializedName("club_role") val clubRole: String = "coach",
+)
+
+data class ClubMemberBody(
+    val login: String? = null,
+    @SerializedName("club_role") val clubRole: String,
+)
+
+data class CreatedClubAccount(
+    val user: UserDto,
+    @SerializedName("temporary_password") val temporaryPassword: String = "",
 )
 
 data class BodyWeightEntry(
@@ -356,6 +437,8 @@ data class GroupLite(
     val id: String,
     val name: String = "",
     @SerializedName("coach_id") val coachId: String? = null,
+    @SerializedName("coach_name") val coachName: String? = null,
+    @SerializedName("club_id") val clubId: String? = null,
     @SerializedName("athlete_count") val athleteCount: Int = 0,
     @SerializedName("athlete_ids") val athleteIds: List<String>? = emptyList(),
 )

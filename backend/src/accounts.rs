@@ -15,6 +15,10 @@ pub struct NewAccount {
     pub sex: Option<String>,
     pub must_change_password: bool,
     pub has_athlete_profile: bool,
+    /// Klub, do którego konto trafia od razu (panel klubu); `None` =
+    /// klub trenera z profilu zawodnika albo bez przynależności.
+    pub club_id: Option<Uuid>,
+    pub club_role: Option<String>,
 }
 
 /// Profil zawodnika zakładany razem z kontem, w jednej transakcji.
@@ -26,6 +30,7 @@ pub struct AthleteSetup {
     pub plan_visibility: Option<String>,
     pub birth_date: Option<NaiveDate>,
     pub training_days: Option<String>,
+    pub club_id: Option<Uuid>,
 }
 
 struct PreparedAccount {
@@ -107,6 +112,8 @@ pub async fn create_account(
     let temp_plaintext = account
         .must_change_password
         .then(|| account.password.trim().to_string());
+    let club_id = account.club_id;
+    let club_role = account.club_role.clone();
     let mut prepared = prepare_account(account)?;
     if let Some(plaintext) = temp_plaintext {
         // Hasło tymczasowe do podejrzenia przez superadmina — tylko szyfrogram.
@@ -115,6 +122,14 @@ pub async fn create_account(
     }
     let mut tx = state.pool.begin().await?;
     let user = insert_user_tx(&mut tx, &prepared).await?;
+    if let Some(club_id) = club_id {
+        let role = club_role.as_deref().unwrap_or(match user.role.as_str() {
+            "superadmin" => "club_admin",
+            "coach" => "coach",
+            _ => "athlete",
+        });
+        ensure_member_tx(&mut tx, club_id, user.id, role).await?;
+    }
     if let Some(setup) = athlete {
         ensure_athlete_tx(
             &mut tx,
@@ -123,6 +138,7 @@ pub async fn create_account(
             setup.group_id,
             setup.weight_category,
             setup.plan_visibility,
+            setup.club_id.or(club_id),
         )
         .await?;
         save_profile_tx(
@@ -180,6 +196,42 @@ pub async fn set_password(
     Ok(())
 }
 
+/// Dopisuje przynależność do klubu (bez obniżania istniejącej roli:
+/// admin klubu z profilem zawodnika zostaje adminem).
+pub async fn ensure_member_tx(
+    tx: &mut Tx<'_>,
+    club_id: Uuid,
+    user_id: Uuid,
+    club_role: &str,
+) -> Result<(), AppError> {
+    if !matches!(club_role, "club_admin" | "coach" | "athlete") {
+        return Err(AppError::validation("Nieznana rola klubowa".into()));
+    }
+    dbq!(
+        execute,
+        tx tx,
+        r#"insert into club_members (club_id, user_id, club_role) values ($1, $2, $3)
+           on conflict (club_id, user_id) do nothing"#,
+        club_id,
+        user_id,
+        club_role
+    )?;
+    Ok(())
+}
+
+/// Klub trenera: najpierw klub, w którym jest adminem/trenerem.
+pub async fn coach_club_tx(tx: &mut Tx<'_>, coach_id: Uuid) -> Result<Option<Uuid>, AppError> {
+    let club_id: Option<Uuid> = dbq!(
+        scalar_opt,
+        tx tx,
+        r#"select club_id from club_members where user_id = $1
+           order by case club_role when 'club_admin' then 0 when 'coach' then 1 else 2 end
+           limit 1"#,
+        coach_id
+    )?;
+    Ok(club_id)
+}
+
 pub async fn ensure_athlete_tx(
     tx: &mut Tx<'_>,
     user_id: Uuid,
@@ -187,6 +239,7 @@ pub async fn ensure_athlete_tx(
     group_id: Option<Uuid>,
     weight_category: Option<String>,
     plan_visibility: Option<String>,
+    club_id: Option<Uuid>,
 ) -> Result<(), AppError> {
     let coach_role: Option<String> = dbq!(
         scalar_opt,
@@ -221,23 +274,49 @@ pub async fn ensure_athlete_tx(
         Some(value) if !value.trim().is_empty() => Some(validate::weight_category(&value)?),
         _ => None,
     };
+    // Klub zawodnika: jawnie podany, inaczej klub grupy, inaczej klub
+    // trenera. Przy przeniesieniu do trenera z innego klubu klub
+    // zawodnika idzie za trenerem, a przynależność dopisuje się niżej.
+    let club_id = match club_id {
+        Some(club_id) => Some(club_id),
+        None => match group_id {
+            Some(group_id) => {
+                let group_club: Option<Uuid> = dbq!(
+                    scalar_opt,
+                    tx tx,
+                    "select club_id from groups where id = $1",
+                    group_id
+                )?;
+                match group_club {
+                    Some(club_id) => Some(club_id),
+                    None => coach_club_tx(tx, coach_id).await?,
+                }
+            }
+            None => coach_club_tx(tx, coach_id).await?,
+        },
+    };
     dbq!(
         execute,
         tx tx,
-        r#"insert into athletes (user_id, coach_id, group_id, weight_category, plan_visibility)
-           values ($1, $2, $3, $4, $5)
+        r#"insert into athletes (user_id, coach_id, group_id, weight_category, plan_visibility, club_id)
+           values ($1, $2, $3, $4, $5, $6)
            on conflict (user_id) do update
            set coach_id = excluded.coach_id,
                group_id = excluded.group_id,
                weight_category = excluded.weight_category,
                plan_visibility = excluded.plan_visibility,
+               club_id = coalesce(excluded.club_id, athletes.club_id),
                updated_at = now()"#,
         user_id,
         coach_id,
         group_id,
         category,
-        visibility
+        visibility,
+        club_id
     )?;
+    if let Some(club_id) = club_id {
+        ensure_member_tx(tx, club_id, user_id, "athlete").await?;
+    }
     dbq!(
         execute,
         tx tx,

@@ -32,6 +32,7 @@ const events: NavItem = { href: "/events", label: "Zawody i wydarzenia", short: 
 const dictionary: NavItem = { href: "/dictionary", label: "Słownik ćwiczeń", short: "Słownik", icon: "dictionary" };
 const archive: NavItem = { href: "/archive", label: t.archiveList, short: "Archiwum", icon: "history" };
 const groups: NavItem = { href: "/groups", label: "Grupy", short: "Grupy", icon: "athletes" };
+const club: NavItem = { href: "/club", label: "Panel klubu", short: "Klub", icon: "athletes" };
 const transfer: NavItem = { href: "/transfer", label: "Import i eksport", short: "Import", icon: "plans" };
 const readiness: NavItem = { href: "/readiness", label: "Gotowość zawodnika", short: "Gotowość", icon: "progress" };
 const progression: NavItem = { href: "/progression", label: "Automatyczna progresja", short: "Progresja", icon: "ranking" };
@@ -60,6 +61,7 @@ const sections: Record<Mode, NavSection[]> = {
     {
       title: "Klub",
       items: [
+        club,
         { href: "/attendance", label: t.attendance, short: "Obecność", icon: "attendance" },
         groups,
         transfer,
@@ -104,7 +106,7 @@ const sections: Record<Mode, NavSection[]> = {
     },
     {
       title: "Trening",
-      items: [programs, events, progression, readiness, report, groups, transfer, dictionary, { href: "/admin/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" }, archive],
+      items: [club, programs, events, progression, readiness, report, groups, transfer, dictionary, { href: "/admin/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" }, archive],
     },
     { title: "Komunikacja", items: [inbox] },
   ],

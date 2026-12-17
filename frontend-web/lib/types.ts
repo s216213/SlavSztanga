@@ -23,6 +23,8 @@ export type Athlete = {
   login: string;
   sex: string | null;
   group_name: string | null;
+  club_id?: string | null;
+  club_name?: string | null;
 };
 
 export type Session = {
@@ -33,10 +35,70 @@ export type Session = {
   user: User;
 };
 
+export type ClubRole = "club_admin" | "coach" | "athlete";
+
+export type ClubMembership = {
+  club_id: string;
+  club_name: string;
+  club_role: ClubRole;
+};
+
+export type Club = {
+  id: string;
+  name: string;
+  city: string;
+  address: string;
+  description: string;
+  my_role: ClubRole | null;
+  counts?: { coaches: number; athletes: number; groups: number };
+};
+
+export type ClubCoach = {
+  user_id: string;
+  login: string;
+  display_name: string;
+  role: string;
+  club_role: ClubRole;
+  blocked: boolean;
+  athlete_count: number;
+  group_count: number;
+};
+
+export type ClubGroup = {
+  id: string;
+  coach_id: string;
+  coach_name: string;
+  name: string;
+  athlete_count: number;
+  club_id: string;
+};
+
+export type ClubAthlete = {
+  user_id: string;
+  login: string;
+  display_name: string;
+  coach_id: string;
+  coach_name: string;
+  group_id: string | null;
+  group_name: string | null;
+  weight_category: string | null;
+  club_id: string;
+};
+
+export type ClubDetail = {
+  club: Club;
+  counts: { coaches: number; athletes: number; groups: number };
+  can_manage: boolean;
+  coaches: ClubCoach[];
+  groups: ClubGroup[];
+  athletes: ClubAthlete[];
+};
+
 export type Me = {
   user: User;
   athlete: Athlete | null;
   modes: Mode[];
+  clubs?: ClubMembership[];
 };
 
 export type Tag = { id: string; name: string; archived: boolean };
@@ -93,6 +155,8 @@ export type PlanListItem = {
 export type Group = {
   id: string;
   coach_id: string;
+  coach_name?: string;
+  club_id?: string | null;
   name: string;
   athlete_count?: number;
   athlete_ids?: string[];

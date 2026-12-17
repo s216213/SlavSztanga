@@ -22,6 +22,7 @@ Nagłówek: `Authorization: Bearer <access>`. Web wysyła ciasteczko (`credentia
 - plany: `/plans`, `/plans/{id}/items`, `/copy`, `/assign`
 - szablony pon/śr/pt: `/week-templates`
 - grupy i zawodnicy: `/groups`, `/athletes`
+- panel klubu (1.3.0): `GET /clubs` (kluby konta; superadmin wszystkie), `POST /clubs` (tylko superadmin), `GET /clubs/{id}` (trenerzy, grupy, zawodnicy — trener tylko swoich, admin klubu cały klub), `PATCH /clubs/{id}` (admin klubu), `POST /clubs/{id}/coaches` (konto trenerskie z hasłem tymczasowym), `POST /clubs/{id}/athletes` (zawodnik pod trenera klubu), `POST /clubs/{id}/members` (zaproszenie istniejącego konta po loginie), `PATCH|DELETE /clubs/{id}/members/{user_id}` (rola klubowa / usunięcie z klubu; ostatniego admina i trenera z zawodnikami nie da się usunąć). Role klubowe: `club_admin` (widzi i zarządza całym klubem), `coach` (tylko swoi zawodnicy i grupy), `athlete` (bez panelu). `/me` zwraca też `clubs` z rolami — kontekst klubu przełącza klient. Istniejące konta migracja 014 przypisała do klubu CKS Slavia Ruda Śląska (superadmin = admin klubu)
 - dziennik: `/schedule`, `/logs`, `/sync`
 - rekordy: `/records`, `/records/confirm`, `/body-weight`
 - ranking Sinclaira: `/ranking`

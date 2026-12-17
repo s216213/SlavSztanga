@@ -64,6 +64,8 @@ struct MeDto {
     /// oglądany zawodnik, a `actor_id` to zalogowany personel.
     preview_as: Option<Uuid>,
     actor_id: Uuid,
+    /// Kluby aktora z rolami klubowymi (panel klubu, przełączanie kontekstu).
+    clubs: Vec<auth::ClubMembership>,
 }
 
 async fn login(
@@ -195,12 +197,18 @@ async fn me(
     } else {
         None
     };
+    let clubs = if preview.is_some() {
+        Vec::new()
+    } else {
+        actor.clubs.clone()
+    };
     Ok(Json(MeDto {
         modes: state::modes_for(&user.role, user.has_athlete_profile),
         user: UserDto::from(&user),
         athlete,
         preview_as: preview,
         actor_id: actor.id,
+        clubs,
     }))
 }
 

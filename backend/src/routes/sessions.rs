@@ -289,7 +289,7 @@ async fn confirm_session(
     )?
     .ok_or(AppError::NotFound)?;
     let (athlete_id, coach_id, date, location_type, location_name, plan_name) = row;
-    if !actor.is_superadmin() && coach_id != actor.id {
+    if !actor.can_manage_coach(coach_id) {
         return Err(AppError::NotFound);
     }
     let mut tx = state.pool.begin().await?;
@@ -376,7 +376,7 @@ async fn pending_sessions(
            join users u on u.id = pa.athlete_id
            join plans p on p.id = pa.plan_id
            where pa.confirmation_status = 'pending' and pa.archived_at is null
-             and ($1::bool or a.coach_id = $2)
+             and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
            order by pa.assigned_date, pa.starts_at_time
            limit 200"#,
         actor.is_superadmin(),
@@ -500,7 +500,7 @@ async fn list_sessions(
            where pa.archived_at is null
              and pa.assigned_date between $1 and $2
              and ($3::uuid is null or pa.athlete_id = $3)
-             and ($4::bool or a.coach_id = $5)
+             and ($4::bool or a.coach_id = $5 or exists (select 1 from club_members cm where cm.user_id = $5 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
              and ($6::text is null or pa.location_type = $6)
              and ($7::text is null or pa.session_type = $7)
              and (not $8::bool or pa.source = 'athlete' or pa.program_id is not null
@@ -614,7 +614,7 @@ async fn stats_by_location(
            where pa.archived_at is null and pa.confirmation_status != 'rejected'
              and pa.assigned_date between $1 and $2
              and ($3::uuid is null or pa.athlete_id = $3)
-             and ($4::bool or a.coach_id = $5)
+             and ($4::bool or a.coach_id = $5 or exists (select 1 from club_members cm where cm.user_id = $5 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
            group by pa.location_type"#,
         from,
         to,
@@ -635,7 +635,7 @@ async fn stats_by_location(
            left join log_sets ls on ls.log_id = wl.id
            where wl.session_date between $1 and $2
              and ($3::uuid is null or wl.athlete_id = $3)
-             and ($4::bool or a.coach_id = $5)
+             and ($4::bool or a.coach_id = $5 or exists (select 1 from club_members cm where cm.user_id = $5 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
            group by wl.location_type"#,
         from,
         to,
@@ -654,7 +654,7 @@ async fn stats_by_location(
            join athletes a on a.user_id = att.athlete_id
            where att.session_date between $1 and $2
              and ($3::uuid is null or att.athlete_id = $3)
-             and ($4::bool or a.coach_id = $5)
+             and ($4::bool or a.coach_id = $5 or exists (select 1 from club_members cm where cm.user_id = $5 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
            group by att.location_type"#,
         from,
         to,

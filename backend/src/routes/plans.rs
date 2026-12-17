@@ -278,7 +278,7 @@ async fn own_plan(
         id
     )?
     .ok_or(AppError::NotFound)?;
-    if actor.is_superadmin() || row.coach_id == actor.id {
+    if actor.can_manage_coach(row.coach_id) {
         Ok(row)
     } else {
         Err(AppError::NotFound)
@@ -312,7 +312,7 @@ async fn list_plans(
         r#"select p.id, p.name, p.kind, p.notes, p.archived_at,
                   (select count(*) from plan_items i where i.plan_id = p.id)
            from plans p
-           where ($1::bool or p.coach_id = $2)
+           where ($1::bool or p.coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = p.coach_id))
              and (($3::bool and p.archived_at is null) or ($4::bool and p.archived_at is not null))
            order by p.updated_at desc"#,
         actor.is_superadmin(),
@@ -657,7 +657,7 @@ async fn list_templates(
         pool & state.pool,
         (Uuid, String),
         r#"select id, name from week_templates
-           where ($1::bool or coach_id = $2)
+           where ($1::bool or coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = coach_id))
            order by name"#,
         actor.is_superadmin(),
         actor.id
@@ -1064,10 +1064,11 @@ async fn list_groups(
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
-        (Uuid, Uuid, String),
-        r#"select id, coach_id, name from groups
-           where ($1::bool or coach_id = $2)
-           order by name"#,
+        (Uuid, Uuid, String, Option<Uuid>, String),
+        r#"select g.id, g.coach_id, g.name, g.club_id, u.display_name from groups g
+           join users u on u.id = g.coach_id
+           where ($1::bool or g.coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = g.coach_id))
+           order by g.name"#,
         actor.is_superadmin(),
         actor.id
     )?;
@@ -1079,7 +1080,7 @@ async fn list_groups(
         r#"select a.group_id, a.user_id from athletes a
            join groups g on g.id = a.group_id
            join users u on u.id = a.user_id
-           where ($1::bool or g.coach_id = $2)
+           where ($1::bool or g.coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = g.coach_id))
              and u.blocked = false and u.archived_at is null
            order by u.display_name"#,
         actor.is_superadmin(),
@@ -1087,7 +1088,7 @@ async fn list_groups(
     )?;
     Ok(Json(
         rows.into_iter()
-            .map(|(id, coach_id, name)| {
+            .map(|(id, coach_id, name, club_id, coach_name)| {
                 let athlete_ids: Vec<Uuid> = members
                     .iter()
                     .filter(|(group_id, _)| *group_id == id)
@@ -1096,6 +1097,8 @@ async fn list_groups(
                 serde_json::json!({
                     "id": id,
                     "coach_id": coach_id,
+                    "coach_name": coach_name,
+                    "club_id": club_id,
                     "name": name,
                     "athlete_count": athlete_ids.len(),
                     "athlete_ids": athlete_ids,
@@ -1111,12 +1114,10 @@ async fn create_group(
     ValidatedJson(body): ValidatedJson<NewGroup>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
-    let coach_id = if actor.is_superadmin() {
-        body.coach_id.unwrap_or(actor.id)
-    } else {
-        actor.id
-    };
-    if !actor.is_superadmin() && coach_id != actor.id {
+    // Trener tworzy grupę dla siebie; admin klubu także dla trenerów
+    // swojego klubu, superadmin dla każdego.
+    let coach_id = body.coach_id.unwrap_or(actor.id);
+    if !actor.can_manage_coach(coach_id) {
         return Err(AppError::NotFound);
     }
     let name = validate::trimmed(&body.name, 2, 80, "Nazwa grupy")?;
@@ -1124,7 +1125,11 @@ async fn create_group(
     let id: Uuid = dbq!(
         scalar_one,
         tx tx,
-        "insert into groups (coach_id, name) values ($1, $2) returning id",
+        r#"insert into groups (coach_id, name, club_id)
+           values ($1, $2, (select club_id from club_members where user_id = $1
+                            order by case club_role when 'club_admin' then 0 when 'coach' then 1 else 2 end
+                            limit 1))
+           returning id"#,
         coach_id,
         &name
     )?;
@@ -1159,7 +1164,7 @@ async fn patch_group(
     let Some(owner) = owner else {
         return Err(AppError::NotFound);
     };
-    if !actor.is_superadmin() && owner != actor.id {
+    if !actor.can_manage_coach(owner) {
         return Err(AppError::NotFound);
     }
     let name = validate::trimmed(&body.name, 2, 80, "Nazwa grupy")?;
@@ -1201,7 +1206,7 @@ async fn own_group(
     let Some((owner, name)) = row else {
         return Err(AppError::NotFound);
     };
-    if !actor.is_superadmin() && owner != actor.id {
+    if !actor.can_manage_coach(owner) {
         return Err(AppError::NotFound);
     }
     Ok((owner, name))
@@ -1279,7 +1284,7 @@ async fn set_group_members(
                     "Jeden z wybranych zawodników nie istnieje".into(),
                 ));
             }
-            Some(coach_id) if !actor.is_superadmin() && coach_id != owner => {
+            Some(coach_id) if coach_id != owner && !actor.can_manage_coach(coach_id) => {
                 return Err(AppError::validation(
                     "Możesz przypisać do grupy tylko swoich zawodników".into(),
                 ));
@@ -1347,11 +1352,12 @@ async fn list_athletes(
         crate::access::AthleteRow,
         r#"select a.user_id, a.coach_id, a.group_id, a.weight_category, a.plan_visibility,
                   u.display_name, u.login, u.sex, g.name as group_name,
-                  a.birth_date, a.training_days
+                  a.birth_date, a.training_days, a.club_id, c.name as club_name
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id
-           where ($1::bool or a.coach_id = $2) and u.blocked = false and u.archived_at is null
+           left join clubs c on c.id = a.club_id
+           where ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id)) and u.blocked = false and u.archived_at is null
            order by u.display_name"#,
         actor.is_superadmin(),
         actor.id
@@ -1375,13 +1381,12 @@ async fn create_athlete(
     ValidatedJson(body): ValidatedJson<NewAthlete>,
 ) -> Result<Json<CreatedAthlete>, AppError> {
     require_staff(&actor)?;
-    let coach_id = if actor.is_superadmin() {
-        body.coach_id.unwrap_or(actor.id)
-    } else if body.coach_id.is_some_and(|id| id != actor.id) {
+    // Trener zakłada zawodnika tylko pod siebie; admin klubu pod
+    // dowolnego trenera swojego klubu, superadmin pod każdego.
+    let coach_id = body.coach_id.unwrap_or(actor.id);
+    if !actor.can_manage_coach(coach_id) {
         return Err(AppError::NotFound);
-    } else {
-        actor.id
-    };
+    }
     let password = match body.password {
         Some(value) => value,
         None => crate::auth::generate_password(),
@@ -1400,6 +1405,8 @@ async fn create_athlete(
             sex: Some(body.sex),
             must_change_password: true,
             has_athlete_profile: true,
+            club_id: None,
+            club_role: None,
         },
         Some(crate::accounts::AthleteSetup {
             coach_id: Some(coach_id),
@@ -1408,6 +1415,7 @@ async fn create_athlete(
             plan_visibility: body.plan_visibility,
             birth_date,
             training_days,
+            club_id: None,
         }),
         Some((actor.id, serde_json::json!({"role": "athlete"}))),
     )
@@ -1446,10 +1454,19 @@ async fn patch_athlete(
         None => None,
     };
     let training_days = parse_training_days(body.training_days.as_deref())?;
-    let coach_id = if actor.is_superadmin() {
-        body.coach_id.unwrap_or(current.coach_id)
-    } else {
-        current.coach_id
+    // Przeniesienie zawodnika do innego trenera: superadmin zawsze,
+    // admin klubu w obrębie klubu; zwykły trener nie przenosi.
+    let coach_id = match body.coach_id {
+        Some(next) if next != current.coach_id => {
+            if actor.can_manage_coach(next)
+                && (actor.is_superadmin() || actor.is_club_admin(current.club_id))
+            {
+                next
+            } else {
+                return Err(AppError::Forbidden);
+            }
+        }
+        _ => current.coach_id,
     };
     let visibility_change = body.plan_visibility.clone();
     let mut tx = state.pool.begin().await?;
@@ -1478,6 +1495,7 @@ async fn patch_athlete(
         body.group_id.or(current.group_id),
         body.weight_category.or(current.weight_category),
         body.plan_visibility.or(Some(current.plan_visibility)),
+        None,
     )
     .await?;
     crate::accounts::save_profile_tx(&mut tx, id, birth_date, training_days).await?;
@@ -1619,7 +1637,7 @@ async fn resolve_athletes(
         let Some(owner) = owner else {
             return Err(AppError::NotFound);
         };
-        if !actor.is_superadmin() && owner != actor.id {
+        if !actor.can_manage_coach(owner) {
             return Err(AppError::NotFound);
         }
         let members: Vec<Uuid> = dbq!(
@@ -1654,7 +1672,7 @@ async fn require_template(
         id
     )?
     .ok_or(AppError::NotFound)?;
-    if actor.is_superadmin() || row.0 == actor.id {
+    if actor.can_manage_coach(row.0) {
         Ok(row)
     } else {
         Err(AppError::NotFound)
@@ -1697,7 +1715,7 @@ async fn save_template_days_tx(
             day.plan_id
         )?;
         match coach {
-            Some(coach) if actor.is_superadmin() || coach == actor.id => {}
+            Some(coach) if actor.can_manage_coach(coach) => {}
             _ => {
                 return Err(AppError::validation(
                     "Plan dnia szablonu nie istnieje, jest w archiwum albo należy do innego trenera"
@@ -1828,7 +1846,7 @@ async fn list_assignments(
            from plan_assignments pa
            join plans p on p.id = pa.plan_id
            join users u on u.id = pa.athlete_id
-           where ($1::bool or p.coach_id = $2)
+           where ($1::bool or p.coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = p.coach_id))
              and (($3::bool and pa.archived_at is null) or ($4::bool and pa.archived_at is not null))
              and ($5::uuid is null or pa.athlete_id = $5)
              and ($6::uuid is null or pa.plan_id = $6)
@@ -1880,7 +1898,7 @@ async fn own_assignment(
     let Some(coach) = coach else {
         return Err(AppError::NotFound);
     };
-    if actor.is_superadmin() || coach == actor.id {
+    if actor.can_manage_coach(coach) {
         Ok(())
     } else {
         Err(AppError::NotFound)
@@ -2020,7 +2038,7 @@ async fn copy_week(
                join plans p on p.id = pa.plan_id and p.archived_at is null
                where pa.athlete_id = $1 and pa.archived_at is null
                  and pa.assigned_date between $2 and $3
-                 and ($4::bool or p.coach_id = $5)"#,
+                 and ($4::bool or p.coach_id = $5 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $5 and mine.club_role = 'club_admin' where cm.user_id = p.coach_id))"#,
             athlete_id,
             start,
             end,

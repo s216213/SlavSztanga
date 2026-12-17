@@ -205,6 +205,58 @@ paths:
         - $ref: "#/components/parameters/Id"
       responses:
         "200": { description: Liczba przypisań }
+  /clubs:
+    get:
+      summary: Kluby konta (superadmin widzi wszystkie)
+      responses:
+        "200": { description: Lista klubów z rolą i licznikami }
+    post:
+      summary: Nowy klub (tylko superadmin)
+      responses:
+        "200": { description: Klub }
+        "403": { $ref: "#/components/responses/Error" }
+  /clubs/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: Panel klubu (trenerzy, grupy, zawodnicy wg roli klubowej)
+      responses:
+        "200": { description: Szczegóły klubu }
+        "403": { $ref: "#/components/responses/Error" }
+    patch:
+      summary: Dane klubu (admin klubu albo superadmin)
+      responses:
+        "200": { description: Klub }
+  /clubs/{id}/coaches:
+    post:
+      summary: Konto trenerskie zakładane przez admina klubu
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Użytkownik i hasło tymczasowe }
+  /clubs/{id}/athletes:
+    post:
+      summary: Zawodnik klubu pod wskazanego trenera
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Użytkownik i hasło tymczasowe }
+  /clubs/{id}/members:
+    post:
+      summary: Zaproszenie istniejącego konta do klubu (po loginie)
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Członkostwo klubu }
+  /clubs/{id}/members/{user_id}:
+    patch:
+      summary: Zmiana roli klubowej
+      responses:
+        "200": { description: OK }
+    delete:
+      summary: Usunięcie konta z klubu
+      responses:
+        "200": { description: OK }
   /groups:
     get:
       summary: Grupy

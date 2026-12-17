@@ -432,7 +432,7 @@ async fn resolve_recipients(
         let Some(owner) = owner else {
             return Err(AppError::NotFound);
         };
-        if !actor.is_superadmin() && owner != actor.id {
+        if !actor.can_manage_coach(owner) {
             return Err(AppError::NotFound);
         }
     }
@@ -447,7 +447,7 @@ async fn resolve_recipients(
            join users u on u.id = a.user_id
            where u.blocked = false and u.archived_at is null
              and a.user_id <> $1
-             and ($2::bool or a.coach_id = $1)
+             and ($2::bool or a.coach_id = $1 or exists (select 1 from club_members cm where cm.user_id = $1 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
              and (($4::uuid is not null and a.user_id = $4)
                   or ($3::uuid is not null and a.group_id = $3)
                   or ($3::uuid is null and $4::uuid is null))

@@ -368,6 +368,7 @@ pub async fn run(pool: &Db, config: &Config) -> anyhow::Result<()> {
     seed_settings(pool).await?;
     seed_owner(pool, config).await?;
     seed_test_accounts(pool, config).await?;
+    seed_default_club(pool).await?;
     Ok(())
 }
 
@@ -660,5 +661,64 @@ async fn ensure_owner_athlete(pool: &Db, user_id: Uuid) -> anyhow::Result<()> {
     dbq!(execute, pool pool, r#"insert into athletes (user_id, coach_id, group_id)
            values ($1, $1, $2)
            on conflict (user_id) do nothing"#, user_id, group_id)?;
+    Ok(())
+}
+
+/// Klub startowy CKS Slavia (migracja 014 tworzy go i przypisuje istniejące
+/// konta; tu domykamy świeże instalacje: właściciel jest adminem klubu,
+/// konta TEST trenerem/zawodnikami, grupy i profile mają club_id).
+/// Nowych kont produkcyjnych NIE dopisujemy automatycznie — przynależność
+/// nadaje panel klubu / tworzenie konta.
+async fn seed_default_club(pool: &Db) -> anyhow::Result<()> {
+    dbq!(
+        execute,
+        pool pool,
+        r#"insert into clubs (name, city)
+           select 'CKS Slavia Ruda Śląska', 'Ruda Śląska'
+           where not exists (select 1 from clubs where lower(name) = lower('CKS Slavia Ruda Śląska'))"#
+    )?;
+    let club_id: Uuid = dbq!(
+        scalar_one,
+        pool pool,
+        "select id from clubs where lower(name) = lower('CKS Slavia Ruda Śląska')"
+    )?;
+    // Właściciel (superadmin) = admin klubu.
+    dbq!(
+        execute,
+        pool pool,
+        r#"insert into club_members (club_id, user_id, club_role)
+           select $1, id, 'club_admin' from users where role = 'superadmin'
+           on conflict (club_id, user_id) do nothing"#,
+        club_id
+    )?;
+    // Konta TEST (tylko staging/dev, seed_test_accounts już je utworzył).
+    for (login, club_role) in [
+        ("test-trener", "coach"),
+        ("test-zawodnik", "athlete"),
+        ("test-zawodniczka", "athlete"),
+    ] {
+        dbq!(
+            execute,
+            pool pool,
+            r#"insert into club_members (club_id, user_id, club_role)
+               select $1, id, $3 from users where login = $2
+               on conflict (club_id, user_id) do nothing"#,
+            club_id,
+            login,
+            club_role
+        )?;
+    }
+    dbq!(
+        execute,
+        pool pool,
+        "update athletes set club_id = $1 where club_id is null and user_id in (select user_id from club_members where club_id = $1)",
+        club_id
+    )?;
+    dbq!(
+        execute,
+        pool pool,
+        "update groups set club_id = $1 where club_id is null and coach_id in (select user_id from club_members where club_id = $1)",
+        club_id
+    )?;
     Ok(())
 }

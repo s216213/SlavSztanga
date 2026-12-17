@@ -20,7 +20,8 @@ object ApiErrors {
         return when {
             serverMessage != null -> serverMessage
             error.code() == 429 -> "Za dużo zgłoszeń na dziś. Poczekaj do jutra."
-            error.code() == 401 || error.code() == 403 -> "Sesja wygasła — zaloguj się ponownie."
+            error.code() == 401 -> "Sesja wygasła — zaloguj się ponownie."
+            error.code() == 403 -> "Brak uprawnień do tej operacji."
             error.code() >= 500 -> "Błąd serwera (${error.code()}). Spróbuj za chwilę."
             else -> fallback
         }

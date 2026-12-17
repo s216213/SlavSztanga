@@ -17,6 +17,8 @@ pub struct AthleteRow {
     pub group_name: Option<String>,
     pub birth_date: Option<chrono::NaiveDate>,
     pub training_days: String,
+    pub club_id: Option<Uuid>,
+    pub club_name: Option<String>,
 }
 
 pub async fn load_athlete(
@@ -29,10 +31,11 @@ pub async fn load_athlete(
         AthleteRow,
         r#"select a.user_id, a.coach_id, a.group_id, a.weight_category, a.plan_visibility,
                   u.display_name, u.login, u.sex, g.name as group_name,
-                  a.birth_date, a.training_days
+                  a.birth_date, a.training_days, a.club_id, c.name as club_name
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id
+           left join clubs c on c.id = a.club_id
            where a.user_id = $1"#,
         athlete_id
     )?;
@@ -64,6 +67,11 @@ pub fn can_see_athlete(actor: &Actor, row: &AthleteRow) -> bool {
         return true;
     }
     if actor.role == "coach" && row.coach_id == actor.id {
+        return true;
+    }
+    // Admin klubu widzi wszystkich zawodników swojego klubu;
+    // zwykły trener tylko swoich (coach_id powyżej).
+    if actor.is_club_admin(row.club_id) {
         return true;
     }
     actor.id == row.user_id
