@@ -2,7 +2,8 @@
 # Deploy produkcji + stagingu na tej samej maszynie OCI (bez płatnych
 # zasobów): staging to profil "staging" w tym samym compose — osobna
 # baza, Redis, backend i web, publiczne tylko przez Caddy pod
-# https://staging.slav-sztanga.duckdns.org za basic auth.
+# https://staging.slav-sztanga.duckdns.org (bez basic auth — decyzja
+# właściciela 2026-12-17; logowanie kontami TEST).
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -31,8 +32,6 @@ random_hex() {
 
 STAGING_DOMAIN=$(env_value .env STAGING_DOMAIN)
 STAGING_DOMAIN=${STAGING_DOMAIN:-staging.slav-sztanga.duckdns.org}
-STAGING_BASIC_AUTH_USER=$(env_value .env STAGING_BASIC_AUTH_USER)
-STAGING_BASIC_AUTH_USER=${STAGING_BASIC_AUTH_USER:-staging}
 
 # Sekrety stagingu generowane raz na maszynie, nigdy w repo i nigdy
 # współdzielone z produkcją.
@@ -56,7 +55,6 @@ SUPERADMIN_PASSWORD=$(random_hex)
 SUPERADMIN_NAME=Właściciel STAGING
 SUPERADMIN_SEX=male
 SEED_TEST_PASSWORD=$(random_hex)
-STAGING_BASIC_AUTH_PASSWORD=$(random_hex)
 FCM_PROJECT_ID=
 FCM_CLIENT_EMAIL=
 FCM_PRIVATE_KEY=
@@ -66,30 +64,18 @@ EOF
   chmod 600 .env.staging
 fi
 
-if [ -z "$(env_value .env.staging STAGING_BASIC_AUTH_PASSWORD)" ]; then
-  umask 077
-  printf 'STAGING_BASIC_AUTH_PASSWORD=%s\n' "$(random_hex)" >> .env.staging
-fi
-
 STAGING_POSTGRES_PASSWORD=$(env_value .env.staging STAGING_POSTGRES_PASSWORD)
-STAGING_BASIC_AUTH_PASSWORD=$(env_value .env.staging STAGING_BASIC_AUTH_PASSWORD)
-if [ -z "$STAGING_POSTGRES_PASSWORD" ] || [ -z "$STAGING_BASIC_AUTH_PASSWORD" ]; then
+if [ -z "$STAGING_POSTGRES_PASSWORD" ]; then
   echo "Brak sekretów stagingu w .env.staging." >&2
   exit 1
 fi
-export STAGING_DOMAIN STAGING_BASIC_AUTH_USER STAGING_POSTGRES_PASSWORD
+export STAGING_DOMAIN STAGING_POSTGRES_PASSWORD
 
-# Hash basic auth do Caddy liczony przy każdym deployu z hasła w
-# .env.staging; w .env zapisywany z podwojonymi $ (interpolacja compose).
-STAGING_BASIC_AUTH_HASH=$(docker run --rm caddy:2 caddy hash-password --plaintext "$STAGING_BASIC_AUTH_PASSWORD")
-escaped_hash=$(printf '%s' "$STAGING_BASIC_AUTH_HASH" | sed 's/\$/$$/g')
+# Domena stagingu w .env (compose/Caddy); stare zmienne basic auth
+# sprzątane przy okazji (basic auth wyłączony 2026-12-17).
 tmp_env=$(mktemp)
 grep -v -E '^(STAGING_DOMAIN|STAGING_BASIC_AUTH_USER|STAGING_BASIC_AUTH_HASH)=' .env > "$tmp_env" || true
-{
-  printf 'STAGING_DOMAIN=%s\n' "$STAGING_DOMAIN"
-  printf 'STAGING_BASIC_AUTH_USER=%s\n' "$STAGING_BASIC_AUTH_USER"
-  printf 'STAGING_BASIC_AUTH_HASH=%s\n' "$escaped_hash"
-} >> "$tmp_env"
+printf 'STAGING_DOMAIN=%s\n' "$STAGING_DOMAIN" >> "$tmp_env"
 cat "$tmp_env" > .env
 rm -f "$tmp_env"
 chmod 600 .env
@@ -111,11 +97,10 @@ if ! curl -fsS --retry 24 --retry-delay 5 --retry-all-errors \
 fi
 echo
 
-echo "Czekam na staging https://${STAGING_DOMAIN}/health (basic auth)"
+echo "Czekam na staging https://${STAGING_DOMAIN}/health"
 curl -fsS --retry 24 --retry-delay 5 --retry-all-errors \
-  -u "${STAGING_BASIC_AUTH_USER}:${STAGING_BASIC_AUTH_PASSWORD}" \
   --resolve "${STAGING_DOMAIN}:443:127.0.0.1" \
   "https://${STAGING_DOMAIN}/health"
 echo
-echo "Staging działa: https://${STAGING_DOMAIN} (login basic auth: ${STAGING_BASIC_AUTH_USER},"
-echo "hasła stagingu i kont TEST: .env.staging na tej maszynie)."
+echo "Staging działa: https://${STAGING_DOMAIN} (bez basic auth,"
+echo "hasła kont TEST: .env.staging na tej maszynie)."

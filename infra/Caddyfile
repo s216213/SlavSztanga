@@ -28,9 +28,6 @@
 		X-Robots-Tag "noindex, nofollow"
 		-Server
 	}
-	basic_auth {
-		{$STAGING_BASIC_AUTH_USER:staging} {$STAGING_BASIC_AUTH_HASH}
-	}
 	handle /api/* {
 		reverse_proxy staging-backend:8080
 	}

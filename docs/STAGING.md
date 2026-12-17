@@ -11,10 +11,11 @@ produkcji**. Limity pamięci usług stagingu chronią produkcję.
 
 - Adres: **https://staging.slav-sztanga.duckdns.org** (poddomena DuckDNS
   wskazuje tę samą maszynę, certyfikat HTTPS wystawia Caddy).
-- Najpierw **basic auth** Caddy (login `staging`), potem normalne
-  logowanie do platformy. Hasła basic auth, superadmina stagingu i kont
-  TEST są w `.env.staging` na maszynie (`STAGING_BASIC_AUTH_PASSWORD`,
-  `SUPERADMIN_PASSWORD`, `SEED_TEST_PASSWORD`) — sekrety generuje raz
+- **Bez basic auth** (decyzja właściciela 2026-12-17): adres otwiera
+  od razu stronę logowania platformy, logowanie kontami TEST. Staging
+  jest więc publiczny dla każdego znającego adres. Hasła superadmina
+  stagingu i kont TEST są w `.env.staging` na maszynie
+  (`SUPERADMIN_PASSWORD`, `SEED_TEST_PASSWORD`) — sekrety generuje raz
   `infra/deploy.sh`, nie ma ich w repo.
 - Konta TEST seedowane automatycznie (`ENVIRONMENT=staging` +
   `SEED_TEST_DATA=true`): `test-trener`, `test-zawodnik`,
@@ -26,7 +27,7 @@ produkcji**. Limity pamięci usług stagingu chronią produkcję.
 
 Każdy deploy produkcji (`infra/deploy.sh`, także z GitHub Actions)
 buduje i uruchamia staging obok produkcji oraz sprawdza
-`https://staging.slav-sztanga.duckdns.org/health` za basic auth.
+`https://staging.slav-sztanga.duckdns.org/health`.
 
 ```bash
 sh scripts/staging-vm.sh status   # kontenery stagingu
