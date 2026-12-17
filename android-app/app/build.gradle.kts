@@ -202,7 +202,7 @@ listOf("Nofcm", "Fcm").forEach { flavor ->
 // W CI (assembleFcmDebug) buduje się też wariant play, więc oba warianty
 // są budowane i testowane równolegle bez zmian w workflow.
 val verifyPlayManifest = tasks.register("verifyPlayManifest") {
-    dependsOn("processPlayReleaseManifest")
+    dependsOn("processPlayReleaseMainManifest")
     doLast {
         val manifests = fileTree(layout.buildDirectory.dir("intermediates")) {
             include("**/playRelease/**/AndroidManifest.xml")
