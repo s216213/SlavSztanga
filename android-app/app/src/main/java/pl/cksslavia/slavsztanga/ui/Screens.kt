@@ -3685,8 +3685,9 @@ class ProfileViewModel @Inject constructor(
                 }
                 updateMessage = "Pobieram ${info.version}…"
                 val apk = updater.download(info)
-                updateMessage = "Instaluję ${info.version}…"
+                updateMessage = "Otwieram instalator systemu…"
                 updater.install(apk)
+                updateMessage = "Potwierdź instalację w oknie systemu."
             } catch (err: Exception) {
                 updateMessage = err.message ?: "Aktualizacja nie powiodła się"
             } finally {

@@ -1,11 +1,10 @@
 package pl.cksslavia.slavsztanga.update
 
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.google.gson.Gson
@@ -39,6 +38,11 @@ private data class GhAsset(
     val url: String?,
 )
 
+/**
+ * Sprawdza GitHub Release i zapisuje APK w prywatnym katalogu aplikacji.
+ * Samą instalację oddaje systemowi przez [Intent.ACTION_VIEW]. Aplikacja
+ * nie instaluje paczki sama, nie ładuje z niej kodu i nie woła powłoki.
+ */
 @Singleton
 class AppUpdater @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -50,21 +54,29 @@ class AppUpdater @Inject constructor(
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
 
+    /**
+     * Katalog tylko na pobrany APK: zewnętrzne pliki aplikacji
+     * (`Android/data/<pakiet>/files/Download`), a gdy pamięć zewnętrzna
+     * jest niedostępna — prywatny `files/updates`.
+     */
     private val updatesDir: File
-        get() = File(context.filesDir, "updates").also { it.mkdirs() }
+        get() = (context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?: File(context.filesDir, LEGACY_UPDATES_DIR)).also { it.mkdirs() }
 
     fun currentVersionName(): String = config.versionName
 
-    fun pendingApk(): File = File(updatesDir, "pending.apk")
+    fun pendingApk(): File = File(updatesDir, PENDING_APK)
 
     /** Usuń pobrany APK po udanej instalacji / restarcie. */
     fun cleanupDownloadedApk() {
-        val apk = pendingApk()
-        if (apk.exists()) {
-            apk.delete()
-        }
-        updatesDir.listFiles()?.forEach { file ->
-            if (file.extension == "apk") file.delete()
+        apkStorageDirs().forEach { dir ->
+            dir.listFiles()?.forEach { file ->
+                if (!file.isFile) return@forEach
+                val name = file.name
+                if (name.endsWith(".apk", ignoreCase = true) || name.endsWith(".partial")) {
+                    file.delete()
+                }
+            }
         }
     }
 
@@ -124,72 +136,67 @@ class AppUpdater @Inject constructor(
     suspend fun download(info: UpdateInfo): File = withContext(Dispatchers.IO) {
         cleanupDownloadedApk()
         val target = pendingApk()
-        val request = Request.Builder()
-            .url(info.downloadUrl)
-            .header("Accept", "application/octet-stream")
-            .apply {
-                val token = config.token.trim()
-                if (token.isNotEmpty()) header("Authorization", "Bearer $token")
+        val partial = File(target.parentFile, "$PENDING_APK.partial")
+        try {
+            val request = Request.Builder()
+                .url(info.downloadUrl)
+                .header("Accept", "application/octet-stream")
+                .apply {
+                    val token = config.token.trim()
+                    if (token.isNotEmpty()) header("Authorization", "Bearer $token")
+                }
+                .get()
+                .build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("Pobieranie APK nie powiodło się (${response.code})")
+                val body = response.body ?: error("Pusta odpowiedź APK")
+                partial.outputStream().use { out -> body.byteStream().copyTo(out) }
             }
-            .get()
-            .build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("Pobieranie APK nie powiodło się (${response.code})")
-            val body = response.body ?: error("Pusta odpowiedź APK")
-            target.outputStream().use { out -> body.byteStream().copyTo(out) }
+            if (partial.length() < 1024) {
+                error("Pobrany plik APK jest za mały")
+            }
+            if (target.exists() && !target.delete()) {
+                error("Nie udało się zastąpić poprzedniego APK")
+            }
+            if (!partial.renameTo(target)) {
+                partial.copyTo(target, overwrite = true)
+            }
+            target
+        } finally {
+            if (partial.exists()) partial.delete()
         }
-        if (target.length() < 1024) {
-            target.delete()
-            error("Pobrany plik APK jest za mały")
-        }
-        target
     }
 
+    /**
+     * Otwiera systemowy instalator. Użytkownik sam potwierdza instalację
+     * z nieznanego źródła — aplikacja nie zatwierdza jej w tle.
+     */
     fun install(apk: File) {
         require(apk.exists()) { "Brak pliku APK" }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            installWithSession(apk)
-        } else {
-            installWithViewIntent(apk)
-        }
-    }
-
-    private fun installWithViewIntent(apk: File) {
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
             apk,
         )
         val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .setDataAndType(uri, APK_MIME)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // Kontekst aplikacji, nie Activity — bez tej flagi system odrzuca startActivity.
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     }
 
-    private fun installWithSession(apk: File) {
-        val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(context.packageName)
-        val sessionId = installer.createSession(params)
-        installer.openSession(sessionId).use { session ->
-            apk.inputStream().use { input ->
-                session.openWrite(config.apkName, 0, apk.length()).use { out ->
-                    input.copyTo(out)
-                    session.fsync(out)
-                }
-            }
-            val callback = PendingIntent.getBroadcast(
-                context,
-                sessionId,
-                Intent(context, UpdateInstallReceiver::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-            )
-            session.commit(callback.intentSender)
-        }
+    private fun apkStorageDirs(): List<File> {
+        val external = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+        val legacy = File(context.filesDir, LEGACY_UPDATES_DIR)
+        return listOfNotNull(external, legacy).distinctBy { it.absolutePath }
     }
 
     companion object {
+        const val APK_MIME = "application/vnd.android.package-archive"
+        private const val PENDING_APK = "pending.apk"
+        private const val LEGACY_UPDATES_DIR = "updates"
+
         /** Krótki opis z treści release: bez nagłówków, pogrubień i linków. */
         fun releaseNotesExcerpt(body: String?, maxChars: Int = 280): String? {
             if (maxChars < 1 || body.isNullOrBlank()) return null

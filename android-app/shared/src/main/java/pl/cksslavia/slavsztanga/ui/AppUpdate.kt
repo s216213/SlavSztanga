@@ -327,7 +327,7 @@ private fun UpdateOfferDialog(
                         Text(
                             when (phase) {
                                 UpdatePhase.Downloading -> "Pobieram…"
-                                UpdatePhase.Installing -> "Instaluję…"
+                                UpdatePhase.Installing -> "Otwieram instalator…"
                                 UpdatePhase.Started -> "Zamknij"
                                 UpdatePhase.AwaitingSettings -> "Otwórz ustawienia"
                                 UpdatePhase.Failed -> "Spróbuj ponownie"
@@ -447,10 +447,10 @@ private suspend fun runUpdate(
     }
     onPhase(UpdatePhase.Downloading, "Pobieram wersję ${info.version}…")
     val apk = updater.download(info)
-    onPhase(UpdatePhase.Installing, "Instaluję wersję ${info.version}…")
+    onPhase(UpdatePhase.Installing, "Otwieram instalator systemu dla wersji ${info.version}…")
     updater.install(apk)
     onPhase(
         UpdatePhase.Started,
-        "Instalacja rozpoczęta. Po niej otwórz aplikację ponownie.",
+        "Potwierdź instalację w oknie systemu. Potem otwórz aplikację ponownie.",
     )
 }

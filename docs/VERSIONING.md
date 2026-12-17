@@ -66,7 +66,8 @@ API_BASE_URL=https://slav-sztanga.duckdns.org
 - Akcje: **Zaktualizuj** (pobranie i instalacja), **Później** (przypomnienie za 24 h; przy wymaganej aktualizacji tylko do następnego uruchomienia), a gdy brak zgody na instalację — przejście do ustawień. Po starcie instalacji: **Zamknij**.
 - Ręcznie nadal: zawodnik Profil → „Sprawdź aktualizację”, trener zakładka Więcej → „Sprawdź aktualizację”.
 - Pobiera najnowszy GitHub Release. Zawodnik bierze asset `slavsztanga.apk`, trener `slavsztanga-trener.apk`. Innego APK z tego release nie instaluje.
-- Instaluje przez `PackageInstaller` (ten sam `applicationId`).
-- Po restarcie aplikacji kasuje `files/updates/*.apk`.
+- Zapisuje plik w prywatnym katalogu aplikacji (`getExternalFilesDir(DIRECTORY_DOWNLOADS)`, a gdy brak pamięci zewnętrznej — `files/updates/`) i oddaje go systemowemu instalatorowi przez `Intent.ACTION_VIEW` z `FLAG_GRANT_READ_URI_PERMISSION` oraz typem `application/vnd.android.package-archive`.
+- Android wymaga zgody na instalację z nieznanego źródła i potwierdzenia w oknie systemu. Aktualizacja przechodzi tylko przy tym samym `applicationId` i tym samym certyfikacie podpisu.
+- Po restarcie aplikacji kasuje pobrany APK (także stare pliki z `files/updates/`).
 
 Bez zezwolenia „Instaluj nieznane aplikacje” dla SlavSztanga system pokieruje do ustawień.

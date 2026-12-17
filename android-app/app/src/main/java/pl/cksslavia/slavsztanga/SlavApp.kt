@@ -17,8 +17,7 @@ class SlavApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         CrashReporter.install(this, "athlete")
-        // Po restarcie po instalacji skasuj pobrany APK, żeby nie zajmował miejsca
-        // i nie kolidował z kolejną aktualizacją.
+        // Po restarcie po instalacji skasuj pobrany APK z prywatnego katalogu.
         updater.cleanupDownloadedApk()
         // Dokończ wysyłkę wpisów offline z poprzedniego uruchomienia.
         SyncWorker.enqueue(this)
