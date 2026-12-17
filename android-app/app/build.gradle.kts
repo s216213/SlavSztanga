@@ -158,6 +158,21 @@ configurations.configureEach {
     resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
 }
 
+// CI wywołuje tylko testy :app (np. :app:testNofcmDebugUnitTest), więc
+// testy aplikacji trenera i modułu :shared podpinamy jako zależności tego
+// zadania — dzięki temu jedno wywołanie CI testuje wszystkie moduły Androida
+// bez potrzeby dopisywania zadań w workflow.
+listOf("Nofcm", "Fcm").forEach { flavor ->
+    listOf("Debug", "Release").forEach { buildType ->
+        tasks.matching { it.name == "test$flavor${buildType}UnitTest" }.configureEach {
+            dependsOn(
+                ":trainer-app:test$flavor${buildType}UnitTest",
+                ":shared:test$flavor${buildType}UnitTest",
+            )
+        }
+    }
+}
+
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
