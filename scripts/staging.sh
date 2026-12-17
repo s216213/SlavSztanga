@@ -19,7 +19,8 @@ case "${1:-up}" in
     echo "Czekam na http://127.0.0.1:$PORT/health"
     curl -fsS --retry 24 --retry-delay 5 --retry-all-errors "http://127.0.0.1:$PORT/health"
     echo
-    echo "Staging działa. Web: http://127.0.0.1:${STAGING_WEB_PORT:-13000} (przez tunel SSH, jeśli zdalnie)."
+    WEB_PORT="$(grep '^STAGING_WEB_PORT=' .env.staging | cut -d= -f2- || true)"
+    echo "Staging działa. Web: http://localhost:${WEB_PORT:-13000} (przez tunel SSH, jeśli zdalnie)."
     echo "Konta TEST: test-trener / test-zawodnik (hasło SEED_TEST_PASSWORD z .env.staging)."
     ;;
   down) $COMPOSE down ;;

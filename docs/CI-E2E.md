@@ -4,8 +4,8 @@
 
 - **Backend E2E** `backend/tests/e2e_flow.rs` — samowystarczalny
   (SQLite w katalogu tymczasowym, bez env): health + min. wersje,
-  logowanie admina i kont TEST, plan na dziś, Web Push
-  (konfiguracja/subskrypcja personalna), powiadomienie w skrzynce,
+  logowanie admina i kont TEST, plan na dziś,
+  powiadomienie w skrzynce,
   zawody (publikacja → zgłoszenie → potwierdzenie), crash reporting
   z deduplikacją, raport backupu, status/logi admina.
   Uruchamia go istniejący workflow **Backend check** (`cargo test`,

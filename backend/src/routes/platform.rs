@@ -1,6 +1,6 @@
-//! Endpointy platformowe: Web Push (subskrypcje per konto), crash
-//! reporting aplikacji, logi backendu i status systemu dla superadmina
-//! oraz raporty zewnętrzne (backup / monitoring uptime) na token.
+//! Endpointy platformowe: crash reporting aplikacji, logi backendu
+//! i status systemu dla superadmina oraz raporty zewnętrzne
+//! (backup / monitoring uptime) na token.
 
 use crate::error::AppError;
 use crate::extract::{ClientIp, Ready, ValidatedJson};
@@ -19,9 +19,6 @@ use uuid::Uuid;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/push/web/config", get(web_push_config))
-        .route("/push/web/subscribe", post(web_push_subscribe))
-        .route("/push/web/unsubscribe", post(web_push_unsubscribe))
         .route("/crash-reports", post(create_crash_report))
         .route("/admin/crashes", get(list_crashes))
         .route("/admin/crashes/{id}", patch(patch_crash))
@@ -37,115 +34,6 @@ fn require_admin(actor: &crate::auth::Actor) -> Result<(), AppError> {
     } else {
         Err(AppError::Forbidden)
     }
-}
-
-// ---------------------------------------------------------------------------
-// Web Push
-// ---------------------------------------------------------------------------
-
-async fn web_push_config(
-    State(state): State<AppState>,
-    Ready(actor): Ready,
-) -> Result<Json<Value>, AppError> {
-    let subscriptions: i64 = dbq!(
-        scalar_one,
-        pool & state.pool,
-        "select count(*) from web_push_subscriptions where user_id = $1",
-        actor.id
-    )?;
-    Ok(Json(json!({
-        "enabled": crate::webpush::configured(&state),
-        "public_key": crate::webpush::public_key(&state),
-        "subscriptions": subscriptions,
-    })))
-}
-
-#[derive(Deserialize)]
-struct SubscribeBody {
-    endpoint: String,
-    keys: SubscribeKeys,
-    user_agent: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct SubscribeKeys {
-    p256dh: String,
-    auth: String,
-}
-
-async fn web_push_subscribe(
-    State(state): State<AppState>,
-    Ready(actor): Ready,
-    ValidatedJson(body): ValidatedJson<SubscribeBody>,
-) -> Result<Json<Value>, AppError> {
-    if !crate::webpush::configured(&state) {
-        return Err(AppError::validation(
-            "Web Push nie jest włączony na serwerze (brak kluczy VAPID).".into(),
-        ));
-    }
-    let endpoint = body.endpoint.trim();
-    if endpoint.len() > 2048
-        || reqwest::Url::parse(endpoint)
-            .map(|url| url.scheme() != "https")
-            .unwrap_or(true)
-    {
-        return Err(AppError::validation(
-            "Nieprawidłowy adres subskrypcji push.".into(),
-        ));
-    }
-    let p256dh = crate::webpush::b64url_decode(&body.keys.p256dh)
-        .filter(|bytes| bytes.len() == 65 && bytes.first() == Some(&0x04))
-        .ok_or_else(|| AppError::validation("Nieprawidłowy klucz p256dh subskrypcji.".into()))?;
-    let auth = crate::webpush::b64url_decode(&body.keys.auth)
-        .filter(|bytes| bytes.len() >= 16)
-        .ok_or_else(|| AppError::validation("Nieprawidłowy sekret auth subskrypcji.".into()))?;
-    let user_agent: String = body
-        .user_agent
-        .unwrap_or_default()
-        .chars()
-        .take(300)
-        .collect();
-    // Subskrypcja należy do konta, które ją zapisało; ponowny zapis tego
-    // samego endpointu (np. po przelogowaniu) przepina ją na nowe konto,
-    // żeby push nigdy nie trafiał do poprzedniego użytkownika przeglądarki.
-    dbq!(
-        execute,
-        pool & state.pool,
-        r#"insert into web_push_subscriptions (user_id, endpoint, p256dh, auth, user_agent)
-           values ($1, $2, $3, $4, $5)
-           on conflict (endpoint) do update set
-               user_id = excluded.user_id,
-               p256dh = excluded.p256dh,
-               auth = excluded.auth,
-               user_agent = excluded.user_agent,
-               last_seen_at = now()"#,
-        actor.id,
-        endpoint,
-        crate::webpush::b64url_encode(&p256dh),
-        crate::webpush::b64url_encode(&auth),
-        user_agent
-    )?;
-    Ok(Json(json!({ "subscribed": true })))
-}
-
-#[derive(Deserialize)]
-struct UnsubscribeBody {
-    endpoint: String,
-}
-
-async fn web_push_unsubscribe(
-    State(state): State<AppState>,
-    Ready(actor): Ready,
-    ValidatedJson(body): ValidatedJson<UnsubscribeBody>,
-) -> Result<Json<Value>, AppError> {
-    let deleted = dbq!(
-        execute,
-        pool & state.pool,
-        "delete from web_push_subscriptions where user_id = $1 and endpoint = $2",
-        actor.id,
-        body.endpoint.trim()
-    )?;
-    Ok(Json(json!({ "removed": deleted.rows_affected() })))
 }
 
 // ---------------------------------------------------------------------------
@@ -402,11 +290,6 @@ async fn system_status(
         r#"select status, destination, object_key, size_bytes, detail, created_at
            from backup_runs order by created_at desc limit 10"#
     )?;
-    let web_subscriptions: i64 = dbq!(
-        scalar_one,
-        pool & state.pool,
-        "select count(*) from web_push_subscriptions"
-    )?;
     let open_crashes: i64 = dbq!(
         scalar_one,
         pool & state.pool,
@@ -420,8 +303,6 @@ async fn system_status(
         "started_at": crate::platform::started_at(),
         "heartbeat": heartbeat,
         "fcm_configured": crate::notify::fcm_configured(&state),
-        "web_push_configured": crate::webpush::configured(&state),
-        "web_push_subscriptions": web_subscriptions,
         "backup_report_configured": state.config.backup_report_token.is_some(),
         "monitor_configured": state.config.monitor_token.is_some(),
         "open_crashes": open_crashes,

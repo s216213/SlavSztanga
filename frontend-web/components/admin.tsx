@@ -781,8 +781,6 @@ type PushResult = {
   fcm: boolean;
   devices: number;
   accepted: number;
-  web_devices?: number;
-  web_accepted?: number;
   failed: boolean;
   error?: string | null;
 };
@@ -795,8 +793,6 @@ function pushErrorText(code?: string | null) {
       return "Serwer nie mógł uwierzytelnić się w Firebase — sprawdź klucz konta usługi (FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY).";
     case "SENDER_ID_MISMATCH":
       return "Projekt Firebase na serwerze nie pasuje do aplikacji Android (SENDER_ID_MISMATCH) — google-services.json i FCM_PROJECT_ID muszą być z tego samego projektu.";
-    case "WEB_PUSH_NOT_CONFIGURED":
-      return "Serwer nie ma kluczy VAPID (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY). Wygeneruj je skryptem scripts/generate-vapid.mjs, ustaw w .env na serwerze i zrestartuj backend.";
     case "UNREGISTERED":
       return "Zarejestrowane tokeny były martwe i zostały usunięte. Otwórz aplikację na telefonie (zarejestruje się ponownie) i wyślij test jeszcze raz.";
     case "NOT_FOUND":
@@ -818,7 +814,7 @@ function PushTest() {
   const [targets, setTargets] = useState<PushTarget[] | null>(null);
   const [fcmConfigured, setFcmConfigured] = useState<boolean | null>(null);
   const [userId, setUserId] = useState("");
-  const [app, setApp] = useState<"" | "athlete" | "trainer" | "web">("");
+  const [app, setApp] = useState<"" | "athlete" | "trainer">("");
   const [title, setTitle] = useState("Test powiadomienia");
   const [text, setText] = useState("Wiadomość testowa ze SlavSztanga.");
   const [error, setError] = useState<string | null>(null);
@@ -856,17 +852,15 @@ function PushTest() {
         method: "POST",
         body: JSON.stringify({ user_id: userId, title, body: text, app: app || null }),
       });
-      const acceptedTotal = result.accepted + (result.web_accepted ?? 0);
-      const devicesTotal = result.devices + (result.web_devices ?? 0);
-      if (acceptedTotal < 1) {
+      if (result.accepted < 1) {
         setError(
           pushErrorText(result.error) ??
             "Telefon nie przyjął powiadomienia. Otwórz aplikację Android, zezwól na powiadomienia i spróbuj ponownie.",
         );
-      } else if (acceptedTotal < devicesTotal) {
-        setInfo(`Wysłano na ${acceptedTotal} z ${devicesTotal} urządzeń (Android: ${result.accepted}, przeglądarka: ${result.web_accepted ?? 0}).`);
+      } else if (result.accepted < result.devices) {
+        setInfo(`Wysłano na ${result.accepted} z ${result.devices} urządzeń Android.`);
       } else {
-        setInfo(`Wysłano na ${acceptedTotal} urządzeń (Android: ${result.accepted}, przeglądarka: ${result.web_accepted ?? 0}).`);
+        setInfo(`Wysłano na ${result.accepted} urządzeń Android.`);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t.error);
@@ -905,11 +899,10 @@ function PushTest() {
             </select>
           </Field>
           <Field label="Aplikacja" hint="Push jest personalny: trafia tylko na urządzenia wybranego konta, opcjonalnie tylko do jednej aplikacji.">
-            <select className={fieldClass} value={app} onChange={(e) => setApp(e.target.value as "" | "athlete" | "trainer" | "web")}>
-              <option value="">Wszystkie urządzenia konta (Android + przeglądarka)</option>
+            <select className={fieldClass} value={app} onChange={(e) => setApp(e.target.value as "" | "athlete" | "trainer")}>
+              <option value="">Wszystkie urządzenia konta (Android)</option>
               <option value="athlete">Tylko aplikacja zawodnika</option>
               <option value="trainer">Tylko aplikacja trenera</option>
-              <option value="web">Tylko przeglądarka (Web Push)</option>
             </select>
           </Field>
           <Field label="Tytuł">
@@ -1009,8 +1002,6 @@ type SystemStatus = {
   environment: string;
   uptime_seconds: number;
   fcm_configured: boolean;
-  web_push_configured: boolean;
-  web_push_subscriptions: number;
   backup_report_configured: boolean;
   monitor_configured: boolean;
   open_crashes: number;
@@ -1058,7 +1049,7 @@ function formatWhen(iso: string) {
   return new Date(iso).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" });
 }
 
-/** Status platformy: uptime, Web Push, backupy, crashe i logi backendu. */
+/** Status platformy: uptime, backupy, crashe i logi backendu. */
 function PlatformPanel() {
   const [system, setSystem] = useState<SystemStatus | null>(null);
   const [crashes, setCrashes] = useState<CrashRow[] | null>(null);
@@ -1125,14 +1116,6 @@ function PlatformPanel() {
           <div>Wersja backendu: <strong>{system.version}</strong> ({system.environment})</div>
           <div>Uptime: <strong>{formatUptime(system.uptime_seconds)}</strong></div>
           <div>Push Android (FCM): <strong>{system.fcm_configured ? "włączony" : "wyłączony"}</strong></div>
-          <div>
-            Web Push:{" "}
-            <strong>
-              {system.web_push_configured
-                ? `włączony (${system.web_push_subscriptions} subskrypcji)`
-                : "wyłączony — ustaw klucze VAPID w .env serwera"}
-            </strong>
-          </div>
           <div>
             Backup:{" "}
             <strong>

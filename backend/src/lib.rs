@@ -20,7 +20,6 @@ pub mod stage2;
 pub mod state;
 pub mod temp_password;
 pub mod validate;
-pub mod webpush;
 
 use crate::config::Config;
 use crate::state::AppState;

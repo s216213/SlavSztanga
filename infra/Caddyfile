@@ -17,3 +17,27 @@
 		reverse_proxy web:3000
 	}
 }
+
+{$STAGING_DOMAIN:staging.slav-sztanga.duckdns.org} {
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	basic_auth {
+		{$STAGING_BASIC_AUTH_USER:staging} {$STAGING_BASIC_AUTH_HASH}
+	}
+	handle /api/* {
+		reverse_proxy staging-backend:8080
+	}
+	handle /health {
+		reverse_proxy staging-backend:8080
+	}
+	handle {
+		reverse_proxy staging-web:3000
+	}
+}

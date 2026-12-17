@@ -5,9 +5,10 @@ COPY frontend-web/package.json frontend-web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend-web/ ./
 COPY VERSION.toml /VERSION.toml
+ARG NEXT_PUBLIC_API_URL=
 RUN VERSION=$(node -e "const fs=require('fs');const t=fs.readFileSync('/VERSION.toml','utf8');const m=t.match(/version\\s*=\\s*\\\"([^\\\"]+)\\\"/);if(!m)process.exit(1);process.stdout.write(m[1])") \
   && export NEXT_PUBLIC_APP_VERSION="$VERSION" \
-  && export NEXT_PUBLIC_API_URL= \
+  && export NEXT_PUBLIC_API_URL="$NEXT_PUBLIC_API_URL" \
   && pnpm build
 
 FROM node:26-alpine

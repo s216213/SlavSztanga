@@ -1,36 +1,56 @@
 # Staging SlavSztanga
 
-Osobne środowisko do testów przed produkcją: **osobna baza PostgreSQL,
-osobne wolumeny, osobny `.env.staging`, dane TEST oddzielone od
-produkcji**. Porty tylko na `127.0.0.1` — dostęp zdalny przez tunel SSH,
-bez wystawiania stagingu do internetu i bez płatnych zasobów OCI.
-Jeśli staging ma działać na osobnej maszynie OCI (płatnej), to osobna
-decyzja właściciela — ten zestaw działa też na tej samej VM obok
-produkcji albo lokalnie.
+Środowisko testowe na **tej samej maszynie OCI co produkcja** (decyzja
+właściciela 2026-12-17 — bez osobnej, płatnej maszyny i bez nowych
+zasobów; budżet „Limit-0zl” bez zmian). Staging to profil `staging`
+w głównym `infra/docker-compose.yml`: **osobna baza PostgreSQL, osobny
+Redis, backend i web, osobny `.env.staging`, dane TEST oddzielone od
+produkcji**. Limity pamięci usług stagingu chronią produkcję.
 
-## Start
+## Dostęp
+
+- Adres: **https://staging.slav-sztanga.duckdns.org** (poddomena DuckDNS
+  wskazuje tę samą maszynę, certyfikat HTTPS wystawia Caddy).
+- Najpierw **basic auth** Caddy (login `staging`), potem normalne
+  logowanie do platformy. Hasła basic auth, superadmina stagingu i kont
+  TEST są w `.env.staging` na maszynie (`STAGING_BASIC_AUTH_PASSWORD`,
+  `SUPERADMIN_PASSWORD`, `SEED_TEST_PASSWORD`) — sekrety generuje raz
+  `infra/deploy.sh`, nie ma ich w repo.
+- Konta TEST seedowane automatycznie (`ENVIRONMENT=staging` +
+  `SEED_TEST_DATA=true`): `test-trener`, `test-zawodnik`,
+  `test-zawodniczka`. Na produkcji seed TEST jest ignorowany.
+- Porty stagingu nie są wystawione na zewnątrz — ruch idzie tylko
+  przez Caddy (443). Push FCM na stagingu domyślnie wyłączony.
+
+## Deploy i obsługa na maszynie
+
+Każdy deploy produkcji (`infra/deploy.sh`, także z GitHub Actions)
+buduje i uruchamia staging obok produkcji oraz sprawdza
+`https://staging.slav-sztanga.duckdns.org/health` za basic auth.
+
+```bash
+sh scripts/staging-vm.sh status   # kontenery stagingu
+sh scripts/staging-vm.sh logs     # logi backendu stagingu
+sh scripts/staging-vm.sh reset    # świeża baza stagingu + konta TEST
+```
+
+`reset` kasuje wyłącznie wolumen bazy stagingu — produkcja działa dalej.
+
+## Staging lokalny (opcjonalnie)
 
 ```bash
 cp .env.staging.example .env.staging   # uzupełnij sekrety stagingu
 sh scripts/staging.sh up               # build + start + health
-sh scripts/staging.sh down             # stop, dane zostają
 sh scripts/staging.sh reset            # świeża baza + konta TEST od zera
-sh scripts/staging.sh logs             # logi backendu
 ```
 
 - Backend: `http://127.0.0.1:18080/health` (`environment: "staging"`)
-- Web: `http://127.0.0.1:13000` (zdalnie: `ssh -L 13000:127.0.0.1:13000 -L 18080:127.0.0.1:18080 <vm>`)
-- Konta TEST seedowane automatycznie (`ENVIRONMENT=staging` +
-  `SEED_TEST_DATA=true`): `test-trener`, `test-zawodnik`,
-  `test-zawodniczka` — hasło z `SEED_TEST_PASSWORD`. Na produkcji
-  seed TEST jest ignorowany z ostrzeżeniem w logach.
-- Push (FCM/Web Push) na stagingu domyślnie wyłączony; osobne klucze
-  tylko jeśli testujesz powiadomienia — nigdy produkcyjne.
+- Web: `http://localhost:13000`
 
 ## Zasady
 
 - Nigdy nie podpinaj stagingu do produkcyjnej bazy ani produkcyjnych
-  sekretów (JWT, FCM, VAPID, tokeny raportów).
+  sekretów (JWT, FCM, tokeny raportów).
 - Migracje testuj najpierw tutaj: `reset`, potem scenariusz E2E
   (logowanie TEST → plan → powiadomienie → zawody).
 - Backup stagingu nie jest potrzebny — `reset` odtwarza czysty stan.

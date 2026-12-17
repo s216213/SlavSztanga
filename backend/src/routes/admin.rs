@@ -1615,7 +1615,6 @@ async fn list_devices(
     )?;
     Ok(Json(json!({
         "fcm_configured": crate::notify::fcm_configured(&state),
-        "web_push_configured": crate::webpush::configured(&state),
         "targets": rows.into_iter().map(|row| json!({
             "id": row.id,
             "login": row.login,
@@ -1673,57 +1672,29 @@ async fn test_notification(
         .map(str::trim)
         .filter(|value| !value.is_empty());
     if let Some(app) = app {
-        if app != "athlete" && app != "trainer" && app != "web" {
+        if app != "athlete" && app != "trainer" {
             return Err(AppError::validation("Nieznany rodzaj aplikacji".into()));
         }
     }
-    if app == Some("web") && !crate::webpush::configured(&state) {
-        return Err(AppError::validation(
-            "Web Push nie jest włączony na serwerze (brak kluczy VAPID w env).".into(),
-        ));
-    }
-    if app.is_none()
-        && !crate::notify::fcm_configured(&state)
-        && !crate::webpush::configured(&state)
-    {
-        return Err(AppError::validation(
-            "Powiadomienia push nie są włączone na serwerze.".into(),
-        ));
-    }
-    if app != Some("web") && app.is_some() && !crate::notify::fcm_configured(&state) {
+    if !crate::notify::fcm_configured(&state) {
         return Err(AppError::validation(
             "Powiadomienia push Android nie są włączone na serwerze.".into(),
         ));
     }
-    let android_devices: i64 = if app == Some("web") {
-        0
-    } else {
-        dbq!(
-            scalar_one,
-            pool & state.pool,
-            r#"select count(*) from device_tokens
-               where user_id = $1 and platform = 'android'
-                 and ($2::text is null or app = $2)"#,
-            body.user_id,
-            app
-        )?
-    };
-    let web_devices: i64 = if app.is_none() || app == Some("web") {
-        dbq!(
-            scalar_one,
-            pool & state.pool,
-            "select count(*) from web_push_subscriptions where user_id = $1",
-            body.user_id
-        )?
-    } else {
-        0
-    };
-    if android_devices == 0 && web_devices == 0 {
+    let android_devices: i64 = dbq!(
+        scalar_one,
+        pool & state.pool,
+        r#"select count(*) from device_tokens
+           where user_id = $1 and platform = 'android'
+             and ($2::text is null or app = $2)"#,
+        body.user_id,
+        app
+    )?;
+    if android_devices == 0 {
         return Err(AppError::validation(match app {
             Some("trainer") => "To konto nie ma zarejestrowanej aplikacji trenera. Otwórz ją na telefonie i zaloguj się.".into(),
-            Some("web") => "To konto nie ma subskrypcji Web Push. Włącz powiadomienia w przeglądarce w zakładce Powiadomienia.".into(),
             Some(_) => "To konto nie ma zarejestrowanej aplikacji zawodnika. Otwórz ją na telefonie i zaloguj się.".into(),
-            None => "To konto nie ma zarejestrowanej aplikacji Android ani subskrypcji Web Push.".into(),
+            None => "To konto nie ma zarejestrowanej aplikacji Android.".into(),
         }));
     }
     let title = optional_text(body.title.as_deref(), 1, 80, "Tytuł")?
@@ -1743,8 +1714,6 @@ async fn test_notification(
             "title": title,
             "devices": stats.devices,
             "accepted": stats.accepted,
-            "web_devices": stats.web_devices,
-            "web_accepted": stats.web_accepted,
         }),
     )
     .await?;
@@ -1754,8 +1723,6 @@ async fn test_notification(
         "fcm": stats.fcm,
         "devices": stats.devices,
         "accepted": stats.accepted,
-        "web_devices": stats.web_devices,
-        "web_accepted": stats.web_accepted,
         "failed": stats.failed,
         "error": stats.error,
     })))

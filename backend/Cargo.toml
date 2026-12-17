@@ -1,6 +1,6 @@
 [package]
 name = "slavsztanga"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2024"
 rust-version = "1.85"
 description = "SlavSztanga — dziennik treningowy dwuboju olimpijskiego"
@@ -34,11 +34,6 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
 dotenvy = "0.15"
-# Web Push (RFC 8291/8292): ECDH+ES256 na P-256, AES-128-GCM, HKDF.
-p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
-aes-gcm = "0.10"
-hkdf = "0.12"
-sha2-010 = { package = "sha2", version = "0.10" }
 
 [dev-dependencies]
 base64 = "0.22"

@@ -165,8 +165,6 @@ struct Health {
     /// Czy serwer ma komplet zmiennych FCM (bez ujawniania wartości) —
     /// pozwala odróżnić brak konfiguracji od błędu aplikacji.
     fcm_configured: bool,
-    /// Czy serwer ma klucze VAPID do Web Push w przeglądarce.
-    web_push_configured: bool,
     environment: String,
     uptime_seconds: i64,
     /// Kompatybilność API: najniższe obsługiwane versionCode aplikacji.
@@ -205,7 +203,6 @@ async fn health(State(state): State<AppState>) -> Result<Json<Health>, AppError>
         db: "ok",
         redis,
         fcm_configured: crate::notify::fcm_configured(&state),
-        web_push_configured: crate::webpush::configured(&state),
         environment: state.config.environment.clone(),
         uptime_seconds: crate::platform::uptime_seconds(),
         min_client: MinClient {

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 /**
  * Smoke platformy uruchamiany w istniejącym jobie web CI (pnpm test):
- * powłoka PWA, service worker z Web Push i zgodność wersji w repo.
+ * powłoka PWA (tylko offline, bez Web Push) i zgodność wersji w repo.
  * Pełny przepływ API (logowanie/plan/powiadomienie/zawody) pokrywa
  * backend/tests/e2e_flow.rs — patrz docs/CI-E2E.md.
  */
@@ -19,8 +19,11 @@ test("PWA: manifest, service worker i strona offline istnieją", () => {
   assert.ok(existsSync(join(webRoot, "public/offline.html")));
   assert.ok(existsSync(join(webRoot, "public/brand/icon.svg")));
   const sw = read("frontend-web/public/sw.js");
-  assert.match(sw, /addEventListener\("push"/);
-  assert.match(sw, /addEventListener\("notificationclick"/);
+  assert.match(sw, /addEventListener\("install"/);
+  assert.match(sw, /addEventListener\("fetch"/);
+  // Bez Web Push: żadnych handlerów powiadomień w service workerze.
+  assert.doesNotMatch(sw, /addEventListener\("push"/);
+  assert.doesNotMatch(sw, /notificationclick|pushsubscriptionchange|showNotification/);
   assert.match(sw, /offline\.html/);
   // API nigdy nie trafia do cache service workera.
   assert.match(sw, /startsWith\("\/api\/"\)/);

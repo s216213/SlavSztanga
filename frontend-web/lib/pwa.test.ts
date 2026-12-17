@@ -1,17 +1,38 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
-import { urlBase64ToUint8Array } from "./pwa-key.ts";
+import { fileURLToPath } from "node:url";
 
-test("klucz VAPID base64url zamienia się na bajty punktu P-256", () => {
-  // Punkt testowy: 0x04 + 64 bajty współrzędnych.
-  const bytes = new Uint8Array(65);
-  bytes[0] = 0x04;
-  for (let i = 1; i < 65; i += 1) bytes[i] = i;
-  const encoded = Buffer.from(bytes).toString("base64url");
-  assert.deepEqual(urlBase64ToUint8Array(encoded), bytes);
+/**
+ * PWA zostaje tylko jako instalowalna powłoka offline — Web Push/VAPID
+ * usunięte z weba w całości (skrzynka i WebSocket działają jak wcześniej).
+ */
+const webRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (path: string) => readFileSync(join(webRoot, path), "utf8");
+
+test("lib/pwa rejestruje service workera i nie ma subskrypcji push", () => {
+  const pwa = read("lib/pwa.ts");
+  assert.match(pwa, /registerServiceWorker/);
+  assert.match(pwa, /navigator\.serviceWorker\.register\("\/sw\.js"/);
+  assert.doesNotMatch(pwa, /PushManager|VAPID|webPush|WebPush|\/push\//);
+  assert.equal(existsSync(join(webRoot, "lib/pwa-key.ts")), false);
 });
 
-test("konwersja radzi sobie z paddingiem i znakami url-safe", () => {
-  assert.deepEqual(urlBase64ToUint8Array("-_8"), new Uint8Array([0xfb, 0xff]));
-  assert.deepEqual(urlBase64ToUint8Array("aGk="), new Uint8Array([104, 105]));
+test("komponent PWA nie pokazuje karty powiadomień w przeglądarce", () => {
+  const component = read("components/pwa.tsx");
+  assert.match(component, /ServiceWorkerRegister/);
+  assert.doesNotMatch(component, /WebPushCard|Powiadomienia w przeglądarce/);
+  assert.doesNotMatch(read("components/journal.tsx"), /WebPushCard/);
+});
+
+test("sesja nie synchronizuje ani nie wyłącza subskrypcji push", () => {
+  const session = read("lib/session.tsx");
+  assert.doesNotMatch(session, /syncWebPush|disableWebPush|from "\.\/pwa"/);
+});
+
+test("service worker to tylko powłoka offline, bez handlerów push", () => {
+  const sw = read("public/sw.js");
+  assert.match(sw, /offline\.html/);
+  assert.doesNotMatch(sw, /"push"|notificationclick|pushsubscriptionchange|showNotification/);
 });

@@ -1,18 +1,15 @@
 #!/bin/sh
-# Backup bazy SlavSztanga poza OCI (S3-compatible) z retencją i raportem
-# do platformy. Konfiguracja wyłącznie przez env (sekrety nie w repo):
+# Lokalny backup bazy SlavSztanga z retencją i raportem do platformy.
+# Konfiguracja wyłącznie przez env (sekrety nie w repo):
 #
 #   DATABASE_URL            postgres://... (produkcja) albo sqlite:/ścieżka
-#   BACKUP_S3_ENDPOINT      np. https://<konto>.r2.cloudflarestorage.com
-#   BACKUP_S3_BUCKET / BACKUP_S3_REGION / BACKUP_S3_ACCESS_KEY / BACKUP_S3_SECRET_KEY
-#   BACKUP_PREFIX           domyślnie slavsztanga/
 #   BACKUP_RETENTION_DAYS   domyślnie 30
-#   BACKUP_LOCAL_DIR        kopie lokalne (domyślnie ./backups), też z retencją
+#   BACKUP_LOCAL_DIR        katalog kopii (domyślnie ./backups)
 #   BACKUP_REPORT_URL       np. https://slav-sztanga.duckdns.org/api/v1/system/backup-report
 #   BACKUP_REPORT_TOKEN     ten sam co w .env backendu
 #
 # Cron na VM (codziennie 03:17):  17 3 * * * cd ~/slavsztanga && sh scripts/backup.sh >> backups/backup.log 2>&1
-# Bez zmiennych S3 robi tylko kopię lokalną (przydatne do testu odtwarzania).
+# Kopia zostaje tylko na tej maszynie.
 set -eu
 cd "$(dirname "$0")/.."
 # Wczytaj .env serwera, jeśli istnieje (DATABASE_URL, token raportu).
@@ -22,7 +19,6 @@ if [ -f .env ]; then
   . ./.env
   set +a
 fi
-PREFIX="${BACKUP_PREFIX:-slavsztanga/}"
 RETENTION="${BACKUP_RETENTION_DAYS:-30}"
 LOCAL_DIR="${BACKUP_LOCAL_DIR:-backups}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -36,7 +32,7 @@ import json, os, sys, urllib.request
 status, key, size, detail = sys.argv[1:5]
 payload = json.dumps({
     "status": status,
-    "destination": os.environ.get("BACKUP_S3_BUCKET", "local"),
+    "destination": "local",
     "object_key": key,
     "size_bytes": int(size or 0),
     "detail": detail,
@@ -93,18 +89,9 @@ esac
 SIZE="$(wc -c < "$FILE" | tr -d ' ')"
 [ "$SIZE" -gt 100 ] || fail "backup podejrzanie mały ($SIZE B): $FILE"
 sha256sum "$FILE" > "$FILE.sha256" 2>/dev/null || shasum -a 256 "$FILE" > "$FILE.sha256"
-KEY="$PREFIX$(basename "$FILE")"
 echo "Backup lokalny: $FILE ($SIZE B)"
-
-if [ -n "${BACKUP_S3_BUCKET:-}" ]; then
-  python3 scripts/s3.py put "$FILE" "$KEY" || fail "wysyłka do S3 nie wyszła"
-  python3 scripts/s3.py put "$FILE.sha256" "$KEY.sha256" || fail "wysyłka sumy kontrolnej nie wyszła"
-  python3 scripts/s3.py prune "$PREFIX" "$RETENTION" || echo "Uwaga: retencja S3 nie wyszła" >&2
-else
-  echo "Brak BACKUP_S3_BUCKET — tylko kopia lokalna (ustaw env, aby wysyłać poza OCI)."
-fi
 
 # Retencja lokalna.
 find "$LOCAL_DIR" -name 'slavsztanga-*' -type f -mtime "+$RETENTION" -delete 2>/dev/null || true
-report ok "$KEY" "$SIZE" ""
-echo "OK backup $KEY"
+report ok "$FILE" "$SIZE" ""
+echo "OK backup $FILE"

@@ -256,8 +256,6 @@ async fn send_to_coach(
         "self_coach": athlete.coach_id == actor.id,
         "push_devices": push.devices,
         "push_accepted": push.accepted,
-        "web_push_devices": push.web_devices,
-        "web_push_accepted": push.web_accepted,
         "push_error": push.error,
     })))
 }
@@ -372,8 +370,6 @@ async fn reminder(
         "skipped": skipped,
         "push_devices": push.devices,
         "push_accepted": push.accepted,
-        "web_push_devices": push.web_devices,
-        "web_push_accepted": push.web_accepted,
         "push_error": push.error,
     })))
 }
@@ -413,8 +409,6 @@ async fn announcement(
         "recipients": sent,
         "push_devices": push.devices,
         "push_accepted": push.accepted,
-        "web_push_devices": push.web_devices,
-        "web_push_accepted": push.web_accepted,
         "push_error": push.error,
     })))
 }
@@ -486,8 +480,6 @@ async fn send_to_athletes(
         fcm: false,
         devices: 0,
         accepted: 0,
-        web_devices: 0,
-        web_accepted: 0,
         failed: false,
         error: None,
     };
@@ -508,8 +500,6 @@ async fn send_to_athletes(
                 push.fcm |= stats.fcm;
                 push.devices += stats.devices;
                 push.accepted += stats.accepted;
-                push.web_devices += stats.web_devices;
-                push.web_accepted += stats.web_accepted;
                 push.failed |= stats.failed;
                 if push.error.is_none() {
                     push.error = stats.error;
@@ -528,7 +518,7 @@ async fn send_to_athletes(
             return Err(err);
         }
     }
-    if push.accepted > 0 || push.web_accepted > 0 {
+    if push.accepted > 0 {
         push.error = None;
     }
     Ok((sent, push))

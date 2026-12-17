@@ -17,7 +17,6 @@ sqlite3 "$WORK/zrodlo.sqlite" \
 
 DATABASE_URL="sqlite:$WORK/zrodlo.sqlite" \
 BACKUP_LOCAL_DIR="$WORK/backups" \
-BACKUP_S3_BUCKET="" \
   sh scripts/backup.sh
 
 BACKUP_FILE="$(ls "$WORK"/backups/slavsztanga-*.sqlite.gz | head -n 1)"

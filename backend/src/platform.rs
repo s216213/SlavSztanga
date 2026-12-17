@@ -59,7 +59,7 @@ pub async fn state_set(state: &AppState, key: &str, value: Value) {
 }
 
 /// Powiadomienie systemowe do wszystkich superadminów (skrzynka + push
-/// personalny FCM/Web Push, jak każde powiadomienie w platformie).
+/// personalny FCM, jak każde powiadomienie w platformie).
 pub async fn notify_superadmins(state: &AppState, kind: &str, title: &str, body: &str) {
     let admins: Vec<Uuid> = match dbq!(
         scalar_all,

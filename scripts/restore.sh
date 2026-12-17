@@ -3,22 +3,16 @@
 # (scripts/backup-test.sh), produkcję odtwarzaj świadomie.
 #
 # Użycie:
-#   sh scripts/restore.sh <klucz-s3|plik-lokalny> <DATABASE_URL-celu>
+#   sh scripts/restore.sh <plik-lokalny> <DATABASE_URL-celu>
 # Przykłady:
-#   sh scripts/restore.sh slavsztanga/slavsztanga-20261217T031700Z.dump.gz \
+#   sh scripts/restore.sh backups/slavsztanga-20261217T031700Z.dump.gz \
 #       postgres://slavsztanga:haslo@localhost:5432/slavsztanga_restore_test
 #   sh scripts/restore.sh backups/slavsztanga-20261217T031700Z.sqlite.gz \
 #       sqlite:/tmp/odtworzona.sqlite
 # Wymaga potwierdzenia: RESTORE_CONFIRM=yes (ochrona przed pomyłką celu).
 set -eu
 cd "$(dirname "$0")/.."
-if [ -f .env ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . ./.env
-  set +a
-fi
-SOURCE="${1:?podaj klucz S3 albo plik lokalny}"
+SOURCE="${1:?podaj plik lokalny backupu}"
 TARGET="${2:?podaj DATABASE_URL celu}"
 if [ "${RESTORE_CONFIRM:-}" != "yes" ]; then
   echo "Odtworzenie nadpisze dane w: $TARGET" >&2
@@ -28,19 +22,11 @@ fi
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 FILE="$WORK/$(basename "$SOURCE")"
-if [ -f "$SOURCE" ]; then
-  cp "$SOURCE" "$FILE"
-else
-  python3 scripts/s3.py get "$SOURCE" "$FILE"
-fi
-# Weryfikacja sumy kontrolnej, jeśli jest obok.
+[ -f "$SOURCE" ] || { echo "Brak pliku backupu: $SOURCE" >&2; exit 1; }
+cp "$SOURCE" "$FILE"
+# Weryfikacja sumy kontrolnej, jeśli jest obok pliku backupu.
 if [ -f "$SOURCE.sha256" ]; then
   EXPECTED="$(awk '{print $1}' "$SOURCE.sha256")"
-  ACTUAL="$(sha256sum "$FILE" | awk '{print $1}')"
-  [ "$EXPECTED" = "$ACTUAL" ] || { echo "Suma kontrolna się nie zgadza — przerywam." >&2; exit 1; }
-  echo "Suma kontrolna OK"
-elif python3 scripts/s3.py get "$SOURCE.sha256" "$FILE.sha256" 2>/dev/null; then
-  EXPECTED="$(awk '{print $1}' "$FILE.sha256")"
   ACTUAL="$(sha256sum "$FILE" | awk '{print $1}')"
   [ "$EXPECTED" = "$ACTUAL" ] || { echo "Suma kontrolna się nie zgadza — przerywam." >&2; exit 1; }
   echo "Suma kontrolna OK"

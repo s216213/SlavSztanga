@@ -25,12 +25,6 @@ pub struct Config {
     pub environment: String,
     pub seed_test_data: bool,
     pub seed_test_password: Option<String>,
-    /// Web Push (VAPID, RFC 8292). Klucze base64url: publiczny to punkt
-    /// P-256 (65 bajtów), prywatny to 32 bajty skalara. Generowanie:
-    /// node scripts/generate-vapid.mjs. Puste = Web Push wyłączony.
-    pub vapid_public_key: Option<String>,
-    pub vapid_private_key: Option<String>,
-    pub vapid_subject: String,
     /// Tokeny raportów zewnętrznych (backup / monitoring uptime).
     /// Puste = endpointy raportów wyłączone.
     pub backup_report_token: Option<String>,
@@ -95,10 +89,6 @@ impl Config {
                 .to_lowercase(),
             seed_test_data: flag("SEED_TEST_DATA"),
             seed_test_password: optional("SEED_TEST_PASSWORD"),
-            vapid_public_key: optional("VAPID_PUBLIC_KEY"),
-            vapid_private_key: optional("VAPID_PRIVATE_KEY"),
-            vapid_subject: std::env::var("VAPID_SUBJECT")
-                .unwrap_or_else(|_| "mailto:admin@slav-sztanga.duckdns.org".into()),
             backup_report_token: optional("BACKUP_REPORT_TOKEN"),
             monitor_token: optional("MONITOR_TOKEN"),
         })
@@ -130,9 +120,6 @@ impl Config {
             environment: "staging".into(),
             seed_test_data: true,
             seed_test_password: Some("Test12345x".into()),
-            vapid_public_key: None,
-            vapid_private_key: None,
-            vapid_subject: "mailto:admin@example.org".into(),
             backup_report_token: Some("backup-test-token".into()),
             monitor_token: Some("monitor-test-token".into()),
         }

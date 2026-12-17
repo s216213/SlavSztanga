@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
     return [
       {
         // Service worker musi być zawsze świeży, inaczej przeglądarka
-        // trzyma starą powłokę offline i stary handler push.
+        // trzyma starą powłokę offline.
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
