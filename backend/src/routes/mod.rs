@@ -6,6 +6,7 @@ mod messages;
 mod plans;
 mod platform;
 mod report;
+mod sessions;
 mod stage2;
 mod training;
 mod transfer;
@@ -57,6 +58,7 @@ fn v1() -> axum::Router<AppState> {
         .merge(transfer::router())
         .merge(stage2::router())
         .merge(report::router())
+        .merge(sessions::router())
         .merge(platform::router())
 }
 

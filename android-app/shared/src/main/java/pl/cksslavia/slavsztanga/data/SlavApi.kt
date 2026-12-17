@@ -198,6 +198,36 @@ interface SlavApi {
         @Query("month") month: String,
     ): MonthlyReport
 
+    // --- Etap A: sesje z miejscem ---
+
+    @POST("api/v1/sessions/own")
+    suspend fun ownSession(@Body body: OwnSessionBody): OwnSessionResult
+
+    @GET("api/v1/sessions/pending")
+    suspend fun pendingSessions(): SessionList
+
+    @PATCH("api/v1/assignments/{id}/confirm")
+    suspend fun confirmSession(
+        @Path("id") id: String,
+        @Body body: ConfirmSessionBody,
+    )
+
+    @GET("api/v1/sessions")
+    suspend fun sessions(
+        @Query("from") from: String,
+        @Query("to") to: String,
+        @Query("location_type") locationType: String? = null,
+        @Query("athlete_id") athleteId: String? = null,
+    ): SessionList
+
+    @GET("api/v1/stats/by-location")
+    suspend fun statsByLocation(
+        @Query("athlete_id") athleteId: String? = null,
+    ): LocationStats
+
+    @GET("api/v1/exercises")
+    suspend fun exercises(): List<ExerciseLite>
+
     @Streaming
     @GET("api/v1/athletes/{id}/monthly-report")
     suspend fun monthlyReportPdf(

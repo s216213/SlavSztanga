@@ -46,6 +46,13 @@ data class ScheduleSession(
     @SerializedName("plan_name") val planName: String,
     @SerializedName("plan_notes") val planNotes: String,
     val items: List<ScheduleItem>,
+    // Etap A: miejsce/typ/godzina sesji (brak w starym API = klub).
+    @SerializedName("location_type") val locationType: String? = null,
+    @SerializedName("location_name") val locationName: String? = null,
+    @SerializedName("session_type") val sessionType: String? = null,
+    @SerializedName("starts_at_time") val startsAtTime: String? = null,
+    val source: String? = null,
+    @SerializedName("confirmation_status") val confirmationStatus: String? = null,
 )
 
 data class ScheduleOut(
@@ -134,6 +141,11 @@ data class WorkoutLog(
     val date: String,
     val notes: String,
     val comments: List<LogComment>? = null,
+    val title: String? = null,
+    @SerializedName("location_type") val locationType: String? = null,
+    @SerializedName("location_name") val locationName: String? = null,
+    @SerializedName("session_type") val sessionType: String? = null,
+    @SerializedName("starts_at_time") val startsAtTime: String? = null,
 )
 
 data class Medal(
@@ -176,6 +188,8 @@ data class AttendanceMark(
     val present: Boolean,
     val late: Boolean = false,
     val excused: Boolean = false,
+    @SerializedName("assignment_id") val assignmentId: String? = null,
+    @SerializedName("location_type") val locationType: String? = null,
 )
 
 data class AttendanceMe(val streak: Int, val marks: List<AttendanceMark>? = emptyList())
@@ -594,4 +608,72 @@ data class MonthlyReport(
     @SerializedName("readiness_alerts") val readinessAlerts: Int = 0,
     val weeks: List<ReportWeek> = emptyList(),
     @SerializedName("top_exercises") val topExercises: List<ReportTopExercise> = emptyList(),
+)
+
+
+// --- Etap A: sesje z miejscem ---
+
+data class OwnSessionItem(
+    @SerializedName("exercise_id") val exerciseId: String,
+    val sets: Int,
+    val reps: Int,
+    @SerializedName("load_type") val loadType: String = "kg",
+    @SerializedName("load_value") val loadValue: Double = 0.0,
+)
+
+data class OwnSessionBody(
+    val date: String,
+    val title: String? = null,
+    @SerializedName("location_type") val locationType: String,
+    @SerializedName("location_name") val locationName: String = "",
+    @SerializedName("session_type") val sessionType: String,
+    @SerializedName("starts_at_time") val startsAtTime: String? = null,
+    val items: List<OwnSessionItem> = emptyList(),
+)
+
+data class OwnSessionResult(
+    @SerializedName("assignment_id") val assignmentId: String? = null,
+    @SerializedName("confirmation_status") val confirmationStatus: String? = null,
+    val duplicate: Boolean = false,
+)
+
+data class SessionRow(
+    @SerializedName("assignment_id") val assignmentId: String,
+    @SerializedName("athlete_id") val athleteId: String? = null,
+    @SerializedName("display_name") val displayName: String? = null,
+    val date: String,
+    @SerializedName("plan_name") val planName: String,
+    @SerializedName("location_type") val locationType: String? = null,
+    @SerializedName("location_name") val locationName: String? = null,
+    @SerializedName("session_type") val sessionType: String? = null,
+    @SerializedName("starts_at_time") val startsAtTime: String? = null,
+    val source: String? = null,
+    @SerializedName("confirmation_status") val confirmationStatus: String? = null,
+    @SerializedName("has_log") val hasLog: Boolean = false,
+)
+
+data class SessionList(val sessions: List<SessionRow> = emptyList())
+
+data class ConfirmSessionBody(val status: String)
+
+data class ExerciseLite(
+    val id: String,
+    val name: String,
+    val category: String? = null,
+)
+
+data class LocationStat(
+    @SerializedName("location_type") val locationType: String,
+    @SerializedName("location_label") val locationLabel: String,
+    @SerializedName("planned_sessions") val plannedSessions: Int = 0,
+    @SerializedName("completed_sessions") val completedSessions: Int = 0,
+    @SerializedName("completion_percent") val completionPercent: Double = 0.0,
+    @SerializedName("volume_kg") val volumeKg: Double = 0.0,
+    @SerializedName("attendance_marked") val attendanceMarked: Int = 0,
+    @SerializedName("attendance_present") val attendancePresent: Int = 0,
+    @SerializedName("attendance_percent") val attendancePercent: Double = 0.0,
+)
+
+data class LocationStats(
+    @SerializedName("by_location") val byLocation: List<LocationStat> = emptyList(),
 )

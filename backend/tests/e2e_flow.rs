@@ -384,3 +384,357 @@ async fn e2e_login_plan_notification_event_and_platform() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Etap A: miejsce treningu i sesje — przypisanie pozaklubowe, szablon
+/// tygodnia na N tygodni z anty-duplikatem i jednym powiadomieniem,
+/// własny trening zawodnika do potwierdzenia, obecność per sesja
+/// (dwie sesje jednego dnia) i statystyki frekwencji/objętości wg miejsca.
+#[tokio::test]
+async fn e2e_sessions_locations_template_and_confirmation() {
+    let dir = std::env::temp_dir().join(format!("slavsztanga-e2e-a-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).expect("katalog testu");
+    let db_path = dir.join("e2e.sqlite");
+    let config =
+        slavsztanga::config::Config::for_test(format!("sqlite:{}?mode=rwc", db_path.display()));
+    let (_state, app) = slavsztanga::bootstrap(config).await.expect("start");
+
+    let (_, session) = call(
+        &app,
+        "POST",
+        "/api/v1/auth/login",
+        None,
+        Some(json!({"login": "admin", "password": "Admin12345x"})),
+    )
+    .await;
+    let admin = token_of(&session);
+    let (_, athlete_session) = call(
+        &app,
+        "POST",
+        "/api/v1/auth/login",
+        None,
+        Some(json!({"login": "test-zawodnik", "password": "Test12345x"})),
+    )
+    .await;
+    let athlete = token_of(&athlete_session);
+    let athlete_id = athlete_session["user"]["id"].as_str().unwrap().to_string();
+
+    let today = slavsztanga::rules::warsaw_now().date_naive();
+    let today_s = today.format("%Y-%m-%d").to_string();
+    // Poniedziałek bieżącego tygodnia (szablon wymaga poniedziałku).
+    let monday = today
+        - chrono::Duration::days(i64::from(
+            chrono::Datelike::weekday(&today).num_days_from_monday(),
+        ));
+    let monday_s = monday.format("%Y-%m-%d").to_string();
+
+    let (_, exercises) = call(&app, "GET", "/api/v1/exercises", Some(&admin), None).await;
+    let snatch = exercises
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["name"] == "Rwanie")
+        .expect("Rwanie")["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Plan klubowy na dziś + plan siłowni publicznej na dziś (dwie sesje dnia).
+    let mut plan_ids = Vec::new();
+    for name in ["E2E klub", "E2E siłownia"] {
+        let (_, plan) = call(
+            &app,
+            "POST",
+            "/api/v1/plans",
+            Some(&admin),
+            Some(json!({"name": name, "kind": "day"})),
+        )
+        .await;
+        let plan_id = plan["id"].as_str().unwrap().to_string();
+        let (status, _) = call(
+            &app,
+            "PUT",
+            &format!("/api/v1/plans/{plan_id}/items"),
+            Some(&admin),
+            Some(json!({"items": [
+                {"exercise_id": snatch, "sets": 3, "reps": 2, "load_type": "kg", "load_value": 60}
+            ]})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        plan_ids.push(plan_id);
+    }
+    let (status, assigned) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/plans/{}/assign", plan_ids[0]),
+        Some(&admin),
+        Some(json!({
+            "date": today_s, "athlete_ids": [athlete_id],
+            "location_type": "club", "session_type": "club", "starts_at_time": "15:00"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{assigned}");
+    assert_eq!(assigned["assigned"], 1);
+    let (status, assigned) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/plans/{}/assign", plan_ids[1]),
+        Some(&admin),
+        Some(json!({
+            "date": today_s, "athlete_ids": [athlete_id],
+            "location_type": "public_gym", "location_name": "FitPark",
+            "session_type": "additional", "starts_at_time": "19:30"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{assigned}");
+
+    // Grafik dnia: obie sesje z badge miejsca/godziny, posortowane po godzinie.
+    let (status, schedule) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/schedule?date={today_s}"),
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{schedule}");
+    let sessions = schedule["sessions"].as_array().unwrap();
+    assert_eq!(sessions.len(), 2, "{schedule}");
+    assert_eq!(sessions[0]["location_type"], "club");
+    assert_eq!(sessions[0]["starts_at_time"], "15:00");
+    assert_eq!(sessions[1]["location_type"], "public_gym");
+    assert_eq!(sessions[1]["location_label"], "Siłownia publiczna");
+    assert_eq!(sessions[1]["location_name"], "FitPark");
+    let club_assignment = sessions[0]["assignment_id"].as_str().unwrap().to_string();
+    let gym_assignment = sessions[1]["assignment_id"].as_str().unwrap().to_string();
+
+    // Szablon tygodnia: pon klub + pon siłownia + śr klub, na 4 tygodnie.
+    let (status, template) = call(
+        &app,
+        "POST",
+        "/api/v1/week-templates",
+        Some(&admin),
+        Some(json!({
+            "name": "E2E tydzień 3+3",
+            "days": [
+                {"weekday": 1, "plan_id": plan_ids[0], "location_type": "club",
+                 "session_type": "club", "starts_at_time": "15:00"},
+                {"weekday": 1, "plan_id": plan_ids[1], "location_type": "public_gym",
+                 "location_name": "FitPark", "session_type": "additional",
+                 "starts_at_time": "19:30"},
+                {"weekday": 3, "plan_id": plan_ids[0], "location_type": "club",
+                 "session_type": "club", "starts_at_time": "15:00"}
+            ]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{template}");
+    let template_id = template["id"].as_str().unwrap().to_string();
+
+    // Podgląd dat: 4 tygodnie × 3 sesje.
+    let (status, preview) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/week-templates/{template_id}/preview"),
+        Some(&admin),
+        Some(json!({"week_start": monday_s, "weeks": 4})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(preview["total_sessions"], 12, "{preview}");
+    assert_eq!(preview["sessions"][0]["date"], monday_s, "{preview}");
+
+    // Przypisanie na 4 tygodnie: 12 sesji, jedno powiadomienie zbiorcze.
+    let (status, applied) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/week-templates/{template_id}/assign"),
+        Some(&admin),
+        Some(json!({"week_start": monday_s, "weeks": 4, "athlete_ids": [athlete_id]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{applied}");
+    assert_eq!(applied["assigned"], 12, "{applied}");
+    assert_eq!(applied["skipped_weeks"], 0, "{applied}");
+
+    // Anty-duplikat: ponowne przypisanie tego samego zakresu nic nie dodaje.
+    let (status, applied) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/week-templates/{template_id}/assign"),
+        Some(&admin),
+        Some(json!({"week_start": monday_s, "weeks": 4, "athlete_ids": [athlete_id]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{applied}");
+    assert_eq!(applied["assigned"], 0, "{applied}");
+    assert_eq!(applied["skipped_weeks"], 4, "{applied}");
+
+    let (_, notes) = call(&app, "GET", "/api/v1/notifications", Some(&athlete), None).await;
+    let bulk = notes["notifications"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["title"] == "Nowy plan treningowy")
+        .count();
+    assert_eq!(bulk, 1, "{notes}");
+
+    // Własny trening zawodnika poza klubem → pending + powiadomienie trenera.
+    let (status, own) = call(
+        &app,
+        "POST",
+        "/api/v1/sessions/own",
+        Some(&athlete),
+        Some(json!({
+            "date": today_s,
+            "title": "E2E własny trening",
+            "location_type": "home",
+            "session_type": "own",
+            "starts_at_time": "07:00",
+            "items": [{"exercise_id": snatch, "sets": 2, "reps": 3,
+                       "load_type": "kg", "load_value": 40}]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{own}");
+    assert_eq!(own["confirmation_status"], "pending", "{own}");
+    let own_assignment = own["assignment_id"].as_str().unwrap().to_string();
+
+    let (status, pending) = call(&app, "GET", "/api/v1/sessions/pending", Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{pending}");
+    assert!(
+        pending["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["assignment_id"] == own_assignment),
+        "{pending}"
+    );
+
+    // Trener potwierdza; zawodnik dostaje powiadomienie personalne.
+    let (status, confirmed) = call(
+        &app,
+        "PATCH",
+        &format!("/api/v1/assignments/{own_assignment}/confirm"),
+        Some(&admin),
+        Some(json!({"status": "confirmed"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{confirmed}");
+    let (_, notes) = call(&app, "GET", "/api/v1/notifications", Some(&athlete), None).await;
+    assert!(
+        notes["notifications"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["title"] == "Sesja potwierdzona"),
+        "{notes}"
+    );
+
+    // Lista sesji z filtrem miejsca.
+    let (status, gym_sessions) = call(
+        &app,
+        "GET",
+        &format!(
+            "/api/v1/sessions?from={monday_s}&to={}&location_type=public_gym&athlete_id={athlete_id}",
+            (monday + chrono::Duration::days(27)).format("%Y-%m-%d")
+        ),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{gym_sessions}");
+    assert!(
+        gym_sessions["sessions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["location_type"] == "public_gym"),
+        "{gym_sessions}"
+    );
+    assert!(
+        gym_sessions["sessions"].as_array().unwrap().len() >= 4,
+        "{gym_sessions}"
+    );
+
+    // Wpis dziennika dla sesji siłowni: snapshot miejsca z przypisania.
+    let (status, log) = call(
+        &app,
+        "POST",
+        "/api/v1/logs",
+        Some(&athlete),
+        Some(json!({
+            "date": today_s,
+            "assignment_id": gym_assignment,
+            "sets": [{"exercise_id": snatch, "set_index": 1, "reps": 2, "weight_kg": 60}]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{log}");
+    assert_eq!(log["log"]["location_type"], "public_gym", "{log}");
+    assert_eq!(log["log"]["location_name"], "FitPark", "{log}");
+
+    // Obecność per sesja: klub obecny, siłownia nieobecna — ten sam dzień.
+    let (status, marked) = call(
+        &app,
+        "PUT",
+        "/api/v1/attendance",
+        Some(&admin),
+        Some(json!({
+            "date": today_s,
+            "marks": [
+                {"athlete_id": athlete_id, "assignment_id": club_assignment, "present": true},
+                {"athlete_id": athlete_id, "assignment_id": gym_assignment, "present": false}
+            ]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{marked}");
+    let (status, mine) = call(&app, "GET", "/api/v1/attendance/me", Some(&athlete), None).await;
+    assert_eq!(status, StatusCode::OK, "{mine}");
+    let marks = mine["marks"].as_array().unwrap();
+    assert_eq!(marks.len(), 2, "{mine}");
+    assert!(
+        marks
+            .iter()
+            .any(|row| row["location_type"] == "club" && row["present"] == true),
+        "{mine}"
+    );
+    assert!(
+        marks
+            .iter()
+            .any(|row| row["location_type"] == "public_gym" && row["present"] == false),
+        "{mine}"
+    );
+
+    // Statystyki wg miejsca: objętość siłowni 2×60=120 kg, frekwencja osobno.
+    let (status, stats) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/stats/by-location?from={monday_s}&to={today_s}&athlete_id={athlete_id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{stats}");
+    let by_location = stats["by_location"].as_array().unwrap();
+    let gym = by_location
+        .iter()
+        .find(|row| row["location_type"] == "public_gym")
+        .expect("siłownia");
+    assert_eq!(gym["volume_kg"], 120.0, "{stats}");
+    assert_eq!(gym["attendance_present"], 0, "{stats}");
+    let club = by_location
+        .iter()
+        .find(|row| row["location_type"] == "club")
+        .expect("klub");
+    assert_eq!(club["attendance_present"], 1, "{stats}");
+    assert!(
+        club["planned_sessions"].as_i64().unwrap_or(0) >= 1,
+        "{stats}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

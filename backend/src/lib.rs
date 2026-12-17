@@ -14,6 +14,7 @@ pub mod report_font;
 pub mod routes;
 pub mod rules;
 pub mod seed;
+pub mod sessions;
 pub mod stage2;
 pub mod state;
 pub mod temp_password;

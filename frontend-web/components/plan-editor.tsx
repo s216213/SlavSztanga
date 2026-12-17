@@ -20,6 +20,12 @@ import { useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
 import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { Barbell } from "@/components/premium";
+import {
+  SessionFieldsPicker,
+  defaultSessionFields,
+  sessionFieldsBody,
+  type SessionFieldsValue,
+} from "@/components/sessions";
 import { api } from "@/lib/api";
 import { formatKg, shiftDate, todayIso } from "@/lib/format";
 import { categories, t } from "@/lib/i18n/pl";
@@ -182,6 +188,7 @@ export function PlanEditor({ id }: { id: string }) {
   const [loadedPrs, setLoadedPrs] = useState<{ id: string; values: Record<string, number> } | null>(null);
   const [groupId, setGroupId] = useState("");
   const [date, setDate] = useState(todayIso);
+  const [sessionFields, setSessionFields] = useState<SessionFieldsValue>(defaultSessionFields);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, Record<string, string>>>({});
@@ -335,6 +342,7 @@ export function PlanEditor({ id }: { id: string }) {
           date,
           athlete_ids: selected,
           group_id: groupId || null,
+          ...sessionFieldsBody(sessionFields),
         }),
       });
       const warn = hidden.length
@@ -450,6 +458,7 @@ export function PlanEditor({ id }: { id: string }) {
           <Field label={t.date}>
             <input className={fieldClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
+          <SessionFieldsPicker value={sessionFields} onChange={setSessionFields} />
           <Field label={t.group}>
             <select className={fieldClass} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
               <option value="">—</option>

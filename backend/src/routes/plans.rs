@@ -2,6 +2,7 @@ use crate::access::require_staff;
 use crate::error::AppError;
 use crate::extract::{Ready, ValidatedJson};
 use crate::notify;
+use crate::sessions::{self, SessionFields};
 use crate::state::AppState;
 use crate::validate::{self, notes};
 use axum::{
@@ -38,6 +39,7 @@ pub fn router() -> Router<AppState> {
         )
         .route("/week-templates/{id}/copy", post(copy_template))
         .route("/week-templates/{id}/assign", post(assign_template))
+        .route("/week-templates/{id}/preview", post(preview_template))
         .route("/groups", get(list_groups).post(create_group))
         .route(
             "/groups/{id}",
@@ -104,12 +106,16 @@ struct AssignBody {
     date: String,
     athlete_ids: Vec<Uuid>,
     group_id: Option<Uuid>,
+    #[serde(flatten)]
+    fields: SessionFields,
 }
 
 #[derive(Deserialize)]
 struct TemplateDayIn {
     weekday: i32,
     plan_id: Uuid,
+    #[serde(flatten, default)]
+    fields: SessionFields,
 }
 
 #[derive(Deserialize)]
@@ -123,6 +129,16 @@ struct WeekAssign {
     week_start: String,
     athlete_ids: Vec<Uuid>,
     group_id: Option<Uuid>,
+    /// Liczba kolejnych tygodni 1–16 (brak = 1, jak dotychczas).
+    #[serde(default)]
+    weeks: Option<i32>,
+}
+
+#[derive(Deserialize)]
+struct WeekPreview {
+    week_start: String,
+    #[serde(default)]
+    weeks: Option<i32>,
 }
 
 #[derive(Deserialize)]
@@ -547,6 +563,7 @@ async fn assign_plan(
         ));
     }
     let date = validate::date(&body.date)?;
+    let meta = sessions::validate(&body.fields)?;
     // Zawodników rozwiązujemy przed zapisem: błąd nie zostawia kopii planu
     // ani części przypisań.
     let athletes = resolve_athletes(&state, &actor, &body.athlete_ids, body.group_id).await?;
@@ -562,10 +579,14 @@ async fn assign_plan(
             scalar_opt,
             tx tx,
             r#"select id from plan_assignments
-               where plan_id = $1 and athlete_id = $2 and assigned_date = $3 and archived_at is null"#,
+               where plan_id = $1 and athlete_id = $2 and assigned_date = $3
+                 and archived_at is null and session_type = $4
+                 and coalesce(starts_at_time, '') = coalesce($5, '')"#,
             plan_id,
             athlete_id,
-            date
+            date,
+            &meta.session_type,
+            &meta.starts_at_time
         )?;
         if exists.is_some() {
             continue;
@@ -573,12 +594,19 @@ async fn assign_plan(
         let assignment_id: Uuid = dbq!(
             scalar_one,
             tx tx,
-            r#"insert into plan_assignments (plan_id, athlete_id, assigned_date, group_id)
-               values ($1, $2, $3, $4) returning id"#,
+            r#"insert into plan_assignments
+               (plan_id, athlete_id, assigned_date, group_id, location_type, location_name,
+                session_type, starts_at_time, source, created_by)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, 'coach', $9) returning id"#,
             plan_id,
             athlete_id,
             date,
-            body.group_id
+            body.group_id,
+            &meta.location_type,
+            &meta.location_name,
+            &meta.session_type,
+            &meta.starts_at_time,
+            actor.id
         )?;
         created.push((athlete_id, assignment_id));
     }
@@ -588,7 +616,10 @@ async fn assign_plan(
         "assign",
         "plan",
         Some(plan_id),
-        serde_json::json!({"date": date, "assigned": created.len()}),
+        serde_json::json!({
+            "date": date, "assigned": created.len(),
+            "location_type": meta.location_type, "session_type": meta.session_type,
+        }),
     )
     .await?;
     tx.commit().await?;
@@ -598,7 +629,12 @@ async fn assign_plan(
             *athlete_id,
             "plan",
             "Nowy plan",
-            &format!("{} · {}", plan.name, date.format("%Y-%m-%d")),
+            &format!(
+                "{} · {} · {}",
+                plan.name,
+                meta.label(),
+                date.format("%Y-%m-%d")
+            ),
             Some(notify::EntityRef::plan_assignment(*assignment_id, date)),
         )
         .await
@@ -734,13 +770,21 @@ async fn copy_template(
     let days = dbq!(
         fetch_all,
         pool & state.pool,
-        (i32, Uuid),
-        "select weekday, plan_id from week_template_days where template_id = $1 order by weekday",
+        (i32, Uuid, String, String, String, Option<String>),
+        r#"select weekday, plan_id, location_type, location_name, session_type, starts_at_time
+           from week_template_days where template_id = $1 order by weekday, sort_order"#,
         id
     )?;
     let mut sources = Vec::new();
-    for (weekday, plan_id) in days {
-        sources.push((weekday, own_plan(&state, &actor, plan_id).await?));
+    for (weekday, plan_id, location_type, location_name, session_type, starts_at_time) in days {
+        sources.push((
+            weekday,
+            own_plan(&state, &actor, plan_id).await?,
+            location_type,
+            location_name,
+            session_type,
+            starts_at_time,
+        ));
     }
     let mut tx = state.pool.begin().await?;
     let new_id: Uuid = dbq!(
@@ -750,16 +794,26 @@ async fn copy_template(
         actor.id,
         &copy_name
     )?;
-    for (weekday, source) in &sources {
+    for (index, (weekday, source, location_type, location_name, session_type, starts_at_time)) in
+        sources.iter().enumerate()
+    {
         let copied =
             duplicate_plan_tx(&mut tx, source, actor.id, &source.name, &source.kind).await?;
         dbq!(
             execute,
             tx tx,
-            "insert into week_template_days (template_id, weekday, plan_id) values ($1, $2, $3)",
+            r#"insert into week_template_days
+               (template_id, weekday, plan_id, location_type, location_name,
+                session_type, starts_at_time, sort_order)
+               values ($1, $2, $3, $4, $5, $6, $7, $8)"#,
             new_id,
             weekday,
-            copied
+            copied,
+            location_type,
+            location_name,
+            session_type,
+            starts_at_time,
+            i32::try_from(index).unwrap_or(0)
         )?;
     }
     crate::access::audit_tx(
@@ -775,6 +829,78 @@ async fn copy_template(
     Ok(Json(serde_json::json!({"id": new_id})))
 }
 
+fn template_weeks(weeks: Option<i32>) -> Result<i32, AppError> {
+    let weeks = weeks.unwrap_or(1);
+    if !(1..=16).contains(&weeks) {
+        return Err(AppError::validation(
+            "Szablon można przypisać na 1–16 tygodni".into(),
+        ));
+    }
+    Ok(weeks)
+}
+
+fn template_week_start(raw: &str) -> Result<NaiveDate, AppError> {
+    let start = validate::date(raw)?;
+    if start.weekday() != Weekday::Mon {
+        return Err(AppError::validation(
+            "Tydzień musi zaczynać się w poniedziałek".into(),
+        ));
+    }
+    Ok(start)
+}
+
+/// Podgląd dat zastosowania szablonu na N tygodni (bez zapisu): trener widzi
+/// dokładne daty sesji przed przypisaniem.
+async fn preview_template(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    ValidatedJson(body): ValidatedJson<WeekPreview>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    let (_, name) = require_template(&state, &actor, id).await?;
+    let start = template_week_start(&body.week_start)?;
+    let weeks = template_weeks(body.weeks)?;
+    let days = template_days(&state, id).await?;
+    if days.is_empty() {
+        return Err(AppError::validation("Szablon nie ma żadnego dnia".into()));
+    }
+    let mut sessions_out = Vec::new();
+    for week in 0..weeks {
+        let week_start = start + Duration::days(i64::from(week) * 7);
+        for day in &days {
+            let weekday = day["weekday"].as_i64().unwrap_or(1);
+            let date = week_start + Duration::days(weekday - 1);
+            sessions_out.push(serde_json::json!({
+                "week": week + 1,
+                "week_start": week_start,
+                "date": date,
+                "weekday": weekday,
+                "plan_id": day["plan_id"],
+                "plan_name": day["plan_name"],
+                "location_type": day["location_type"],
+                "location_label": day["location_label"],
+                "location_name": day["location_name"],
+                "session_type": day["session_type"],
+                "starts_at_time": day["starts_at_time"],
+            }));
+        }
+    }
+    Ok(Json(serde_json::json!({
+        "template_id": id,
+        "template_name": name,
+        "week_start": start,
+        "weeks": weeks,
+        "sessions_per_week": days.len(),
+        "total_sessions": sessions_out.len(),
+        "sessions": sessions_out,
+    })))
+}
+
+/// Przypisanie szablonu tygodnia na 1–16 tygodni. Anty-duplikat: ten sam
+/// szablon + zawodnik + poniedziałek tygodnia jest stosowany tylko raz
+/// (week_template_applications); pominięte tygodnie raportujemy w odpowiedzi.
+/// Zawodnik dostaje JEDNO powiadomienie zbiorcze, nie per sesja.
 async fn assign_template(
     State(state): State<AppState>,
     Ready(actor): Ready,
@@ -782,18 +908,15 @@ async fn assign_template(
     ValidatedJson(body): ValidatedJson<WeekAssign>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
-    require_template(&state, &actor, id).await?;
-    let start = validate::date(&body.week_start)?;
-    if start.weekday() != Weekday::Mon {
-        return Err(AppError::validation(
-            "Tydzień musi zaczynać się w poniedziałek".into(),
-        ));
-    }
+    let (_, template_name) = require_template(&state, &actor, id).await?;
+    let start = template_week_start(&body.week_start)?;
+    let weeks = template_weeks(body.weeks)?;
     let days = dbq!(
         fetch_all,
         pool & state.pool,
-        (i32, Uuid),
-        "select weekday, plan_id from week_template_days where template_id = $1 order by weekday",
+        (i32, Uuid, String, String, String, Option<String>),
+        r#"select weekday, plan_id, location_type, location_name, session_type, starts_at_time
+           from week_template_days where template_id = $1 order by weekday, sort_order"#,
         id
     )?;
     if days.is_empty() {
@@ -801,7 +924,7 @@ async fn assign_template(
     }
     let athletes = resolve_athletes(&state, &actor, &body.athlete_ids, body.group_id).await?;
     let mut plans = Vec::new();
-    for (weekday, plan_id) in days {
+    for (weekday, plan_id, location_type, location_name, session_type, starts_at_time) in days {
         let plan = own_plan(&state, &actor, plan_id).await?;
         if plan.archived_at.is_some() {
             return Err(AppError::validation(format!(
@@ -809,32 +932,85 @@ async fn assign_template(
                 plan.name
             )));
         }
-        plans.push((weekday, plan));
+        plans.push((
+            weekday,
+            plan,
+            sessions::SessionMeta {
+                location_type,
+                location_name,
+                session_type,
+                starts_at_time,
+            },
+        ));
     }
     let mut tx = state.pool.begin().await?;
-    let mut created: Vec<(Uuid, Uuid, NaiveDate, String)> = Vec::new();
-    for (weekday, plan) in &plans {
-        let date = start + Duration::days(i64::from(weekday - 1));
-        let snapshot = duplicate_plan_tx(
-            &mut tx,
-            plan,
-            actor.id,
-            &format!("{} · {}", plan.name, date.format("%Y-%m-%d")),
-            "day",
-        )
-        .await?;
-        for athlete_id in &athletes {
-            let assignment_id: Uuid = dbq!(
-                scalar_one,
+    let mut created_per_athlete: Vec<(Uuid, usize, NaiveDate)> = Vec::new();
+    let mut skipped_weeks = 0_i64;
+    let mut assigned = 0_i64;
+    for athlete_id in &athletes {
+        let mut athlete_created = 0_usize;
+        let mut first_date: Option<NaiveDate> = None;
+        for week in 0..weeks {
+            let week_start = start + Duration::days(i64::from(week) * 7);
+            let already: Option<Uuid> = dbq!(
+                scalar_opt,
                 tx tx,
-                r#"insert into plan_assignments (plan_id, athlete_id, assigned_date, group_id)
-                   values ($1, $2, $3, $4) returning id"#,
-                snapshot,
+                r#"select id from week_template_applications
+                   where template_id = $1 and athlete_id = $2 and week_start = $3"#,
+                id,
                 athlete_id,
-                date,
-                body.group_id
+                week_start
             )?;
-            created.push((*athlete_id, assignment_id, date, plan.name.clone()));
+            if already.is_some() {
+                skipped_weeks += 1;
+                continue;
+            }
+            dbq!(
+                execute,
+                tx tx,
+                r#"insert into week_template_applications
+                   (template_id, athlete_id, week_start, weeks, created_by)
+                   values ($1, $2, $3, $4, $5)"#,
+                id,
+                athlete_id,
+                week_start,
+                weeks,
+                actor.id
+            )?;
+            for (weekday, plan, meta) in &plans {
+                let date = week_start + Duration::days(i64::from(weekday - 1));
+                let snapshot = duplicate_plan_tx(
+                    &mut tx,
+                    plan,
+                    actor.id,
+                    &format!("{} · {}", plan.name, date.format("%Y-%m-%d")),
+                    "day",
+                )
+                .await?;
+                dbq!(
+                    execute,
+                    tx tx,
+                    r#"insert into plan_assignments
+                       (plan_id, athlete_id, assigned_date, group_id, location_type,
+                        location_name, session_type, starts_at_time, source, created_by)
+                       values ($1, $2, $3, $4, $5, $6, $7, $8, 'template', $9)"#,
+                    snapshot,
+                    athlete_id,
+                    date,
+                    body.group_id,
+                    &meta.location_type,
+                    &meta.location_name,
+                    &meta.session_type,
+                    &meta.starts_at_time,
+                    actor.id
+                )?;
+                athlete_created += 1;
+                assigned += 1;
+                first_date = Some(first_date.map_or(date, |current| current.min(date)));
+            }
+        }
+        if athlete_created > 0 {
+            created_per_athlete.push((*athlete_id, athlete_created, first_date.unwrap_or(start)));
         }
     }
     crate::access::audit_tx(
@@ -843,25 +1019,41 @@ async fn assign_template(
         "assign",
         "week_template",
         Some(id),
-        serde_json::json!({"week_start": start, "assigned": created.len()}),
+        serde_json::json!({
+            "week_start": start, "weeks": weeks,
+            "assigned": assigned, "skipped_weeks": skipped_weeks,
+        }),
     )
     .await?;
     tx.commit().await?;
-    for (athlete_id, assignment_id, date, plan_name) in &created {
+    for (athlete_id, count, first_date) in &created_per_athlete {
+        let weeks_label = if weeks == 1 {
+            "1 tydzień".to_string()
+        } else {
+            format!("{weeks} tygodni")
+        };
         if let Err(err) = notify::notify_user(
             &state,
             *athlete_id,
             "plan",
-            "Nowy plan",
-            &format!("{plan_name} · {}", date.format("%Y-%m-%d")),
-            Some(notify::EntityRef::plan_assignment(*assignment_id, *date)),
+            "Nowy plan treningowy",
+            &format!(
+                "{template_name} · {count} sesji · {weeks_label} od {}",
+                start.format("%Y-%m-%d")
+            ),
+            Some(notify::EntityRef::schedule(*first_date)),
         )
         .await
         {
-            tracing::warn!(error = %err, "powiadomienie o planie nie wyszło");
+            tracing::warn!(error = %err, "powiadomienie zbiorcze o szablonie nie wyszło");
         }
     }
-    Ok(Json(serde_json::json!({"assigned": created.len()})))
+    Ok(Json(serde_json::json!({
+        "assigned": assigned,
+        "weeks": weeks,
+        "skipped_weeks": skipped_weeks,
+        "athletes": created_per_athlete.len(),
+    })))
 }
 
 async fn list_groups(
@@ -1469,26 +1661,21 @@ async fn require_template(
     }
 }
 
-/// Szablon tygodnia: 1–7 dni, każdy dzień tygodnia co najwyżej raz.
+/// Szablon tygodnia: 1–21 sesji; tego samego dnia może być kilka sesji
+/// (np. rano klub, wieczorem siłownia publiczna), każda z własnym miejscem.
 fn validate_template_days(days: &[TemplateDayIn]) -> Result<(), AppError> {
-    if days.is_empty() || days.len() > 7 {
+    if days.is_empty() || days.len() > 21 {
         return Err(AppError::validation(
-            "Szablon tygodnia ma od 1 do 7 dni".into(),
+            "Szablon tygodnia ma od 1 do 21 sesji".into(),
         ));
     }
-    let mut seen = [false; 8];
     for day in days {
         if !(1..=7).contains(&day.weekday) {
             return Err(AppError::validation(
                 "Dzień szablonu to liczba 1 (poniedziałek) – 7 (niedziela)".into(),
             ));
         }
-        if seen[day.weekday as usize] {
-            return Err(AppError::validation(
-                "Ten sam dzień tygodnia występuje w szablonie dwa razy".into(),
-            ));
-        }
-        seen[day.weekday as usize] = true;
+        sessions::validate(&day.fields)?;
     }
     Ok(())
 }
@@ -1525,14 +1712,23 @@ async fn save_template_days_tx(
         "delete from week_template_days where template_id = $1",
         template_id
     )?;
-    for day in days {
+    for (index, day) in days.iter().enumerate() {
+        let meta = sessions::validate(&day.fields)?;
         dbq!(
             execute,
             tx tx,
-            "insert into week_template_days (template_id, weekday, plan_id) values ($1, $2, $3)",
+            r#"insert into week_template_days
+               (template_id, weekday, plan_id, location_type, location_name,
+                session_type, starts_at_time, sort_order)
+               values ($1, $2, $3, $4, $5, $6, $7, $8)"#,
             template_id,
             day.weekday,
-            day.plan_id
+            day.plan_id,
+            &meta.location_type,
+            &meta.location_name,
+            &meta.session_type,
+            &meta.starts_at_time,
+            i32::try_from(index).unwrap_or(0)
         )?;
     }
     Ok(())
@@ -1542,19 +1738,38 @@ async fn template_days(state: &AppState, id: Uuid) -> Result<Vec<serde_json::Val
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
-        (i32, Uuid, String),
-        r#"select d.weekday, d.plan_id, p.name
+        (i32, Uuid, String, String, String, String, Option<String>),
+        r#"select d.weekday, d.plan_id, p.name, d.location_type, d.location_name,
+                  d.session_type, d.starts_at_time
            from week_template_days d
            join plans p on p.id = d.plan_id
            where d.template_id = $1
-           order by d.weekday"#,
+           order by d.weekday, d.sort_order"#,
         id
     )?;
     Ok(rows
         .into_iter()
-        .map(|(weekday, plan_id, name)| {
-            serde_json::json!({"weekday": weekday, "plan_id": plan_id, "plan_name": name})
-        })
+        .map(
+            |(
+                weekday,
+                plan_id,
+                name,
+                location_type,
+                location_name,
+                session_type,
+                starts_at_time,
+            )| {
+                serde_json::json!({
+                    "weekday": weekday, "plan_id": plan_id, "plan_name": name,
+                    "location_type": location_type,
+                    "location_label": sessions::location_label(&location_type),
+                    "location_name": location_name,
+                    "session_type": session_type,
+                    "session_type_label": sessions::session_type_label(&session_type),
+                    "starts_at_time": starts_at_time,
+                })
+            },
+        )
         .collect())
 }
 
@@ -1569,6 +1784,8 @@ struct AssignmentQuery {
 #[derive(Deserialize)]
 struct PatchAssignment {
     date: String,
+    #[serde(flatten, default)]
+    fields: SessionFields,
 }
 
 #[derive(Deserialize)]
@@ -1597,9 +1814,17 @@ async fn list_assignments(
             Uuid,
             String,
             NaiveDate,
-            Option<chrono::DateTime<chrono::Utc>>
+            Option<chrono::DateTime<chrono::Utc>>,
+            String,
+            String,
+            String,
+            Option<String>,
+            String,
+            String
         ),
-        r#"select pa.id, pa.plan_id, p.name, pa.athlete_id, u.display_name, pa.assigned_date, pa.archived_at
+        r#"select pa.id, pa.plan_id, p.name, pa.athlete_id, u.display_name, pa.assigned_date, pa.archived_at,
+                  pa.location_type, pa.location_name, pa.session_type, pa.starts_at_time,
+                  pa.source, pa.confirmation_status
            from plan_assignments pa
            join plans p on p.id = pa.plan_id
            join users u on u.id = pa.athlete_id
@@ -1617,7 +1842,7 @@ async fn list_assignments(
         query.plan_id
     )?;
     Ok(Json(serde_json::json!({
-        "assignments": rows.into_iter().map(|(id, plan_id, plan_name, athlete_id, display_name, date, archived_at)| {
+        "assignments": rows.into_iter().map(|(id, plan_id, plan_name, athlete_id, display_name, date, archived_at, location_type, location_name, session_type, starts_at_time, source, confirmation_status)| {
             serde_json::json!({
                 "id": id,
                 "plan_id": plan_id,
@@ -1626,6 +1851,14 @@ async fn list_assignments(
                 "display_name": display_name,
                 "date": date,
                 "archived": archived_at.is_some(),
+                "location_type": location_type,
+                "location_label": sessions::location_label(&location_type),
+                "location_name": location_name,
+                "session_type": session_type,
+                "session_type_label": sessions::session_type_label(&session_type),
+                "starts_at_time": starts_at_time,
+                "source": source,
+                "confirmation_status": confirmation_status,
             })
         }).collect::<Vec<_>>()
     })))
@@ -1663,14 +1896,36 @@ async fn patch_assignment(
     require_staff(&actor)?;
     own_assignment(&state, &actor, id).await?;
     let date = validate::date(&body.date)?;
+    let has_fields = body.fields.location_type.is_some()
+        || body.fields.session_type.is_some()
+        || body.fields.starts_at_time.is_some()
+        || body.fields.location_name.is_some();
+    let meta = sessions::validate(&body.fields)?;
     let mut tx = state.pool.begin().await?;
-    dbq!(
-        execute,
-        tx tx,
-        "update plan_assignments set assigned_date = $2 where id = $1",
-        id,
-        date
-    )?;
+    if has_fields {
+        dbq!(
+            execute,
+            tx tx,
+            r#"update plan_assignments
+               set assigned_date = $2, location_type = $3, location_name = $4,
+                   session_type = $5, starts_at_time = $6
+               where id = $1"#,
+            id,
+            date,
+            &meta.location_type,
+            &meta.location_name,
+            &meta.session_type,
+            &meta.starts_at_time
+        )?;
+    } else {
+        dbq!(
+            execute,
+            tx tx,
+            "update plan_assignments set assigned_date = $2 where id = $1",
+            id,
+            date
+        )?;
+    }
     crate::access::audit_tx(
         &mut tx,
         actor.id,
@@ -1758,8 +2013,9 @@ async fn copy_week(
         let rows = dbq!(
             fetch_all,
             tx tx,
-            (Uuid, NaiveDate, Option<Uuid>),
-            r#"select pa.plan_id, pa.assigned_date, pa.group_id
+            (Uuid, NaiveDate, Option<Uuid>, String, String, String, Option<String>),
+            r#"select pa.plan_id, pa.assigned_date, pa.group_id,
+                      pa.location_type, pa.location_name, pa.session_type, pa.starts_at_time
                from plan_assignments pa
                join plans p on p.id = pa.plan_id and p.archived_at is null
                where pa.athlete_id = $1 and pa.archived_at is null
@@ -1771,7 +2027,9 @@ async fn copy_week(
             actor.is_superadmin(),
             actor.id
         )?;
-        for (plan_id, date, group_id) in rows {
+        for (plan_id, date, group_id, location_type, location_name, session_type, starts_at_time) in
+            rows
+        {
             let next = date + offset;
             let exists: Option<Uuid> = dbq!(
                 scalar_opt,
@@ -1791,12 +2049,19 @@ async fn copy_week(
             dbq!(
                 execute,
                 tx tx,
-                r#"insert into plan_assignments (plan_id, athlete_id, assigned_date, group_id)
-                   values ($1, $2, $3, $4)"#,
+                r#"insert into plan_assignments
+                   (plan_id, athlete_id, assigned_date, group_id, location_type,
+                    location_name, session_type, starts_at_time, source, created_by)
+                   values ($1, $2, $3, $4, $5, $6, $7, $8, 'coach', $9)"#,
                 plan_id,
                 athlete_id,
                 next,
-                group_id
+                group_id,
+                &location_type,
+                &location_name,
+                &session_type,
+                &starts_at_time,
+                actor.id
             )?;
             copied += 1;
         }
@@ -1937,6 +2202,7 @@ mod tests {
             .map(|weekday| TemplateDayIn {
                 weekday: *weekday,
                 plan_id: Uuid::new_v4(),
+                fields: Default::default(),
             })
             .collect()
     }
@@ -1949,9 +2215,14 @@ mod tests {
     }
 
     #[test]
-    fn template_rejects_empty_duplicate_and_out_of_range() {
+    fn template_allows_two_sessions_same_day() {
+        // Rano klub + wieczorem siłownia publiczna tego samego dnia.
+        assert!(validate_template_days(&days(&[1, 1, 3, 3, 5, 5])).is_ok());
+    }
+
+    #[test]
+    fn template_rejects_empty_and_out_of_range() {
         assert!(validate_template_days(&days(&[])).is_err());
-        assert!(validate_template_days(&days(&[1, 1])).is_err());
         assert!(validate_template_days(&days(&[0])).is_err());
         assert!(validate_template_days(&days(&[8])).is_err());
     }

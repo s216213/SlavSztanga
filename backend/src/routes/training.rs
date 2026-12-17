@@ -5,6 +5,7 @@ use crate::extract::{Ready, ValidatedJson};
 use crate::notify::{self, Earned};
 use crate::records;
 use crate::rules::{self, PlanVisibility, Sex};
+use crate::sessions::{self, SessionFields};
 use crate::state::AppState;
 use crate::validate::{self, notes};
 use axum::{
@@ -94,6 +95,14 @@ struct SessionOut {
     plan_id: Uuid,
     plan_name: String,
     plan_notes: String,
+    location_type: String,
+    location_label: &'static str,
+    location_name: String,
+    session_type: String,
+    session_type_label: &'static str,
+    starts_at_time: Option<String>,
+    source: String,
+    confirmation_status: String,
     items: Vec<ItemOut>,
 }
 
@@ -117,6 +126,12 @@ struct ItemOut {
 struct SchedRow {
     assignment_id: Uuid,
     assigned_date: NaiveDate,
+    location_type: String,
+    location_name: String,
+    session_type: String,
+    starts_at_time: Option<String>,
+    source: String,
+    confirmation_status: String,
     plan_id: Uuid,
     plan_name: String,
     plan_notes: String,
@@ -158,6 +173,10 @@ struct NewLog {
     wellbeing: Option<i16>,
     notes: Option<String>,
     client_id: Option<Uuid>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(flatten, default)]
+    fields: SessionFields,
     sets: Vec<NewSet>,
 }
 
@@ -204,6 +223,13 @@ struct LogDto {
     assignment_id: Option<Uuid>,
     wellbeing: Option<i16>,
     notes: String,
+    title: String,
+    location_type: String,
+    location_label: &'static str,
+    location_name: String,
+    session_type: String,
+    session_type_label: &'static str,
+    starts_at_time: Option<String>,
     sets: Vec<LogSetDto>,
     comments: Vec<CommentDto>,
 }
@@ -223,6 +249,11 @@ struct LogHead {
     assignment_id: Option<Uuid>,
     wellbeing: Option<i16>,
     notes: String,
+    title: String,
+    location_type: String,
+    location_name: String,
+    session_type: String,
+    starts_at_time: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -285,7 +316,10 @@ async fn schedule(
         fetch_all,
         pool & state.pool,
         SchedRow,
-        r#"select pa.id as assignment_id, pa.assigned_date, p.id as plan_id, p.name as plan_name,
+        r#"select pa.id as assignment_id, pa.assigned_date,
+                  pa.location_type, pa.location_name, pa.session_type, pa.starts_at_time,
+                  pa.source, pa.confirmation_status,
+                  p.id as plan_id, p.name as plan_name,
                   p.notes as plan_notes, pi.id as item_id, e.id as exercise_id, e.name as exercise_name,
                   e.category, pi.sets, pi.reps, pi.load_type, pi.load_value, pi.percent_basis,
                   e.record_lift, src.name as source_name, src.record_lift as source_lift,
@@ -299,7 +333,7 @@ async fn schedule(
            left join exercises src on src.id = pi.percent_exercise_id
            where pa.athlete_id = $1 and pa.assigned_date between $2 and $3
              and (($4::bool and pa.archived_at is null) or ($5::bool and pa.archived_at is not null))
-           order by pa.assigned_date, pa.created_at, pi.sort_order"#,
+           order by pa.assigned_date, pa.starts_at_time, pa.created_at, pi.sort_order"#,
         athlete_id,
         from,
         to,
@@ -319,6 +353,14 @@ async fn schedule(
                 plan_id: row.plan_id,
                 plan_name: row.plan_name,
                 plan_notes: row.plan_notes,
+                location_label: sessions::location_label(&row.location_type),
+                location_type: row.location_type,
+                location_name: row.location_name,
+                session_type_label: sessions::session_type_label(&row.session_type),
+                session_type: row.session_type,
+                starts_at_time: row.starts_at_time,
+                source: row.source,
+                confirmation_status: row.confirmation_status,
                 items: Vec::new(),
             });
         }
@@ -448,15 +490,39 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
         return Err(AppError::validation("Za dużo serii".into()));
     }
     let log_notes = notes(body.notes.as_deref().unwrap_or(""))?;
+    let log_title = match body.title.as_deref().map(str::trim) {
+        Some(value) if !value.is_empty() => validate::trimmed(value, 2, 120, "Tytuł treningu")?,
+        _ => String::new(),
+    };
+    let explicit_fields = body.fields.location_type.is_some()
+        || body.fields.session_type.is_some()
+        || body.fields.starts_at_time.is_some()
+        || body.fields.location_name.is_some();
+    let mut meta = sessions::validate(&body.fields)?;
     if let Some(assignment_id) = body.assignment_id {
-        let owner: Option<Uuid> = dbq!(
-            scalar_opt,
+        let assignment = dbq!(
+            fetch_optional,
             pool & state.pool,
-            "select athlete_id from plan_assignments where id = $1",
+            (Uuid, String, String, String, Option<String>),
+            r#"select athlete_id, location_type, location_name, session_type, starts_at_time
+               from plan_assignments where id = $1"#,
             assignment_id
         )?;
-        if owner != Some(athlete_id) {
+        let Some((owner, location_type, location_name, session_type, starts_at_time)) = assignment
+        else {
             return Err(AppError::NotFound);
+        };
+        if owner != athlete_id {
+            return Err(AppError::NotFound);
+        }
+        if !explicit_fields {
+            // Snapshot miejsca/typu/godziny z sesji planu.
+            meta = sessions::SessionMeta {
+                location_type,
+                location_name,
+                session_type,
+                starts_at_time,
+            };
         }
     }
     let mut tx = state.pool.begin().await?;
@@ -477,10 +543,18 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
         dbq!(
             execute,
             tx tx,
-            "update workout_logs set wellbeing = $2, notes = $3 where id = $1",
+            r#"update workout_logs
+               set wellbeing = $2, notes = $3, title = $4, location_type = $5,
+                   location_name = $6, session_type = $7, starts_at_time = $8
+               where id = $1"#,
             existing,
             body.wellbeing,
-            &log_notes
+            &log_notes,
+            &log_title,
+            &meta.location_type,
+            &meta.location_name,
+            &meta.session_type,
+            &meta.starts_at_time
         )?;
         dbq!(
             execute,
@@ -493,15 +567,22 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
         dbq!(
             scalar_one,
             tx tx,
-            r#"insert into workout_logs (athlete_id, session_date, assignment_id, wellbeing, notes, client_id)
-               values ($1, $2, $3, $4, $5, $6)
+            r#"insert into workout_logs
+               (athlete_id, session_date, assignment_id, wellbeing, notes, client_id,
+                title, location_type, location_name, session_type, starts_at_time)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
                returning id"#,
             athlete_id,
             date,
             body.assignment_id,
             body.wellbeing,
             &log_notes,
-            body.client_id
+            body.client_id,
+            &log_title,
+            &meta.location_type,
+            &meta.location_name,
+            &meta.session_type,
+            &meta.starts_at_time
         )?
     };
 
@@ -1097,6 +1178,10 @@ struct AttendanceQuery {
 #[derive(Deserialize)]
 struct MarkIn {
     athlete_id: Uuid,
+    /// Oznaczenie per sesja (przypisanie planu); brak = oznaczenie dzienne
+    /// jak dotychczas (wsteczna zgodność).
+    #[serde(default)]
+    assignment_id: Option<Uuid>,
     present: bool,
     #[serde(default)]
     late: Option<bool>,
@@ -1128,23 +1213,26 @@ async fn list_attendance(
         let rows = dbq!(
             fetch_all,
             pool & state.pool,
-            (NaiveDate, bool, bool, bool, String),
-            r#"select session_date, present, late, excused, note from attendance
+            (NaiveDate, bool, bool, bool, String, Option<Uuid>, String),
+            r#"select session_date, present, late, excused, note, assignment_id, location_type
+               from attendance
                where athlete_id = $1 order by session_date desc"#,
             athlete_id
         )?;
         let marks: Vec<(NaiveDate, bool, bool, bool)> = rows
             .iter()
-            .map(|(date, present, late, excused, _)| (*date, *present, *late, *excused))
+            .map(|(date, present, late, excused, _, _, _)| (*date, *present, *late, *excused))
             .collect();
         let summary = rules::attendance_summary(rules::warsaw_now().date_naive(), &marks);
         return Ok(Json(json!({
             "athlete_id": athlete_id,
             "summary": summary,
             "stats": summary,
-            "marks": rows.into_iter().map(|(session_date, present, late, excused, note)| json!({
+            "marks": rows.into_iter().map(|(session_date, present, late, excused, note, assignment_id, location_type)| json!({
                 "date": session_date, "present": present, "late": late, "excused": excused,
-                "note": note
+                "note": note, "assignment_id": assignment_id,
+                "location_type": location_type,
+                "location_label": sessions::location_label(&location_type),
             })).collect::<Vec<_>>()
         })));
     }
@@ -1236,8 +1324,27 @@ async fn mark_attendance(
     let mut prepared = Vec::with_capacity(body.marks.len());
     for mark in &body.marks {
         require_athlete(&state, &actor, mark.athlete_id).await?;
+        // Sesja musi należeć do zawodnika; snapshot miejsca z przypisania.
+        let location_type = match mark.assignment_id {
+            Some(assignment_id) => {
+                let row = dbq!(
+                    fetch_optional,
+                    pool & state.pool,
+                    (Uuid, String),
+                    "select athlete_id, location_type from plan_assignments where id = $1",
+                    assignment_id
+                )?;
+                match row {
+                    Some((owner, location)) if owner == mark.athlete_id => location,
+                    _ => return Err(AppError::NotFound),
+                }
+            }
+            None => "club".to_string(),
+        };
         prepared.push((
             mark.athlete_id,
+            mark.assignment_id,
+            location_type,
             mark.present,
             mark.late.unwrap_or(false),
             mark.excused.unwrap_or(false),
@@ -1245,34 +1352,73 @@ async fn mark_attendance(
         ));
     }
     let mut tx = state.pool.begin().await?;
-    for (athlete_id, present, late, excused, note) in &prepared {
-        dbq!(
-            execute,
-            tx tx,
-            r#"insert into attendance (athlete_id, session_date, present, marked_by, late, excused, note)
-               values ($1, $2, $3, $4, $5, $6, $7)
-               on conflict (athlete_id, session_date) do update
-               set present = excluded.present,
-                   marked_by = excluded.marked_by,
-                   late = excluded.late,
-                   excused = excluded.excused,
-                   note = excluded.note,
-                   updated_at = now()"#,
-            athlete_id,
-            date,
-            present,
-            actor.id,
-            late,
-            excused,
-            note
-        )?;
+    for (athlete_id, assignment_id, location_type, present, late, excused, note) in &prepared {
+        // Dwa tryby upsertu: per sesja (assignment_id) albo dzienny (null).
+        // Indeksy częściowe attendance_assignment_idx / attendance_day_idx.
+        if assignment_id.is_some() {
+            dbq!(
+                execute,
+                tx tx,
+                r#"insert into attendance
+                   (athlete_id, session_date, assignment_id, location_type,
+                    present, marked_by, late, excused, note)
+                   values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                   on conflict (athlete_id, assignment_id) where assignment_id is not null
+                   do update
+                   set present = excluded.present,
+                       marked_by = excluded.marked_by,
+                       late = excluded.late,
+                       excused = excluded.excused,
+                       note = excluded.note,
+                       location_type = excluded.location_type,
+                       session_date = excluded.session_date,
+                       updated_at = now()"#,
+                athlete_id,
+                date,
+                assignment_id,
+                location_type,
+                present,
+                actor.id,
+                late,
+                excused,
+                note
+            )?;
+        } else {
+            dbq!(
+                execute,
+                tx tx,
+                r#"insert into attendance
+                   (athlete_id, session_date, assignment_id, location_type,
+                    present, marked_by, late, excused, note)
+                   values ($1, $2, null, $3, $4, $5, $6, $7, $8)
+                   on conflict (athlete_id, session_date) where assignment_id is null
+                   do update
+                   set present = excluded.present,
+                       marked_by = excluded.marked_by,
+                       late = excluded.late,
+                       excused = excluded.excused,
+                       note = excluded.note,
+                       updated_at = now()"#,
+                athlete_id,
+                date,
+                location_type,
+                present,
+                actor.id,
+                late,
+                excused,
+                note
+            )?;
+        }
         crate::access::audit_tx(
             &mut tx,
             actor.id,
             "mark",
             "attendance",
             Some(*athlete_id),
-            json!({"date": date, "present": present, "late": late, "excused": excused}),
+            json!({
+                "date": date, "present": present, "late": late, "excused": excused,
+                "assignment_id": assignment_id, "location_type": location_type,
+            }),
         )
         .await?;
     }
@@ -1292,13 +1438,14 @@ async fn my_attendance(
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
-        (NaiveDate, bool, bool, bool, String),
-        "select session_date, present, late, excused, note from attendance where athlete_id = $1 order by session_date desc",
+        (NaiveDate, bool, bool, bool, String, Option<Uuid>, String),
+        r#"select session_date, present, late, excused, note, assignment_id, location_type
+           from attendance where athlete_id = $1 order by session_date desc"#,
         athlete_id
     )?;
     let marks: Vec<(NaiveDate, bool, bool, bool)> = rows
         .iter()
-        .map(|(date, present, late, excused, _)| (*date, *present, *late, *excused))
+        .map(|(date, present, late, excused, _, _, _)| (*date, *present, *late, *excused))
         .collect();
     let summary = rules::attendance_summary(rules::warsaw_now().date_naive(), &marks);
     Ok(Json(json!({
@@ -1307,8 +1454,10 @@ async fn my_attendance(
         "full_week": summary.full_week,
         "summary": summary,
         "stats": summary,
-        "marks": rows.into_iter().map(|(date, present, late, excused, note)| json!({
-            "date": date, "present": present, "late": late, "excused": excused, "note": note
+        "marks": rows.into_iter().map(|(date, present, late, excused, note, assignment_id, location_type)| json!({
+            "date": date, "present": present, "late": late, "excused": excused, "note": note,
+            "assignment_id": assignment_id, "location_type": location_type,
+            "location_label": sessions::location_label(&location_type),
         })).collect::<Vec<_>>(),
     })))
 }
@@ -2002,7 +2151,8 @@ async fn load_log(state: &AppState, id: Uuid) -> Result<LogDto, AppError> {
         fetch_optional,
         pool & state.pool,
         LogHead,
-        r#"select id, athlete_id, session_date, assignment_id, wellbeing, notes
+        r#"select id, athlete_id, session_date, assignment_id, wellbeing, notes,
+                  title, location_type, location_name, session_type, starts_at_time
            from workout_logs where id = $1"#,
         id
     )?
@@ -2027,6 +2177,13 @@ async fn load_log(state: &AppState, id: Uuid) -> Result<LogDto, AppError> {
         assignment_id: head.assignment_id,
         wellbeing: head.wellbeing,
         notes: head.notes,
+        title: head.title,
+        location_label: sessions::location_label(&head.location_type),
+        location_type: head.location_type,
+        location_name: head.location_name,
+        session_type_label: sessions::session_type_label(&head.session_type),
+        session_type: head.session_type,
+        starts_at_time: head.starts_at_time,
         sets: sets
             .into_iter()
             .map(|set| LogSetDto {

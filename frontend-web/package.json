@@ -1,13 +1,13 @@
 {
   "name": "frontend-web",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test lib/format.test.ts lib/numbers.test.ts lib/notifications.test.ts lib/calendar.test.ts lib/transfer.test.ts lib/stage2.test.ts lib/report.test.ts lib/pwa.test.ts lib/platform-smoke.test.ts"
+    "test": "node --experimental-strip-types --test lib/format.test.ts lib/numbers.test.ts lib/notifications.test.ts lib/calendar.test.ts lib/transfer.test.ts lib/stage2.test.ts lib/report.test.ts lib/pwa.test.ts lib/platform-smoke.test.ts lib/sessions.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

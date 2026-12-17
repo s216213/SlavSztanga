@@ -99,6 +99,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
@@ -193,7 +195,11 @@ import pl.cksslavia.slavsztanga.data.SinclairPoint
 import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.data.SyncWorker
 import pl.cksslavia.slavsztanga.data.WeightBody
+import pl.cksslavia.slavsztanga.data.ExerciseLite
+import pl.cksslavia.slavsztanga.data.OwnSessionBody
+import pl.cksslavia.slavsztanga.data.OwnSessionItem
 import pl.cksslavia.slavsztanga.data.WorkoutLog
+import pl.cksslavia.slavsztanga.util.Sessions
 import pl.cksslavia.slavsztanga.data.db.CacheDao
 import pl.cksslavia.slavsztanga.data.db.OutboxDao
 import pl.cksslavia.slavsztanga.data.db.OutboxEntity
@@ -301,6 +307,21 @@ private fun StatusBadge(text: String, color: Color) {
     Surface(shape = Pill, color = color.copy(alpha = 0.14f), contentColor = color) {
         Text(text, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** Badge miejsca/godziny sesji (Etap A) + status potwierdzenia. */
+@Composable
+private fun SessionBadge(session: ScheduleSession) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        InfoChip(
+            Sessions.badge(session.locationType, session.locationName, session.startsAtTime),
+            emphasized = true,
+        )
+        InfoChip(Sessions.sessionTypeLabel(session.sessionType))
+        Sessions.confirmationLabel(session.confirmationStatus)?.let { label ->
+            StatusBadge(label, warningColor())
+        }
     }
 }
 
@@ -428,6 +449,10 @@ class TodayViewModel @Inject constructor(
     var refreshing by mutableStateOf(false)
     var logged by mutableStateOf<Set<String>>(emptySet())
     var tomorrow by mutableStateOf<ScheduleSession?>(null)
+    var todaySessions by mutableStateOf<List<ScheduleSession>>(emptyList())
+    var tomorrowSessions by mutableStateOf<List<ScheduleSession>>(emptyList())
+    var exercises by mutableStateOf<List<ExerciseLite>>(emptyList())
+    var ownBusy by mutableStateOf(false)
     var streak by mutableIntStateOf(0)
     var nextEventLabel by mutableStateOf<String?>(null)
     var lastLogLabel by mutableStateOf<String?>(null)
@@ -530,8 +555,11 @@ class TodayViewModel @Inject constructor(
         val zone = ZoneId.of("Europe/Warsaw")
         val today = LocalDate.now(zone).toString()
         val next = LocalDate.now(zone).plusDays(1).toString()
-        tomorrow = plan.sessions.firstOrNull { it.date == next }
-        val session = plan.sessions.firstOrNull { it.date == today }
+        tomorrowSessions = plan.sessions.filter { it.date == next }
+        tomorrow = tomorrowSessions.firstOrNull()
+        todaySessions = plan.sessions.filter { it.date == today }
+        val session = todaySessions.firstOrNull { it.assignmentId == shownAssignmentId }
+            ?: todaySessions.firstOrNull()
         WidgetCache.savePlan(
             context,
             session?.planName,
@@ -558,6 +586,80 @@ class TodayViewModel @Inject constructor(
                     else -> ""
                 }
                 ItemDraft(item, List(item.sets) { SetDraft(item.reps.toString(), weightText) })
+            }
+        }
+    }
+
+    /** Wybór sesji dnia (np. rano klub, wieczorem siłownia publiczna). */
+    fun selectSession(assignmentId: String) {
+        val session = todaySessions.firstOrNull { it.assignmentId == assignmentId } ?: return
+        if (shownAssignmentId == assignmentId) return
+        shownAssignmentId = assignmentId
+        state = TodayState.Ready(session, streak)
+        saveStates = emptyMap()
+        saveMessages = emptyMap()
+        logged = emptySet()
+        drafts = session.items.map { item ->
+            val weightText = when {
+                item.resolvedKg != null -> formatKgInput(item.resolvedKg ?: 0.0)
+                item.loadType == "kg" -> formatKgInput(item.loadValue)
+                else -> ""
+            }
+            ItemDraft(item, List(item.sets) { SetDraft(item.reps.toString(), weightText) })
+        }
+    }
+
+    fun loadExercises() {
+        if (exercises.isNotEmpty()) return
+        viewModelScope.launch {
+            exercises = runCatching { api.exercises() }.getOrDefault(emptyList())
+        }
+    }
+
+    /** Własny trening zawodnika; pozaklubowy czeka na potwierdzenie trenera. */
+    fun addOwnTraining(
+        date: String,
+        title: String,
+        locationType: String,
+        locationName: String,
+        sessionType: String,
+        startsAtTime: String,
+        items: List<OwnSessionItem>,
+    ) {
+        if (ownBusy) return
+        if (!Sessions.validTime(startsAtTime)) {
+            info = "Niepoprawna godzina sesji — wpisz w formacie HH:MM."
+            return
+        }
+        if (locationType == "other" && locationName.isBlank()) {
+            info = "Dla innego miejsca podaj jego nazwę."
+            return
+        }
+        ownBusy = true
+        viewModelScope.launch {
+            try {
+                val result = api.ownSession(
+                    OwnSessionBody(
+                        date = date,
+                        title = title.ifBlank { null },
+                        locationType = locationType,
+                        locationName = locationName.trim(),
+                        sessionType = sessionType,
+                        startsAtTime = startsAtTime.ifBlank { null },
+                        items = items,
+                    ),
+                )
+                info = when {
+                    result.duplicate -> "Taka sesja już istnieje — nie dodano duplikatu."
+                    result.confirmationStatus == "pending" ->
+                        "Dodano własny trening. Sesja pozaklubowa czeka na potwierdzenie trenera."
+                    else -> "Dodano własny trening."
+                }
+                refresh()
+            } catch (_: Exception) {
+                info = "Nie udało się dodać własnego treningu."
+            } finally {
+                ownBusy = false
             }
         }
     }
@@ -1589,6 +1691,7 @@ fun TodayScreen(
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("JUTRO", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                                     Text(next.planName, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                    SessionBadge(next)
                                     Text(
                                         next.items.take(4).joinToString(" · ") { it.exerciseName } +
                                             if (next.items.size > 4) " +${next.items.size - 4}" else "",
@@ -1629,6 +1732,28 @@ fun TodayScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (model.todaySessions.size > 1) {
+                                Text(
+                                    "Sesje na dziś (${model.todaySessions.size}) — wybierz wykonywaną",
+                                    fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                model.todaySessions.forEach { row ->
+                                    val active = row.assignmentId == state.session.assignmentId
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (active) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceVariant,
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clickable { model.selectSession(row.assignmentId) },
+                                    ) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(row.planName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                            SessionBadge(row)
+                                        }
+                                    }
+                                }
+                            }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(state.session.planName, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.weight(1f))
                                 StatusBadge(
@@ -1636,6 +1761,7 @@ fun TodayScreen(
                                     if (total > 0 && doneCount == total) successColor() else MaterialTheme.colorScheme.primary,
                                 )
                             }
+                            SessionBadge(state.session)
                             val progress by animateFloatAsState(
                                 targetValue = if (total == 0) 0f else doneCount.toFloat() / total.toFloat(),
                                 animationSpec = tween(600, easing = FastOutSlowInEasing),
@@ -1773,6 +1899,7 @@ fun TodayScreen(
                         }
                         else -> {
                             Text(next.planName, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            SessionBadge(next)
                             if (next.planNotes.isNotBlank()) {
                                 Text(next.planNotes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
                             }
@@ -1797,6 +1924,7 @@ fun TodayScreen(
                 }
             }
             }
+            OwnTrainingCard(model)
             // Skróty informacyjne (nie duplikują dolnej nawigacji)
             SectionTitle("Na skróty")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1829,6 +1957,191 @@ fun TodayScreen(
             }
             }
         }
+        }
+    }
+}
+
+/** Zawodnik: „Dodaj własny trening" — miejsce, godzina i ćwiczenia ze słownika. */
+@Composable
+private fun OwnTrainingCard(model: TodayViewModel) {
+    var open by remember { mutableStateOf(false) }
+    var date by remember { mutableStateOf(LocalDate.now(ZoneId.of("Europe/Warsaw")).toString()) }
+    var title by remember { mutableStateOf("") }
+    var locationType by remember { mutableStateOf("public_gym") }
+    var locationName by remember { mutableStateOf("") }
+    var sessionType by remember { mutableStateOf("own") }
+    var startsAtTime by remember { mutableStateOf("") }
+    var pickedExercise by remember { mutableStateOf<ExerciseLite?>(null) }
+    var setsText by remember { mutableStateOf("3") }
+    var repsText by remember { mutableStateOf("5") }
+    var loadText by remember { mutableStateOf("") }
+    var items by remember { mutableStateOf<List<Pair<String, OwnSessionItem>>>(emptyList()) }
+    var locationMenu by remember { mutableStateOf(false) }
+    var typeMenu by remember { mutableStateOf(false) }
+    var exerciseMenu by remember { mutableStateOf(false) }
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Własny trening", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(
+                        "Siłownia publiczna, dom albo inne miejsce. Sesję pozaklubową potwierdza trener.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        open = !open
+                        if (open) model.loadExercises()
+                    },
+                    shape = Pill,
+                ) { Text(if (open) "Ukryj" else "Dodaj własny trening", fontWeight = FontWeight.Bold) }
+            }
+            if (open) {
+                OutlinedTextField(
+                    value = date, onValueChange = { date = it },
+                    label = { Text("Data (RRRR-MM-DD)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = title, onValueChange = { title = it },
+                    label = { Text("Tytuł (opcjonalnie)") },
+                    placeholder = { Text("np. Dodatkowa siłownia — przysiady") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { locationMenu = true }, shape = Pill, modifier = Modifier.fillMaxWidth()) {
+                            Text(Sessions.locationLabel(locationType), fontWeight = FontWeight.Bold)
+                        }
+                        DropdownMenu(expanded = locationMenu, onDismissRequest = { locationMenu = false }) {
+                            Sessions.locationTypes.forEach { type ->
+                                DropdownMenuItem(
+                                    text = { Text(Sessions.locationLabel(type)) },
+                                    onClick = {
+                                        locationType = type
+                                        if (sessionType == "club" && type != "club") sessionType = "own"
+                                        locationMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { typeMenu = true }, shape = Pill, modifier = Modifier.fillMaxWidth()) {
+                            Text(Sessions.sessionTypeLabel(sessionType), fontWeight = FontWeight.Bold)
+                        }
+                        DropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }) {
+                            Sessions.sessionTypes.forEach { type ->
+                                DropdownMenuItem(
+                                    text = { Text(Sessions.sessionTypeLabel(type)) },
+                                    onClick = { sessionType = type; typeMenu = false },
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = locationName, onValueChange = { locationName = it },
+                        label = { Text(if (locationType == "other") "Nazwa miejsca (wymagana)" else "Nazwa miejsca") },
+                        placeholder = { Text("np. FitPark") },
+                        singleLine = true, modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = startsAtTime, onValueChange = { startsAtTime = it },
+                        label = { Text("Godzina") },
+                        placeholder = { Text("19:30") },
+                        singleLine = true, modifier = Modifier.width(120.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                }
+                items.forEachIndexed { index, (name, item) ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "$name · ${item.sets} × ${item.reps}" +
+                                if (item.loadValue > 0) " · ${kgText(item.loadValue)}" else "",
+                            fontSize = 14.sp, modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(
+                            onClick = { items = items.filterIndexed { i, _ -> i != index } },
+                            shape = Pill,
+                        ) { Text("Usuń") }
+                    }
+                }
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { exerciseMenu = true }, shape = Pill, modifier = Modifier.fillMaxWidth()) {
+                        Text(pickedExercise?.name ?: "Wybierz ćwiczenie ze słownika", fontWeight = FontWeight.Bold)
+                    }
+                    DropdownMenu(expanded = exerciseMenu, onDismissRequest = { exerciseMenu = false }) {
+                        model.exercises.forEach { exercise ->
+                            DropdownMenuItem(
+                                text = { Text(exercise.name) },
+                                onClick = { pickedExercise = exercise; exerciseMenu = false },
+                            )
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = setsText, onValueChange = { setsText = it },
+                        label = { Text("Serie") }, singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    OutlinedTextField(
+                        value = repsText, onValueChange = { repsText = it },
+                        label = { Text("Powt.") }, singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    OutlinedTextField(
+                        value = loadText, onValueChange = { loadText = it },
+                        label = { Text("kg") }, singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val exercise = pickedExercise ?: return@OutlinedButton
+                            items = items + (exercise.name to OwnSessionItem(
+                                exerciseId = exercise.id,
+                                sets = setsText.toIntOrNull()?.coerceIn(1, 50) ?: 1,
+                                reps = repsText.toIntOrNull()?.coerceIn(1, 100) ?: 1,
+                                loadValue = parseKg(loadText) ?: 0.0,
+                            ))
+                        },
+                        enabled = pickedExercise != null,
+                        shape = Pill, modifier = Modifier.weight(1f).height(46.dp),
+                    ) { Text("Dodaj ćwiczenie", fontWeight = FontWeight.Bold) }
+                    Button(
+                        onClick = {
+                            model.addOwnTraining(
+                                date, title, locationType, locationName,
+                                sessionType, startsAtTime, items.map { it.second },
+                            )
+                        },
+                        enabled = !model.ownBusy,
+                        shape = Pill, modifier = Modifier.weight(1f).height(46.dp),
+                    ) { Text(if (model.ownBusy) "Dodawanie…" else "Zapisz trening", fontWeight = FontWeight.Bold) }
+                }
+            }
         }
     }
 }

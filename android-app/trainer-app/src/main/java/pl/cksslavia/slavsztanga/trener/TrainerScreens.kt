@@ -94,7 +94,11 @@ import pl.cksslavia.slavsztanga.data.MeView
 import pl.cksslavia.slavsztanga.data.NotificationRow
 import pl.cksslavia.slavsztanga.data.RankRow
 import pl.cksslavia.slavsztanga.data.ReminderBody
+import pl.cksslavia.slavsztanga.data.ConfirmSessionBody
+import pl.cksslavia.slavsztanga.data.LocationStat
+import pl.cksslavia.slavsztanga.data.SessionRow
 import pl.cksslavia.slavsztanga.data.SessionStore
+import pl.cksslavia.slavsztanga.util.Sessions
 import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.push.DeepLinkBus
 import pl.cksslavia.slavsztanga.push.DeepLinkTarget
@@ -142,6 +146,8 @@ class TrainerViewModel @Inject constructor(
     var requests by mutableStateOf<List<NotificationRow>>(emptyList())
     var me by mutableStateOf<MeView?>(null)
     var groups by mutableStateOf<List<GroupLite>>(emptyList())
+    var pendingSessions by mutableStateOf<List<SessionRow>>(emptyList())
+    var locationStats by mutableStateOf<List<LocationStat>>(emptyList())
     var loading by mutableStateOf(true)
     var refreshing by mutableStateOf(false)
     var busy by mutableStateOf(false)
@@ -191,6 +197,10 @@ class TrainerViewModel @Inject constructor(
                 }.getOrDefault(emptyList())
                 me = runCatching { shared.me() }.getOrNull()
                 groups = runCatching { shared.groups() }.getOrDefault(emptyList())
+                pendingSessions = runCatching { shared.pendingSessions().sessions }
+                    .getOrDefault(emptyList())
+                locationStats = runCatching { shared.statsByLocation().byLocation }
+                    .getOrDefault(emptyList())
             } catch (e: Exception) {
                 toast(ApiErrors.message(e, "Nie udało się wczytać danych trenera."))
             } finally {
@@ -229,6 +239,19 @@ class TrainerViewModel @Inject constructor(
             null
         }
     }
+
+    /** Potwierdzenie/odrzucenie sesji pozaklubowej zawodnika (Etap A). */
+    fun confirmSession(row: SessionRow, confirmed: Boolean) =
+        act(
+            if (confirmed) "Sesja potwierdzona — zawodnik dostał powiadomienie."
+            else "Sesja odrzucona — zawodnik dostał powiadomienie.",
+        ) {
+            shared.confirmSession(
+                row.assignmentId,
+                ConfirmSessionBody(if (confirmed) "confirmed" else "rejected"),
+            )
+            null
+        }
 
     fun reminder(athleteId: String?, body: String) =
         act("Przypomnienie wysłane.") {
@@ -574,6 +597,65 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
                         )
                     }
                     Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    if (model.pendingSessions.isNotEmpty()) {
+        item { SectionTitle("Sesje pozaklubowe do potwierdzenia (${model.pendingSessions.size})") }
+        items(model.pendingSessions) { row ->
+            Card {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "${row.displayName ?: "Zawodnik"} · ${row.planName}",
+                        fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                    )
+                    Text(
+                        "${row.date} · " + Sessions.badge(
+                            row.locationType, row.locationName, row.startsAtTime,
+                        ) + " · " + Sessions.sessionTypeLabel(row.sessionType),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { model.confirmSession(row, true) },
+                            enabled = !model.busy,
+                            shape = Pill, modifier = Modifier.weight(1f).height(42.dp),
+                        ) { Text("Potwierdź", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(
+                            onClick = { model.confirmSession(row, false) },
+                            enabled = !model.busy,
+                            shape = Pill, modifier = Modifier.weight(1f).height(42.dp),
+                        ) {
+                            Text(
+                                "Odrzuć",
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val activeStats = model.locationStats.filter {
+        it.plannedSessions > 0 || it.volumeKg > 0 || it.attendanceMarked > 0
+    }
+    if (activeStats.isNotEmpty()) {
+        item { SectionTitle("Frekwencja i objętość wg miejsca") }
+        items(activeStats) { stat ->
+            Card {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stat.locationLabel, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(
+                        "Sesje ${stat.completedSessions}/${stat.plannedSessions} " +
+                            "(${stat.completionPercent.toInt()}%) · objętość ${kg(stat.volumeKg)}" +
+                            if (stat.attendanceMarked > 0) {
+                                " · obecność ${stat.attendancePresent}/${stat.attendanceMarked} " +
+                                    "(${stat.attendancePercent.toInt()}%)"
+                            } else "",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                    )
                 }
             }
         }

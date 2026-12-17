@@ -98,7 +98,22 @@ export type Group = {
   athlete_ids?: string[];
 };
 
-export type TemplateDay = { weekday: number; plan_id: string; plan_name: string };
+export type SessionMetaFields = {
+  location_type?: string;
+  location_label?: string;
+  location_name?: string;
+  session_type?: string;
+  session_type_label?: string;
+  starts_at_time?: string | null;
+  source?: string;
+  confirmation_status?: string;
+};
+
+export type TemplateDay = {
+  weekday: number;
+  plan_id: string;
+  plan_name: string;
+} & SessionMetaFields;
 
 export type WeekTemplate = { id: string; name: string; days: TemplateDay[] };
 
@@ -124,6 +139,30 @@ export type ScheduleSession = {
   plan_name: string;
   plan_notes: string;
   items: ScheduleItem[];
+} & SessionMetaFields;
+
+export type SessionRow = {
+  assignment_id: string;
+  athlete_id: string;
+  display_name: string;
+  date: string;
+  plan_id: string;
+  plan_name: string;
+  has_log?: boolean;
+} & SessionMetaFields;
+
+export type LocationStats = {
+  location_type: string;
+  location_label: string;
+  planned_sessions: number;
+  completed_sessions: number;
+  completion_percent: number;
+  log_entries: number;
+  volume_kg: number;
+  total_reps: number;
+  attendance_marked: number;
+  attendance_present: number;
+  attendance_percent: number;
 };
 
 export type Schedule = {
@@ -160,6 +199,13 @@ export type WorkoutLog = {
   assignment_id: string | null;
   wellbeing: number | null;
   notes: string;
+  title?: string;
+  location_type?: string;
+  location_label?: string;
+  location_name?: string;
+  session_type?: string;
+  session_type_label?: string;
+  starts_at_time?: string | null;
   sets: LogSet[];
   comments?: LogComment[];
 };

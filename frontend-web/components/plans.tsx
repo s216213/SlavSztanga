@@ -10,7 +10,17 @@ import { shiftDate, todayIso, weekdayPl } from "@/lib/format";
 import { mondayOf as mondayOfWeek, weekLabel } from "@/lib/calendar";
 import { plCount } from "@/lib/numbers";
 import { t } from "@/lib/i18n/pl";
-import type { Athlete, Group, Plan, PlanListItem, WeekTemplate } from "@/lib/types";
+import {
+  LocationStatsCard,
+  PendingSessionsCard,
+  SessionBadge,
+  SessionFieldsPicker,
+  SessionsCalendarCard,
+  defaultSessionFields,
+  sessionFieldsBody,
+  type SessionFieldsValue,
+} from "@/components/sessions";
+import type { Athlete, Group, Plan, PlanListItem, SessionRow, WeekTemplate } from "@/lib/types";
 
 const weekdays = [
   ["1", "Poniedziałek"],
@@ -31,10 +41,16 @@ export function PlansScreen() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [day, setDay] = useState(todayIso());
   const [athleteFilter, setAthleteFilter] = useState("");
-  const [assignments, setAssignments] = useState<{ id: string; plan_name: string; athlete_id: string; display_name: string; date: string }[]>([]);
+  const [assignments, setAssignments] = useState<SessionRow[]>([]);
   const [name, setName] = useState("");
   const [templateName, setTemplateName] = useState("Tydzień A");
-  const [days, setDays] = useState<Record<string, string>>({ "1": "", "2": "", "3": "", "4": "", "5": "", "6": "", "7": "" });
+  const [templateRows, setTemplateRows] = useState<
+    { weekday: string; plan_id: string; fields: SessionFieldsValue }[]
+  >([
+    { weekday: "1", plan_id: "", fields: { ...defaultSessionFields, starts_at_time: "15:00" } },
+    { weekday: "3", plan_id: "", fields: { ...defaultSessionFields, starts_at_time: "15:00" } },
+    { weekday: "5", plan_id: "", fields: { ...defaultSessionFields, starts_at_time: "15:00" } },
+  ]);
   const [error, setError] = useState<string | null>(null);
   const dateStrip = useRef<HTMLDivElement>(null);
 
@@ -44,7 +60,7 @@ export function PlansScreen() {
       api<WeekTemplate[]>("/week-templates"),
       api<Athlete[]>("/athletes"),
       api<Group[]>("/groups"),
-      api<{ assignments: { id: string; plan_name: string; athlete_id: string; display_name: string; date: string }[] }>("/assignments"),
+      api<{ assignments: SessionRow[] }>("/assignments"),
     ]).then(([nextPlans, nextTemplates, nextAthletes, nextGroups, nextAssignments]) => {
       setPlans(nextPlans);
       setTemplates(nextTemplates);
@@ -60,7 +76,7 @@ export function PlansScreen() {
       api<WeekTemplate[]>("/week-templates"),
       api<Athlete[]>("/athletes"),
       api<Group[]>("/groups"),
-      api<{ assignments: { id: string; plan_name: string; athlete_id: string; display_name: string; date: string }[] }>("/assignments"),
+      api<{ assignments: SessionRow[] }>("/assignments"),
     ])
       .then(([nextPlans, nextTemplates, nextAthletes, nextGroups, nextAssignments]) => {
         setPlans(nextPlans);
@@ -90,15 +106,20 @@ export function PlansScreen() {
     event.preventDefault();
     setError(null);
     try {
+    const days = templateRows
+      .filter((row) => row.plan_id)
+      .map((row) => ({
+        weekday: Number(row.weekday),
+        plan_id: row.plan_id,
+        ...sessionFieldsBody(row.fields),
+      }));
+    if (days.length === 0) {
+      setError("Szablon musi mieć co najmniej jedną sesję z planem.");
+      return;
+    }
     await api("/week-templates", {
       method: "POST",
-      body: JSON.stringify({
-        name: templateName,
-        days: weekdays
-          .map(([weekday]) => weekday)
-          .filter((weekday) => days[weekday])
-          .map((weekday) => ({ weekday: Number(weekday), plan_id: days[weekday] })),
-      }),
+      body: JSON.stringify({ name: templateName, days }),
     });
     await reload();
     } catch (err) {
@@ -106,15 +127,25 @@ export function PlansScreen() {
     }
   }
 
-  async function assignTemplate(id: string, weekStart: string, athleteId: string, groupId: string) {
-    await api(`/week-templates/${id}/assign`, {
-      method: "POST",
-      body: JSON.stringify({
-        week_start: weekStart,
-        athlete_ids: athleteId ? [athleteId] : [],
-        group_id: groupId || null,
-      }),
-    });
+  async function assignTemplate(
+    id: string,
+    weekStart: string,
+    athleteId: string,
+    groupId: string,
+    weeks: number,
+  ) {
+    return api<{ assigned: number; skipped_weeks: number; weeks: number }>(
+      `/week-templates/${id}/assign`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          week_start: weekStart,
+          weeks,
+          athlete_ids: athleteId ? [athleteId] : [],
+          group_id: groupId || null,
+        }),
+      },
+    );
   }
 
   if (!plans && !error) return <Pending />;
@@ -125,6 +156,7 @@ export function PlansScreen() {
     <div className="flex flex-col gap-6">
       <PageTitle title={t.plans} hint="Plany przypisane na wybrany dzień" />
       {error ? <Banner kind="error">{error}</Banner> : null}
+      <PendingSessionsCard />
       <div className="relative">
         <div ref={dateStrip} className="scrollbar-none flex gap-2 overflow-x-auto scroll-smooth pr-10 pb-1">
         {[-1, 0, 1, 2, 3, 4, 5].map((offset) => {
@@ -170,20 +202,23 @@ export function PlansScreen() {
         {assignments
           .filter((row) => row.date.slice(0, 10) === day && (!athleteFilter || row.athlete_id === athleteFilter))
           .map((row) => (
-            <Card key={row.id}>
+            <Card key={row.assignment_id}>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-lg font-semibold">{row.plan_name}</p>
                 <Badge tone="good">Przypisany</Badge>
               </div>
               <p className="text-sm text-mute">{row.display_name}</p>
+              <div className="my-2">
+                <SessionBadge meta={row} />
+              </div>
               <Button
                 tone="line"
                 onClick={() => {
                   void feedback.confirm("Zarchiwizować to przypisanie?").then(async (ok) => {
                     if (!ok) return;
-                    await api(`/assignments/${row.id}`, { method: "DELETE" });
+                    await api(`/assignments/${row.assignment_id}`, { method: "DELETE" });
                     feedback.toast("Zarchiwizowano", () =>
-                      void api(`/assignments/${row.id}/restore`, { method: "POST" }).then(() => reload()),
+                      void api(`/assignments/${row.assignment_id}/restore`, { method: "POST" }).then(() => reload()),
                     );
                     await reload();
                   });
@@ -231,21 +266,93 @@ export function PlansScreen() {
           <Field label={t.name}>
             <input className={fieldClass} value={templateName} onChange={(e) => setTemplateName(e.target.value)} />
           </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-          {weekdays.map(([weekday, label]) => (
-            <Field key={weekday} label={label}>
-              <select className={fieldClass} value={days[weekday]} onChange={(e) => setDays({ ...days, [weekday]: e.target.value })}>
-                <option value="">—</option>
-                {dayPlans.map((plan) => (
-                  <option key={plan.id} value={plan.id}>
-                    {plan.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+          <p className="text-sm text-mute">
+            Każda sesja ma własny dzień, miejsce i godzinę — tego samego dnia może być kilka
+            sesji, np. rano klub, a wieczorem siłownia publiczna (scenariusz 3× klub + 3×
+            siłownia).
+          </p>
+          {templateRows.map((row, index) => (
+            <div key={index} className="grid gap-3 rounded-2xl border border-line bg-raised p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Dzień tygodnia">
+                  <select
+                    className={fieldClass}
+                    value={row.weekday}
+                    onChange={(e) =>
+                      setTemplateRows((current) =>
+                        current.map((item, i) => (i === index ? { ...item, weekday: e.target.value } : item)),
+                      )
+                    }
+                  >
+                    {weekdays.map(([weekday, label]) => (
+                      <option key={weekday} value={weekday}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Plan sesji">
+                  <select
+                    className={fieldClass}
+                    value={row.plan_id}
+                    onChange={(e) =>
+                      setTemplateRows((current) =>
+                        current.map((item, i) => (i === index ? { ...item, plan_id: e.target.value } : item)),
+                      )
+                    }
+                  >
+                    <option value="">— bez sesji —</option>
+                    {dayPlans.map((plan) => (
+                      <option key={plan.id} value={plan.id}>
+                        {plan.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <SessionFieldsPicker
+                value={row.fields}
+                onChange={(fields) =>
+                  setTemplateRows((current) =>
+                    current.map((item, i) => (i === index ? { ...item, fields } : item)),
+                  )
+                }
+              />
+              <div>
+                <Button
+                  tone="ghost"
+                  onClick={() =>
+                    setTemplateRows((current) => current.filter((_, i) => i !== index))
+                  }
+                >
+                  Usuń sesję
+                </Button>
+              </div>
+            </div>
           ))}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              tone="line"
+              onClick={() =>
+                setTemplateRows((current) => [
+                  ...current,
+                  {
+                    weekday: "1",
+                    plan_id: "",
+                    fields: {
+                      location_type: "public_gym",
+                      location_name: "",
+                      session_type: "additional",
+                      starts_at_time: "19:30",
+                    },
+                  },
+                ])
+              }
+            >
+              Dodaj sesję (np. siłownia publiczna)
+            </Button>
+            <Button type="submit">{t.save}</Button>
           </div>
-          <Button type="submit">{t.save}</Button>
         </form>
       </Card>
       <CopyWeekCard athletes={athletes} onCopied={reload} />
@@ -268,6 +375,8 @@ export function PlansScreen() {
           onChanged={reload}
         />
       ))}
+      <SessionsCalendarCard athletes={athletes} />
+      <LocationStatsCard athletes={athletes} />
     </div>
   );
 }
@@ -446,34 +555,51 @@ function TemplateCard({
   athletes: Athlete[];
   groups: Group[];
   dayPlans: PlanListItem[];
-  onAssign: (id: string, weekStart: string, athleteId: string, groupId: string) => Promise<void>;
+  onAssign: (
+    id: string,
+    weekStart: string,
+    athleteId: string,
+    groupId: string,
+    weeks: number,
+  ) => Promise<{ assigned: number; skipped_weeks: number; weeks: number }>;
   onChanged: () => Promise<void>;
 }) {
   const feedback = useFeedback();
   const [weekStart, setWeekStart] = useState(() => mondayOfWeek(todayIso()));
+  const [weeks, setWeeks] = useState(4);
+  const [preview, setPreview] = useState<
+    { date: string; plan_name: string; location_label: string; starts_at_time: string | null }[] | null
+  >(null);
   const [athleteId, setAthleteId] = useState("");
   const [groupId, setGroupId] = useState("");
   const [info, setInfo] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(template.name);
-  const [editDays, setEditDays] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      weekdays.map(([weekday]) => [
-        weekday,
-        template.days.find((day) => day.weekday === Number(weekday))?.plan_id ?? "",
-      ]),
-    ),
+  const [editRows, setEditRows] = useState(() =>
+    template.days.map((day) => ({
+      weekday: String(day.weekday),
+      plan_id: day.plan_id,
+      fields: {
+        location_type: day.location_type ?? "club",
+        location_name: day.location_name ?? "",
+        session_type: day.session_type ?? "club",
+        starts_at_time: day.starts_at_time ?? "",
+      } as SessionFieldsValue,
+    })),
   );
   const [busy, setBusy] = useState<string | null>(null);
 
   async function saveEdit(event: FormEvent) {
     event.preventDefault();
-    const days = weekdays
-      .map(([weekday]) => weekday)
-      .filter((weekday) => editDays[weekday])
-      .map((weekday) => ({ weekday: Number(weekday), plan_id: editDays[weekday] }));
+    const days = editRows
+      .filter((row) => row.plan_id)
+      .map((row) => ({
+        weekday: Number(row.weekday),
+        plan_id: row.plan_id,
+        ...sessionFieldsBody(row.fields),
+      }));
     if (days.length === 0) {
-      feedback.toast("Szablon musi mieć co najmniej jeden dzień z planem.");
+      feedback.toast("Szablon musi mieć co najmniej jedną sesję z planem.");
       return;
     }
     setBusy("edit");
@@ -548,14 +674,23 @@ function TemplateCard({
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {weekdays.map(([weekday, label]) => {
-          const day = template.days.find((row) => row.weekday === Number(weekday));
+          const daySessions = template.days.filter((row) => row.weekday === Number(weekday));
           return (
             <div
               key={weekday}
-              className={`rounded-xl border px-3 py-2 ${day ? "border-accent/40 bg-raised" : "border-line opacity-60"}`}
+              className={`rounded-xl border px-3 py-2 ${daySessions.length ? "border-accent/40 bg-raised" : "border-line opacity-60"}`}
             >
               <p className="text-xs font-semibold tracking-wide text-faint uppercase">{label}</p>
-              <p className="truncate text-sm font-medium">{day ? day.plan_name : "Odpoczynek"}</p>
+              {daySessions.length === 0 ? (
+                <p className="truncate text-sm font-medium">Odpoczynek</p>
+              ) : (
+                daySessions.map((day, index) => (
+                  <div key={index} className="mt-1">
+                    <p className="truncate text-sm font-medium">{day.plan_name}</p>
+                    <SessionBadge meta={day} />
+                  </div>
+                ))
+              )}
             </div>
           );
         })}
@@ -572,23 +707,84 @@ function TemplateCard({
               maxLength={80}
             />
           </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {weekdays.map(([weekday, label]) => (
-              <Field key={weekday} label={label}>
-                <select
-                  className={fieldClass}
-                  value={editDays[weekday]}
-                  onChange={(e) => setEditDays({ ...editDays, [weekday]: e.target.value })}
+          {editRows.map((row, index) => (
+            <div key={index} className="grid gap-3 rounded-2xl border border-line bg-card p-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Dzień tygodnia">
+                  <select
+                    className={fieldClass}
+                    value={row.weekday}
+                    onChange={(e) =>
+                      setEditRows((current) =>
+                        current.map((item, i) => (i === index ? { ...item, weekday: e.target.value } : item)),
+                      )
+                    }
+                  >
+                    {weekdays.map(([weekday, label]) => (
+                      <option key={weekday} value={weekday}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Plan sesji">
+                  <select
+                    className={fieldClass}
+                    value={row.plan_id}
+                    onChange={(e) =>
+                      setEditRows((current) =>
+                        current.map((item, i) => (i === index ? { ...item, plan_id: e.target.value } : item)),
+                      )
+                    }
+                  >
+                    <option value="">— bez sesji —</option>
+                    {dayPlans.map((plan) => (
+                      <option key={plan.id} value={plan.id}>
+                        {plan.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <SessionFieldsPicker
+                value={row.fields}
+                onChange={(fields) =>
+                  setEditRows((current) =>
+                    current.map((item, i) => (i === index ? { ...item, fields } : item)),
+                  )
+                }
+              />
+              <div>
+                <Button
+                  tone="ghost"
+                  onClick={() => setEditRows((current) => current.filter((_, i) => i !== index))}
                 >
-                  <option value="">Odpoczynek</option>
-                  {dayPlans.map((plan) => (
-                    <option key={plan.id} value={plan.id}>
-                      {plan.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            ))}
+                  Usuń sesję
+                </Button>
+              </div>
+            </div>
+          ))}
+          <div>
+            <Button
+              tone="line"
+              onClick={() =>
+                setEditRows((current) => [
+                  ...current,
+                  {
+                    weekday: "1",
+                    plan_id: "",
+                    fields: {
+                      location_type: "public_gym",
+                      location_name: "",
+                      session_type: "additional",
+                      starts_at_time: "19:30",
+                    },
+                  },
+                ])
+              }
+            >
+              Dodaj sesję
+            </Button>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy != null}>
@@ -600,7 +796,7 @@ function TemplateCard({
           </div>
         </form>
       ) : null}
-      <div className="mt-4 grid items-end gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid items-end gap-3 sm:grid-cols-4">
         <Field label={`Poniedziałek tygodnia (${weekLabel(weekStart)})`}>
           <input
             className={fieldClass}
@@ -629,20 +825,71 @@ function TemplateCard({
             ))}
           </select>
         </Field>
+        <Field label="Liczba tygodni (1–16)">
+          <input
+            className={fieldClass}
+            type="number"
+            min={1}
+            max={16}
+            value={weeks}
+            onChange={(e) => setWeeks(Math.min(16, Math.max(1, Number(e.target.value) || 1)))}
+          />
+        </Field>
+        <Button
+          tone="line"
+          onClick={() => {
+            setInfo(null);
+            void api<{
+              sessions: {
+                date: string;
+                plan_name: string;
+                location_label: string;
+                starts_at_time: string | null;
+              }[];
+            }>(`/week-templates/${template.id}/preview`, {
+              method: "POST",
+              body: JSON.stringify({ week_start: weekStart, weeks }),
+            })
+              .then((data) => setPreview(data.sessions))
+              .catch((err: unknown) => setInfo(err instanceof Error ? err.message : t.error));
+          }}
+        >
+          Podgląd dat
+        </Button>
         <Button
           onClick={() => {
             setInfo(null);
-            void onAssign(template.id, weekStart, athleteId, groupId)
-              .then(() => {
-                setInfo(t.saved);
-                feedback.toast(`Przypisano szablon „${template.name}” na tydzień ${weekLabel(weekStart)}.`);
+            void onAssign(template.id, weekStart, athleteId, groupId, weeks)
+              .then((result) => {
+                const skipped = result.skipped_weeks
+                  ? ` Pominięto ${result.skipped_weeks} tygodni już przypisanych (anty-duplikat).`
+                  : "";
+                setInfo(
+                  `Przypisano ${result.assigned} sesji na ${result.weeks} tygodni. Zawodnik dostał jedno powiadomienie zbiorcze.${skipped}`,
+                );
+                feedback.toast(`Przypisano szablon „${template.name}”: ${result.assigned} sesji.`);
               })
               .catch((err: unknown) => setInfo(err instanceof Error ? err.message : t.error));
           }}
         >
-          {t.assign}
+          {t.assign} na {weeks} tyg.
         </Button>
       </div>
+      {preview ? (
+        <div className="mt-3 max-h-64 overflow-y-auto rounded-2xl border border-line bg-raised p-3">
+          <p className="mb-2 text-sm font-semibold">
+            Podgląd: {preview.length} sesji od {weekStart} ({weeks} tygodni)
+          </p>
+          <ul className="grid gap-1 text-sm text-mute sm:grid-cols-2">
+            {preview.map((row, index) => (
+              <li key={index}>
+                {row.date} · {row.plan_name} · {row.location_label}
+                {row.starts_at_time ? ` · ${row.starts_at_time}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {info ? <p className="mt-2 text-good">{info}</p> : null}
     </Card>
   );

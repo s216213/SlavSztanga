@@ -7,6 +7,7 @@ import { AchievementsScreen } from "@/components/journal";
 import { AnimatedNumber, AttendanceHeatmap, Medal, MiniBars, athleteStatusMeta } from "@/components/premium";
 import { LineChart } from "@/components/charts";
 import { ProgressionPanel } from "@/components/stage2";
+import { LocationStatsCard, PendingSessionsCard } from "@/components/sessions";
 import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
@@ -150,7 +151,8 @@ export function DashboardScreen() {
           ) : null}
         </>
       ) : null}
-      <div className="mb-5">
+      <div className="mb-5 grid gap-5">
+        <PendingSessionsCard />
         <ProgressionPanel compact />
       </div>
       <h2 className="mb-3 text-base font-bold">{isToday ? "Zawodnicy dziś" : `Zawodnicy: ${when}`}</h2>
@@ -214,6 +216,9 @@ export function DashboardScreen() {
             </div>
           );
         })}
+      </div>
+      <div className="mt-5">
+        <LocationStatsCard />
       </div>
     </div>
   );
