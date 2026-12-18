@@ -13,10 +13,10 @@ gradle.buildFinished {
     if (failure != null) {
         var cause: Throwable? = failure
         val messages = mutableListOf<String>()
-        while (cause != null && messages.size < 6) {
-            cause.message?.let { messages += it.replace("\n", " | ") }
+        while (cause != null && messages.size < 14) {
+            messages += (cause.javaClass.simpleName + ": " + (cause.message ?: "").replace("\n", " | "))
             cause = cause.cause
         }
-        println("::error title=Gradle build failure::" + messages.joinToString(" <- ").take(900))
+        println("::error title=Gradle build failure::" + messages.joinToString(" <- ").take(3500))
     }
 }
