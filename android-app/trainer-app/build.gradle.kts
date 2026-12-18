@@ -179,6 +179,14 @@ configurations.configureEach {
 // slavsztanga-trener.aab — do wgrania w Play Console i dołączenia do release.
 // W CI (assembleFcmDebug) buduje się też wariant play, więc oba warianty
 // są budowane i testowane równolegle bez zmian w workflow.
+// Wariant play korzysta z :shared w wariancie fcm (matchingFallbacks),
+// ale AGP nie deklaruje zależności mergePlay*Assets od zadania :shared —
+// Gradle zgłasza implicit dependency i przerywa build. Deklarujemy jawnie.
+listOf("Debug", "Release").forEach { buildType ->
+    tasks.matching { it.name == "mergePlay${buildType}Assets" }.configureEach {
+        dependsOn(":shared:mergeFcm${buildType}Assets")
+    }
+}
 val verifyPlayManifest = tasks.register("verifyPlayManifest") {
     dependsOn("processPlayReleaseMainManifest")
     doLast {
