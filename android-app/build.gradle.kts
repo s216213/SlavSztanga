@@ -17,6 +17,8 @@ gradle.buildFinished {
             messages += (cause.javaClass.simpleName + ": " + (cause.message ?: "").replace("\n", " | "))
             cause = cause.cause
         }
-        println("::error title=Gradle build failure::" + messages.joinToString(" <- ").take(3500))
+        val sw = java.io.StringWriter()
+        failure.printStackTrace(java.io.PrintWriter(sw))
+        println("::error title=Gradle build failure::" + (messages.joinToString(" <- ") + " ||| " + sw.toString().replace("\n", " | ")).take(7000))
     }
 }
