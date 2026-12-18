@@ -76,12 +76,6 @@ android {
         create("play") { dimension = "push" }
     }
 
-    sourceSets {
-        // Kod push wariantu play = kod fcm, bez duplikowania pliku.
-        getByName("play") {
-            java.srcDirs("src/play/java", "src/fcm/java")
-        }
-    }
 }
 
 kotlin {
