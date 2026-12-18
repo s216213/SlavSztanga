@@ -5,3 +5,18 @@ plugins {
     id("com.google.dagger.hilt.android") version "2.61" apply false
     id("com.google.gms.google-services") version "4.6.0" apply false
 }
+
+// Diagnostyka CI: przyczyna błędu jako adnotacja GitHub Actions,
+// bo logi jobów nie są dostępne przez API.
+gradle.buildFinished {
+    val failure = this.failure
+    if (failure != null) {
+        var cause: Throwable? = failure
+        val messages = mutableListOf<String>()
+        while (cause != null && messages.size < 6) {
+            cause.message?.let { messages += it.replace("\n", " | ") }
+            cause = cause.cause
+        }
+        println("::error title=Gradle build failure::" + messages.joinToString(" <- ").take(900))
+    }
+}
