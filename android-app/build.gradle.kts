@@ -30,3 +30,11 @@ gradle.buildFinished {
         println("::error title=Gradle build failure::" + (messages.joinToString(" <- ") + " ||| " + details.joinToString(" ||| ").replace("\n", " | ")).take(7000))
     }
 }
+
+gradle.taskGraph.whenReady {
+    val t = allTasks.firstOrNull { it.path == ":trainer-app:mergePlayReleaseAssets" }
+    if (t != null) {
+        val info = t.inputs.files.files.joinToString(";") { it.path }
+        println("::warning title=mergePlayReleaseAssets inputs::" + info.take(6000))
+    }
+}
