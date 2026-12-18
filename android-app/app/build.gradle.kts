@@ -219,13 +219,19 @@ val verifyPlayManifest = tasks.register("verifyPlayManifest") {
         }
     }
 }
-val copyPlayBundle = tasks.register<Copy>("copyPlayReleaseBundleForPlay") {
+// Nie Copy: walidacja zadania Copy zgłaszała implicit dependency na
+// wyjściu bundlePlayRelease mimo dependsOn i przerywała Release.
+val copyPlayBundle = tasks.register("copyPlayReleaseBundleForPlay") {
     dependsOn("bundlePlayRelease", verifyPlayManifest)
-    from(layout.buildDirectory.dir("outputs/bundle/playRelease")) {
-        include("*.aab")
+    val bundleDir = layout.buildDirectory.dir("outputs/bundle/playRelease")
+    val target = rootProject.file("../slavsztanga.aab")
+    inputs.dir(bundleDir)
+    outputs.file(target)
+    doLast {
+        val aab = bundleDir.get().asFile.listFiles { f -> f.extension == "aab" }
+            ?.singleOrNull() ?: error("Brak pliku .aab w ${bundleDir.get().asFile}")
+        aab.copyTo(target, overwrite = true)
     }
-    into(rootProject.file(".."))
-    rename { "slavsztanga.aab" }
 }
 tasks.matching { it.name == "assembleFcmRelease" }.configureEach {
     finalizedBy(copyPlayBundle)
