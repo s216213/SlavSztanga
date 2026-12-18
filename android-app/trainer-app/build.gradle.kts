@@ -183,7 +183,7 @@ val verifyPlayManifest = tasks.register("verifyPlayManifest") {
     dependsOn("processPlayReleaseMainManifest")
     doLast {
         val manifests = fileTree(layout.buildDirectory.dir("intermediates")) {
-            include("**/playRelease/**/AndroidManifest.xml")
+            include("**/playRelease/AndroidManifest.xml", "**/playRelease/**/AndroidManifest.xml")
         }.files
         check(manifests.isNotEmpty()) { "Brak scalonego manifestu wariantu play" }
         manifests.forEach { manifest ->
