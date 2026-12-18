@@ -68,6 +68,19 @@ android {
     productFlavors {
         create("nofcm") { dimension = "push" }
         create("fcm") { dimension = "push" }
+        // Wariant Google Play aplikacji korzysta z :shared w tym samym
+        // flavorze play (kod FCM jak w fcm). Gdy play przez
+        // matchingFallbacks brał :shared w wariancie fcm, AGP nie
+        // deklarował zależności zadań mergePlay* od wyjść :shared
+        // i Gradle przerywał build błędem implicit dependency.
+        create("play") { dimension = "push" }
+    }
+
+    sourceSets {
+        // Kod push wariantu play = kod fcm, bez duplikowania pliku.
+        getByName("play") {
+            java.srcDirs("src/play/java", "src/fcm/java")
+        }
     }
 }
 
@@ -102,6 +115,8 @@ dependencies {
     api("androidx.hilt:hilt-navigation-compose:1.2.0")
     "fcmImplementation"(platform("com.google.firebase:firebase-bom:33.7.0"))
     "fcmImplementation"("com.google.firebase:firebase-messaging")
+    "playImplementation"(platform("com.google.firebase:firebase-bom:33.7.0"))
+    "playImplementation"("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")
 }
 

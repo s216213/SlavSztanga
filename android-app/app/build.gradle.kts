@@ -111,14 +111,14 @@ android {
             dimension = "push"
             matchingFallbacks += listOf("fcm")
         }
-        // Wariant Google Play: FCM jak w fcm (matchingFallbacks na :shared),
+        // Wariant Google Play: FCM jak w fcm (:shared ma własny flavor play),
         // ale bez REQUEST_INSTALL_PACKAGES (manifest flavoru) i bez
         // mechanizmu aktualizacji spoza sklepu — pusty UPDATE_REPO wyłącza
         // sprawdzanie aktualizacji, aktualizacje tylko przez Google Play.
         // Wariant fcm/nofcm (GitHub) zostaje bez zmian.
         create("play") {
             dimension = "push"
-            matchingFallbacks += listOf("fcm")
+            matchingFallbacks += listOf("play")
             buildConfigField("String", "UPDATE_REPO", "\"\"")
             buildConfigField("String", "GITHUB_UPDATE_TOKEN", "\"\"")
             buildConfigField("boolean", "IS_PLAY_BUILD", "true")
@@ -189,6 +189,7 @@ listOf("Nofcm", "Fcm").forEach { flavor ->
                 dependsOn(
                     ":app:testPlayDebugUnitTest",
                     ":trainer-app:testPlayDebugUnitTest",
+                    ":shared:testPlayDebugUnitTest",
                 )
             }
         }
@@ -201,14 +202,9 @@ listOf("Nofcm", "Fcm").forEach { flavor ->
 // slavsztanga.aab — do wgrania w Play Console i dołączenia do release.
 // W CI (assembleFcmDebug) buduje się też wariant play, więc oba warianty
 // są budowane i testowane równolegle bez zmian w workflow.
-// Wariant play korzysta z :shared w wariancie fcm (matchingFallbacks),
-// ale AGP nie deklaruje zależności mergePlay*Assets od zadania :shared —
-// Gradle zgłasza implicit dependency i przerywa build. Deklarujemy jawnie.
-listOf("Debug", "Release").forEach { buildType ->
-    tasks.matching { it.name == "mergePlay${buildType}Assets" }.configureEach {
-        dependsOn(":shared:mergeFcm${buildType}Assets")
-    }
-}
+// :shared ma własny flavor play, więc AGP deklaruje zależności zadań
+// wariantu play (assets/jni/res) od :shared sam — bez matchingFallbacks
+// na fcm Gradle zgłaszał implicit dependency i przerywał Release.
 val verifyPlayManifest = tasks.register("verifyPlayManifest") {
     dependsOn("processPlayReleaseMainManifest")
     doLast {
