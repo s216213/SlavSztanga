@@ -69,7 +69,8 @@ Wariant Play: pakiety `.aab` do sklepu budują się z osobnego wariantu
 `REQUEST_INSTALL_PACKAGES` i bez mechanizmu aktualizacji spoza sklepu
 (aktualizacje tylko przez Google Play). Wariant GitHub (`fcm`, APK
 w release) zostaje bez zmian dla osób aktualizujących przez GitHub;
-oba warianty budują się i testują w CI równolegle. Do Play Console
+oba warianty budują się i testują w CI równolegle (GitHub: APK,
+Play: AAB z weryfikacją manifestu bez uprawnienia instalacji). Do Play Console
 wgrywaj wyłącznie `.aab` z wariantu Play (`slavsztanga.aab`,
 `slavsztanga-trener.aab` z release).
 
@@ -103,4 +104,7 @@ dopisz pliki AAB do komendy `gh release create`:
 ```
 
 Pliki `.aab` powstaną same — buduje je Gradle przy `assemble*Release`
-i kopiuje do korzenia repo.
+i kopiuje do korzenia repo. Po wklejeniu zmian kolejne wydanie release
+będzie zawierało obok APK także oba pliki AAB wariantu Play; do Play
+Console wgrywaj `slavsztanga.aab` (zawodnik) i
+`slavsztanga-trener.aab` (trener) z tego samego wydania.
