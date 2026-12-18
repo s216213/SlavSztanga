@@ -17,8 +17,16 @@ gradle.buildFinished {
             messages += (cause.javaClass.simpleName + ": " + (cause.message ?: "").replace("\n", " | "))
             cause = cause.cause
         }
-        val sw = java.io.StringWriter()
-        failure.printStackTrace(java.io.PrintWriter(sw))
-        println("::error title=Gradle build failure::" + (messages.joinToString(" <- ") + " ||| " + sw.toString().replace("\n", " | ")).take(7000))
+        // Szczegóły walidacji zadań (WorkValidationException.getProblems)
+        var c: Throwable? = failure
+        val details = mutableListOf<String>()
+        while (c != null) {
+            try {
+                val m = c.javaClass.methods.firstOrNull { it.name == "getProblems" }
+                if (m != null) details += m.invoke(c).toString()
+            } catch (e: Exception) { details += "reflection: " + e.message }
+            c = c.cause
+        }
+        println("::error title=Gradle build failure::" + (messages.joinToString(" <- ") + " ||| " + details.joinToString(" ||| ").replace("\n", " | ")).take(7000))
     }
 }
