@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.5.5 — 2026-12-20
+
+- Naprawiony „Błąd serwera” w panelu planu startu na stronie zawodów:
+  zawodnik bez rekordu i bez zaliczonych serii dostaje teraz podpowiedź
+  „wpisz próby ręcznie” zamiast błędu 500.
+
 ## 1.5.4 — 2026-12-20
 
 - Logi backendu w panelu admina pokazują teraz przyczynę błędów 5xx

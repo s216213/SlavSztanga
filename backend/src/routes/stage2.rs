@@ -127,7 +127,7 @@ async fn record_and_form(
     lift: &str,
 ) -> Result<(Option<f64>, Option<f64>), AppError> {
     let record: Option<f64> = dbq!(
-        scalar_opt,
+        scalar_null,
         pool & state.pool,
         r#"select max(weight_kg) from personal_records
            where athlete_id = $1 and lift = $2 and archived_at is null"#,
@@ -136,7 +136,7 @@ async fn record_and_form(
     )?;
     let since = rules::warsaw_now().date_naive() - chrono::Duration::days(60);
     let form: Option<f64> = dbq!(
-        scalar_opt,
+        scalar_null,
         pool & state.pool,
         r#"select max(s.weight_kg) from log_sets s
            join workout_logs l on l.id = s.log_id

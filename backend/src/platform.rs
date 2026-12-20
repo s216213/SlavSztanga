@@ -164,7 +164,7 @@ async fn backup_freshness_check(state: &AppState, now: i64) {
         return;
     }
     let last_ok: Option<chrono::DateTime<chrono::Utc>> = dbq!(
-        scalar_opt,
+        scalar_null,
         pool & state.pool,
         "select max(created_at) from backup_runs where status = 'ok'"
     )

@@ -214,6 +214,15 @@ macro_rules! dbq {
     (scalar_opt, tx $tx:expr, $sql:expr $(, $bind:expr)* $(,)?) => {
         dbq_tx!($tx, sqlx::query_scalar, fetch_optional, $sql $(, $bind)*)
     };
+    // Skalar nullable: zapytanie zawsze zwraca jeden wiersz, ale wartość
+    // może być NULL (np. max() bez wierszy). scalar_opt by tu padł na
+    // dekodowaniu NULL-a do typu nie-Option.
+    (scalar_null, pool $db:expr, $sql:expr $(, $bind:expr)* $(,)?) => {
+        dbq_pool!($db, sqlx::query_scalar, fetch_one, $sql $(, $bind)*)
+    };
+    (scalar_null, tx $tx:expr, $sql:expr $(, $bind:expr)* $(,)?) => {
+        dbq_tx!($tx, sqlx::query_scalar, fetch_one, $sql $(, $bind)*)
+    };
     (scalar_all, pool $db:expr, $sql:expr $(, $bind:expr)* $(,)?) => {
         dbq_pool!($db, sqlx::query_scalar, fetch_all, $sql $(, $bind)*)
     };
