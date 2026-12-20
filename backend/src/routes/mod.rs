@@ -123,14 +123,26 @@ async fn log_api_errors(
                 "błąd żądania"
             );
             let state = state.clone();
-            let (method, path, message) = (method.to_string(), path.clone(), log.message.clone());
+            let (method, path, message, cause) = (
+                method.to_string(),
+                path.clone(),
+                log.message.clone(),
+                log.cause.clone().unwrap_or_default(),
+            );
             tokio::spawn(async move {
+                // Przyczyna (np. komunikat SQL) tylko w logu admina —
+                // klient nadal widzi samo „Błąd serwera”.
+                let detail = if cause.is_empty() {
+                    format!("{method} {path} -> {status}: {message}")
+                } else {
+                    format!("{method} {path} -> {status}: {message} | {cause}")
+                };
                 crate::platform::app_log(
                     &state,
                     "error",
                     "api",
-                    &format!("{method} {path} -> {status}: {message}"),
-                    serde_json::json!({ "status": status }),
+                    &detail,
+                    serde_json::json!({ "status": status, "cause": cause }),
                 )
                 .await;
             });

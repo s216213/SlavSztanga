@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.5.4 — 2026-12-20
+
+- Logi backendu w panelu admina pokazują teraz przyczynę błędów 5xx
+  (np. komunikat SQL), żeby dało się diagnozować awarie bez dostępu
+  do maszyny. Użytkownicy nadal widzą tylko „Błąd serwera”.
+
 ## 1.5.3 — 2026-12-20
 
 - Szybsze wdrożenia: kompilacja backendu i weba na maszynie korzysta
