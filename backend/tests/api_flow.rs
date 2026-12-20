@@ -475,7 +475,9 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     .await;
     assert_eq!(status, StatusCode::OK, "{template}");
     let template_id = template["id"].as_str().unwrap().to_string();
-    // Zły patch (duplikat dnia) nie niszczy poprzedniego szablonu.
+    // Zły patch (dzień poza 1–7) nie niszczy poprzedniego szablonu.
+    // Dwie sesje tego samego dnia są dozwolone (etap A), więc duplikat
+    // weekday nie jest już błędem.
     let (status, bad) = call(
         &app,
         "PATCH",
@@ -483,7 +485,7 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         Some(&admin),
         Some(json!({"name": "Zepsuty", "days": [
             {"weekday": 2, "plan_id": plan_id},
-            {"weekday": 2, "plan_id": plan_id}
+            {"weekday": 8, "plan_id": plan_id}
         ]})),
     )
     .await;

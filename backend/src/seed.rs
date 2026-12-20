@@ -459,7 +459,7 @@ async fn seed_test_accounts(pool: &Db, config: &Config) -> anyhow::Result<()> {
 async fn seed_tags(pool: &Db) -> anyhow::Result<()> {
     for tag in TAGS {
         dbq!(execute, pool pool, r#"insert into tags (name, seed_key) values ($1, $2)
-               on conflict (seed_key) do nothing"#, tag.name, tag.key)?;
+               on conflict do nothing"#, tag.name, tag.key)?;
     }
     Ok(())
 }
@@ -468,7 +468,7 @@ async fn seed_exercises(pool: &Db) -> anyhow::Result<()> {
     for exercise in EXERCISES {
         let inserted: Option<Uuid> = dbq!(scalar_opt, pool pool, r#"insert into exercises (name, category, record_lift, seed_key)
                values ($1, $2, $3, $4)
-               on conflict (seed_key) do nothing
+               on conflict do nothing
                returning id"#, exercise.name, exercise.category, exercise.record_lift, exercise.key)?;
         let id = match inserted {
             Some(id) => id,
