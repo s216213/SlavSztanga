@@ -497,7 +497,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ── Rail (tablet 768–1099 px) ──────────────────────────────── */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[84px] flex-col items-center border-r border-line bg-card/70 backdrop-blur-xl md:flex min-[1100px]:hidden">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[84px] flex-col items-center border-r border-line bg-card/70 backdrop-blur-xl md:max-[1099px]:flex">
         <Link
           href={homePath(session.mode)}
           aria-label={`${t.app} — strona główna`}
@@ -558,7 +558,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {bell}
               <button
                 type="button"
-                className="hidden min-h-12 rounded-full px-3 text-sm font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper md:block min-[1100px]:hidden"
+                className="hidden min-h-12 rounded-full px-3 text-sm font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper md:max-[1099px]:block"
                 onClick={toggleTheme}
               >
                 {theme === "light" ? t.dark : t.light}
