@@ -80,7 +80,7 @@ cat "$tmp_env" > .env
 rm -f "$tmp_env"
 chmod 600 .env
 
-docker compose -f infra/docker-compose.yml --env-file .env --profile staging \
+DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 docker compose -f infra/docker-compose.yml --env-file .env --profile staging \
   up -d --build --remove-orphans
 
 domain=$(env_value .env DOMAIN)

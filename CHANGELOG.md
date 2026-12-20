@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.5.3 — 2026-12-20
+
+- Szybsze wdrożenia: kompilacja backendu i weba na maszynie korzysta
+  z cache zależności między deployami, kontekst budowania obrazów
+  nie wysyła już całego repozytorium.
+
 ## 1.5.2 — 2026-12-20
 
 - Naprawiony lewy pasek nawigacji w wersji webowej: na szerokim ekranie

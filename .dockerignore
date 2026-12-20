@@ -1,0 +1,14 @@
+.git
+.github
+.cursor
+android-app
+docs
+frontend-web/node_modules
+frontend-web/.next
+backend/target
+*.md
+!CHANGELOG.md
+.env
+.env.*
+!.env.example
+!.env.staging.example
