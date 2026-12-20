@@ -1,0 +1,27 @@
+# Changelog SlavSztanga
+
+Zmiany w kolejnych wydaniach platformy. Sekcja bieżącej wersji trafia
+automatycznie do opisu GitHub Release (a stamtąd do aplikacji mobilnych),
+jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
+`docs/RELEASE-CHANGELOG.md`.
+
+Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
+pisana dla trenerów i zawodników, nie językiem commitów.
+
+## 1.5.2 — 2026-12-20
+
+- Naprawiony lewy pasek nawigacji w wersji webowej: na szerokim ekranie
+  nie nakładają się już dwa menu, etykiety są w całości widoczne.
+
+## 1.5.1 — 2026-12-20
+
+- Poprawki stabilności testów backendu (bez zmian widocznych dla
+  użytkowników).
+
+## 1.5.0 — 2026-12-18
+
+- Przygotowanie aplikacji do Google Play: osobny wariant sklepowym
+  (aktualizacje przez Google Play), polityka prywatności pod adresem
+  `/privacy`, target Android 36.
+- Wariant GitHub bez zmian: aktualizacje z GitHub Releases działają
+  jak dotychczas.
