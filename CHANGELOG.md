@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.6.3 — 2026-12-21
+
+- Naprawa crasha aplikacji trenera przy otwieraniu powiadomień
+  (dzwonek i powiadomienia systemowe): nawigacja bez wczesnych
+  returnów w kompozycji ekranu głównego trenera.
+
 ## 1.6.2 — 2026-12-21
 
 - Hotfix: R8 wyłączony w obu aplikacjach (crash ekranu powiadomień

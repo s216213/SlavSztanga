@@ -560,87 +560,87 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
     }
     if (inbox) {
         InboxScreen(onBack = { inbox = false; model.refresh() })
-        return
-    }
-    val tabs = listOf(
-        BottomTab("day", "Dzień", Icons.Filled.CalendarMonth),
-        BottomTab("athletes", "Zawodnicy", Icons.Filled.People),
-        BottomTab("plans", "Plany", Icons.Filled.FitnessCenter),
-        BottomTab("events", "Zawody", Icons.Filled.EmojiEvents),
-        BottomTab("more", "Więcej", Icons.Filled.Leaderboard),
-    )
-    if (tab == "events") {
-        Column(Modifier.fillMaxSize()) {
-            OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
-            Box(Modifier.weight(1f)) {
-                EventsScreen(
-            trainer = true,
-                    bottomBar = {
-                        SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
-                    },
-                )
+    } else {
+        val tabs = listOf(
+            BottomTab("day", "Dzień", Icons.Filled.CalendarMonth),
+            BottomTab("athletes", "Zawodnicy", Icons.Filled.People),
+            BottomTab("plans", "Plany", Icons.Filled.FitnessCenter),
+            BottomTab("events", "Zawody", Icons.Filled.EmojiEvents),
+            BottomTab("more", "Więcej", Icons.Filled.Leaderboard),
+        )
+        if (tab == "events") {
+            Column(Modifier.fillMaxSize()) {
+                OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
+                Box(Modifier.weight(1f)) {
+                    EventsScreen(
+                trainer = true,
+                        bottomBar = {
+                            SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
+                        },
+                    )
+                }
             }
-        }
-        return
-    }
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("SlavSztanga Trener", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-                        model.me?.user?.displayName?.let {
-                            Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        } else {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text("SlavSztanga Trener", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                            model.me?.user?.displayName?.let {
+                                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            }
+                        }
+                    },
+                    actions = {
+                        NotificationBell(onClick = { inbox = true })
+                        IconButton(onClick = { model.logout() }, modifier = Modifier.size(44.dp)) {
+                            Icon(Icons.Filled.Logout, contentDescription = "Wyloguj")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                )
+            },
+            bottomBar = {
+                SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
+            },
+        ) { padding ->
+            if (tab == "plans") {
+                Box(Modifier.fillMaxSize().padding(padding)) {
+                    PlanCreatorRoot()
+                }
+                return@Scaffold
+            }
+            PullToRefreshBox(
+                isRefreshing = model.refreshing,
+                onRefresh = { model.refresh() },
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                LazyColumn(
+                    Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item {
+                        OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
+                    }
+                    item { Spacer(Modifier.height(4.dp)) }
+                    if (model.loading && model.dashboard == null) {
+                        items(4) { SkeletonCard() }
+                    } else {
+                        when (tab) {
+                            "day" -> dayTab(model, openInbox = { inbox = true }, openPlans = { tab = "plans" })
+                            "athletes" -> athletesTab(model)
+                                                    else -> moreTab(model, openInbox = { inbox = true }, page = morePage, onPage = { morePage = it })
                         }
                     }
-                },
-                actions = {
-                    NotificationBell(onClick = { inbox = true })
-                    IconButton(onClick = { model.logout() }, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Filled.Logout, contentDescription = "Wyloguj")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            )
-        },
-        bottomBar = {
-            SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
-        },
-    ) { padding ->
-        if (tab == "plans") {
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                PlanCreatorRoot()
+                    item { Spacer(Modifier.height(16.dp)) }
+                }
             }
-            return@Scaffold
         }
-        PullToRefreshBox(
-            isRefreshing = model.refreshing,
-            onRefresh = { model.refresh() },
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            LazyColumn(
-                Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item {
-                    OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
-                }
-                item { Spacer(Modifier.height(4.dp)) }
-                if (model.loading && model.dashboard == null) {
-                    items(4) { SkeletonCard() }
-                } else {
-                    when (tab) {
-                        "day" -> dayTab(model, openInbox = { inbox = true }, openPlans = { tab = "plans" })
-                        "athletes" -> athletesTab(model)
-                                                else -> moreTab(model, openInbox = { inbox = true }, page = morePage, onPage = { morePage = it })
-                    }
-                }
-                item { Spacer(Modifier.height(16.dp)) }
-            }
         }
     }
 }
