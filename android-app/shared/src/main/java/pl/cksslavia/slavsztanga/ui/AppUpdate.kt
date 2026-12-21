@@ -87,7 +87,7 @@ private enum class UpdatePhase {
  * okienko z „Zaktualizuj” i „Później” (drzemka 24 h). Brak sieci = brak okienka.
  */
 @Composable
-fun AppUpdateLayer(trainerApp: Boolean, updater: AppUpdater) {
+fun RequiredUpdateGate(trainerApp: Boolean, updater: AppUpdater) {
     val context = LocalContext.current
     val store = remember { UpdatePromptStore(context) }
     var offer by remember { mutableStateOf<UpdateOffer?>(null) }
