@@ -5,8 +5,7 @@ import { useFeedback } from "@/components/feedback";
 import { LineChart } from "@/components/charts";
 import { Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, VersionTag, fieldClass } from "@/components/ui";
 import { useSession } from "@/lib/session";
-import { api, apiOrigin } from "@/lib/api";
-import { readAccess } from "@/lib/api";
+import { api, apiDownload, saveBlob } from "@/lib/api";
 import { t, visibilities } from "@/lib/i18n/pl";
 import type { User } from "@/lib/types";
 
@@ -620,18 +619,14 @@ export function SettingsScreen() {
   }
 
   async function download() {
-    const token = readAccess();
-    const response = await fetch(`${apiOrigin()}/api/v1/admin/export`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      credentials: "include",
-    });
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "slavsztanga-export.json";
-    link.click();
-    URL.revokeObjectURL(url);
+    try {
+      // Wspólny klient pobierania: refresh przy 401 i błąd zamiast
+      // zapisywania blobu błędu HTTP jako pliku eksportu.
+      const { blob } = await apiDownload("/admin/export");
+      saveBlob("slavsztanga-export.json", blob);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nie udało się pobrać eksportu.");
+    }
   }
 
   if (error) return <Banner kind="error">{error}</Banner>;

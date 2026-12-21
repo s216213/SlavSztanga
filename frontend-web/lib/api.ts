@@ -131,12 +131,14 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
   return data;
 }
 
-export function wsUrl(token: string) {
+export function wsUrl(ticket: string) {
   const origin = apiOrigin() || window.location.origin;
   const url = new URL(origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   url.pathname = "/api/v1/ws";
-  url.search = `access_token=${encodeURIComponent(token)}`;
+  // Jednorazowy ticket (30 s) zamiast access tokenu w URL — token nie
+  // trafia do logów proxy ani historii przeglądarki.
+  url.search = `ticket=${encodeURIComponent(ticket)}`;
   return url.toString();
 }
 

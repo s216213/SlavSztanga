@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { LineChart } from "@/components/charts";
 import { Banner, Button, Card, Empty, Field, Icon, PageTitle, Pending, fieldClass } from "@/components/ui";
-import { AnimatedNumber, Medal } from "@/components/premium";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
 import { CoachContactCard, CoachSendPanel, NoteActions, NoteKindBadge, SentHistory, noteHref } from "@/components/messages";
@@ -14,7 +13,7 @@ import { parseKg } from "@/lib/numbers";
 import { groupNotes, relativeTimePl } from "@/lib/notifications";
 import { lifts, t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
-import type { AchievementView, LogSet, Note, Progress, RankRow, RecordsView, WorkoutLog } from "@/lib/types";
+import type { AchievementView, LogSet, Note, Progress, RecordsView, WorkoutLog } from "@/lib/types";
 
 
 function useAthleteQuery() {
@@ -477,174 +476,6 @@ export function ProgressScreen() {
       <Card>
         <LineChart points={body} label={t.bodyWeight} />
       </Card>
-    </div>
-  );
-}
-
-type PeriodRow = {
-  athlete_id: string;
-  display_name: string;
-  total_before: number | null;
-  total: number | null;
-  progress_kg: number | null;
-  sinclair: number | null;
-  attendance_rate: number;
-  attendance_total: number;
-  present: number;
-};
-
-const periodTabs = [
-  { key: "sinclair", label: "Sinclair miesiąca" },
-  { key: "progress", label: "Największy progres" },
-  { key: "attendance", label: "Frekwencja" },
-] as const;
-
-export function RankingScreen() {
-  const [rows, setRows] = useState<RankRow[] | null>(null);
-  const [periodRows, setPeriodRows] = useState<PeriodRow[]>([]);
-  const [tab, setTab] = useState<(typeof periodTabs)[number]["key"]>("sinclair");
-  const [compare, setCompare] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    api<{ rows: RankRow[] }>("/ranking")
-      .then((data) => setRows(data.rows))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
-    api<{ rows: PeriodRow[] }>("/ranking/period?period=month")
-      .then((data) => setPeriodRows(data.rows))
-      .catch(() => setPeriodRows([]));
-  }, []);
-  if (error) return <Banner kind="error">{error}</Banner>;
-  if (!rows) return <Pending />;
-  const sortedPeriod = [...periodRows].sort((a, b) => {
-    if (tab === "progress") return (b.progress_kg ?? -999) - (a.progress_kg ?? -999);
-    if (tab === "attendance") return b.attendance_rate - a.attendance_rate || b.present - a.present;
-    return (b.sinclair ?? -1) - (a.sinclair ?? -1);
-  });
-  const compared = rows.filter((row) => compare.includes(row.athlete_id));
-  function toggleCompare(id: string) {
-    setCompare((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current.slice(-2), id],
-    );
-  }
-  return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <PageTitle title={t.ranking} hint="Według punktów Sinclaira · zaznacz do 3 zawodników, aby porównać" />
-        <div className="overflow-x-auto rounded-2xl border border-line bg-card">
-          <div className="grid min-w-[48rem] grid-cols-[2rem_1.6fr_1fr_1fr_1fr_1fr] gap-2 border-b border-line px-4 py-2 text-xs font-semibold tracking-wide text-faint uppercase">
-            <span aria-label="Porównaj" />
-            <span>Zawodnik</span>
-            <span>{lifts.snatch}</span>
-            <span>{lifts.clean_and_jerk}</span>
-            <span>{t.total}</span>
-            <span>{t.sinclair}</span>
-          </div>
-          {rows.length === 0 ? <Empty /> : null}
-          {rows.map((row) => (
-            <div key={row.athlete_id} className="grid min-w-[48rem] grid-cols-[2rem_1.6fr_1fr_1fr_1fr_1fr] items-center gap-2 border-b border-line px-4 py-3 text-sm last:border-b-0">
-              <input
-                type="checkbox"
-                aria-label={`Porównaj: ${row.display_name}`}
-                checked={compare.includes(row.athlete_id)}
-                onChange={() => toggleCompare(row.athlete_id)}
-                className="h-5 w-5 accent-[#d4f542]"
-              />
-              <span className="flex items-center gap-2 font-semibold">
-                {row.rank <= 3 ? <Medal place={row.rank} /> : <span className="w-7 text-center">{row.rank}.</span>}
-                {row.display_name}
-              </span>
-              <span>{row.snatch == null ? "brak rekordu" : `${formatKg(row.snatch)} kg`}</span>
-              <span>{row.clean_and_jerk == null ? "brak rekordu" : `${formatKg(row.clean_and_jerk)} kg`}</span>
-              <span className="font-bold text-accent-text">{row.total == null ? "brak dwuboju" : `${formatKg(row.total)} kg`}</span>
-              <span>{row.sinclair == null ? "—" : formatKg(row.sinclair)}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-      {compared.length >= 2 ? (
-        <Card>
-          <p className="mb-3 font-bold">Porównanie zawodników</p>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[32rem] text-sm">
-              <thead>
-                <tr className="border-b border-line text-left text-faint">
-                  <th className="py-2 pr-3 font-semibold">Miara</th>
-                  {compared.map((row) => (
-                    <th key={row.athlete_id} className="py-2 pr-3 font-semibold text-paper">{row.display_name}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {(
-                  [
-                    [lifts.snatch, (row: RankRow) => row.snatch, " kg"],
-                    [lifts.clean_and_jerk, (row: RankRow) => row.clean_and_jerk, " kg"],
-                    [t.total, (row: RankRow) => row.total, " kg"],
-                    [t.sinclair, (row: RankRow) => row.sinclair, ""],
-                    ["Masa ciała", (row: RankRow) => row.body_weight_kg, " kg"],
-                  ] as [string, (row: RankRow) => number | null, string][]
-                ).map(([label, pick, suffix]) => {
-                  const best = Math.max(...compared.map((row) => pick(row) ?? -1));
-                  return (
-                    <tr key={label} className="border-b border-line last:border-b-0">
-                      <td className="py-2 pr-3 text-mute">{label}</td>
-                      {compared.map((row) => {
-                        const value = pick(row);
-                        return (
-                          <td key={row.athlete_id} className={`py-2 pr-3 ${value != null && value === best ? "font-black text-accent-text" : ""}`}>
-                            {value == null ? "—" : `${formatKg(value)}${suffix}`}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      ) : null}
-      <div>
-        <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="Rankingi okresowe">
-          {periodTabs.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.key}
-              onClick={() => setTab(item.key)}
-              className={`min-h-11 rounded-full px-4 text-sm font-semibold ${tab === item.key ? "bg-accent text-on-accent" : "border border-line"}`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {sortedPeriod.length === 0 ? <Empty title="Brak danych w tym miesiącu" /> : null}
-          {sortedPeriod.map((row, index) => (
-            <Card key={row.athlete_id}>
-              <div className="flex items-center gap-3">
-                <Medal place={index + 1} />
-                <p className="font-semibold">{row.display_name}</p>
-              </div>
-              <p className="mt-2 text-3xl font-black">
-                {tab === "sinclair" ? (
-                  <AnimatedNumber value={row.sinclair} />
-                ) : tab === "progress" ? (
-                  row.progress_kg == null ? "—" : `+${formatKg(row.progress_kg)} kg`
-                ) : (
-                  `${row.attendance_rate.toFixed(0)}%`
-                )}
-              </p>
-              <p className="text-sm text-mute">
-                {tab === "attendance"
-                  ? `obecny ${row.present}/${row.attendance_total}`
-                  : `dwubój ${formatKg(row.total)} kg${row.progress_kg != null ? ` · progres +${formatKg(row.progress_kg)} kg` : ""}`}
-              </p>
-            </Card>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

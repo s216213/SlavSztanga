@@ -62,9 +62,43 @@ pub fn sqlite_sql(sql: &str) -> String {
     ] {
         out = out.replace(cast, "");
     }
-    out = out.replace(" ilike ", " like ");
+    out = rewrite_ilike(&out);
     out = replace_now(&out);
     replace_placeholders(&out)
+}
+
+/// SQLite `like` jest case-insensitive tylko dla ASCII (polskie znaki
+/// diakrytyczne już nie), a Postgres `ilike` dla całości. Odwzorowujemy
+/// ilike jako `lower(kolumna) like lower(wzorzec)`, żeby wyszukiwanie
+/// zwracało te same trafienia na obu bazach.
+fn rewrite_ilike(sql: &str) -> String {
+    let mut out = String::new();
+    let mut rest = sql;
+    while let Some(pos) = rest.find(" ilike ") {
+        let before = &rest[..pos];
+        // Lewy operand: identyfikator (ew. z kropką) bezpośrednio przed ilike.
+        let left_start = before
+            .rfind(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '.'))
+            .map(|idx| idx + 1)
+            .unwrap_or(0);
+        let left = &before[left_start..];
+        let after = &rest[pos + " ilike ".len()..];
+        // Prawy operand: placeholder $n albo literał.
+        let right_end = after
+            .find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '$' || ch == '_'))
+            .unwrap_or(after.len());
+        let right = &after[..right_end];
+        if left.is_empty() || right.is_empty() {
+            out.push_str(&rest[..pos + " ilike ".len()]);
+            rest = after;
+            continue;
+        }
+        out.push_str(&before[..left_start]);
+        out.push_str(&format!("lower({left}) like lower({right})"));
+        rest = &after[right_end..];
+    }
+    out.push_str(rest);
+    out
 }
 
 fn replace_now(sql: &str) -> String {

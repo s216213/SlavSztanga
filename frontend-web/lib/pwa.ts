@@ -1,4 +1,5 @@
 /** PWA: rejestracja service workera (powłoka offline). */
+import { apiOrigin } from "./api";
 
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return null;
@@ -16,7 +17,7 @@ export function installWebCrashReporting() {
   const send = (message: string, stack: string) => {
     if (crashReportsSent >= 5 || !message) return;
     crashReportsSent += 1;
-    void fetch("/api/v1/crash-reports", {
+    void fetch(`${apiOrigin()}/api/v1/crash-reports`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
