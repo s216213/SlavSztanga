@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.6.2 — 2026-12-21
+
+- Hotfix: R8 wyłączony w obu aplikacjach (crash ekranu powiadomień
+  i błędy trenera po włączeniu minify w 1.6.0). Wróci po naprawie
+  keep rules i teście na telefonie.
+
 ## 1.6.1 — 2026-12-21
 
 - Naprawa aplikacji trenera po R8: modele danych trenera i UI chronione

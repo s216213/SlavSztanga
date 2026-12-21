@@ -78,8 +78,8 @@ android {
         release {
             // R8: minify + shrink resources; keep rules w proguard-rules.pro
             // i consumer-rules.pro modułu :shared (DTO Gson).
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
