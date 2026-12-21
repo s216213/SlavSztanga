@@ -428,12 +428,23 @@ async fn seed_test_accounts(pool: &Db, config: &Config) -> anyhow::Result<()> {
         coach_id
     )? {
         Some(id) => id,
-        None => dbq!(
-            scalar_one,
-            pool pool,
-            "insert into groups (coach_id, name) values ($1, 'TEST Grupa') returning id",
-            coach_id
-        )?,
+        None => {
+            let inserted: Option<Uuid> = dbq!(
+                scalar_opt,
+                pool pool,
+                "insert into groups (coach_id, name) values ($1, 'TEST Grupa') on conflict do nothing returning id",
+                coach_id
+            )?;
+            match inserted {
+                Some(id) => id,
+                None => dbq!(
+                    scalar_one,
+                    pool pool,
+                    "select id from groups where coach_id = $1 and name = 'TEST Grupa'",
+                    coach_id
+                )?,
+            }
+        }
     };
     for login in ["test-zawodnik", "test-zawodniczka"] {
         let athlete_id: Uuid = dbq!(
