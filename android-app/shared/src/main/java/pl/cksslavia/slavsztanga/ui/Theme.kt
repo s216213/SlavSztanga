@@ -42,6 +42,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -172,6 +173,22 @@ enum class AccentColor(
 }
 
 /**
+ * Styl interfejsu: standardowy 2.0 albo testowy Glass UI (projekt
+ * z przestrzeni SlavSztanga Glass UI, 19.12.2026) — półprzezroczyste
+ * powierzchnie na gradiencie w kolorze akcentu, jaśniejsze obramowania.
+ * Wybierany w ustawieniach wyglądu obok akcentu, per urządzenie.
+ */
+enum class UiStyle(val storageValue: String, val label: String) {
+    STANDARD("standard", "Standardowy"),
+    GLASS("glass", "Glass UI (test)");
+
+    companion object {
+        fun fromStorage(value: String?): UiStyle =
+            entries.firstOrNull { it.storageValue == value } ?: STANDARD
+    }
+}
+
+/**
  * Zapisany wybór motywu. Osobny plik preferencji niż sesja, żeby
  * wylogowanie (SessionStore.clear) nie kasowało wyglądu.
  */
@@ -180,6 +197,7 @@ class ThemeStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences("slavsztanga_wyglad", Context.MODE_PRIVATE)
     private val storedState = MutableStateFlow(ThemeMode.fromStorage(prefs.getString(KEY, null)))
     private val accentState = MutableStateFlow(AccentColor.fromStorage(prefs.getString(ACCENT_KEY, null)))
+    private val styleState = MutableStateFlow(UiStyle.fromStorage(prefs.getString(STYLE_KEY, null)))
 
     /** Zapisany wybór albo null, gdy użytkownik jeszcze nic nie wybrał. */
     val storedMode = storedState.asStateFlow()
@@ -197,9 +215,18 @@ class ThemeStore @Inject constructor(@ApplicationContext context: Context) {
         accentState.value = accent
     }
 
+    /** Zapisany styl interfejsu (domyślnie standardowy). */
+    val style = styleState.asStateFlow()
+
+    fun setStyle(style: UiStyle) {
+        prefs.edit().putString(STYLE_KEY, style.storageValue).commit()
+        styleState.value = style
+    }
+
     private companion object {
         const val KEY = "motyw"
         const val ACCENT_KEY = "akcent"
+        const val STYLE_KEY = "styl"
     }
 }
 
@@ -209,6 +236,8 @@ data class ThemeController(
     val onSelect: (ThemeMode) -> Unit,
     val accent: AccentColor = AccentColor.RED,
     val onAccentSelect: (AccentColor) -> Unit = {},
+    val style: UiStyle = UiStyle.STANDARD,
+    val onStyleSelect: (UiStyle) -> Unit = {},
 )
 
 val LocalThemeController = staticCompositionLocalOf<ThemeController?> { null }
@@ -342,10 +371,26 @@ fun SlavTheme(
     onModeChange: (ThemeMode) -> Unit,
     accent: AccentColor = AccentColor.RED,
     onAccentChange: (AccentColor) -> Unit = {},
+    style: UiStyle = UiStyle.STANDARD,
+    onStyleChange: (UiStyle) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val dark = resolveDarkTheme(mode, isSystemInDarkTheme())
-    val scheme = if (dark) slavDarkScheme(accent) else slavLightScheme(accent)
+    val baseScheme = if (dark) slavDarkScheme(accent) else slavLightScheme(accent)
+    // Glass UI (test): powierzchnie półprzezroczyste, jaśniejsze obramowania,
+    // tło gradientowe w kolorze akcentu pod treścią.
+    val scheme = if (style == UiStyle.GLASS) {
+        baseScheme.copy(
+            surface = baseScheme.surface.copy(alpha = if (dark) 0.55f else 0.62f),
+            surfaceVariant = baseScheme.surfaceVariant.copy(alpha = if (dark) 0.45f else 0.55f),
+            surfaceContainer = baseScheme.surfaceContainer.copy(alpha = 0.6f),
+            surfaceContainerHigh = baseScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+            outline = baseScheme.outline.copy(alpha = 0.85f),
+            outlineVariant = baseScheme.outlineVariant.copy(alpha = 0.7f),
+        )
+    } else {
+        baseScheme
+    }
 
     val view = LocalView.current
     val context = LocalContext.current
@@ -360,7 +405,7 @@ fun SlavTheme(
 
     CompositionLocalProvider(
         LocalSlavDarkTheme provides dark,
-        LocalThemeController provides ThemeController(mode, onModeChange, accent, onAccentChange),
+        LocalThemeController provides ThemeController(mode, onModeChange, accent, onAccentChange, style, onStyleChange),
     ) {
         MaterialTheme(
             colorScheme = scheme,
@@ -382,12 +427,30 @@ fun SlavTheme(
         ) {
             // Surface ustawia tło i LocalContentColor z motywu — bez tego gołe
             // Texty dziedziczą czerń i znikają w ciemnym motywie.
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                content = content,
-            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        if (style == UiStyle.GLASS) {
+                            Brush.verticalGradient(
+                                listOf(
+                                    accent.swatch.copy(alpha = if (dark) 0.38f else 0.22f),
+                                    baseScheme.background,
+                                    accent.swatch.copy(alpha = if (dark) 0.18f else 0.10f),
+                                ),
+                            )
+                        } else {
+                            Brush.verticalGradient(listOf(baseScheme.background, baseScheme.background))
+                        },
+                    ),
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -530,6 +593,73 @@ fun AccentSelector(modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Wybór stylu interfejsu: Standardowy / Glass UI (test), wspólny dla obu
+ * aplikacji, w ustawieniach wyglądu obok akcentu. Zmiana działa od razu.
+ */
+@Composable
+fun StyleSelector(modifier: Modifier = Modifier) {
+    val controller = LocalThemeController.current
+    val haptics = LocalHapticFeedback.current
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        UiStyle.entries.forEach { style ->
+            val selected = controller?.style == style
+            val container by animateColorAsState(
+                targetValue = if (selected) colors.primaryContainer else colors.surfaceVariant,
+                animationSpec = tween(SLAV_MOTION_FAST_MS, easing = SlavEasing),
+                label = "styleOptionContainer",
+            )
+            val content by animateColorAsState(
+                targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                animationSpec = tween(SLAV_MOTION_FAST_MS, easing = SlavEasing),
+                label = "styleOptionContent",
+            )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(container)
+                    .border(
+                        width = if (selected) 2.dp else 1.dp,
+                        color = if (selected) colors.primary else colors.outline.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(16.dp),
+                    )
+                    .selectable(selected = selected, role = Role.RadioButton) {
+                        if (!selected) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            controller?.onStyleSelect(style)
+                        }
+                    }
+                    .padding(vertical = 12.dp, horizontal = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    style.label,
+                    color = content,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                )
+                Text(
+                    if (style == UiStyle.GLASS) {
+                        "Półprzezroczyste karty na gradiencie"
+                    } else {
+                        "Wygląd 2.0"
+                    },
+                    color = content.copy(alpha = 0.75f),
+                    fontSize = 11.sp,
+                    maxLines = 2,
                 )
             }
         }

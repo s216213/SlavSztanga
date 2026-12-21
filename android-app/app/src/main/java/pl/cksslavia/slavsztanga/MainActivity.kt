@@ -38,7 +38,7 @@ import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
 import pl.cksslavia.slavsztanga.ui.PasswordScreen
 import pl.cksslavia.slavsztanga.ui.SlavTheme
 import pl.cksslavia.slavsztanga.push.DeepLinkBus
-import pl.cksslavia.slavsztanga.ui.AppUpdateLayer
+import pl.cksslavia.slavsztanga.ui.RequiredUpdateGate
 import pl.cksslavia.slavsztanga.update.AppUpdater
 import pl.cksslavia.slavsztanga.push.NotificationDeepLink
 import javax.inject.Inject
@@ -60,13 +60,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             val storedMode by themeStore.storedMode.collectAsState()
             val accent by themeStore.accent.collectAsState()
+            val style by themeStore.style.collectAsState()
             SlavTheme(
                 mode = storedMode ?: defaultThemeMode(trainerApp = false),
                 onModeChange = themeStore::setMode,
                 accent = accent,
                 onAccentChange = themeStore::setAccent,
+                style = style,
+                onStyleChange = themeStore::setStyle,
             ) {
-                AppUpdateLayer(trainerApp = false, updater = updater)
+                RequiredUpdateGate(trainerApp = false, updater = updater)
                 val access by session.access.collectAsState()
                 val must by session.mustChange.collectAsState()
                 val asked = remember { mutableStateOf(false) }

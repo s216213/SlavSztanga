@@ -128,6 +128,7 @@ import pl.cksslavia.slavsztanga.ui.SlavBottomBar
 import pl.cksslavia.slavsztanga.ui.InboxScreen
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.AccentSelector
+import pl.cksslavia.slavsztanga.ui.StyleSelector
 import pl.cksslavia.slavsztanga.ui.AttendanceHeatmap
 import pl.cksslavia.slavsztanga.ui.ChartHeader
 import pl.cksslavia.slavsztanga.ui.GradientLineChart
@@ -518,9 +519,8 @@ class TrainerViewModel @Inject constructor(
                 }
                 updateMessage = "Pobieram ${info.version}…"
                 val apk = updater.download(info)
-                updateMessage = "Otwieram instalator systemu…"
+                updateMessage = "Instaluję ${info.version}…"
                 updater.install(apk)
-                updateMessage = "Potwierdź instalację w oknie systemu."
             } catch (err: Exception) {
                 updateMessage = err.message ?: "Aktualizacja nie powiodła się"
             } finally {
@@ -1443,6 +1443,8 @@ Card {
     ThemeModeSelector()
     Text("Akcent aplikacji", fontWeight = FontWeight.Bold, fontSize = 15.sp)
     AccentSelector()
+    Text("Styl interfejsu", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    StyleSelector()
     Text(
         "Aplikacja trenera domyślnie startuje w ciemnym motywie. Systemowy podąża za ustawieniem telefonu, a wybór zapisuje się na tym urządzeniu.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,

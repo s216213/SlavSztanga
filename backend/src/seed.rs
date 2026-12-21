@@ -639,10 +639,20 @@ async fn seed_owner(pool: &Db, config: &Config) -> anyhow::Result<()> {
         } else {
             name
         };
-        dbq!(scalar_one, pool pool, r#"insert into users
+        // Równoległe bootstrapy (testy na wspólnej bazie) mogą wstawiać
+        // superadmina jednocześnie — konflikt loginu nie jest błędem,
+        // bierzemy istniejące konto.
+        let inserted: Option<Uuid> = dbq!(scalar_opt, pool pool, r#"insert into users
                (login, password_hash, display_name, role, sex, has_athlete_profile)
                values ($1, $2, $3, 'superadmin', $4, true)
-               returning id"#, &config.superadmin_login, hash, name, &config.superadmin_sex)?
+               on conflict (login) do nothing
+               returning id"#, &config.superadmin_login, hash, name, &config.superadmin_sex)?;
+        match inserted {
+            Some(id) => id,
+            None => {
+                dbq!(scalar_one, pool pool, "select id from users where login = $1", &config.superadmin_login)?
+            }
+        }
     };
     ensure_owner_athlete(pool, user_id).await?;
     Ok(())
