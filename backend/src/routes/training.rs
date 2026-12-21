@@ -67,6 +67,7 @@ pub fn router() -> Router<AppState> {
         .route("/devices", post(register_device))
         .route("/devices/unregister", post(unregister_device))
         .route("/ws", get(ws_upgrade))
+        .route("/ws/ticket", post(ws_ticket))
 }
 
 #[derive(Deserialize)]
@@ -1117,7 +1118,7 @@ async fn ranking(
         pool & state.pool,
         RankSql,
         r#"select a.user_id, u.display_name, u.sex, a.group_id, g.name as group_name,
-                  a.weight_category, a.birth_date
+                  a.weight_category, a.birth_date, a.coach_id, a.club_id
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id
@@ -1131,13 +1132,71 @@ async fn ranking(
         athlete_mode,
         actor.effective_id()
     )?;
+    // Batch zamiast N+1: rekordy i najnowsza masa dla wszystkich zawodników
+    // z rankingu w dwóch zapytaniach zbiorczych (ten sam zakres widoczności
+    // co główne zapytanie), potem tylko lookupy w pamięci.
+    let scope_all = actor.is_superadmin() || athlete_mode;
+    let pr_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String, Option<f64>),
+        r#"select pr.athlete_id, pr.lift, max(pr.weight_kg)
+           from personal_records pr
+           join athletes a on a.user_id = pr.athlete_id
+           join users u on u.id = a.user_id
+           where pr.archived_at is null and u.blocked = false and u.archived_at is null
+             and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
+             and ($3::uuid is null or a.group_id = $3)
+             and (not $4::bool or $3::uuid is not null or a.user_id = $5)
+           group by pr.athlete_id, pr.lift"#,
+        scope_all,
+        actor.id,
+        group_filter,
+        athlete_mode,
+        actor.effective_id()
+    )?;
+    let mut prs_by_athlete: HashMap<Uuid, HashMap<String, f64>> = HashMap::new();
+    for (athlete_id, lift, weight) in pr_rows {
+        if let Some(weight) = weight {
+            prs_by_athlete.entry(athlete_id).or_default().insert(lift, weight);
+        }
+    }
+    let body_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, f64),
+        r#"select bw.athlete_id, bw.weight_kg
+           from body_weight_entries bw
+           join athletes a on a.user_id = bw.athlete_id
+           join users u on u.id = a.user_id
+           where u.blocked = false and u.archived_at is null
+             and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
+             and ($3::uuid is null or a.group_id = $3)
+             and (not $4::bool or $3::uuid is not null or a.user_id = $5)
+           order by bw.athlete_id, bw.recorded_on desc"#,
+        scope_all,
+        actor.id,
+        group_filter,
+        athlete_mode,
+        actor.effective_id()
+    )?;
+    let mut body_by_athlete: HashMap<Uuid, f64> = HashMap::new();
+    for (athlete_id, weight) in body_rows {
+        // Pierwszy wpis per zawodnik = najnowszy (sortowanie malejące).
+        body_by_athlete.entry(athlete_id).or_insert(weight);
+    }
+    let empty_prs: HashMap<String, f64> = HashMap::new();
     let mut ranked = Vec::new();
     for row in rows {
-        if !athlete_mode && !actor.is_superadmin() && actor.is_staff() && {
-            let athlete = require_athlete(&state, &actor, row.user_id).await;
-            athlete.is_err()
-        } {
-            continue;
+        // Te same reguły co require_athlete/can_see_athlete, ale bez zapytania
+        // per wiersz: trener widzi swoich, admin klubu zawodników klubu.
+        if !athlete_mode && !actor.is_superadmin() && actor.is_staff() {
+            let visible = (actor.role == "coach" && row.coach_id == Some(actor.id))
+                || actor.is_club_admin(row.club_id)
+                || row.user_id == actor.id;
+            if !visible {
+                continue;
+            }
         }
         if query
             .sex
@@ -1168,8 +1227,8 @@ async fn ranking(
                 continue;
             }
         }
-        let prs = current_prs(&state, row.user_id).await?;
-        let body = latest_body(&state, row.user_id).await?;
+        let prs = prs_by_athlete.get(&row.user_id).unwrap_or(&empty_prs);
+        let body = body_by_athlete.get(&row.user_id).copied();
         let total = prs
             .get("snatch")
             .copied()
@@ -1226,6 +1285,8 @@ struct RankSql {
     group_name: Option<String>,
     weight_category: Option<String>,
     birth_date: Option<NaiveDate>,
+    coach_id: Option<Uuid>,
+    club_id: Option<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -1601,15 +1662,17 @@ async fn dashboard(
     for (_athlete_id, day, volume) in &load_rows {
         *team_week.entry(*day).or_default() += volume;
     }
+    // Lookup (zawodnik, dzień) -> obciążenie zamiast skanowania load_rows
+    // dla każdego zawodnika i dnia.
+    let mut load_by_day: HashMap<(Uuid, NaiveDate), f64> = HashMap::new();
+    for (athlete_id, day, volume) in &load_rows {
+        *load_by_day.entry((*athlete_id, *day)).or_default() += volume;
+    }
     for row in &rows {
         let days = (0..7)
             .map(|offset| {
                 let day = week_from + chrono::Duration::days(offset);
-                let volume = load_rows
-                    .iter()
-                    .filter(|(id, d, _)| *id == row.user_id && *d == day)
-                    .map(|(_, _, v)| *v)
-                    .sum::<f64>();
+                let volume = load_by_day.get(&(row.user_id, day)).copied().unwrap_or(0.0);
                 json!({"date": day, "volume_kg": rules::round2(volume)})
             })
             .collect::<Vec<_>>();
@@ -2088,7 +2151,26 @@ async fn unregister_device(
 
 #[derive(Deserialize)]
 struct WsQuery {
-    access_token: Option<String>,
+    ticket: Option<String>,
+}
+
+/// Krótkotrwały, jednorazowy ticket do WebSocketu: web pobiera go
+/// uwierzytelnionym POST-em i dokleja do URL zamiast access tokenu,
+/// który mógłby trafić do logów proxy. Ticket żyje 30 s i działa raz.
+async fn ws_ticket(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let ticket = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+    let expires = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    // Sprzątanie wygasłych ticketów przy okazji wydawania nowego.
+    state
+        .ws_tickets
+        .retain(|_, (_, exp)| *exp > std::time::Instant::now());
+    state
+        .ws_tickets
+        .insert(auth::token_hash(&ticket), (actor.id, expires));
+    Ok(Json(json!({ "ticket": ticket, "expires_in": 30 })))
 }
 
 async fn ws_upgrade(
@@ -2097,20 +2179,32 @@ async fn ws_upgrade(
     Query(query): Query<WsQuery>,
     upgrade: WebSocketUpgrade,
 ) -> Result<impl IntoResponse, AppError> {
+    // Nagłówek Authorization (klienci natywni) albo jednorazowy ticket
+    // w query (web). Access token w URL nie jest już przyjmowany.
     let header_token = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
         .map(str::to_string);
-    let token = query
-        .access_token
-        .or(header_token)
-        .ok_or(AppError::Unauthorized)?;
-    let actor = auth::authenticate(&state, &token).await?;
-    if actor.must_change_password {
-        return Err(AppError::PasswordChangeRequired);
-    }
-    let user_id = actor.id;
+    let user_id = if let Some(token) = header_token {
+        let actor = auth::authenticate(&state, &token).await?;
+        if actor.must_change_password {
+            return Err(AppError::PasswordChangeRequired);
+        }
+        actor.id
+    } else if let Some(ticket) = query.ticket {
+        let Some((_, (user_id, expires))) =
+            state.ws_tickets.remove(&auth::token_hash(&ticket))
+        else {
+            return Err(AppError::Unauthorized);
+        };
+        if expires <= std::time::Instant::now() {
+            return Err(AppError::Unauthorized);
+        }
+        user_id
+    } else {
+        return Err(AppError::Unauthorized);
+    };
     Ok(upgrade.on_upgrade(move |socket| pump(socket, state, user_id)))
 }
 

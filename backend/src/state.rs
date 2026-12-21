@@ -34,6 +34,9 @@ pub struct AppState {
     pub limiter: LoginLimiter,
     pub http: reqwest::Client,
     pub fcm_cache: Arc<Mutex<Option<(String, i64)>>>,
+    /// Jednorazowe, krótkotrwałe tickety WebSocket (hash ticketu ->
+    /// (użytkownik, wygaśnięcie)). Access token nie trafia do URL WS.
+    pub ws_tickets: Arc<DashMap<String, (Uuid, Instant)>>,
 }
 
 impl AppState {
@@ -50,6 +53,7 @@ impl AppState {
                 .build()
                 .unwrap_or_else(|_| reqwest::Client::new()),
             fcm_cache: Arc::new(Mutex::new(None)),
+            ws_tickets: Arc::new(DashMap::new()),
         }
     }
 }
@@ -265,12 +269,18 @@ async fn redis_slot(
     key: &str,
     limit: u32,
 ) -> Result<bool, redis::RedisError> {
-    let count: i64 = redis::cmd("INCR").arg(key).query_async(conn).await?;
-    let _: Result<bool, _> = redis::cmd("EXPIRE")
-        .arg(key)
-        .arg(60_i64)
-        .query_async(conn)
-        .await;
+    // Atomowo (Lua): INCR i ustawienie TTL w jednym kroku — klucz bez TTL
+    // jest niemożliwy, nawet gdy połączenie padnie w trakcie. TTL ustawiamy
+    // przy pierwszym trafieniu (okno stałe, nie przesuwane każdym żądaniem)
+    // oraz naprawczo, gdyby klucz jakimś cudem nie miał TTL (-1).
+    let script = redis::Script::new(
+        "local count = redis.call('INCR', KEYS[1]) \
+         if count == 1 or redis.call('TTL', KEYS[1]) == -1 then \
+           redis.call('EXPIRE', KEYS[1], 60) \
+         end \
+         return count",
+    );
+    let count: i64 = script.key(key).invoke_async(conn).await?;
     Ok(count <= i64::from(limit))
 }
 

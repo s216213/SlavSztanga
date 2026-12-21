@@ -151,6 +151,18 @@ pub fn verify_password(password: &str, encoded: &str) -> bool {
         .is_ok()
 }
 
+/// Weryfikacja na atrapie hasha dla nieistniejącego loginu — czas odpowiedzi
+/// logowania nie zdradza, czy konto istnieje (timing oracle). Wynik zawsze
+/// odrzucamy; liczy się wyłącznie koszt Argon2 zbliżony do prawdziwej weryfikacji.
+pub fn verify_password_dummy(password: &str) {
+    use std::sync::OnceLock;
+    static DUMMY_HASH: OnceLock<String> = OnceLock::new();
+    let hash = DUMMY_HASH.get_or_init(|| {
+        hash_password("slavsztanga-dummy-login-timing").unwrap_or_default()
+    });
+    let _ = verify_password(password, hash);
+}
+
 pub fn token_hash(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
 }

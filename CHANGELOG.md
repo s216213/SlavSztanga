@@ -8,6 +8,20 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.5.8 — 2026-12-21
+
+- Ranking bez N+1: rekordy i masa ciała zawodników pobierane zapytaniami
+  zbiorczymi, uprawnienia sprawdzane w pamięci na tych samych regułach.
+- Logowanie: brak konta też wykonuje weryfikację Argon2 na atrapie hasha
+  (koniec timing oracle), a limit logowania w Redis ustawia TTL atomowo
+  skryptem Lua — klucz bez TTL jest niemożliwy.
+- WebSocket weba łączy się jednorazowym ticketem (30 s) zamiast access
+  tokenu w URL; CORS dopuszcza nagłówek x-view-as dla podglądu zawodnika.
+- Wyszukiwanie na SQLite odwzorowuje ILIKE przez lower() po obu stronach.
+- Kody błędów validation/rate_limited w JSON, crash reporter weba używa
+  origin API, eksport admina przez wspólny klient pobierania, usunięta
+  martwa kopia RankingScreen z journal.tsx.
+
 ## 1.5.7 — 2026-12-21
 
 - Publiczna strona usuwania konta `/delete-account` (wymóg Google Play):

@@ -76,12 +76,15 @@ async fn login(
     let login = body.login.trim().to_lowercase();
     state::allow_login(&state, &ip, &login).await?;
     let Some(user) = auth::load_user_by_login(&state, &login).await? else {
+        // Brak konta też płaci koszt Argon2 (atrapa), żeby czas odpowiedzi
+        // nie zdradzał istnienia loginu.
+        auth::verify_password_dummy(body.password.trim());
         return Err(AppError::InvalidCredentials);
     };
-    if user.blocked
-        || auth::user_archived(&state, user.id).await?
-        || !auth::verify_password(body.password.trim(), &user.password_hash)
-    {
+    // Weryfikacja hasła zawsze przed sprawdzeniem blokady/archiwum — inaczej
+    // zablokowane konto odpowiadałoby szybciej niż złe hasło.
+    let password_ok = auth::verify_password(body.password.trim(), &user.password_hash);
+    if !password_ok || user.blocked || auth::user_archived(&state, user.id).await? {
         return Err(AppError::InvalidCredentials);
     }
     let access = auth::issue_access(&state, &user)?;

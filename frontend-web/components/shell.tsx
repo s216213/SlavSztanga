@@ -250,17 +250,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
       if (!stop) setUnread(data.notifications.filter((note) => !note.read_at).length);
     }
 
-    function connect() {
-      const token = readAccess();
-      if (!token || stop) return;
-      socket = new WebSocket(wsUrl(token));
-      socket.onmessage = () => {
-        void loadNotes();
-      };
+    async function connect() {
+      if (!readAccess() || stop) return;
+      try {
+        const { ticket } = await api<{ ticket: string }>("/ws/ticket", { method: "POST" });
+        if (stop) return;
+        socket = new WebSocket(wsUrl(ticket));
+        socket.onmessage = () => {
+          void loadNotes();
+        };
+        socket.onclose = () => {
+          // Nowy ticket przy każdym połączeniu (stary jest jednorazowy);
+          // po odświeżeniu sesji api() samo odnowi access token.
+          if (!stop) window.setTimeout(() => void connect(), 3000);
+        };
+      } catch {
+        if (!stop) window.setTimeout(() => void connect(), 5000);
+      }
     }
 
     void loadNotes();
-    connect();
+    void connect();
     return () => {
       stop = true;
       socket?.close();

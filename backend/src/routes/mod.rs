@@ -82,7 +82,14 @@ fn cors_layer(config: &Config) -> CorsLayer {
             Method::DELETE,
             Method::OPTIONS,
         ])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::ACCEPT])
+        .allow_headers([
+            header::AUTHORIZATION,
+            header::CONTENT_TYPE,
+            header::ACCEPT,
+            // Podgląd jako zawodnik (x-view-as) z klienta cross-origin
+            // (lokalny dev) musi przejść preflight; reszta CORS bez zmian.
+            axum::http::HeaderName::from_static("x-view-as"),
+        ])
         .allow_credentials(true)
 }
 
