@@ -57,7 +57,7 @@ jobs:
 
       - name: Platforma Android
         if: steps.ver.outputs.exists == 'false'
-        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "build-tools;37.0.0"
+        run: sdkmanager --install "platforms;android-36" "build-tools;35.0.0" "build-tools;37.0.0"
 
       - uses: gradle/actions/setup-gradle@v5
         if: steps.ver.outputs.exists == 'false'
@@ -130,8 +130,23 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "${{ steps.ver.outputs.tag }}" -m "SlavSztanga ${{ steps.ver.outputs.version }}"
           git push origin "${{ steps.ver.outputs.tag }}"
+          VERSION="${{ steps.ver.outputs.version }}"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## " ver " " {found=1; next}
+            found && /^## / {exit}
+            found {print}
+          ' CHANGELOG.md > /tmp/release-notes.md
+          if [ ! -s /tmp/release-notes.md ]; then
+            echo "Wydanie platformy $VERSION." > /tmp/release-notes.md
+          fi
+          {
+            echo ""
+            echo "APK podpisany tym samym keystore co poprzednie wydania — wymagane do aktualizacji w aplikacji."
+          } >> /tmp/release-notes.md
           gh release create "${{ steps.ver.outputs.tag }}" \
             slavsztanga.apk \
             slavsztanga-trener.apk \
+            slavsztanga.aab \
+            slavsztanga-trener.aab \
             --title "SlavSztanga ${{ steps.ver.outputs.version }}" \
-            --notes "Wydanie platformy ${{ steps.ver.outputs.version }} (android_version_code=${{ steps.ver.outputs.code }}). APK podpisany tym samym keystore co poprzednie wydania — wymagane do aktualizacji w aplikacji."
+            --notes-file /tmp/release-notes.md
