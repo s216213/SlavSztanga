@@ -76,18 +76,24 @@ android {
             }
         }
         release {
-            isMinifyEnabled = false
+            // R8: minify + shrink resources; keep rules w proguard-rules.pro
+            // i consumer-rules.pro modułu :shared (DTO Gson).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             buildConfigField(
                 "String",
                 "API_BASE_URL",
                 "\"${prop("API_BASE_URL", "https://slav-sztanga.duckdns.org")}\"",
             )
-            val releaseCfg = signingConfigs.getByName("release")
-            signingConfig = if (releaseCfg.storeFile != null) {
-                releaseCfg
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Release bez keystore ma padać czytelnie, a nie cicho podpisywać
+            // kluczem debug (taki APK nie zaktualizuje aplikacji in-app).
+            // Sprawdzenie dopiero przy zadaniach release, żeby debug/testy
+            // działały bez keystore.
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -103,10 +109,6 @@ android {
 
     flavorDimensions += "push"
     productFlavors {
-        create("nofcm") {
-            dimension = "push"
-            matchingFallbacks += listOf("nofcm")
-        }
         create("fcm") {
             dimension = "push"
             matchingFallbacks += listOf("fcm")
@@ -115,7 +117,7 @@ android {
         // ale bez REQUEST_INSTALL_PACKAGES (manifest flavoru) i bez
         // mechanizmu aktualizacji spoza sklepu — pusty UPDATE_REPO wyłącza
         // sprawdzanie aktualizacji, aktualizacje tylko przez Google Play.
-        // Wariant fcm/nofcm (GitHub) zostaje bez zmian.
+        // Wariant fcm (GitHub) zostaje bez zmian; nofcm usunięty 2026-12-21.
         create("play") {
             dimension = "push"
             matchingFallbacks += listOf("play")
@@ -144,7 +146,6 @@ dependencies {
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
@@ -219,4 +220,19 @@ tasks.matching { it.name == "assembleFcmDebug" }.configureEach {
 
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+}
+
+// Bramka keystore: assemble/bundle *Release bez ANDROID_KEYSTORE_FILE pada
+// z czytelnym błędem zamiast produkować APK podpisany kluczem debug.
+tasks.matching {
+    (it.name.startsWith("assemble") || it.name.startsWith("bundle")) && it.name.endsWith("Release")
+}.configureEach {
+    doFirst {
+        if (prop("ANDROID_KEYSTORE_FILE").isBlank()) {
+            throw GradleException(
+                "Brak ANDROID_KEYSTORE_FILE — release wymaga stałego keystore. " +
+                    "Ustaw ANDROID_KEYSTORE_FILE/PASSWORD/ALIAS/KEY_PASSWORD albo buduj debug."
+            )
+        }
+    }
 }

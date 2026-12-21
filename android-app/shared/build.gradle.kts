@@ -64,9 +64,12 @@ android {
         buildConfig = true
     }
 
+    defaultConfig {
+        consumerProguardFiles("consumer-rules.pro")
+    }
+
     flavorDimensions += "push"
     productFlavors {
-        create("nofcm") { dimension = "push" }
         create("fcm") { dimension = "push" }
         // Wariant Google Play aplikacji korzysta z :shared w tym samym
         // flavorze play (kod FCM jak w fcm). Gdy play przez
@@ -95,6 +98,7 @@ dependencies {
     api("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     api("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     api("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     api("com.squareup.retrofit2:retrofit:2.11.0")
     api("com.squareup.retrofit2:converter-gson:2.11.0")

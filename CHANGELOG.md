@@ -8,6 +8,15 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.5.9 — 2026-12-21
+
+- Android: usunięty wariant nofcm (zostają GitHub fcm i Play), tokeny sesji
+  w EncryptedSharedPreferences z migracją istniejącej sesji, R8 (minify +
+  shrink resources) w release, release bez keystore pada czytelnym błędem,
+  duplikaty material-icons-extended usunięte, ksp.incremental włączone.
+- CI: concurrency z anulowaniem, job Android tylko przy zmianach Androida
+  lub wersji, Release buduje równolegle z CI i publikuje po zielonym CI.
+
 ## 1.5.8 — 2026-12-21
 
 - Ranking bez N+1: rekordy i masa ciała zawodników pobierane zapytaniami

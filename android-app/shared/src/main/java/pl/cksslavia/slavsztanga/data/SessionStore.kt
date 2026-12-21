@@ -1,6 +1,9 @@
 package pl.cksslavia.slavsztanga.data
 
 import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,7 +12,47 @@ import javax.inject.Singleton
 
 @Singleton
 class SessionStore @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs = context.getSharedPreferences("slavsztanga", Context.MODE_PRIVATE)
+    // Tokeny sesji w EncryptedSharedPreferences (klucz w Android Keystore),
+    // nie plaintext w MODE_PRIVATE. Istniejąca sesja z plain prefs jest
+    // migrowana przy pierwszym uruchomieniu, żeby nie wylogowywać użytkownika.
+    private val prefs: SharedPreferences = openEncryptedPrefs(context)
+
+    private fun openEncryptedPrefs(context: Context): SharedPreferences {
+        val encrypted = try {
+            val masterKey = MasterKey.Builder(context)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            EncryptedSharedPreferences.create(
+                context,
+                "slavsztanga_secure",
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+            )
+        } catch (e: Exception) {
+            // Keystore niedostępny/uszkodzony: nie kasujemy sesji, wracamy
+            // do plain prefs (jak przed migracją) zamiast wylogowania.
+            return context.getSharedPreferences("slavsztanga", Context.MODE_PRIVATE)
+        }
+        val plain = context.getSharedPreferences("slavsztanga", Context.MODE_PRIVATE)
+        if (plain.all.isNotEmpty()) {
+            val editor = encrypted.edit()
+            for ((key, value) in plain.all) {
+                if (encrypted.contains(key)) continue
+                when (value) {
+                    is String -> editor.putString(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value)
+                }
+            }
+            if (editor.commit()) {
+                plain.edit().clear().commit()
+            }
+        }
+        return encrypted
+    }
     private val accessState = MutableStateFlow(prefs.getString("access", null))
     private val mustState = MutableStateFlow(prefs.getBoolean("must", false))
     val access = accessState.asStateFlow()
