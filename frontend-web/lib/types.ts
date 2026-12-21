@@ -132,6 +132,7 @@ export type PlanItem = {
   tempo?: string;
   complex_key?: string;
   set_loads?: number[];
+  section?: string;
 };
 
 export type Plan = {
@@ -194,6 +195,13 @@ export type ScheduleItem = {
   rest_seconds: number;
   notes: string;
   source_name?: string | null;
+  section?: string;
+  previous?: {
+    date: string;
+    weight_kg: number;
+    reps: number;
+    rir: number | null;
+  } | null;
 };
 
 export type ScheduleSession = {

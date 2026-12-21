@@ -17,9 +17,9 @@ import { api, readView } from "@/lib/api";
 import { parseKg } from "@/lib/numbers";
 import { adjustKg, formatKg, shiftDate, todayIso, weekdayPl } from "@/lib/format";
 import { lifts, t } from "@/lib/i18n/pl";
-import type { Earned, Exercise, LogWrite, PrCandidate, Schedule, ScheduleItem } from "@/lib/types";
+import type { Earned, Exercise, LogWrite, MyProgram, PrCandidate, Schedule, ScheduleItem } from "@/lib/types";
 
-type SetDraft = { reps: string; weight: string; rpe: string; success: boolean; note: string };
+type SetDraft = { reps: string; weight: string; rpe: string; rir: string; success: boolean; note: string };
 type ItemDraft = { item: ScheduleItem; sets: SetDraft[]; skipped: boolean };
 
 function draftsFrom(items: ScheduleItem[]): ItemDraft[] {
@@ -30,6 +30,7 @@ function draftsFrom(items: ScheduleItem[]): ItemDraft[] {
       reps: String(item.reps),
       weight: String(item.resolved_kg ?? (item.load_type === "kg" ? item.load_value : "")).replace(".", ","),
       rpe: "",
+      rir: "",
       success: true,
       note: "",
     })),
@@ -52,6 +53,7 @@ export function TodayScreen() {
   const [saved, setSaved] = useState(false);
   const [rest, setRest] = useState<{ itemId: string; left: number } | null>(null);
   const [selectedAssignment, setSelectedAssignment] = useState<string | null>(null);
+  const [program, setProgram] = useState<MyProgram["program"]>(null);
   const readOnly = typeof window !== "undefined" && readView() != null;
 
   useEffect(() => {
@@ -62,8 +64,10 @@ export function TodayScreen() {
     Promise.all([
       api<Schedule>(`/schedule?from=${from}&to=${to}&as_athlete=true`),
       api<{ streak: number }>("/attendance/me"),
+      api<MyProgram>("/programs/me/current").catch(() => ({ program: null })),
     ])
-      .then(([plan, attendance]) => {
+      .then(([plan, attendance, current]) => {
+        setProgram(current.program);
         if (!live) return;
         setSchedule(plan);
         const todaySession = plan.sessions.find((session) => session.date === todayIso());
@@ -177,7 +181,8 @@ export function TodayScreen() {
           set_index: index + 1,
           reps: draft.skipped ? 0 : Number(set.reps),
           weight_kg: Number(set.weight.replace(",", ".")),
-          rpe: set.rpe ? Number(set.rpe) : null,
+          rpe: set.rpe ? Number(set.rpe.replace(",", ".")) : null,
+          rir: set.rir ? Number(set.rir.replace(",", ".")) : null,
           skipped: draft.skipped,
           success: set.success && !draft.skipped,
           notes: set.note,
@@ -319,15 +324,77 @@ export function TodayScreen() {
       ) : null}
       {session ? (
         <>
+          {/* Karta aktywnego planu/programu — plan nadal pierwszy na ekranie. */}
           <Card>
-            <h2 className="text-2xl font-semibold">{session.plan_name}</h2>
+            <p className="text-xs font-bold tracking-wide text-accent-text uppercase">
+              {program ? "Aktywny program" : "Aktywny plan"}
+            </p>
+            <h2 className="mt-1 text-3xl font-extrabold">{program?.name ?? session.plan_name}</h2>
+            <p className="mt-1 text-mute">
+              {program
+                ? `Tydzień ${program.current_week} z ${program.weeks} · ${session.plan_name}`
+                : session.plan_name}
+            </p>
             <div className="mt-2">
               <SessionBadge meta={session} />
             </div>
             {session.plan_notes ? <p className="mt-2 text-mute">{session.plan_notes}</p> : null}
+            <div
+              className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--raised)]"
+              role="progressbar"
+              aria-valuenow={drafts.filter((draft) => draft.skipped).length}
+              aria-valuemax={drafts.length}
+              aria-label="Postęp treningu"
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-all"
+                style={{
+                  width: `${drafts.length === 0 ? 0 : (drafts.filter((draft) => draft.skipped).length / drafts.length) * 100}%`,
+                }}
+              />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-6 text-sm">
+              <span>
+                <strong className="text-lg">{drafts.length}</strong>{" "}
+                <span className="text-mute">ćwiczeń dziś</span>
+              </span>
+              {program ? (
+                <span>
+                  <strong className="text-lg">
+                    {program.current_week}/{program.weeks}
+                  </strong>{" "}
+                  <span className="text-mute">tydzień programu</span>
+                </span>
+              ) : null}
+              <span>
+                <strong className="text-lg">
+                  {drafts.reduce((sum, draft) => sum + draft.sets.length, 0)}
+                </strong>{" "}
+                <span className="text-mute">serii do wykonania</span>
+              </span>
+            </div>
+            <div className="mt-4">
+              <Button
+                onClick={() => {
+                  document
+                    .getElementById(`exercise-${drafts[0]?.item.item_id}`)
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+              >
+                ▶ Trenuj
+              </Button>
+            </div>
           </Card>
           {drafts.map((draft, itemIndex) => (
-            <Card key={draft.item.item_id}>
+            <div key={draft.item.item_id} className="flex flex-col gap-5">
+              {drafts.some((row) => row.item.section === "warmup") &&
+              (itemIndex === 0 || drafts[itemIndex - 1].item.section !== draft.item.section) ? (
+                <h3 className="text-sm font-bold tracking-wide text-accent-text uppercase">
+                  {draft.item.section === "warmup" ? "Rozgrzewka" : "Trening główny"}
+                </h3>
+              ) : null}
+            <Card>
+              <div id={`exercise-${draft.item.item_id}`} />
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-xl font-semibold">{draft.item.exercise_name}</h3>
@@ -339,6 +406,16 @@ export function TodayScreen() {
                         }`
                       : ` · ${formatKg(draft.item.load_value)} kg`}
                   </p>
+                  {draft.item.previous ? (
+                    <p className="mt-1 text-sm text-mute">
+                      Poprzedni wynik: {formatKg(draft.item.previous.weight_kg)} kg ×{" "}
+                      {draft.item.previous.reps}
+                      {draft.item.previous.rir != null
+                        ? ` @RIR ${formatKg(draft.item.previous.rir)}`
+                        : ""}{" "}
+                      · {draft.item.previous.date}
+                    </p>
+                  ) : null}
                   {draft.item.notes ? <p className="mt-1 text-sm text-mute">{draft.item.notes}</p> : null}
                   {draft.item.load_type === "percent" && draft.item.resolved_kg == null ? (
                     <p className="mt-1 text-sm text-warn">
@@ -412,6 +489,16 @@ export function TodayScreen() {
                       />
                     </label>
                     <label className="text-sm text-mute">
+                      RIR
+                      <input
+                        className="ml-2 w-16 rounded-xl border border-line bg-ink px-2 py-2 text-paper"
+                        inputMode="decimal"
+                        placeholder="zapas"
+                        value={set.rir}
+                        onChange={(event) => patchSet(itemIndex, setIndex, { rir: event.target.value })}
+                      />
+                    </label>
+                    <label className="text-sm text-mute">
                       {t.rpe}
                       <input
                         className="ml-2 w-16 rounded-xl border border-line bg-ink px-2 py-2 text-paper"
@@ -432,26 +519,70 @@ export function TodayScreen() {
                 ))}
               </div>
               {draft.item.rest_seconds > 0 ? (
-                <div className="mt-3">
-                  <Button
-                    tone={rest?.itemId === draft.item.item_id && rest.left <= 0 ? "accent" : "line"}
-                    onClick={() =>
-                      setRest(
-                        rest?.itemId === draft.item.item_id
-                          ? null
-                          : { itemId: draft.item.item_id, left: draft.item.rest_seconds },
-                      )
-                    }
-                  >
-                    {rest?.itemId === draft.item.item_id
-                      ? rest.left > 0
-                        ? `Przerwa ${rest.left} s — stop`
-                        : "Koniec przerwy!"
-                      : `Przerwa ${draft.item.rest_seconds} s`}
-                  </Button>
+                <div className="mt-4 flex flex-col items-center gap-3">
+                  {rest?.itemId === draft.item.item_id ? (
+                    <>
+                      <div className="relative h-44 w-44">
+                        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+                          <circle cx="50" cy="50" r="44" fill="none" strokeWidth="8" className="stroke-[var(--raised)]" />
+                          <circle
+                            cx="50"
+                            cy="50"
+                            r="44"
+                            fill="none"
+                            strokeWidth="8"
+                            strokeLinecap="round"
+                            strokeDasharray={2 * Math.PI * 44}
+                            strokeDashoffset={
+                              2 *
+                              Math.PI *
+                              44 *
+                              (rest.left <= 0
+                                ? 0
+                                : rest.left / Math.max(1, draft.item.rest_seconds))
+                            }
+                            className={rest.left <= 0 ? "stroke-emerald-400" : "stroke-accent"}
+                          />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                          <span className="text-xs font-bold tracking-wide text-mute uppercase">
+                            {rest.left <= 0 ? "Koniec przerwy" : "Przerwa"}
+                          </span>
+                          <span
+                            className={`text-4xl font-extrabold ${rest.left <= 0 ? "text-emerald-400" : ""}`}
+                          >
+                            {String(Math.floor(Math.max(0, rest.left) / 60)).padStart(2, "0")}:
+                            {String(Math.max(0, rest.left) % 60).padStart(2, "0")}
+                          </span>
+                        </div>
+                      </div>
+                      {rest.left <= 0 ? (
+                        <Button onClick={() => setRest(null)}>Rozpocznij następną serię</Button>
+                      ) : (
+                        <Button tone="line" onClick={() => setRest(null)}>
+                          Stop
+                        </Button>
+                      )}
+                      {drafts[itemIndex + 1] ? (
+                        <p className="text-sm text-mute">
+                          Następne: {drafts[itemIndex + 1].item.exercise_name}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : (
+                    <Button
+                      tone="line"
+                      onClick={() =>
+                        setRest({ itemId: draft.item.item_id, left: draft.item.rest_seconds })
+                      }
+                    >
+                      Przerwa {draft.item.rest_seconds} s
+                    </Button>
+                  )}
                 </div>
               ) : null}
             </Card>
+            </div>
           ))}
           <Card>
             <p className="mb-2 text-mute">{t.wellbeing}</p>

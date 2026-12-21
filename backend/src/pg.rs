@@ -276,7 +276,7 @@ mod tests {
         );
         assert_eq!(
             sql,
-            "update t set a = (strftime('%Y-%m-%dT%H:%M:%fZ','now')) where id = ?1 and x = ?10 and (?2 or name like ?2)"
+            "update t set a = (strftime('%Y-%m-%dT%H:%M:%fZ','now')) where id = ?1 and x = ?10 and (?2 or lower(name) like lower(?2))"
         );
     }
 }

@@ -56,6 +56,7 @@ type Draft = {
   notes: string;
   tempo: string;
   complex_key: string;
+  section: "warmup" | "main";
 };
 
 function fromPlan(plan: Plan): Draft[] {
@@ -72,6 +73,7 @@ function fromPlan(plan: Plan): Draft[] {
     notes: item.notes,
     tempo: item.tempo ?? "",
     complex_key: item.complex_key ?? "",
+    section: item.section === "warmup" ? "warmup" : "main",
   }));
 }
 
@@ -149,6 +151,16 @@ function SortableRow({
             </select>
           </Field>
         ) : null}
+        <Field label="Sekcja planu dnia">
+          <select
+            className={fieldClass}
+            value={draft.section}
+            onChange={(e) => onChange({ section: e.target.value as Draft["section"] })}
+          >
+            <option value="warmup">Rozgrzewka</option>
+            <option value="main">Trening główny</option>
+          </select>
+        </Field>
         <Field label="Tempo">
           <input className={fieldClass} value={draft.tempo} placeholder="np. 21X1" onChange={(e) => onChange({ tempo: e.target.value })} />
         </Field>
@@ -305,6 +317,7 @@ export function PlanEditor({ id }: { id: string }) {
             notes: row.item.notes,
             tempo: row.item.tempo,
             complex_key: row.item.complex_key,
+            section: row.item.section,
           })),
         }),
       });
@@ -403,6 +416,7 @@ export function PlanEditor({ id }: { id: string }) {
                   notes: "",
                   tempo: "",
                   complex_key: "",
+                  section: "main",
                 },
               ]);
             }}

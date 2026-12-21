@@ -419,6 +419,8 @@ data class SetDraft(
     val rpe: String = "",
     val outcome: SetOutcome = SetOutcome.SUCCESS,
     val note: String = "",
+    /** RIR (powtórzenia w zapasie), opcjonalne, jako tekst jak RPE. */
+    val rir: String = "",
 )
 
 data class ItemDraft(val item: ScheduleItem, val sets: List<SetDraft>)
@@ -756,6 +758,16 @@ class TodayViewModel @Inject constructor(
             setSaveState(itemId, ItemSaveState.ERROR, message)
             return
         }
+        val invalidRir = draft.sets.any { set ->
+            set.outcome != SetOutcome.SKIPPED && set.rir.isNotBlank() &&
+                (parseKg(set.rir)?.let { it !in 0.0..10.0 } ?: true)
+        }
+        if (invalidRir) {
+            val message = "Nie zapisano: RIR ma być liczbą 0–10 albo puste."
+            info = message
+            setSaveState(itemId, ItemSaveState.ERROR, message)
+            return
+        }
         setSaveState(itemId, ItemSaveState.SAVING, null)
         viewModelScope.launch {
             val clientId = outboxClientIds[itemId] ?: UUID.randomUUID().toString()
@@ -768,14 +780,15 @@ class TodayViewModel @Inject constructor(
                 sets = draft.sets.mapIndexed { index, set ->
                     val skipped = set.outcome == SetOutcome.SKIPPED
                     NewSet(
-                        draft.item.exerciseId,
-                        index + 1,
-                        if (skipped) 0 else set.repsText.toIntOrNull() ?: 0,
-                        parseKg(set.weightText) ?: 0.0,
-                        if (skipped || set.rpe.isBlank()) null else parseKg(set.rpe),
-                        skipped,
-                        set.outcome == SetOutcome.SUCCESS,
-                        set.note,
+                        exerciseId = draft.item.exerciseId,
+                        setIndex = index + 1,
+                        reps = if (skipped) 0 else set.repsText.toIntOrNull() ?: 0,
+                        weightKg = parseKg(set.weightText) ?: 0.0,
+                        rpe = if (skipped || set.rpe.isBlank()) null else parseKg(set.rpe),
+                        rir = if (skipped || set.rir.isBlank()) null else parseKg(set.rir),
+                        skipped = skipped,
+                        success = set.outcome == SetOutcome.SUCCESS,
+                        notes = set.note,
                     )
                 },
             )
@@ -997,13 +1010,21 @@ private fun OutcomeSelector(outcome: SetOutcome, onSelect: (SetOutcome) -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
+private fun ExerciseLog(
+    index: Int,
+    model: TodayViewModel,
+    onBack: () -> Unit,
+    onOpenExercise: (Int) -> Unit = {},
+) {
     val draft = model.drafts.getOrNull(index) ?: return
     val item = draft.item
     val context = LocalContext.current
     var restLeft by remember(item.itemId) { mutableIntStateOf(0) }
     var restRunning by remember(item.itemId) { mutableStateOf(false) }
     var expandedNotes by remember(item.itemId) { mutableStateOf<Set<Int>>(emptySet()) }
+    // Tryb skupienia: jedna seria na ekranie, chipsy przełączają serię.
+    var currentSet by remember(item.itemId) { mutableIntStateOf(0) }
+    var restFinished by remember(item.itemId) { mutableStateOf(false) }
     val saveState = model.saveStates[item.itemId] ?: ItemSaveState.IDLE
     LaunchedEffect(restRunning, restLeft) {
         if (!restRunning || restLeft <= 0) return@LaunchedEffect
@@ -1012,6 +1033,7 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
         restLeft = next
         if (next == 0) {
             restRunning = false
+            restFinished = true
             signalRest(context)
         }
     }
@@ -1021,6 +1043,7 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
             item.restSeconds > 0 && restLeft == 0
         ) {
             restLeft = item.restSeconds
+            restFinished = false
             restRunning = true
         }
     }
@@ -1046,6 +1069,48 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
                 if (completedSets == draft.sets.size && draft.sets.isNotEmpty()) successColor() else MaterialTheme.colorScheme.primary,
             )
         }
+        // Nawigacja trybu skupienia: poprzednie / następne ćwiczenie.
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                onClick = { onOpenExercise(index - 1) },
+                enabled = index > 0,
+                shape = Pill,
+                modifier = Modifier.height(44.dp),
+            ) {
+                Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("Poprzednie", fontWeight = FontWeight.Medium)
+            }
+            Text(
+                "${index + 1}/${model.drafts.size}",
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = { onOpenExercise(index + 1) },
+                enabled = index < model.drafts.size - 1,
+                shape = Pill,
+                modifier = Modifier.height(44.dp),
+            ) {
+                Text("Następne ćwiczenie", fontWeight = FontWeight.Medium)
+                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        }
+        item.previous?.let { previous ->
+            Text(
+                "Poprzedni wynik: ${kgText(previous.weightKg)} × ${previous.reps}" +
+                    (previous.rir?.let { " @RIR ${formatKgInput(it)}" } ?: "") +
+                    " · ${polishDate(previous.date)}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        // Celebracja rekordu od razu po zapisie, na górze trybu skupienia.
+        PrCandidates(model)
         val setsProgress by animateFloatAsState(
             targetValue = if (draft.sets.isEmpty()) 0f else completedSets.toFloat() / draft.sets.size.toFloat(),
             animationSpec = tween(500, easing = FastOutSlowInEasing),
@@ -1109,8 +1174,45 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        // Karty serii
+        // Chipsy serii: ✓ udana, numer bieżącej, reszta do zrobienia.
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            draft.sets.forEachIndexed { setIndex, set ->
+                val selected = setIndex == currentSet.coerceIn(0, (draft.sets.size - 1).coerceAtLeast(0))
+                Surface(
+                    shape = CircleShape,
+                    color = when {
+                        set.outcome == SetOutcome.SUCCESS && setIndex != currentSet -> successColor()
+                        selected -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    contentColor = when {
+                        set.outcome == SetOutcome.SUCCESS && setIndex != currentSet -> onSuccessColor()
+                        selected -> MaterialTheme.colorScheme.onPrimary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(44.dp).clickable { currentSet = setIndex },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (set.outcome == SetOutcome.SUCCESS && setIndex != currentSet) {
+                            Icon(Icons.Filled.Check, contentDescription = "Seria ${setIndex + 1} udana", modifier = Modifier.size(20.dp))
+                        } else {
+                            Text("${setIndex + 1}", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        }
+                    }
+                }
+            }
+            OutlinedButton(onClick = { model.addSet(index) }, shape = Pill, modifier = Modifier.height(44.dp)) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(" Seria", fontWeight = FontWeight.Medium)
+            }
+        }
+        // Karta bieżącej serii (tryb skupienia)
         draft.sets.forEachIndexed { setIndex, set ->
+            if (setIndex != currentSet.coerceIn(0, (draft.sets.size - 1).coerceAtLeast(0))) return@forEachIndexed
             val skipped = set.outcome == SetOutcome.SKIPPED
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -1204,19 +1306,35 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
                                 Icon(Icons.Filled.Add, contentDescription = "Plus 2,5 kg")
                             }
                             OutlinedTextField(
-                                set.rpe,
-                                { raw -> model.patchSet(index, setIndex) { it.copy(rpe = sanitizeDecimalInput(raw)) } },
-                                label = { Text("RPE") },
+                                set.rir,
+                                { raw -> model.patchSet(index, setIndex) { it.copy(rir = sanitizeDecimalInput(raw)) } },
+                                label = { Text("RIR") },
                                 modifier = Modifier.weight(0.8f).height(60.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             )
                         }
-                        Text(
-                            "Przyciski −/+ zmieniają ciężar o 2,5 kg.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Przyciski −/+ zmieniają ciężar o 2,5 kg. RIR = powtórzenia w zapasie.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                set.rpe,
+                                { raw -> model.patchSet(index, setIndex) { it.copy(rpe = sanitizeDecimalInput(raw)) } },
+                                label = { Text("RPE") },
+                                modifier = Modifier.width(96.dp).height(56.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            )
+                        }
                     }
                     val noteExpanded = setIndex in expandedNotes || set.note.isNotBlank()
                     if (noteExpanded) {
@@ -1241,79 +1359,136 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        OutlinedButton(onClick = { model.addSet(index) }, modifier = Modifier.height(44.dp), shape = Pill) {
-            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(" Dodaj serię", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        }
-        // Timer przerwy
+        // Timer przerwy: duży okrąg odliczania, zielony stan końca
+        // i przejście do następnej serii / ćwiczenia.
         if (item.restSeconds > 0) {
+            val nextExerciseName = model.drafts.getOrNull(index + 1)?.item?.exerciseName
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                border = BorderStroke(
+                    1.dp,
+                    if (restFinished) successColor() else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
+                ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Filled.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text("Przerwa", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Column(
+                    Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        val restProgress by animateFloatAsState(
+                            targetValue = when {
+                                restFinished -> 1f
+                                item.restSeconds == 0 -> 0f
+                                restLeft == 0 -> 0f
+                                else -> 1f - restLeft.toFloat() / item.restSeconds.toFloat()
+                            },
+                            animationSpec = tween(950, easing = LinearEasing),
+                            label = "restCircle",
+                        )
+                        CircularProgressIndicator(
+                            progress = { restProgress.coerceIn(0f, 1f) },
+                            modifier = Modifier.size(190.dp),
+                            color = if (restFinished) successColor() else MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            strokeWidth = 12.dp,
+                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                "Planowana: ${item.restSeconds}s · wibracja i dźwięk na końcu",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
+                                if (restFinished) "KONIEC PRZERWY" else "PRZERWA",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = if (restFinished) successColor()
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val shown = if (restFinished) 0 else if (restLeft > 0) restLeft else item.restSeconds
+                            Text(
+                                "%02d:%02d".format(shown / 60, shown % 60),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 44.sp,
+                                color = if (restFinished) successColor()
+                                else MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                "planowana ${item.restSeconds}s · wibracja i dźwięk na końcu",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
                             )
                         }
-                        Text(
-                            if (restLeft > 0) "${restLeft}s" else "${item.restSeconds}s",
-                            fontWeight = FontWeight.ExtraBold, fontSize = 30.sp,
-                            color = if (restRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
                     }
-                    val restProgress by animateFloatAsState(
-                        targetValue = if (item.restSeconds == 0) 0f
-                        else restLeft.toFloat() / item.restSeconds.toFloat(),
-                        animationSpec = tween(950, easing = LinearEasing),
-                        label = "restProgress",
-                    )
-                    LinearProgressIndicator(
-                        progress = { restProgress.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(Pill),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (restFinished) {
                         Button(
                             onClick = {
-                                if (restLeft == 0) restLeft = item.restSeconds
-                                restRunning = !restRunning
-                            },
-                            shape = Pill,
-                            modifier = Modifier.weight(1f).height(46.dp),
-                        ) {
-                            Icon(
-                                if (restRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = null, modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                when {
-                                    restRunning -> " Pauza"
-                                    restLeft > 0 && restLeft < item.restSeconds -> " Wznów"
-                                    else -> " Start przerwy"
-                                },
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                restRunning = false
+                                restFinished = false
                                 restLeft = 0
+                                if (currentSet < draft.sets.size - 1) {
+                                    currentSet += 1
+                                } else if (index < model.drafts.size - 1) {
+                                    onOpenExercise(index + 1)
+                                }
                             },
                             shape = Pill,
-                            modifier = Modifier.height(46.dp),
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = successColor(),
+                                contentColor = onSuccessColor(),
+                            ),
                         ) {
-                            Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Text(" Reset", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                            Text(
+                                if (currentSet < draft.sets.size - 1) {
+                                    "Rozpocznij następną serię"
+                                } else {
+                                    "Rozpocznij następne ćwiczenie"
+                                },
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                            )
                         }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    if (restLeft == 0) restLeft = item.restSeconds
+                                    restRunning = !restRunning
+                                },
+                                shape = Pill,
+                                modifier = Modifier.weight(1f).height(48.dp),
+                            ) {
+                                Icon(
+                                    if (restRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = null, modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    when {
+                                        restRunning -> " Pauza"
+                                        restLeft > 0 && restLeft < item.restSeconds -> " Wznów"
+                                        else -> " Start przerwy"
+                                    },
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    restRunning = false
+                                    restLeft = 0
+                                    restFinished = false
+                                },
+                                shape = Pill,
+                                modifier = Modifier.height(48.dp),
+                            ) {
+                                Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Text(" Reset", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                    if (nextExerciseName != null) {
+                        Text(
+                            "Następne: $nextExerciseName",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
                     }
                 }
             }
@@ -1416,7 +1591,6 @@ private fun ExerciseLog(index: Int, model: TodayViewModel, onBack: () -> Unit) {
                 Text("Wróć do planu", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
             }
         }
-        PrCandidates(model)
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -1626,7 +1800,12 @@ fun TodayScreen(
                 label = "exerciseDetail",
             ) { target ->
             if (target >= 0 && model.state is TodayState.Ready) {
-                ExerciseLog(target, model, onBack = { openExercise = -1 })
+                ExerciseLog(
+                    target,
+                    model,
+                    onBack = { openExercise = -1 },
+                    onOpenExercise = { openExercise = it },
+                )
             } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
@@ -1745,6 +1924,113 @@ fun TodayScreen(
                 is TodayState.Ready -> {
                     val total = model.drafts.size
                     val doneCount = model.drafts.count { it.item.itemId in model.logged }
+                    // Karta aktywnego planu/programu: postęp i szybki start
+                    // pierwszego niezrobionego ćwiczenia (plan nadal pierwszy).
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                if (model.myProgram != null) "AKTYWNY PROGRAM" else "AKTYWNY PLAN",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                model.myProgram?.name ?: state.session.planName,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 24.sp,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Text(
+                                buildString {
+                                    model.myProgram?.let { program ->
+                                        append("Tydzień ${program.currentWeek} z ${program.weeks} · ")
+                                    }
+                                    append(state.session.planName)
+                                },
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                fontSize = 14.sp,
+                            )
+                            val activeProgress by animateFloatAsState(
+                                targetValue = if (total == 0) 0f else doneCount.toFloat() / total.toFloat(),
+                                animationSpec = tween(600, easing = FastOutSlowInEasing),
+                                label = "activePlanProgress",
+                            )
+                            LinearProgressIndicator(
+                                progress = { activeProgress.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(Pill),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        "$doneCount/$total",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                    Text(
+                                        "ukończone ćwiczenia",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        "${(total - doneCount).coerceAtLeast(0)}",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                    Text(
+                                        "pozostało",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                    )
+                                }
+                                model.myProgram?.let { program ->
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            "${program.currentWeek}/${program.weeks}",
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 18.sp,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                        Text(
+                                            "tydzień programu",
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                        )
+                                    }
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    val firstOpen = model.drafts.indexOfFirst {
+                                        it.item.itemId !in model.logged
+                                    }
+                                    openExercise = if (firstOpen >= 0) firstOpen else 0
+                                },
+                                enabled = total > 0,
+                                shape = Pill,
+                                modifier = Modifier.fillMaxWidth().height(54.dp),
+                            ) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
+                                Text(
+                                    if (doneCount == 0) " Trenuj" else " Kontynuuj trening",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 17.sp,
+                                )
+                            }
+                        }
+                    }
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -1801,7 +2087,20 @@ fun TodayScreen(
                                     }
                                 }
                             }
+                            val hasWarmup = model.drafts.any { it.item.section == "warmup" }
                             model.drafts.forEachIndexed { itemIndex, draft ->
+                                if (hasWarmup) {
+                                    val section = draft.item.section
+                                    val previousSection = model.drafts.getOrNull(itemIndex - 1)?.item?.section
+                                    if (itemIndex == 0 || section != previousSection) {
+                                        Text(
+                                            if (section == "warmup") "ROZGRZEWKA" else "TRENING GŁÓWNY",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
                                 if (itemIndex > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                                 val item = draft.item
                                 val done = item.itemId in model.logged
@@ -2326,6 +2625,8 @@ class ListViewModel @Inject constructor(
     var progressAttendance by mutableStateOf<List<AttendanceMark>>(emptyList())
     var records by mutableStateOf<RecordsView?>(null)
     var bodyEntries by mutableStateOf<List<BodyWeightEntry>>(emptyList())
+    var bodyTargetKg by mutableStateOf<Double?>(null)
+    var bodyTargetInput by mutableStateOf("")
     var ranking by mutableStateOf<List<RankRow>>(emptyList())
     var body by mutableStateOf("")
     var info by mutableStateOf<String?>(null)
@@ -2358,7 +2659,13 @@ class ListViewModel @Inject constructor(
             "body_weights",
             pl.cksslavia.slavsztanga.data.BodyWeightList::class.java,
             { api.bodyWeights() },
-        ) { bodyEntries = it.entries.sortedBy { entry -> entry.recordedOn } }
+        ) {
+            bodyEntries = it.entries.sortedBy { entry -> entry.recordedOn }
+            bodyTargetKg = it.targetWeightKg
+            if (bodyTargetInput.isBlank()) {
+                bodyTargetInput = it.targetWeightKg?.let { kg -> formatKgInput(kg) } ?: ""
+            }
+        }
         loading = false
     }
 
@@ -2415,6 +2722,25 @@ class ListViewModel @Inject constructor(
                 }
                 .onFailure { info = "Nie udało się zapisać masy ciała. Spróbuj ponownie." }
             savingBody = false
+        }
+    }
+
+    fun saveBodyTarget() {
+        val raw = bodyTargetInput.trim()
+        val kg = if (raw.isBlank()) null else parseKg(raw)
+        if (raw.isNotBlank() && (kg == null || kg !in 20.0..300.0)) {
+            info = "Nie zapisano celu: wpisz masę docelową w kg (np. 65) albo wyczyść pole."
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                api.bodyWeightTarget(
+                    pl.cksslavia.slavsztanga.data.WeightTargetBody(kg),
+                )
+            }.onSuccess {
+                bodyTargetKg = kg
+                info = if (kg == null) "Usunięto cel masy ciała." else "Zapisano cel masy ciała."
+            }.onFailure { info = "Nie udało się zapisać celu masy ciała." }
         }
     }
 
@@ -2814,12 +3140,105 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                                 )
                             }
                         }
-                        if (bodyEntries.size >= 2) {
+                        var bodyRange by androidx.compose.runtime.remember {
+                            mutableStateOf("all")
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(
+                                "all" to "Od początku",
+                                "year" to "1 rok",
+                                "6m" to "6 mies.",
+                                "3m" to "3 mies.",
+                                "1m" to "1 mies.",
+                            ).forEach { (key, label) ->
+                                FilterChip(
+                                    selected = bodyRange == key,
+                                    onClick = { bodyRange = key },
+                                    label = { Text(label, fontSize = 12.sp) },
+                                    shape = Pill,
+                                    modifier = Modifier.height(38.dp),
+                                )
+                            }
+                        }
+                        val rangedEntries = pl.cksslavia.slavsztanga.util.WeightGoal.filterRange(
+                            bodyEntries.mapNotNull { entry ->
+                                runCatching { LocalDate.parse(entry.recordedOn) }.getOrNull()
+                                    ?.let { it to entry.weightKg }
+                            },
+                            bodyRange,
+                        )
+                        if (rangedEntries.size >= 2) {
                             GradientLineChart(
-                                values = bodyEntries.map { it.weightKg },
-                                chartDescription = "Historia masy ciała od ${kgText(bodyEntries.first().weightKg)} do ${kgText(bodyEntries.last().weightKg)}",
+                                values = rangedEntries.map { it.second },
+                                chartDescription = "Historia masy ciała od ${kgText(rangedEntries.first().second)} do ${kgText(rangedEntries.last().second)}",
                                 scaleFromZero = false,
+                                targetValue = model.bodyTargetKg,
                             )
+                        }
+                        model.bodyTargetKg?.let { target ->
+                            val forecast = pl.cksslavia.slavsztanga.util.WeightGoal.forecast(
+                                rangedEntries,
+                                target,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        "Cel: ${kgText(target)}",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                    )
+                                    if (forecast != null) {
+                                        Text(
+                                            when {
+                                                forecast.remainingKg == 0.0 -> "Cel osiągnięty."
+                                                forecast.remainingKg > 0 ->
+                                                    "Do celu pozostało: +${decimalText(forecast.remainingKg, 1)} kg"
+                                                else ->
+                                                    "Do celu pozostało: ${decimalText(forecast.remainingKg, 1)} kg"
+                                            },
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 14.sp,
+                                        )
+                                        Text(
+                                            forecast.etaDate?.let { eta ->
+                                                "Prognoza osiągnięcia celu: ${polishDate(eta.toString())}" +
+                                                    " (tempo ${decimalText(forecast.kgPerWeek, 2)} kg/tydz.)"
+                                            } ?: "Brak prognozy — trend z wybranego zakresu nie prowadzi do celu.",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 14.sp,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedTextField(
+                                model.bodyTargetInput,
+                                { model.bodyTargetInput = sanitizeDecimalInput(it) },
+                                label = { Text("Cel masy (kg)") },
+                                placeholder = { Text("np. 65") },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            )
+                            OutlinedButton(
+                                onClick = { model.saveBodyTarget() },
+                                shape = Pill,
+                                modifier = Modifier.height(50.dp),
+                            ) {
+                                Text("Zapisz cel", fontWeight = FontWeight.Bold)
+                            }
                         }
                         model.info?.let { message ->
                             Text(
@@ -3685,9 +4104,8 @@ class ProfileViewModel @Inject constructor(
                 }
                 updateMessage = "Pobieram ${info.version}…"
                 val apk = updater.download(info)
-                updateMessage = "Otwieram instalator systemu…"
+                updateMessage = "Instaluję ${info.version}…"
                 updater.install(apk)
-                updateMessage = "Potwierdź instalację w oknie systemu."
             } catch (err: Exception) {
                 updateMessage = err.message ?: "Aktualizacja nie powiodła się"
             } finally {

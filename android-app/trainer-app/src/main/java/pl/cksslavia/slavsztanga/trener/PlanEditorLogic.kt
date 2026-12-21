@@ -28,6 +28,8 @@ data class DraftItem(
     val tempo: String = "",
     val complexKey: String = "",
     val setLoads: List<Double> = emptyList(),
+    /** Sekcja planu dnia: "warmup" albo "main". */
+    val section: String = "main",
 ) {
     /** Czy procent odnosi się do tego samego ćwiczenia (limit 110%). */
     val sameExercisePercent: Boolean

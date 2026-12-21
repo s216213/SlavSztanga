@@ -123,6 +123,7 @@ data class PlanItemRow(
     val tempo: String = "",
     @SerializedName("complex_key") val complexKey: String = "",
     @SerializedName("set_loads") val setLoads: List<Double> = emptyList(),
+    val section: String = "main",
 )
 
 data class PlanDetail(
@@ -156,6 +157,7 @@ data class PlanItemBody(
     val tempo: String = "",
     @SerializedName("complex_key") val complexKey: String = "",
     @SerializedName("set_loads") val setLoads: List<Double>? = null,
+    val section: String = "main",
 )
 
 data class PlanItemsBody(

@@ -10,6 +10,7 @@ import { useFeedback } from "@/components/feedback";
 import { CoachContactCard, CoachSendPanel, NoteActions, NoteKindBadge, SentHistory, noteHref } from "@/components/messages";
 import { formatKg, todayIso } from "@/lib/format";
 import { parseKg } from "@/lib/numbers";
+import { filterWeightRange, weightForecast, weightRanges, type WeightRange } from "@/lib/weight-goal";
 import { groupNotes, relativeTimePl } from "@/lib/notifications";
 import { lifts, t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
@@ -186,6 +187,9 @@ export function RecordsScreen() {
   const [kg, setKg] = useState("");
   const [achievedOn, setAchievedOn] = useState(todayIso());
   const [weights, setWeights] = useState<{ recorded_on: string; weight_kg: number }[]>([]);
+  const [weightTarget, setWeightTarget] = useState<number | null>(null);
+  const [weightTargetInput, setWeightTargetInput] = useState("");
+  const [weightRange, setWeightRange] = useState<WeightRange>("all");
   const [editId, setEditId] = useState<string | null>(null);
   const [editKg, setEditKg] = useState("");
   const [editDate, setEditDate] = useState("");
@@ -200,10 +204,17 @@ export function RecordsScreen() {
     const suffix = query ? `?${query}` : "";
     return Promise.all([
       api<RecordsView>(`/records${suffix}`),
-      api<{ entries: { recorded_on: string; weight_kg: number }[] }>(`/body-weight${suffix}`),
+      api<{
+        entries: { recorded_on: string; weight_kg: number }[];
+        target_weight_kg: number | null;
+      }>(`/body-weight${suffix}`),
     ]).then(([records, weight]) => {
       setData(records);
       setWeights(weight.entries);
+      setWeightTarget(weight.target_weight_kg ?? null);
+      setWeightTargetInput(
+        weight.target_weight_kg != null ? String(weight.target_weight_kg).replace(".", ",") : "",
+      );
     });
   }, [query]);
 
@@ -257,6 +268,31 @@ export function RecordsScreen() {
     }
   }
 
+  async function saveWeightTarget(event: FormEvent) {
+    event.preventDefault();
+    const raw = weightTargetInput.trim();
+    const parsed = raw === "" ? null : parseKg(raw, "Cel masy", 20, 300);
+    if (parsed && "error" in parsed) {
+      setBodyError(parsed.error);
+      return;
+    }
+    setBodyError(null);
+    try {
+      const athleteId = query ? query.split("=")[1] : null;
+      await api("/body-weight/target", {
+        method: "POST",
+        body: JSON.stringify({
+          athlete_id: athleteId,
+          target_weight_kg: parsed ? parsed.value : null,
+        }),
+      });
+      feedback.toast("Zapisano cel masy ciała");
+      await reload();
+    } catch (err) {
+      setBodyError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
   async function removeRecord(id: string) {
     const ok = await feedback.confirm("Zarchiwizować ten rekord?");
     if (!ok) return;
@@ -300,6 +336,72 @@ export function RecordsScreen() {
           ) : null}
         </Card>
       </div>
+      <Card>
+        <h2 className="mb-3 text-lg font-semibold">Masa ciała i cel</h2>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {weightRanges.map((range) => (
+            <button
+              key={range.key}
+              type="button"
+              aria-pressed={weightRange === range.key}
+              onClick={() => setWeightRange(range.key)}
+              className={`min-h-10 rounded-full px-3 text-sm font-semibold ${
+                weightRange === range.key ? "bg-accent text-on-accent" : "border border-line"
+              }`}
+            >
+              {range.label}
+            </button>
+          ))}
+        </div>
+        {(() => {
+          const ranged = filterWeightRange(weights, weightRange, todayIso());
+          const forecast =
+            weightTarget != null ? weightForecast(ranged, weightTarget, todayIso()) : null;
+          return (
+            <>
+              <LineChart
+                points={ranged.map((row) => ({ x: row.recorded_on, y: row.weight_kg }))}
+                label={t.bodyWeight}
+                targetValue={weightTarget}
+                targetLabel={
+                  weightTarget != null ? `Cel ${formatKg(weightTarget)} kg` : undefined
+                }
+                emptyText="Brak wpisów masy w wybranym zakresie."
+              />
+              {weightTarget != null && forecast ? (
+                <div className="mt-3 rounded-2xl bg-[var(--raised)] p-4">
+                  <p className="font-bold">Cel: {formatKg(weightTarget)} kg</p>
+                  <p className="mt-1 text-sm text-mute">
+                    {forecast.remainingKg === 0
+                      ? "Cel osiągnięty."
+                      : `Do celu pozostało: ${forecast.remainingKg > 0 ? "+" : ""}${formatKg(forecast.remainingKg)} kg`}
+                  </p>
+                  <p className="text-sm text-mute">
+                    {forecast.etaIso
+                      ? `Prognoza osiągnięcia celu: ${forecast.etaIso} (tempo ${formatKg(forecast.kgPerWeek)} kg/tydz.)`
+                      : "Brak prognozy — trend z wybranego zakresu nie prowadzi do celu."}
+                  </p>
+                </div>
+              ) : null}
+            </>
+          );
+        })()}
+        <form onSubmit={saveWeightTarget} className="mt-4 flex flex-wrap items-end gap-3">
+          <Field label="Cel masy (kg)" error={bodyError}>
+            <input
+              className={fieldClass}
+              inputMode="decimal"
+              placeholder="np. 65"
+              value={weightTargetInput}
+              onChange={(e) => setWeightTargetInput(e.target.value)}
+            />
+          </Field>
+          <Button type="submit" tone="line">
+            Zapisz cel
+          </Button>
+          <span className="text-sm text-mute">Puste pole usuwa cel.</span>
+        </form>
+      </Card>
       <Card>
         <form onSubmit={addBody} className="flex flex-wrap items-end gap-3">
           <Field label={t.date}>

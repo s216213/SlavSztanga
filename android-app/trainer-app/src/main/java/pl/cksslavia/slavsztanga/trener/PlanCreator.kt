@@ -306,6 +306,7 @@ class PlanCreatorViewModel @Inject constructor(
                 tempo = item.tempo.trim(),
                 complexKey = item.complexKey.trim(),
                 setLoads = item.setLoads.takeIf { it.isNotEmpty() },
+                section = item.section,
             )
         }
         try {
@@ -346,6 +347,7 @@ class PlanCreatorViewModel @Inject constructor(
                         tempo = item.tempo,
                         complexKey = item.complexKey,
                         setLoads = item.setLoads,
+                        section = item.section,
                     )
                 },
                 baseUpdatedAt = draft.baseUpdatedAt,
@@ -1158,6 +1160,7 @@ private fun PlanEditorScreen(
                         tempo = item.tempo,
                         complexKey = item.complexKey,
                         setLoads = item.setLoads,
+                        section = item.section,
                     )
                 }
             }
@@ -2123,6 +2126,16 @@ private fun PlanItemEditorSheet(
                     BarbellPlates(targetKg = resolved)
                 }
 
+                Text(
+                    "Sekcja planu dnia",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                )
+                SegmentedChoice(
+                    options = listOf("warmup" to "Rozgrzewka", "main" to "Trening główny"),
+                    selected = item.section,
+                    onSelect = { section -> onUpdate { it.copy(section = section) } },
+                )
                 OutlinedTextField(
                     value = item.notes,
                     onValueChange = { value -> onUpdate { it.copy(notes = value) } },

@@ -74,6 +74,9 @@ interface SlavApi {
     @DELETE("api/v1/body-weight")
     suspend fun deleteBodyWeight(@Query("recorded_on") recordedOn: String)
 
+    @POST("api/v1/body-weight/target")
+    suspend fun bodyWeightTarget(@Body body: WeightTargetBody)
+
     @GET("api/v1/ranking")
     suspend fun ranking(): RankResponse
 

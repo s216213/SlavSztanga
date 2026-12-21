@@ -3,11 +3,15 @@ export function LineChart({
   label,
   unit = "kg",
   emptyText = "Brak danych. Pojawią się po zapisie treningu, rekordu albo masy ciała.",
+  targetValue = null,
+  targetLabel,
 }: {
   points: { x: string; y: number }[];
   label: string;
   unit?: string;
   emptyText?: string;
+  targetValue?: number | null;
+  targetLabel?: string;
 }) {
   if (points.length === 0) {
     return (
@@ -18,8 +22,8 @@ export function LineChart({
     );
   }
   const values = points.map((point) => point.y);
-  const rawMin = Math.min(...values);
-  const rawMax = Math.max(...values);
+  const rawMin = Math.min(...values, targetValue ?? Number.POSITIVE_INFINITY);
+  const rawMax = Math.max(...values, targetValue ?? Number.NEGATIVE_INFINITY);
   const span = rawMax - rawMin || Math.max(1, rawMax * 0.1);
   const min = rawMin - span * 0.15;
   const max = rawMax + span * 0.15;
@@ -59,6 +63,28 @@ export function LineChart({
             </g>
           );
         })}
+        {targetValue != null ? (
+          <g>
+            <line
+              x1={padX}
+              x2={width - padX}
+              y1={padY + (1 - (targetValue - min) / (max - min)) * (height - padY * 2)}
+              y2={padY + (1 - (targetValue - min) / (max - min)) * (height - padY * 2)}
+              stroke="#f5f5f5"
+              strokeWidth="1.5"
+              strokeDasharray="6 5"
+            />
+            <text
+              x={width - padX}
+              y={padY + (1 - (targetValue - min) / (max - min)) * (height - padY * 2) - 5}
+              textAnchor="end"
+              fontSize="11"
+              fill="var(--faint)"
+            >
+              {targetLabel ?? `Cel ${fmt(targetValue)}${unit ? ` ${unit}` : ""}`}
+            </text>
+          </g>
+        ) : null}
         <polygon fill="rgba(212,245,66,0.12)" points={area} />
         <polyline fill="none" stroke="#d4f542" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={line} />
         {coords.map((c, index) => (

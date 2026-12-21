@@ -97,6 +97,10 @@ struct ItemIn {
     complex_key: Option<String>,
     #[serde(default)]
     set_loads: Option<Vec<f64>>,
+    /// Sekcja planu dnia: "warmup" (rozgrzewka) albo "main" (trening
+    /// główny, domyślnie — stary klient bez pola działa bez zmian).
+    #[serde(default)]
+    section: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -219,6 +223,7 @@ struct PlanItemDto {
     tempo: String,
     complex_key: String,
     set_loads: Vec<f64>,
+    section: String,
 }
 
 #[derive(Serialize)]
@@ -296,6 +301,7 @@ struct ItemRow {
     tempo: String,
     complex_key: String,
     set_loads: String,
+    section: String,
 }
 
 async fn own_plan(
@@ -547,6 +553,15 @@ async fn replace_items(
         if tempo.chars().count() > 20 {
             return Err(AppError::validation("Tempo może mieć do 20 znaków".into()));
         }
+        let section = match item.section.as_deref() {
+            None | Some("main") => "main",
+            Some("warmup") => "warmup",
+            _ => {
+                return Err(AppError::validation(
+                    "Sekcja ćwiczenia to rozgrzewka albo trening główny".into(),
+                ));
+            }
+        };
         let complex = item.complex_key.clone().unwrap_or_default();
         if complex.chars().count() > 20 {
             return Err(AppError::validation(
@@ -555,8 +570,8 @@ async fn replace_items(
         }
         dbq!(execute, tx tx, r#"insert into plan_items
                (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis,
-                rest_seconds, notes, percent_exercise_id, tempo, complex_key, set_loads)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)"#, id, item.exercise_id, i32::try_from(index).unwrap_or(0), item.sets, item.reps, &item.load_type, crate::rules::round2(item.load_value), basis.as_deref(), item.rest_seconds.unwrap_or(0), notes(item.notes.as_deref().unwrap_or(""))?, item.percent_exercise_id, tempo, complex, loads)?;
+                rest_seconds, notes, percent_exercise_id, tempo, complex_key, set_loads, section)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)"#, id, item.exercise_id, i32::try_from(index).unwrap_or(0), item.sets, item.reps, &item.load_type, crate::rules::round2(item.load_value), basis.as_deref(), item.rest_seconds.unwrap_or(0), notes(item.notes.as_deref().unwrap_or(""))?, item.percent_exercise_id, tempo, complex, loads, section)?;
     }
     dbq!(execute, tx tx, "update plans set updated_at = now() where id = $1", id)?;
     crate::access::audit_tx(
@@ -1630,7 +1645,7 @@ async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, AppError> {
         r#"select i.id, i.exercise_id, e.name as exercise_name, e.category, e.record_lift,
                   i.sets, i.reps, i.load_type, i.load_value, i.percent_basis,
                   i.percent_exercise_id, src.name as percent_exercise_name,
-                  i.rest_seconds, i.notes, i.tempo, i.complex_key, i.set_loads
+                  i.rest_seconds, i.notes, i.tempo, i.complex_key, i.set_loads, i.section
            from plan_items i
            join exercises e on e.id = i.exercise_id
            left join exercises src on src.id = i.percent_exercise_id
@@ -1665,6 +1680,7 @@ async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, AppError> {
                 tempo: item.tempo,
                 complex_key: item.complex_key,
                 set_loads: decode_loads(&item.set_loads),
+                section: item.section,
             })
             .collect(),
     })
@@ -1681,9 +1697,9 @@ async fn duplicate_plan_tx(
            values ($1, $2, $3, $4) returning id"#, coach_id, name, kind, &source.notes)?;
     dbq!(execute, tx tx, r#"insert into plan_items
            (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
-            percent_exercise_id, tempo, complex_key, set_loads)
+            percent_exercise_id, tempo, complex_key, set_loads, section)
            select $2, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
-                  percent_exercise_id, tempo, complex_key, set_loads
+                  percent_exercise_id, tempo, complex_key, set_loads, section
            from plan_items where plan_id = $1"#, source.id, id)?;
     Ok(id)
 }

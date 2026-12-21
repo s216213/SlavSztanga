@@ -59,6 +59,8 @@ fun GradientLineChart(
     scaleFromZero: Boolean = false,
     modifier: Modifier = Modifier,
     heightDp: Int = 180,
+    /** Opcjonalna linia celu (np. cel masy ciała), rysowana przerywaną linią. */
+    targetValue: Double? = null,
 ) {
     val reducedMotion = rememberReducedMotion()
     val reveal = remember(values) { Animatable(if (reducedMotion) 1f else 0f) }
@@ -80,8 +82,8 @@ fun GradientLineChart(
             .semantics { contentDescription = chartDescription },
     ) {
         if (values.isEmpty()) return@Canvas
-        val rawMax = values.max()
-        val rawMin = values.min()
+        val rawMax = maxOf(values.max(), targetValue ?: values.max())
+        val rawMin = minOf(values.min(), targetValue ?: values.min())
         val maxValue: Double
         val minValue: Double
         if (scaleFromZero) {
@@ -106,6 +108,19 @@ fun GradientLineChart(
         listOf(0f, 0.5f, 1f).forEach { fraction ->
             val y = 14f + fraction * (size.height - 28f)
             drawLine(gridColor.copy(alpha = 0.45f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f)
+        }
+        targetValue?.let { target ->
+            val fraction = ((target - minValue) / span).toFloat().coerceIn(0f, 1f)
+            val y = size.height - 14f - fraction * (size.height - 28f)
+            drawLine(
+                lineEnd,
+                Offset(0f, y),
+                Offset(size.width, y),
+                strokeWidth = 3f,
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                    floatArrayOf(14f, 10f),
+                ),
+            )
         }
         val progress = reveal.value
         val revealedSegments = progress * (values.size - 1).coerceAtLeast(0).toFloat()

@@ -38,6 +38,17 @@ data class ScheduleItem(
     @SerializedName("rest_seconds") val restSeconds: Int = 0,
     @SerializedName("source_name") val sourceName: String? = null,
     val notes: String,
+    /** Sekcja planu dnia: "warmup" albo "main" (stare API = main). */
+    val section: String = "main",
+    /** Ostatni zalogowany wynik tego ćwiczenia sprzed dziś. */
+    val previous: PreviousResult? = null,
+)
+
+data class PreviousResult(
+    val date: String,
+    @SerializedName("weight_kg") val weightKg: Double,
+    val reps: Int,
+    val rir: Double? = null,
 )
 
 data class ScheduleSession(
@@ -66,6 +77,7 @@ data class NewSet(
     val reps: Int,
     @SerializedName("weight_kg") val weightKg: Double,
     val rpe: Double?,
+    val rir: Double? = null,
     val skipped: Boolean,
     val success: Boolean = true,
     val notes: String = "",
@@ -116,6 +128,7 @@ data class PlanItemSaveBody(
     val tempo: String = "",
     @SerializedName("complex_key") val complexKey: String = "",
     @SerializedName("set_loads") val setLoads: List<Double>? = null,
+    val section: String = "main",
 )
 
 data class PlanItemsSaveBody(
@@ -397,7 +410,14 @@ data class BodyWeightEntry(
     @SerializedName("weight_kg") val weightKg: Double,
 )
 
-data class BodyWeightList(val entries: List<BodyWeightEntry> = emptyList())
+data class BodyWeightList(
+    val entries: List<BodyWeightEntry> = emptyList(),
+    @SerializedName("target_weight_kg") val targetWeightKg: Double? = null,
+)
+
+data class WeightTargetBody(
+    @SerializedName("target_weight_kg") val targetWeightKg: Double?,
+)
 
 data class NotificationRow(
     val id: String,

@@ -874,10 +874,10 @@ async fn accept_proposal(
                 r#"insert into plan_items
                        (plan_id, exercise_id, sort_order, sets, reps, load_type,
                         load_value, percent_basis, rest_seconds, notes,
-                        percent_exercise_id, tempo, complex_key, set_loads)
+                        percent_exercise_id, tempo, complex_key, set_loads, section)
                    select $2, exercise_id, sort_order, sets, reps,
                           load_type, load_value, percent_basis, rest_seconds, notes,
-                          percent_exercise_id, tempo, complex_key, set_loads
+                          percent_exercise_id, tempo, complex_key, set_loads, section
                    from plan_items where plan_id = $1"#,
                 plan_id,
                 new_plan_id

@@ -8,6 +8,15 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.6.0 — 2026-12-21
+
+- Pakiet użyteczności: karta aktywnego planu z przyciskiem Trenuj, plan dnia
+  w sekcjach Rozgrzewka/Trening główny, tryb skupienia na jednym ćwiczeniu
+  (Poprzednie/Następne, chipsy serii, RIR, poprzedni wynik), timer przerwy
+  jako wielki okrąg ze stanem końca przerwy, celebracja rekordu, cel masy
+  ciała z wykresem, zakresami i prognozą — apka zawodnika i web.
+- Kody Androida z wersji: 1.6.0 = 106000.
+
 ## 1.5.9 — 2026-12-21
 
 - Android: usunięty wariant nofcm (zostają GitHub fcm i Play), tokeny sesji
