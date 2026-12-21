@@ -13,8 +13,8 @@ import type { Mode, Note } from "@/lib/types";
 /**
  * Nawigacja 2.0 (etap A): responsywny shell weba.
  * - telefon (<768 px): górny pasek + dolna nawigacja jak w aplikacjach + arkusz „Więcej",
- * - tablet (768–1099 px): wąski rail z ikonami i krótkimi etykietami,
- * - desktop (≥1100 px): sidebar 232 px z sekcjami i pełnymi etykietami.
+ * - tablet (768–1439 px): wąski rail z ikonami i krótkimi etykietami,
+ * - desktop (≥1440 px): sidebar 232 px z sekcjami i pełnymi etykietami.
  * Trasy i funkcje bez zmian — to wyłącznie warstwa prezentacji.
  */
 
@@ -453,8 +453,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      {/* ── Sidebar (desktop ≥1100 px) ─────────────────────────────── */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-line bg-card/70 backdrop-blur-xl min-[1100px]:flex">
+      {/* ── Sidebar (desktop ≥1440 px) ─────────────────────────────── */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-line bg-card/70 backdrop-blur-xl min-[1440px]:flex">
         <div className="px-5 pt-6 pb-4">
           <Link href={homePath(session.mode)} className="text-xl font-black tracking-[-0.02em]">
             {t.app}
@@ -506,8 +506,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* ── Rail (tablet 768–1099 px) ──────────────────────────────── */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[84px] flex-col items-center border-r border-line bg-card/70 backdrop-blur-xl md:max-[1099px]:flex">
+      {/* ── Rail (tablet 768–1439 px) ──────────────────────────────── */}
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[84px] flex-col items-center border-r border-line bg-card/70 backdrop-blur-xl md:max-[1439px]:flex">
         <Link
           href={homePath(session.mode)}
           aria-label={`${t.app} — strona główna`}
@@ -535,9 +535,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ── Treść ──────────────────────────────────────────────────── */}
-      <div className="md:pl-[84px] min-[1100px]:pl-[232px]">
+      <div className="md:pl-[84px] min-[1440px]:pl-[232px]">
         <header className="sticky top-0 z-30 border-b border-line bg-ink/80 pt-[env(safe-area-inset-top)] shadow-[0_12px_32px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
-          <div className="mx-auto flex min-h-16 w-full max-w-[1200px] items-center gap-2 px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex min-h-16 w-full max-w-[1200px] items-center gap-2 px-4 sm:px-6 lg:px-10">
             {/* Telefon: marka + rola; tablet/desktop: wyszukiwarka ⌘K. */}
             <div className="min-w-0 md:hidden">
               <Link href={homePath(session.mode)} className="block truncate text-lg leading-tight font-black tracking-[-0.02em]">
@@ -568,7 +568,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {bell}
               <button
                 type="button"
-                className="hidden min-h-12 rounded-full px-3 text-sm font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper md:max-[1099px]:block"
+                className="hidden min-h-12 rounded-full px-3 text-sm font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper md:max-[1439px]:block"
                 onClick={toggleTheme}
               >
                 {theme === "light" ? t.dark : t.light}
@@ -587,7 +587,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
         <main
           key={pathname}
-          className="page-in mx-auto w-full max-w-[1200px] px-4 pt-5 pb-[calc(104px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-8 lg:px-8"
+          className="page-in mx-auto w-full max-w-[1200px] px-4 pt-5 pb-[calc(104px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-8 lg:px-10"
         >
           {!online ? (
             <p
@@ -621,7 +621,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        <footer className="mx-auto hidden w-full max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 pb-8 text-xs text-faint sm:px-6 md:flex lg:px-8">
+        <footer className="mx-auto hidden w-full max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 pb-8 text-xs text-faint sm:px-6 md:flex lg:px-10">
           <span>CKS Slavia · Ruda Śląska</span>
           <VersionTag />
         </footer>
