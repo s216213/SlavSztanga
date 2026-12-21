@@ -35,7 +35,7 @@ Wdrożenie na serwer robi GitHub Actions po zielonym CI na `main`. Opis sekretó
 ```bash
 cd backend && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 cd frontend-web && pnpm test && pnpm lint && pnpm build
-cd android-app && gradle :app:testNofcmDebugUnitTest
+cd android-app && gradle :app:testFcmDebugUnitTest
 ```
 
 Test integracyjny API uruchamia się tylko wtedy, gdy `DATABASE_URL` zawiera słowo `test`.

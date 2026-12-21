@@ -4,14 +4,40 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: slavsztanga
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: slavsztanga_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U slavsztanga"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # api_flow odpala się tylko gdy DATABASE_URL zawiera "test".
+      DATABASE_URL: postgres://slavsztanga:test@localhost:5432/slavsztanga_test
+      JWT_SECRET: test-secret-test-secret-test-secret
+      SUPERADMIN_LOGIN: admin
+      SUPERADMIN_PASSWORD: AdminHaslo123
+      SUPERADMIN_NAME: Właściciel
+      SUPERADMIN_SEX: male
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@nightly
         with:
-          components: rustfmt
+          components: rustfmt, clippy
       - name: Wersja platformy
         run: |
           V=$(node scripts/read-version.mjs version)
@@ -20,8 +46,12 @@ jobs:
       - name: fmt
         working-directory: backend
         run: cargo fmt --check
-      # Pełna kompilacja (clippy/testy/obraz Docker) jest na OCI w workflow Deploy.
-      # Actions tylko sprawdza format — żeby Deploy nie czekał na długi cargo build.
+      - name: clippy
+        working-directory: backend
+        run: cargo clippy --all-targets -- -D warnings
+      - name: test
+        working-directory: backend
+        run: cargo test
 
   web:
     runs-on: ubuntu-latest
@@ -46,7 +76,25 @@ jobs:
       - run: pnpm lint
       - run: pnpm build
 
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.filter.outputs.android }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            android:
+              - 'android-app/**'
+              - 'VERSION.toml'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/release.yml'
+
   android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -77,22 +125,15 @@ jobs:
           # Artifact z CI instalowany na telefonie — produkcyjne API, nie emulator.
           API_BASE_URL: https://slav-sztanga.duckdns.org
         run: |
-          gradle :app:testNofcmDebugUnitTest -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
-          if [ -f app/google-services.json ]; then
-            gradle :app:assembleFcmDebug :trainer-app:assembleFcmDebug -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
-          else
-            echo "Brak sekretu GOOGLE_SERVICES_JSON, buduję wariant nofcm."
-            gradle :app:assembleNofcmDebug :trainer-app:assembleNofcmDebug -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
-          fi
+          gradle :app:testFcmDebugUnitTest -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
+          gradle :app:assembleFcmDebug :trainer-app:assembleFcmDebug -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
       - uses: actions/upload-artifact@v6
         with:
           name: slavsztanga-apk
           if-no-files-found: warn
           path: |
             android-app/app/build/outputs/apk/fcm/debug/*.apk
-            android-app/app/build/outputs/apk/nofcm/debug/*.apk
             android-app/trainer-app/build/outputs/apk/fcm/debug/*.apk
-            android-app/trainer-app/build/outputs/apk/nofcm/debug/*.apk
 
   e2e:
     runs-on: ubuntu-latest

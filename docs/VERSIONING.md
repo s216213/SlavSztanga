@@ -18,10 +18,8 @@ min_trainer_android_version_code = 29
 ## Wydanie
 
 1. Podnieś `version` i kody zmienionych aplikacji w `VERSION.toml` (oraz `version` w `backend/Cargo.toml` i `frontend-web/package.json`, muszą być takie same).
-2. Wypchnij na `main`. Po zielonym CI:
-   - **Deploy** buduje backend i web na OCI (`docker compose --build`).
-   - **Release** tworzy tag `vX.Y.Z` i GitHub Release z plikami `slavsztanga.apk` oraz `slavsztanga-trener.apk` (gdy tag jeszcze nie istnieje).
-3. Jeśli tag już istnieje, release APK jest pomijany.
+2. Wypchnij na `main`. **Release** od razu buduje podpisane APK/AAB. Publikacja tagu `vX.Y.Z` i GitHub Release (pliki `slavsztanga.apk`, `slavsztanga-trener.apk` oraz `.aab`) czeka na zielony CI tego commita. **Deploy** buduje backend i web na OCI (`docker compose --build`) też dopiero po zielonym CI.
+3. Jeśli tag już istnieje, budowa i publikacja release są pomijane.
 
 ## Podpis APK (krytyczne dla aktualizacji)
 
@@ -43,7 +41,7 @@ Sekrety GitHub Actions:
 | `ANDROID_KEYSTORE_PASSWORD` | hasło magazynu |
 | `ANDROID_KEY_ALIAS` | alias (np. `slavsztanga`) |
 | `ANDROID_KEY_PASSWORD` | hasło klucza |
-| `GOOGLE_SERVICES_JSON` | opcjonalnie — wtedy release buduje wariant `fcm` |
+| `GOOGLE_SERVICES_JSON` | wymagane — CI i release budują wariant `fcm` |
 | `ANDROID_UPDATE_GITHUB_TOKEN` | opcjonalnie — fine-grained PAT z `contents:read`, gdy repo/release jest prywatne |
 
 Lokalnie w `android-app/local.properties` (gitignored):

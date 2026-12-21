@@ -8,13 +8,14 @@
   powiadomienie w skrzynce,
   zawody (publikacja → zgłoszenie → potwierdzenie), crash reporting
   z deduplikacją, raport backupu, status/logi admina.
-  Uruchamia go istniejący workflow **Backend check** (`cargo test`,
+  Uruchamia go job **backend** w workflow **CI** (`cargo test` na PR
+  i push), job **e2e**, workflow **Backend check** (`cargo test`,
   nocny + ręczny) oraz lokalnie `cargo test`.
 - **Web smoke** `frontend-web/lib/platform-smoke.test.ts` +
   `lib/pwa.test.ts` — w istniejącym jobie web CI (`pnpm test`):
   powłoka PWA/service worker, zgodność wersji, osobne kody aplikacji.
 - **Android** — testy jednostkowe w istniejącym jobie CI
-  (`:app:testNofcmDebugUnitTest`), w tym logika minimalnej wersji
+  (`:app:testFcmDebugUnitTest`), w tym logika minimalnej wersji
   i widgetu.
 
 ## Do wklejenia przez właściciela (integracja nie edytuje workflowów)

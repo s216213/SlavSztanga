@@ -1,7 +1,7 @@
 name: Backend check
 
-# Osobny, nie blokuje Deploy. Pełny cargo clippy + testy na Actions
-# gdy chcesz je odpalić ręcznie albo nocą — produkcyjny build i tak jest na OCI.
+# Nocny / ręczny powtórny przebieg clippy i cargo test.
+# Bramką merge i Deploy jest job backend w workflow CI.
 
 on:
   workflow_dispatch:
