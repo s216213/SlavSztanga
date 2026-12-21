@@ -664,8 +664,17 @@ async fn ensure_owner_athlete(pool: &Db, user_id: Uuid) -> anyhow::Result<()> {
     {
         Some(id) => id,
         None => {
-            dbq!(scalar_one, pool pool, r#"insert into groups (coach_id, name) values ($1, 'CKS Slavia Ruda Śląska')
-                   returning id"#, user_id)?
+            // Wyścig równoległych bootstrapów: konflikt unikalnej nazwy
+            // grupy trenera nie jest błędem, bierzemy istniejącą grupę.
+            let inserted: Option<Uuid> = dbq!(scalar_opt, pool pool, r#"insert into groups (coach_id, name) values ($1, 'CKS Slavia Ruda Śląska')
+                   on conflict do nothing
+                   returning id"#, user_id)?;
+            match inserted {
+                Some(id) => id,
+                None => {
+                    dbq!(scalar_one, pool pool, "select id from groups where coach_id = $1 order by created_at limit 1", user_id)?
+                }
+            }
         }
     };
     dbq!(execute, pool pool, r#"insert into athletes (user_id, coach_id, group_id)
