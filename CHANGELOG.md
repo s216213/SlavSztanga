@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.6.1 — 2026-12-21
+
+- Naprawa aplikacji trenera po R8: modele danych trenera i UI chronione
+  przed obfuskacją (Gson czyta je po nazwach pól) — koniec błędów
+  „brak połączenia z serwerem" i crashy na ekranach trenera.
+
 ## 1.6.0 — 2026-12-21
 
 - Pakiet użyteczności: karta aktywnego planu z przyciskiem Trenuj, plan dnia
