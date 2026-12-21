@@ -889,7 +889,7 @@ class CoachStage2ViewModel @Inject constructor(private val api: SlavApi) : ViewM
             try {
                 // Generowanie propozycji z dziennika niczego samo nie zmienia
                 // w planie — decyduje trener jednym tapnięciem.
-                runCatching { api.generateProgression(GenerateProgressionBody()) }
+                runCatching { api.generateProgression(GenerateProgressionBody()) }.getOrNull()
                 proposals = api.progressionProposals("pending").proposals
                 athletes = runCatching { api.readinessAthletes(30).athletes }.getOrDefault(emptyList())
                 alerts = runCatching { api.readinessAlerts().alerts }.getOrDefault(emptyList())

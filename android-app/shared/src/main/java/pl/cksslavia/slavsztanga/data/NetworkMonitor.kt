@@ -52,7 +52,7 @@ class NetworkMonitor @Inject constructor(
         val request = NetworkRequest.Builder()
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .build()
-        runCatching { manager.registerNetworkCallback(request, callback) }
-        awaitClose { runCatching { manager.unregisterNetworkCallback(callback) } }
+        runCatching { manager.registerNetworkCallback(request, callback) }.getOrNull()
+        awaitClose { runCatching { manager.unregisterNetworkCallback(callback) }.getOrNull() }
     }.distinctUntilChanged()
 }

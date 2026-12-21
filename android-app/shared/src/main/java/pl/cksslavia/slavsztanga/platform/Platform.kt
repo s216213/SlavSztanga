@@ -16,34 +16,11 @@ object VersionGate {
     fun updateRequired(installedCode: Long, minCode: Long): Boolean =
         minCode > 0 && installedCode in 1 until minCode
 
-    /**
-     * Czy serwer ma nowszy build tej aplikacji (latest_client),
-     * ale stary nadal może rozmawiać z API.
-     */
-    fun updateAvailable(installedCode: Long, latestCode: Long): Boolean =
-        latestCode > 0 && installedCode in 1 until latestCode
-
     /** Wyciąga minimalny kod właściwej aplikacji z odpowiedzi /health. */
-    fun minCodeFromHealth(healthJson: String, trainerApp: Boolean): Long? =
-        clientCodeFromHealth(healthJson, "min_client", trainerApp)
-
-    /** Wyciąga najnowszy kod właściwej aplikacji z odpowiedzi /health. */
-    fun latestCodeFromHealth(healthJson: String, trainerApp: Boolean): Long? =
-        clientCodeFromHealth(healthJson, "latest_client", trainerApp)
-
-    /** Semver platformy z pola `version` w /health. */
-    fun platformVersionFromHealth(healthJson: String): String? =
-        Regex(""""version"\s*:\s*"([^"]+)"""")
-            .find(healthJson)?.groupValues?.get(1)
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-
-    /**
-     * Parsowanie ręczne: org.json w testach jednostkowych jest stubem,
-     * a odpowiedź /health ma stabilny, prosty kształt.
-     */
-    fun clientCodeFromHealth(healthJson: String, section: String, trainerApp: Boolean): Long? {
-        val block = Regex(""""$section"\s*:\s*\{([^}]*)\}""")
+    fun minCodeFromHealth(healthJson: String, trainerApp: Boolean): Long? {
+        // Parsowanie ręczne: org.json w testach jednostkowych jest stubem,
+        // a odpowiedź /health ma stabilny, prosty kształt.
+        val minClient = Regex(""""min_client"\s*:\s*\{([^}]*)\}""")
             .find(healthJson)?.groupValues?.get(1) ?: return null
         val key = if (trainerApp) {
             "trainer_android_version_code"
@@ -51,7 +28,7 @@ object VersionGate {
             "athlete_android_version_code"
         }
         return Regex(""""$key"\s*:\s*(\d+)""")
-            .find(block)?.groupValues?.get(1)?.toLongOrNull()
+            .find(minClient)?.groupValues?.get(1)?.toLongOrNull()
             ?.takeIf { it > 0 }
     }
 }
@@ -91,7 +68,7 @@ object CrashReporter {
                     .put("message", (error.message ?: error.javaClass.simpleName).take(500))
                     .put("stack", error.stackTraceToString().take(20_000))
                 File(appContext.filesDir, FILE_NAME).writeText(payload.toString())
-            }
+            }.getOrNull()
             if (previous != null) {
                 previous.uncaughtException(thread, error)
             } else {
@@ -122,7 +99,7 @@ object CrashReporter {
                     file.delete()
                 }
                 connection.disconnect()
-            }
+            }.getOrNull()
         }
     }
 }

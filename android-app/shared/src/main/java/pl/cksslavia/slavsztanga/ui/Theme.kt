@@ -396,8 +396,6 @@ fun SlavTheme(
     val context = LocalContext.current
     SideEffect {
         val window = (context as? Activity)?.window ?: return@SideEffect
-        window.statusBarColor = scheme.background.toArgb()
-        window.navigationBarColor = scheme.background.toArgb()
         val controller = WindowCompat.getInsetsController(window, view)
         controller.isAppearanceLightStatusBars = !dark
         controller.isAppearanceLightNavigationBars = !dark

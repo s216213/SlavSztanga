@@ -114,7 +114,7 @@ import java.util.Locale
 import javax.inject.Inject
 
 private val WARSAW: ZoneId = ZoneId.of("Europe/Warsaw")
-private val PL = Locale("pl")
+private val PL = Locale.forLanguageTag("pl")
 
 fun eventKindLabel(kind: String): String = when (kind) {
     "competition" -> "Zawody"

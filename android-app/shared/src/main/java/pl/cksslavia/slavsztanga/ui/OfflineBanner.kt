@@ -49,7 +49,7 @@ fun OfflineBanner(
     val monitor = remember(context) { NetworkMonitor(context.applicationContext) }
     val online by monitor.onlineFlow().collectAsState(initial = monitor.isOnline())
     val updatedLabel = lastUpdatedAt?.takeIf { it > 0 }?.let {
-        SimpleDateFormat("HH:mm", Locale("pl")).format(Date(it))
+        SimpleDateFormat("HH:mm", Locale.forLanguageTag("pl")).format(Date(it))
     }
     val label = SyncLogic.statusLabel(online, pending, conflicts, updatedLabel)
     AnimatedVisibility(

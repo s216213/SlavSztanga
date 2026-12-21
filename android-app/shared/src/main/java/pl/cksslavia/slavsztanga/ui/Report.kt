@@ -163,7 +163,7 @@ private fun openPdf(context: Context, file: File) {
         setDataAndType(pdfUri(context, file), "application/pdf")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    runCatching { context.startActivity(intent) }
+    runCatching { context.startActivity(intent) }.getOrNull()
 }
 
 private fun sharePdf(context: Context, file: File) {
@@ -174,7 +174,7 @@ private fun sharePdf(context: Context, file: File) {
     }
     runCatching {
         context.startActivity(Intent.createChooser(intent, "Udostępnij raport PDF"))
-    }
+    }.getOrNull()
 }
 
 @Composable

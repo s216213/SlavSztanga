@@ -136,7 +136,7 @@ class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel()
 
     fun markAllRead() {
         viewModelScope.launch {
-            runCatching { api.readNotifications(ReadBody()) }
+            runCatching { api.readNotifications(ReadBody()) }.getOrNull()
             val now = Instant.now().toString()
             items = items.map { it.copy(readAt = it.readAt ?: now) }
         }
@@ -145,7 +145,7 @@ class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel()
     fun markRead(item: NotificationRow) {
         if (item.readAt != null) return
         items = items.map { if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it }
-        viewModelScope.launch { runCatching { api.readNotifications(ReadBody(listOf(item.id))) } }
+        viewModelScope.launch { runCatching { api.readNotifications(ReadBody(listOf(item.id))) }.getOrNull() }
     }
 
     /** Usuwa lokalnie od razu; zwraca true, gdy backend potwierdził (Cofnij = restore). */
@@ -287,7 +287,7 @@ fun relativeTimePl(createdAt: String, now: Instant = Instant.now()): String {
         minutes < 60 -> "$minutes min temu"
         date == today -> "dziś $time"
         date == today.minusDays(1) -> "wczoraj $time"
-        else -> date.format(DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale("pl", "PL")))
+        else -> date.format(DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("pl-PL")))
     }
 }
 
