@@ -8,6 +8,13 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.5.6 — 2026-12-21
+
+- Wydania GitHub zawierają teraz także pakiety AAB wariantu Google Play
+  (zawodnik i trener) oraz prawdziwy opis zmian z tego pliku zamiast
+  szablonu. Konto dewelopera Google Play zweryfikowane — przygotowanie
+  do testów zamkniętych.
+
 ## 1.5.5 — 2026-12-20
 
 - Naprawiony „Błąd serwera” w panelu planu startu na stronie zawodów:
