@@ -157,9 +157,8 @@ pub fn verify_password(password: &str, encoded: &str) -> bool {
 pub fn verify_password_dummy(password: &str) {
     use std::sync::OnceLock;
     static DUMMY_HASH: OnceLock<String> = OnceLock::new();
-    let hash = DUMMY_HASH.get_or_init(|| {
-        hash_password("slavsztanga-dummy-login-timing").unwrap_or_default()
-    });
+    let hash = DUMMY_HASH
+        .get_or_init(|| hash_password("slavsztanga-dummy-login-timing").unwrap_or_default());
     let _ = verify_password(password, hash);
 }
 

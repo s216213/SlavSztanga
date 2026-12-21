@@ -44,6 +44,7 @@ pub fn router() -> Router<AppState> {
             "/body-weight",
             get(list_weight).post(add_weight).delete(delete_weight),
         )
+        .route("/body-weight/target", post(set_weight_target))
         .route("/ranking", get(ranking))
         .route("/ranking/period", get(ranking_period))
         .route("/athletes/{id}/form", get(athlete_form))
@@ -109,6 +110,14 @@ struct SessionOut {
     items: Vec<ItemOut>,
 }
 
+#[derive(Serialize, Clone)]
+struct PreviousOut {
+    date: NaiveDate,
+    weight_kg: f64,
+    reps: i32,
+    rir: Option<f64>,
+}
+
 #[derive(Serialize)]
 struct ItemOut {
     item_id: Uuid,
@@ -123,6 +132,10 @@ struct ItemOut {
     rest_seconds: i32,
     notes: String,
     source_name: Option<String>,
+    /// Sekcja planu dnia: "warmup" albo "main".
+    section: String,
+    /// Ostatni zalogowany wynik tego ćwiczenia sprzed dziś (tryb skupienia).
+    previous: Option<PreviousOut>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -157,6 +170,7 @@ struct SchedRow {
     source_lift: Option<String>,
     rest_seconds: Option<i32>,
     item_notes: Option<String>,
+    section: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -166,6 +180,8 @@ struct NewSet {
     reps: i32,
     weight_kg: f64,
     rpe: Option<f64>,
+    #[serde(default)]
+    rir: Option<f64>,
     skipped: Option<bool>,
     notes: Option<String>,
     confirm_record: Option<bool>,
@@ -333,7 +349,7 @@ async fn schedule(
                   p.notes as plan_notes, pi.id as item_id, e.id as exercise_id, e.name as exercise_name,
                   e.category, pi.sets, pi.reps, pi.load_type, pi.load_value, pi.percent_basis,
                   e.record_lift, src.name as source_name, src.record_lift as source_lift,
-                  pi.rest_seconds, pi.notes as item_notes
+                  pi.rest_seconds, pi.notes as item_notes, pi.section
            from plan_assignments pa
            left join programs pr on pr.id = pa.program_id
            left join program_blocks pb on pb.id = pa.program_block_id
@@ -353,6 +369,32 @@ async fn schedule(
         filter.show_archived
     )?;
     let prs = current_prs(&state, athlete_id).await?;
+    // Poprzedni wynik per ćwiczenie (najlepsza seria z ostatniego dnia
+    // przed dziś) — jedno zapytanie zbiorcze, bez N+1.
+    let previous_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, NaiveDate, f64, i32, Option<f64>),
+        r#"select ls.exercise_id, wl.session_date, ls.weight_kg, ls.reps, ls.rir
+           from log_sets ls
+           join workout_logs wl on wl.id = ls.log_id
+           where wl.athlete_id = $1 and wl.session_date < $2
+             and ls.skipped = false and ls.success = true and ls.reps >= 1
+           order by wl.session_date desc, ls.weight_kg desc"#,
+        athlete_id,
+        today
+    )?;
+    let mut previous_by_exercise: HashMap<Uuid, PreviousOut> = HashMap::new();
+    for (exercise_id, date, weight_kg, reps, rir) in previous_rows {
+        previous_by_exercise
+            .entry(exercise_id)
+            .or_insert(PreviousOut {
+                date,
+                weight_kg,
+                reps,
+                rir,
+            });
+    }
     let rows: Vec<SchedRow> = if restrict {
         rows.into_iter()
             .filter(|row| {
@@ -433,6 +475,8 @@ async fn schedule(
                 rest_seconds: row.rest_seconds.unwrap_or_default(),
                 notes: row.item_notes.unwrap_or_default(),
                 source_name: row.source_name,
+                section: row.section.unwrap_or_else(|| "main".to_string()),
+                previous: previous_by_exercise.get(&exercise_id).cloned(),
             });
     }
     let empty_message = if sessions.is_empty() {
@@ -658,9 +702,9 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
         };
         let success = set.success.unwrap_or(true);
         let set_id: Uuid = dbq!(scalar_one, tx tx, r#"insert into log_sets
-               (log_id, exercise_id, set_index, reps, weight_kg, rpe, skipped, notes, confirm_record, success)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-               returning id"#, log_id, set.exercise_id, set.set_index, set.reps, rules::round2(set.weight_kg), set.rpe, set.skipped.unwrap_or(false), notes(set.notes.as_deref().unwrap_or(""))?, set.confirm_record.unwrap_or(false) && success, success)?;
+               (log_id, exercise_id, set_index, reps, weight_kg, rpe, skipped, notes, confirm_record, success, rir)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+               returning id"#, log_id, set.exercise_id, set.set_index, set.reps, rules::round2(set.weight_kg), set.rpe, set.skipped.unwrap_or(false), notes(set.notes.as_deref().unwrap_or(""))?, set.confirm_record.unwrap_or(false) && success, success, set.rir.filter(|rir| (0.0..=10.0).contains(rir)))?;
         let skipped = set.skipped.unwrap_or(false);
         if skipped || !success || set.reps < 1 {
             continue;
@@ -1018,11 +1062,57 @@ async fn list_weight(
            where athlete_id = $1 order by recorded_on"#,
         athlete_id
     )?;
+    let target: Option<Option<f64>> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        "select target_weight_kg from athletes where user_id = $1",
+        athlete_id
+    )?;
     Ok(Json(json!({
         "entries": rows.into_iter().map(|(recorded_on, weight_kg)| json!({
             "recorded_on": recorded_on, "weight_kg": weight_kg
-        })).collect::<Vec<_>>()
+        })).collect::<Vec<_>>(),
+        "target_weight_kg": target.flatten()
     })))
+}
+
+#[derive(Deserialize)]
+struct WeightTargetBody {
+    athlete_id: Option<Uuid>,
+    /// null czyści cel masy.
+    target_weight_kg: Option<f64>,
+}
+
+async fn set_weight_target(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    ValidatedJson(body): ValidatedJson<WeightTargetBody>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let athlete_id = resolve_athlete(&state, &actor, body.athlete_id).await?;
+    require_athlete(&state, &actor, athlete_id).await?;
+    let target = match body.target_weight_kg {
+        Some(kg) => Some(validate::body_kg(kg)?),
+        None => None,
+    };
+    let mut tx = state.pool.begin().await?;
+    dbq!(
+        execute,
+        tx tx,
+        "update athletes set target_weight_kg = $2, updated_at = now() where user_id = $1",
+        athlete_id,
+        target
+    )?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "update",
+        "body_weight_target",
+        Some(athlete_id),
+        json!({ "target_weight_kg": target }),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({ "ok": true, "target_weight_kg": target })))
 }
 
 async fn add_weight(
@@ -1158,7 +1248,10 @@ async fn ranking(
     let mut prs_by_athlete: HashMap<Uuid, HashMap<String, f64>> = HashMap::new();
     for (athlete_id, lift, weight) in pr_rows {
         if let Some(weight) = weight {
-            prs_by_athlete.entry(athlete_id).or_default().insert(lift, weight);
+            prs_by_athlete
+                .entry(athlete_id)
+                .or_default()
+                .insert(lift, weight);
         }
     }
     let body_rows = dbq!(
@@ -2193,8 +2286,7 @@ async fn ws_upgrade(
         }
         actor.id
     } else if let Some(ticket) = query.ticket {
-        let Some((_, (user_id, expires))) =
-            state.ws_tickets.remove(&auth::token_hash(&ticket))
+        let Some((_, (user_id, expires))) = state.ws_tickets.remove(&auth::token_hash(&ticket))
         else {
             return Err(AppError::Unauthorized);
         };

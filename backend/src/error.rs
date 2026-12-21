@@ -138,8 +138,18 @@ impl IntoResponse for AppError {
             Self::Unauthorized => (StatusCode::UNAUTHORIZED, None, self.to_string(), None),
             Self::Forbidden => (StatusCode::FORBIDDEN, None, self.to_string(), None),
             Self::NotFound => (StatusCode::NOT_FOUND, None, self.to_string(), None),
-            Self::Validation(msg) => (StatusCode::UNPROCESSABLE_ENTITY, Some("validation"), msg.clone(), None),
-            Self::RateLimited => (StatusCode::TOO_MANY_REQUESTS, Some("rate_limited"), self.to_string(), None),
+            Self::Validation(msg) => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Some("validation"),
+                msg.clone(),
+                None,
+            ),
+            Self::RateLimited => (
+                StatusCode::TOO_MANY_REQUESTS,
+                Some("rate_limited"),
+                self.to_string(),
+                None,
+            ),
             Self::TooManyRequests(msg) => (
                 StatusCode::TOO_MANY_REQUESTS,
                 Some("rate_limited"),
