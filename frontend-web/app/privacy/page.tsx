@@ -39,7 +39,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "5. Usuwanie konta i danych",
     body: [
-      "Konto i dane usuwa trener lub administrator klubu na prośbę zawodnika — wystarczy zgłosić to trenerowi osobiście albo przez wiadomość w aplikacji. Po usunięciu konta dane treningowe zawodnika są kasowane z platformy; kopie zapasowe serwera są nadpisywane w ramach rotacji backupów.",
+      "Konto i dane usuwa trener lub administrator klubu na prośbę zawodnika — wystarczy zgłosić to trenerowi osobiście albo przez wiadomość w aplikacji. Po usunięciu konta dane treningowe zawodnika są kasowane z platformy; kopie zapasowe serwera są nadpisywane w ramach rotacji backupów. Szczegółowe kroki i zakres usuwanych danych: slav-sztanga.duckdns.org/delete-account.",
       "Wylogowanie w aplikacji usuwa z urządzenia lokalne dane konta i kolejkę synchronizacji.",
     ],
   },

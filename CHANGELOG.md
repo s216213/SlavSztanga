@@ -8,6 +8,13 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.5.7 — 2026-12-21
+
+- Publiczna strona usuwania konta `/delete-account` (wymóg Google Play):
+  kroki zgłoszenia prośby, zakres usuwanych danych i okresy
+  przechowywania kopii zapasowych. Link dodany też do polityki
+  prywatności.
+
 ## 1.5.6 — 2026-12-21
 
 - Wydania GitHub zawierają teraz także pakiety AAB wariantu Google Play
