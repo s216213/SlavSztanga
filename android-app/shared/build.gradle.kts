@@ -35,6 +35,7 @@ android {
     defaultConfig {
         minSdk = 26
         buildConfigField("String", "VERSION_NAME", "\"$platformVersion\"")
+        buildConfigField("boolean", "IS_PLAY_BUILD", "false")
     }
 
     buildTypes {
@@ -76,7 +77,10 @@ android {
         // matchingFallbacks brał :shared w wariancie fcm, AGP nie
         // deklarował zależności zadań mergePlay* od wyjść :shared
         // i Gradle przerywał build błędem implicit dependency.
-        create("play") { dimension = "push" }
+        create("play") {
+            dimension = "push"
+            buildConfigField("boolean", "IS_PLAY_BUILD", "true")
+        }
     }
 
 }

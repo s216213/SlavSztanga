@@ -84,9 +84,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pl.cksslavia.slavsztanga.BuildConfig
 import pl.cksslavia.slavsztanga.data.ApiErrors
 import pl.cksslavia.slavsztanga.data.AnnouncementBody
@@ -137,7 +139,11 @@ import pl.cksslavia.slavsztanga.ui.ThemeModeSelector
 import pl.cksslavia.slavsztanga.ui.infoColor
 import pl.cksslavia.slavsztanga.ui.successColor
 import pl.cksslavia.slavsztanga.ui.warningColor
+import pl.cksslavia.slavsztanga.platform.installedVersionCode
+import pl.cksslavia.slavsztanga.ui.PlayManualUpdateDialog
+import pl.cksslavia.slavsztanga.ui.PlayManualUpdateOffer
 import pl.cksslavia.slavsztanga.update.AppUpdater
+import pl.cksslavia.slavsztanga.update.readClientHealth
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -198,6 +204,11 @@ class TrainerViewModel @Inject constructor(
     var busy by mutableStateOf(false)
     var updateMessage by mutableStateOf<String?>(null)
     var updating by mutableStateOf(false)
+    var playUpdateOffer by mutableStateOf<PlayManualUpdateOffer?>(null)
+
+    fun dismissPlayUpdate() {
+        playUpdateOffer = null
+    }
 
     /** Toasty per ekran: komunikat znika sam, nie wisi na wszystkich zakładkach. */
     private val _toasts = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -506,7 +517,25 @@ class TrainerViewModel @Inject constructor(
         viewModelScope.launch {
             updating = true
             updateMessage = null
+            playUpdateOffer = null
             try {
+                if (BuildConfig.IS_PLAY_BUILD) {
+                    val health = withContext(Dispatchers.IO) { readClientHealth(trainerApp = true) }
+                    if (health == null) {
+                        updateMessage = "Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie."
+                        return@launch
+                    }
+                    val installed = installedVersionCode(context)
+                    if (!health.newerThan(installed)) {
+                        updateMessage = "Masz najnowszą wersję."
+                        return@launch
+                    }
+                    playUpdateOffer = PlayManualUpdateOffer(
+                        required = health.updateRequired(installed),
+                        remoteVersion = health.version,
+                    )
+                    return@launch
+                }
                 if (!updater.canRequestPackageInstalls()) {
                     updateMessage = "Zezwól na instalację z tej aplikacji w ustawieniach."
                     context.startActivity(updater.settingsIntentForUnknownSources())
@@ -1486,7 +1515,7 @@ Card {
     model.updateMessage?.let { message ->
         Text(
             message,
-            color = if (message.contains("nie powiodła")) MaterialTheme.colorScheme.error else successColor(),
+            color = if (message.contains("nie powiodła") || message.contains("Nie udało")) MaterialTheme.colorScheme.error else successColor(),
             fontWeight = FontWeight.Medium,
             fontSize = 14.sp,
         )
@@ -1498,6 +1527,13 @@ Card {
     }
 }
 
+    }
+    model.playUpdateOffer?.let { offer ->
+        PlayManualUpdateDialog(
+            offer = offer,
+            localVersion = BuildConfig.VERSION_NAME,
+            onDismiss = { model.dismissPlayUpdate() },
+        )
     }
 }
 

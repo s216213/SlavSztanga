@@ -66,8 +66,9 @@ serwerze, nic nie ginie.
 
 Wariant Play: pakiety `.aab` do sklepu budują się z osobnego wariantu
 `play` obu aplikacji — z FCM, ale **bez** uprawnienia
-`REQUEST_INSTALL_PACKAGES` i bez mechanizmu aktualizacji spoza sklepu
-(aktualizacje tylko przez Google Play). Wariant GitHub (`fcm`, APK
+`REQUEST_INSTALL_PACKAGES`. Sprawdzenie `/health` pokazuje okienko,
+a przycisk otwiera kartę aplikacji w Google Play (bez pobierania APK
+z GitHuba). Wariant GitHub (`fcm`, APK
 w release) zostaje bez zmian dla osób aktualizujących przez GitHub;
 oba warianty budują się i testują w CI równolegle (GitHub: APK,
 Play: AAB z weryfikacją manifestu bez uprawnienia instalacji). Do Play Console

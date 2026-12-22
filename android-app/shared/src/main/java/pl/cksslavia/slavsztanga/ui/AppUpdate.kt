@@ -54,15 +54,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import pl.cksslavia.slavsztanga.platform.VersionGate
 import pl.cksslavia.slavsztanga.platform.installedVersionCode
 import pl.cksslavia.slavsztanga.shared.BuildConfig
 import pl.cksslavia.slavsztanga.update.AppUpdater
+import pl.cksslavia.slavsztanga.update.PlayStore
 import pl.cksslavia.slavsztanga.update.UpdateInfo
 import pl.cksslavia.slavsztanga.update.UpdatePromptPolicy
 import pl.cksslavia.slavsztanga.update.UpdatePromptStore
-import java.net.HttpURLConnection
-import java.net.URL
+import pl.cksslavia.slavsztanga.update.readClientHealth
 
 private data class UpdateOffer(
     val required: Boolean,
@@ -85,6 +84,7 @@ private enum class UpdatePhase {
  * Samo sprawdzenie aktualizacji przy starcie (obie aplikacje).
  * Kod poniżej min_client blokuje pracę; nowszy latest_client pokazuje
  * okienko z „Zaktualizuj” i „Później” (drzemka 24 h). Brak sieci = brak okienka.
+ * Wariant Play otwiera Google Play zamiast pobierać APK.
  */
 @Composable
 fun RequiredUpdateGate(trainerApp: Boolean, updater: AppUpdater) {
@@ -94,11 +94,9 @@ fun RequiredUpdateGate(trainerApp: Boolean, updater: AppUpdater) {
 
     LaunchedEffect(trainerApp) {
         val installed = installedVersionCode(context)
-        val health = withContext(Dispatchers.IO) { readHealth(trainerApp) } ?: return@LaunchedEffect
-        val required = health.minCode != null &&
-            VersionGate.updateRequired(installed, health.minCode)
-        val available = health.latestCode != null &&
-            VersionGate.updateAvailable(installed, health.latestCode)
+        val health = withContext(Dispatchers.IO) { readClientHealth(trainerApp) } ?: return@LaunchedEffect
+        val required = health.updateRequired(installed)
+        val available = health.updateAvailable(installed)
         val key = UpdatePromptPolicy.promptKey(health.version, health.latestCode ?: 0L)
         val next = when {
             required -> UpdateOffer(
@@ -119,6 +117,8 @@ fun RequiredUpdateGate(trainerApp: Boolean, updater: AppUpdater) {
         } ?: return@LaunchedEffect
         if (!next.required) delay(450)
         offer = next
+        // Wariant Play nie pyta GitHuba i nie pobiera APK — tylko /health.
+        if (BuildConfig.IS_PLAY_BUILD) return@LaunchedEffect
         val info = try {
             updater.checkForUpdate()
         } catch (err: CancellationException) {
@@ -160,11 +160,13 @@ private fun UpdateOfferDialog(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val playBuild = BuildConfig.IS_PLAY_BUILD
     var phase by remember { mutableStateOf(UpdatePhase.Idle) }
     var status by remember { mutableStateOf<String?>(null) }
     val busy = phase == UpdatePhase.Downloading || phase == UpdatePhase.Installing
 
-    DisposableEffect(lifecycleOwner, phase) {
+    DisposableEffect(lifecycleOwner, phase, playBuild) {
+        if (playBuild) return@DisposableEffect onDispose { }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && phase == UpdatePhase.AwaitingSettings) {
                 phase = UpdatePhase.Idle
@@ -179,6 +181,16 @@ private fun UpdateOfferDialog(
 
     fun startInstall() {
         if (busy) return
+        if (playBuild) {
+            try {
+                PlayStore.openListing(context)
+                status = "Otwieram Google Play…"
+            } catch (err: Exception) {
+                phase = UpdatePhase.Failed
+                status = "Nie udało się otworzyć Google Play. Spróbuj ponownie."
+            }
+            return
+        }
         scope.launch {
             try {
                 runUpdate(updater, context, offer.pending) { next, message ->
@@ -249,7 +261,11 @@ private fun UpdateOfferDialog(
                             fontSize = 20.sp,
                         )
                         Text(
-                            if (offer.required) "Ta wersja nie współpracuje już z serwerem" else "Nowa wersja jest gotowa do instalacji",
+                            when {
+                                offer.required -> "Ta wersja nie współpracuje już z serwerem"
+                                playBuild -> "Nowa wersja jest dostępna w Google Play"
+                                else -> "Nowa wersja jest gotowa do instalacji"
+                            },
                             color = colors.onSurfaceVariant,
                             fontSize = 13.sp,
                         )
@@ -261,10 +277,15 @@ private fun UpdateOfferDialog(
                 }
 
                 Text(
-                    if (offer.required) {
-                        "Zaktualizuj aplikację, aby kontynuować. Treningi, sesja i ustawienia zostają na tym telefonie."
-                    } else {
-                        "Na serwerze jest nowsza wersja tej aplikacji. Aktualizacja zostawia treningi, sesję i ustawienia na tym telefonie."
+                    when {
+                        playBuild && offer.required ->
+                            "Zaktualizuj aplikację w Google Play, aby kontynuować. Treningi, sesja i ustawienia zostają na tym telefonie."
+                        playBuild ->
+                            "W Google Play jest nowsza wersja tej aplikacji. Aktualizacja zostawia treningi, sesję i ustawienia na tym telefonie."
+                        offer.required ->
+                            "Zaktualizuj aplikację, aby kontynuować. Treningi, sesja i ustawienia zostają na tym telefonie."
+                        else ->
+                            "Na serwerze jest nowsza wersja tej aplikacji. Aktualizacja zostawia treningi, sesję i ustawienia na tym telefonie."
                     },
                     color = colors.onSurfaceVariant,
                     fontSize = 14.sp,
@@ -325,12 +346,14 @@ private fun UpdateOfferDialog(
                             Spacer(Modifier.width(8.dp))
                         }
                         Text(
-                            when (phase) {
-                                UpdatePhase.Downloading -> "Pobieram…"
-                                UpdatePhase.Installing -> "Otwieram instalator…"
-                                UpdatePhase.Started -> "Zamknij"
-                                UpdatePhase.AwaitingSettings -> "Otwórz ustawienia"
-                                UpdatePhase.Failed -> "Spróbuj ponownie"
+                            when {
+                                playBuild && phase == UpdatePhase.Failed -> "Spróbuj ponownie"
+                                playBuild -> "Aktualizuj w Google Play"
+                                phase == UpdatePhase.Downloading -> "Pobieram…"
+                                phase == UpdatePhase.Installing -> "Otwieram instalator…"
+                                phase == UpdatePhase.Started -> "Zamknij"
+                                phase == UpdatePhase.AwaitingSettings -> "Otwórz ustawienia"
+                                phase == UpdatePhase.Failed -> "Spróbuj ponownie"
                                 else -> "Zaktualizuj"
                             },
                             fontWeight = FontWeight.Bold,
@@ -399,29 +422,135 @@ private fun VersionChip(text: String, emphasized: Boolean) {
     }
 }
 
-private data class HealthUpdate(
-    val minCode: Long?,
-    val latestCode: Long?,
-    val version: String?,
+/** Ręczne „Sprawdź aktualizację” w wariancie Play — okno z kartą sklepu. */
+data class PlayManualUpdateOffer(
+    val required: Boolean,
+    val remoteVersion: String?,
 )
 
-private fun readHealth(trainerApp: Boolean): HealthUpdate? = runCatching {
-    val url = URL(BuildConfig.API_BASE_URL.trimEnd('/') + "/health")
-    val connection = (url.openConnection() as HttpURLConnection).apply {
-        connectTimeout = 8_000
-        readTimeout = 8_000
+@Composable
+fun PlayManualUpdateDialog(
+    offer: PlayManualUpdateOffer,
+    localVersion: String,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    var status by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    val remote = offer.remoteVersion?.takeIf { it.isNotBlank() && it != localVersion }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(SlavTokens.CardRadiusLarge),
+            color = colors.surface,
+            border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.65f)),
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
+        ) {
+            Column(
+                Modifier
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(SlavTokens.SectionSpacing),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(if (offer.required) colors.errorContainer else colors.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.SystemUpdate,
+                            contentDescription = null,
+                            tint = if (offer.required) colors.error else colors.primary,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            if (offer.required) "Wymagana aktualizacja" else "Dostępna aktualizacja",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                        )
+                        Text(
+                            "Nowa wersja jest dostępna w Google Play",
+                            color = colors.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+
+                if (remote != null) {
+                    VersionJump(local = localVersion, remote = remote)
+                }
+
+                Text(
+                    if (offer.required) {
+                        "Zaktualizuj aplikację w Google Play, aby kontynuować. Treningi, sesja i ustawienia zostają na tym telefonie."
+                    } else {
+                        "W Google Play jest nowsza wersja tej aplikacji. Aktualizacja zostawia treningi, sesję i ustawienia na tym telefonie."
+                    },
+                    color = colors.onSurfaceVariant,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                )
+
+                status?.let { message ->
+                    Text(
+                        message,
+                        color = if (failed) colors.error else colors.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            try {
+                                PlayStore.openListing(context)
+                                failed = false
+                                status = "Otwieram Google Play…"
+                            } catch (_: Exception) {
+                                failed = true
+                                status = "Nie udało się otworzyć Google Play. Spróbuj ponownie."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = Pill,
+                    ) {
+                        Text("Otwórz Google Play", fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = Pill,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                    ) {
+                        Text("Zamknij", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
     }
-    try {
-        val body = connection.inputStream.bufferedReader().use { it.readText() }
-        HealthUpdate(
-            minCode = VersionGate.minCodeFromHealth(body, trainerApp),
-            latestCode = VersionGate.latestCodeFromHealth(body, trainerApp),
-            version = VersionGate.platformVersionFromHealth(body),
-        )
-    } finally {
-        connection.disconnect()
-    }
-}.getOrNull()
+}
 
 private suspend fun runUpdate(
     updater: AppUpdater,

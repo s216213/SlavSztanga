@@ -166,9 +166,13 @@ import androidx.navigation.compose.rememberNavController
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import pl.cksslavia.slavsztanga.BuildConfig
 import kotlinx.coroutines.delay
+import pl.cksslavia.slavsztanga.platform.installedVersionCode
+import pl.cksslavia.slavsztanga.update.readClientHealth
 import pl.cksslavia.slavsztanga.data.AttendanceMark
 import pl.cksslavia.slavsztanga.data.BodyWeightEntry
 import pl.cksslavia.slavsztanga.data.AttendanceMe
@@ -3969,7 +3973,11 @@ fun ProfileScreen(
                         ProfileMenuRow(
                             icon = Icons.Filled.Update,
                             title = if (model.updating) "Aktualizacja…" else "Sprawdź aktualizację",
-                            subtitle = "Pobierz najnowszą wersję aplikacji",
+                            subtitle = if (BuildConfig.IS_PLAY_BUILD) {
+                                "Sprawdź aktualizację w Google Play"
+                            } else {
+                                "Pobierz najnowszą wersję aplikacji"
+                            },
                             onClick = { model.checkAndInstall() },
                             enabled = !model.updating,
                             trailingText = BuildConfig.VERSION_NAME,
@@ -3985,7 +3993,7 @@ fun ProfileScreen(
                         Text(
                             message,
                             modifier = Modifier.padding(14.dp),
-                            color = if (message.contains("nie powiodła")) MaterialTheme.colorScheme.error else successColor(),
+                            color = if (message.contains("nie powiodła") || message.contains("Nie udało")) MaterialTheme.colorScheme.error else successColor(),
                             fontWeight = FontWeight.Medium,
                             fontSize = 14.sp,
                         )
@@ -4039,6 +4047,13 @@ fun ProfileScreen(
             }
         }
     }
+    model.playUpdateOffer?.let { offer ->
+        PlayManualUpdateDialog(
+            offer = offer,
+            localVersion = BuildConfig.VERSION_NAME,
+            onDismiss = { model.dismissPlayUpdate() },
+        )
+    }
 }
 
 @HiltViewModel
@@ -4070,6 +4085,11 @@ class ProfileViewModel @Inject constructor(
     var loadError by mutableStateOf<String?>(null)
     var updateMessage by mutableStateOf<String?>(null)
     var updating by mutableStateOf(false)
+    var playUpdateOffer by mutableStateOf<PlayManualUpdateOffer?>(null)
+
+    fun dismissPlayUpdate() {
+        playUpdateOffer = null
+    }
 
     fun load() {
         viewModelScope.launch {
@@ -4093,7 +4113,25 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             updating = true
             updateMessage = null
+            playUpdateOffer = null
             try {
+                if (BuildConfig.IS_PLAY_BUILD) {
+                    val health = withContext(Dispatchers.IO) { readClientHealth(trainerApp = false) }
+                    if (health == null) {
+                        updateMessage = "Nie udało się sprawdzić aktualizacji. Sprawdź połączenie i spróbuj ponownie."
+                        return@launch
+                    }
+                    val installed = installedVersionCode(context)
+                    if (!health.newerThan(installed)) {
+                        updateMessage = "Masz najnowszą wersję."
+                        return@launch
+                    }
+                    playUpdateOffer = PlayManualUpdateOffer(
+                        required = health.updateRequired(installed),
+                        remoteVersion = health.version,
+                    )
+                    return@launch
+                }
                 if (!updater.canRequestPackageInstalls()) {
                     updateMessage = "Zezwól na instalację z tej aplikacji w ustawieniach."
                     context.startActivity(updater.settingsIntentForUnknownSources())

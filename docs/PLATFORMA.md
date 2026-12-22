@@ -67,5 +67,5 @@ alerty uptime, crashe; retencja 30 dni): Dev tools → „Logi backendu”.
 Osobne `versionCode` per aplikacja w `VERSION.toml`, `/health` zwraca
 `min_client` i `latest_client`. Przy starcie aplikacja sama to sprawdza:
 starsza niż `min_*` pokazuje wymagane okienko, a nowszy `latest_client`
-okienko z akcjami „Zaktualizuj” i „Później” (istniejący updater,
-bez zmian w podpisywaniu).
+okienko z akcjami „Zaktualizuj” i „Później” (wariant GitHub — istniejący
+updater APK). Wariant Play otwiera kartę aplikacji w Google Play.

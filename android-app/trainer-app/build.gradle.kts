@@ -115,8 +115,8 @@ android {
         }
         // Wariant Google Play: FCM jak w fcm (:shared ma własny flavor play),
         // ale bez REQUEST_INSTALL_PACKAGES (manifest flavoru) i bez
-        // mechanizmu aktualizacji spoza sklepu — pusty UPDATE_REPO wyłącza
-        // sprawdzanie aktualizacji, aktualizacje tylko przez Google Play.
+        // pobierania APK z GitHuba — pusty UPDATE_REPO wyłącza updater,
+        // a IS_PLAY_BUILD kieruje aktualizację do karty aplikacji w Play.
         // Wariant fcm (GitHub) zostaje bez zmian; nofcm usunięty 2026-12-21.
         create("play") {
             dimension = "push"

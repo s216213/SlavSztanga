@@ -61,8 +61,9 @@ API_BASE_URL=https://slav-sztanga.duckdns.org
 ## Updater w Androidzie
 
 - Przy starcie obie aplikacje same pytają `GET /health`. Kod poniżej `min_client` pokazuje wymagane okienko. Nowszy `latest_client` (API jeszcze działa) pokazuje okienko „Dostępna aktualizacja” z wersją i skrótem release.
-- Akcje: **Zaktualizuj** (pobranie i instalacja), **Później** (przypomnienie za 24 h; przy wymaganej aktualizacji tylko do następnego uruchomienia), a gdy brak zgody na instalację — przejście do ustawień. Po starcie instalacji: **Zamknij**.
-- Ręcznie nadal: zawodnik Profil → „Sprawdź aktualizację”, trener zakładka Więcej → „Sprawdź aktualizację”.
+- Wariant GitHub (`fcm`): **Zaktualizuj** (pobranie i instalacja), **Później** (przypomnienie za 24 h; przy wymaganej aktualizacji tylko do następnego uruchomienia), a gdy brak zgody na instalację — przejście do ustawień. Po starcie instalacji: **Zamknij**.
+- Wariant Play (`IS_PLAY_BUILD`): to samo okienko po `/health`, ale przycisk **Aktualizuj w Google Play** otwiera `market://details?id=<pakiet>`, a gdy nie ma aplikacji Sklepu — `https://play.google.com/store/apps/details?id=<pakiet>`. Bez pobierania APK, bez GitHuba i bez `REQUEST_INSTALL_PACKAGES`.
+- Ręcznie nadal: zawodnik Profil → „Sprawdź aktualizację”, trener zakładka Więcej → „Sprawdź aktualizację”. W wariancie Play ręczne sprawdzenie też pyta `/health`: nowsza wersja pokazuje okno z **Otwórz Google Play**, a aktualna — „Masz najnowszą wersję.”
 - Pobiera najnowszy GitHub Release. Zawodnik bierze asset `slavsztanga.apk`, trener `slavsztanga-trener.apk`. Innego APK z tego release nie instaluje.
 - Zapisuje plik w prywatnym katalogu aplikacji (`getExternalFilesDir(DIRECTORY_DOWNLOADS)`, a gdy brak pamięci zewnętrznej — `files/updates/`) i oddaje go systemowemu instalatorowi przez `Intent.ACTION_VIEW` z `FLAG_GRANT_READ_URI_PERMISSION` oraz typem `application/vnd.android.package-archive`.
 - Android wymaga zgody na instalację z nieznanego źródła i potwierdzenia w oknie systemu. Aktualizacja przechodzi tylko przy tym samym `applicationId` i tym samym certyfikacie podpisu.
