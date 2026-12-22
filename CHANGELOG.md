@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.6.8 — 2026-12-22
+
+- Plan startu na zawodach bez planu rozgrzewki: zostają tylko
+  próby deklarowane (maks. 3 na bój) z talerzami. Rozgrzewkę
+  planuje się dynamicznie na zawodach.
+
 ## 1.6.7 — 2026-12-22
 
 - Aplikacje z Google Play (zawodnik i trener): gdy serwer zgłosi nowszą

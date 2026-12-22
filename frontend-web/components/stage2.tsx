@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Etap 2 weba: plan startu na zawodach (rozgrzewka, próby, talerze na
+ * Etap 2 weba: plan startu na zawodach (próby deklarowane, talerze na
  * pomoście), propozycje progresji do akceptacji trenera i codzienna
  * gotowość zawodnika z alertami. Ciemny motyw + limonka, jak reszta weba.
  */
@@ -148,14 +148,14 @@ export function PlateCalculator() {
 
 type StepDraft = {
   lift: LiftKey;
-  kind: "warmup" | "attempt";
+  kind: "attempt";
   weight: string;
   reps: string;
   minutes: string;
 };
 
 function draftsFromPlan(plan: StartPlan): StepDraft[] {
-  return plan.steps.map((step) => ({
+  return plan.steps.filter((step) => step.kind === "attempt").map((step) => ({
     lift: step.lift,
     kind: step.kind,
     weight: String(step.weight_kg).replace(".", ","),
@@ -168,15 +168,6 @@ function draftsFromSuggestion(plan: StartPlan): StepDraft[] {
   const drafts: StepDraft[] = [];
   for (const suggestion of plan.suggestions) {
     const lift = suggestion.lift as LiftKey;
-    for (const step of suggestion.warmup) {
-      drafts.push({
-        lift,
-        kind: "warmup",
-        weight: String(step.weight_kg).replace(".", ","),
-        reps: String(step.reps),
-        minutes: String(step.minutes_before),
-      });
-    }
     for (const attempt of suggestion.attempts_kg) {
       drafts.push({ lift, kind: "attempt", weight: String(attempt), reps: "1", minutes: "" });
     }
@@ -188,29 +179,12 @@ function StepTimeline({ plan }: { plan: StartPlan }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {LIFTS.map(({ key, label }) => {
-        const warmup = plan.steps.filter((step) => step.lift === key && step.kind === "warmup");
         const attempts = plan.steps.filter((step) => step.lift === key && step.kind === "attempt");
         const suggestion = plan.suggestions.find((row) => row.lift === key);
         return (
           <div key={key} className="rounded-2xl border border-line bg-raised/60 p-4">
             <p className="font-bold">{label}</p>
             {suggestion ? <p className="mt-1 text-xs text-faint">{suggestion.rationale}</p> : null}
-            {warmup.length ? (
-              <>
-                <p className="mt-3 text-xs font-semibold tracking-wide text-mute uppercase">Rozgrzewka</p>
-                <ol className="mt-1 grid gap-1 text-sm">
-                  {warmup.map((step, index) => (
-                    <li key={index} className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="font-semibold text-accent-text">{kgText(step.weight_kg)} kg</span>
-                      <span className="text-mute">× {step.reps}</span>
-                      {step.minutes_before != null ? (
-                        <span className="text-faint">· {step.minutes_before} min przed próbą</span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ol>
-              </>
-            ) : null}
             {attempts.length ? (
               <>
                 <p className="mt-3 text-xs font-semibold tracking-wide text-mute uppercase">Kolejność podejść</p>
@@ -244,8 +218,8 @@ function StepTimeline({ plan }: { plan: StartPlan }) {
 }
 
 /**
- * Plan startu jednego zawodnika na wydarzeniu. Trener edytuje (rozgrzewka,
- * próby, gryf, zaciski), zawodnik widzi własny plan z talerzami.
+ * Plan startu jednego zawodnika na wydarzeniu. Trener edytuje (próby,
+ * gryf, zaciski), zawodnik widzi własny plan z talerzami.
  */
 export function StartPlanPanel({
   eventId,
@@ -389,17 +363,17 @@ export function StartPlanPanel({
               <p className="mt-1 text-xs text-faint">
                 {plan.suggestions.find((row) => row.lift === key)?.rationale}
               </p>
-              {(["warmup", "attempt"] as const).map((kind) => (
+              {(["attempt"] as const).map((kind) => (
                 <div key={kind} className="mt-3">
                   <p className="text-xs font-semibold tracking-wide text-mute uppercase">
-                    {kind === "warmup" ? "Rozgrzewka (kg × powt., min przed próbą)" : "Próby deklarowane (maks. 3)"}
+                    Próby deklarowane (maks. 3)
                   </p>
                   <div className="mt-2 grid gap-2">
                     {drafts.map((draft, index) =>
                       draft.lift === key && draft.kind === kind ? (
                         <div key={index} className="flex flex-wrap items-center gap-2">
                           <input
-                            aria-label={`${label} ${kind === "warmup" ? "rozgrzewka" : "próba"} kg`}
+                            aria-label={`${label} próba kg`}
                             className={`${fieldClass} w-24`}
                             inputMode="decimal"
                             value={draft.weight}
@@ -413,19 +387,7 @@ export function StartPlanPanel({
                             value={draft.reps}
                             onChange={(event) => patchDraft(index, { reps: event.target.value })}
                           />
-                          {kind === "warmup" ? (
-                            <>
-                              <input
-                                aria-label="Minuty przed próbą"
-                                className={`${fieldClass} w-20`}
-                                inputMode="numeric"
-                                placeholder="min"
-                                value={draft.minutes}
-                                onChange={(event) => patchDraft(index, { minutes: event.target.value })}
-                              />
-                              <span className="text-sm text-mute">min przed</span>
-                            </>
-                          ) : parseKg(draft.weight) ? (
+                          {parseKg(draft.weight) ? (
                             <BarbellPlates
                               kg={parseKg(draft.weight) ?? 0}
                               barKg={bar}
@@ -452,14 +414,14 @@ export function StartPlanPanel({
                         {
                           lift: key,
                           kind,
-                          weight: kind === "attempt" ? "80" : "40",
+                          weight: "80",
                           reps: "1",
-                          minutes: kind === "warmup" ? "10" : "",
+                          minutes: "",
                         },
                       ])
                     }
                   >
-                    + {kind === "warmup" ? "Krok rozgrzewki" : "Próba"}
+                    + Próba
                   </Button>
                 </div>
               ))}

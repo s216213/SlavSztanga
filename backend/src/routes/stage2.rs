@@ -1,4 +1,4 @@
-//! Etap 2: plan startu na zawodach (rozgrzewka, próby, talerze),
+//! Etap 2: plan startu na zawodach (próby deklarowane, talerze),
 //! propozycje automatycznej progresji (akceptacja trenera, bez cichej
 //! zmiany planu) oraz codzienna gotowość zawodnika z alertami trenera.
 //! Powiadomienia wyłącznie personalne przez `crate::notify::deliver`.
@@ -309,13 +309,20 @@ async fn save_start_plan(
     if !(0.0..=5.0).contains(&collar) {
         return Err(AppError::validation("Zacisk ma od 0 do 5 kg".into()));
     }
-    if body.steps.len() > 48 {
+    // Plan startu to tylko próby deklarowane (maks. 3 na bój);
+    // rozgrzewkę planuje się dynamicznie na zawodach, więc kroki
+    // warmup od starszych klientów są ignorowane przy zapisie.
+    let steps: Vec<&StepInput> = body
+        .steps
+        .iter()
+        .filter(|step| step.kind != "warmup")
+        .collect();
+    if steps.len() > 6 {
         return Err(AppError::validation(
-            "Plan startu może mieć najwyżej 48 kroków".into(),
+            "Plan startu może mieć najwyżej 3 próby na bój".into(),
         ));
     }
-    // Walidacja sekwencji: maks. 3 próby na bój, próby niemalejące,
-    // rozgrzewka lżejsza od pierwszej próby.
+    // Walidacja sekwencji: maks. 3 próby na bój, próby niemalejące.
     let mut validated: Vec<(String, String, f64, i32, Option<i32>, String)> = Vec::new();
     for lift in ["snatch", "clean_and_jerk"] {
         let lift_pl = if lift == "snatch" {
@@ -323,24 +330,14 @@ async fn save_start_plan(
         } else {
             "podrzutu"
         };
-        let attempts: Vec<&StepInput> = body
-            .steps
+        let attempts: Vec<&StepInput> = steps
             .iter()
+            .copied()
             .filter(|step| step.lift == lift && step.kind == "attempt")
-            .collect();
-        let warmup: Vec<&StepInput> = body
-            .steps
-            .iter()
-            .filter(|step| step.lift == lift && step.kind == "warmup")
             .collect();
         if attempts.len() > 3 {
             return Err(AppError::validation(format!(
                 "Próby {lift_pl}: najwyżej 3 podejścia"
-            )));
-        }
-        if warmup.len() > 12 {
-            return Err(AppError::validation(format!(
-                "Rozgrzewka {lift_pl}: najwyżej 12 kroków"
             )));
         }
         let mut previous = 0.0;
@@ -353,20 +350,9 @@ async fn save_start_plan(
             }
             previous = kg;
         }
-        if let Some(first) = attempts.first() {
-            for step in &warmup {
-                if step.weight_kg >= first.weight_kg {
-                    return Err(AppError::validation(format!(
-                        "Rozgrzewka {lift_pl} ma być lżejsza od pierwszej próby"
-                    )));
-                }
-            }
-        }
     }
-    for step in &body.steps {
-        if !["snatch", "clean_and_jerk"].contains(&step.lift.as_str())
-            || !["warmup", "attempt"].contains(&step.kind.as_str())
-        {
+    for step in &steps {
+        if !["snatch", "clean_and_jerk"].contains(&step.lift.as_str()) || step.kind != "attempt" {
             return Err(AppError::validation(
                 "Nieznany bój albo rodzaj kroku".into(),
             ));
@@ -514,7 +500,7 @@ async fn save_start_plan(
             "start_plan",
             &format!("Plan startu: {}", event.name),
             &format!(
-                "Trener zapisał Twój plan startu{}. Rozgrzewkę, kolejność podejść i talerze zobaczysz w szczegółach zawodów.",
+                "Trener zapisał Twój plan startu{}. Kolejność podejść i talerze zobaczysz w szczegółach zawodów.",
                 if summary.is_empty() {
                     String::new()
                 } else {

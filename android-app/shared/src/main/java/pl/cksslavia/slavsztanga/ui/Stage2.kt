@@ -307,7 +307,7 @@ private data class StepDraft(
     val minutes: String,
 )
 
-private fun draftsFromPlan(plan: StartPlan): List<StepDraft> = plan.steps.map { step ->
+private fun draftsFromPlan(plan: StartPlan): List<StepDraft> = plan.steps.filter { it.kind == "attempt" }.map { step ->
     StepDraft(
         lift = step.lift,
         kind = step.kind,
@@ -319,17 +319,6 @@ private fun draftsFromPlan(plan: StartPlan): List<StepDraft> = plan.steps.map { 
 
 private fun draftsFromSuggestion(plan: StartPlan): List<StepDraft> = buildList {
     plan.suggestions.forEach { suggestion ->
-        suggestion.warmup.forEach { step ->
-            add(
-                StepDraft(
-                    suggestion.lift,
-                    "warmup",
-                    step.weightKg.toString().replace(".", ","),
-                    step.reps.toString(),
-                    step.minutesBefore.toString(),
-                ),
-            )
-        }
         suggestion.attemptsKg.forEach { attempt ->
             add(StepDraft(suggestion.lift, "attempt", kgLabel(attempt), "1", ""))
         }
@@ -339,28 +328,12 @@ private fun draftsFromSuggestion(plan: StartPlan): List<StepDraft> = buildList {
 @Composable
 private fun StartPlanTimeline(plan: StartPlan) {
     listOf("snatch" to "Rwanie", "clean_and_jerk" to "Podrzut").forEach { (lift, label) ->
-        val warmup = plan.steps.filter { it.lift == lift && it.kind == "warmup" }
         val attempts = plan.steps.filter { it.lift == lift && it.kind == "attempt" }
         val suggestion = plan.suggestions.firstOrNull { it.lift == lift }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(label, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             suggestion?.let {
                 Text(it.rationale, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-            }
-            if (warmup.isNotEmpty()) {
-                Text(
-                    "Rozgrzewka",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                warmup.forEach { step ->
-                    Text(
-                        "${kgLabel(step.weightKg)} kg × ${step.reps}" +
-                            (step.minutesBefore?.let { " · $it min przed próbą" } ?: ""),
-                        fontSize = 14.sp,
-                    )
-                }
             }
             if (attempts.isNotEmpty()) {
                 Text(
@@ -401,8 +374,7 @@ private fun StartPlanTimeline(plan: StartPlan) {
 }
 
 /**
- * Sekcja planu startu w szczegółach zawodów. Trener edytuje rozgrzewkę
- * i próby; zawodnik widzi własny plan z talerzami na pomoście.
+ * Sekcja planu startu w szczegółach zawodów. Trener edytuje próby; zawodnik widzi własny plan z talerzami na pomoście.
  */
 @Composable
 fun StartPlanSection(
@@ -477,7 +449,7 @@ fun StartPlanSection(
                     plan.suggestions.firstOrNull { it.lift == lift }?.let {
                         Text(it.rationale, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
-                    listOf("warmup" to "Rozgrzewka", "attempt" to "Próby (maks. 3)").forEach { (kind, kindLabel) ->
+                    listOf("attempt" to "Próby (maks. 3)").forEach { (kind, kindLabel) ->
                         Text(
                             kindLabel,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -515,13 +487,6 @@ fun StartPlanSection(
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         )
-                                        if (kind == "warmup") {
-                                            OutlinedTextField(
-                                                value = draft.minutes,
-                                                onValueChange = { value ->
-                                                    drafts = drafts.mapIndexed { i, row ->
-                                                        if (i == index) row.copy(minutes = value) else row
-                                                    }
                                                 },
                                                 label = { Text("min przed") },
                                                 modifier = Modifier.width(92.dp),
@@ -553,14 +518,14 @@ fun StartPlanSection(
                                 drafts = drafts + StepDraft(
                                     lift,
                                     kind,
-                                    if (kind == "attempt") "80" else "40",
+                                    "80",
                                     "1",
-                                    if (kind == "warmup") "10" else "",
+                                    "",
                                 )
                             },
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text(if (kind == "warmup") " Krok rozgrzewki" else " Próba")
+                            Text(" Próba")
                         }
                     }
                 }
