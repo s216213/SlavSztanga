@@ -1,8 +1,10 @@
 name: Play publish
 
 on:
-  release:
-    types: [published]
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       track:
@@ -14,7 +16,7 @@ on:
           - alpha
           - internal
       tag:
-        description: Tag GitHub Release (np. v1.6.6). Puste = najnowszy release.
+        description: Tag GitHub Release (np. v1.6.6). Puste = wersja z VERSION.toml.
         type: string
         required: false
         default: ""
@@ -29,28 +31,33 @@ permissions:
 jobs:
   publish:
     name: Publikacja AAB zawodnika
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || 'main' }}
+
       - name: Ustal tag i ścieżkę
         id: meta
         env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_TAG: ${{ github.event.release.tag_name }}
           INPUT_TAG: ${{ inputs.tag }}
           INPUT_TRACK: ${{ inputs.track }}
         run: |
           set -euo pipefail
-          TAG="${EVENT_TAG:-}"
+          TAG="${INPUT_TAG:-}"
           if [ -z "$TAG" ]; then
-            TAG="${INPUT_TAG:-}"
+            VERSION=$(node scripts/read-version.mjs version)
+            TAG="v${VERSION}"
+          else
+            case "$TAG" in
+              v*) ;;
+              *) TAG="v${TAG}" ;;
+            esac
+            VERSION="${TAG#v}"
           fi
-          if [ -z "$TAG" ]; then
-            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
-          fi
-          case "$TAG" in
-            v*) ;;
-            *) TAG="v${TAG}" ;;
-          esac
           TRACK="${INPUT_TRACK:-alpha}"
           case "$TRACK" in
             alpha|internal) ;;
@@ -60,22 +67,55 @@ jobs:
               ;;
           esac
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "track=$TRACK" >> "$GITHUB_OUTPUT"
-          echo "Release $TAG → Google Play track $TRACK (pakiet pl.cksslavia.slavsztanga)."
+          echo "Release $TAG → Google Play tracks $TRACK (pakiet pl.cksslavia.slavsztanga)."
 
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ steps.meta.outputs.tag }}
+      - name: Pomiń gdy Release nic nie wydał
+        id: guard
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          RUN_STARTED_AT: ${{ github.event.workflow_run.run_started_at }}
+        run: |
+          set -euo pipefail
+          PUBLISHED_AT=$(gh release view "$TAG" --json publishedAt --jq .publishedAt)
+          echo "Release $TAG publishedAt=$PUBLISHED_AT"
+          echo "Release workflow run_started_at=$RUN_STARTED_AT"
+          python3 - "$PUBLISHED_AT" "$RUN_STARTED_AT" <<'PY'
+          import sys
+          from datetime import datetime
+
+          def parse(value: str) -> datetime:
+              return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+          published = parse(sys.argv[1])
+          started = parse(sys.argv[2])
+          if published < started:
+              print(
+                  "Release jest starszy niż ten przebieg Release — nic nowego nie wydano "
+                  "(tag już istniał). Pomijam wysyłkę do Google Play."
+              )
+              open("skip.flag", "w", encoding="utf-8").write("1")
+          else:
+              print("Release powstał w trakcie tego przebiegu Release — kontynuuję publikację.")
+          PY
+          if [ -f skip.flag ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Pobierz slavsztanga.aab z GitHub Release
+        if: steps.guard.outputs.skip != 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern slavsztanga.aab --dir dist
+          gh release download "$TAG" --pattern slavsztanga.aab --dir dist
           if [ ! -f dist/slavsztanga.aab ]; then
             echo "Brak assetu slavsztanga.aab w release $TAG." >&2
             exit 1
@@ -88,41 +128,53 @@ jobs:
 
       - name: Notatki wydania z CHANGELOG.md
         id: notes
+        if: steps.guard.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
-          mkdir -p whatsnew
+          mkdir -p distribution/whatsnew
           awk -v ver="$VERSION" '
             $0 ~ "^## " ver " " {found=1; next}
             found && /^## / {exit}
             found {print}
-          ' CHANGELOG.md > whatsnew/whatsnew-pl-PL
+          ' CHANGELOG.md > distribution/whatsnew/whatsnew-pl-PL
           python3 - <<'PY'
           from pathlib import Path
-          path = Path("whatsnew/whatsnew-pl-PL")
+          path = Path("distribution/whatsnew/whatsnew-pl-PL")
           text = path.read_text(encoding="utf-8").strip()
           if len(text) > 500:
-              text = text[:497].rstrip() + "..."
+              text = text[:500]
           if text:
               path.write_text(text + "\n", encoding="utf-8")
               print(f"whatsnew_chars={len(text)}")
           else:
               path.unlink(missing_ok=True)
-              print("Brak sekcji CHANGELOG dla tej wersji — publikacja bez whatsNew.")
+              print("Brak sekcji CHANGELOG dla tej wersji — publikacja bez whatsNewDirectory.")
           PY
-          if [ -s whatsnew/whatsnew-pl-PL ]; then
-            echo "dir=whatsnew" >> "$GITHUB_OUTPUT"
+          if [ -s distribution/whatsnew/whatsnew-pl-PL ]; then
+            echo "dir=distribution/whatsnew" >> "$GITHUB_OUTPUT"
           else
             echo "dir=" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Wyślij do Google Play
+        if: steps.guard.outputs.skip != 'true' && steps.notes.outputs.dir != ''
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: pl.cksslavia.slavsztanga
           releaseFiles: dist/slavsztanga.aab
-          track: ${{ steps.meta.outputs.track }}
+          tracks: ${{ steps.meta.outputs.track }}
           status: completed
-          whatsNewDirectory: ${{ steps.notes.outputs.dir }}
+          whatsNewDirectory: distribution/whatsnew
+
+      - name: Wyślij do Google Play bez notatek
+        if: steps.guard.outputs.skip != 'true' && steps.notes.outputs.dir == ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: pl.cksslavia.slavsztanga
+          releaseFiles: dist/slavsztanga.aab
+          tracks: ${{ steps.meta.outputs.track }}
+          status: completed
