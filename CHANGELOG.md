@@ -8,6 +8,13 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.6.7 — 2026-12-22
+
+- Aplikacje z Google Play (zawodnik i trener): gdy serwer zgłosi nowszą
+  wersję, okno aktualizacji otwiera kartę aplikacji w Sklepie Play.
+  Ręczne „Sprawdź aktualizację” też kieruje do Play albo potwierdza,
+  że masz najnowszą wersję. Wariant GitHub zostaje bez zmian.
+
 ## 1.6.6 — 2026-12-22
 
 - R8 włączony ponownie w obu aplikacjach (minify + shrink resources)
