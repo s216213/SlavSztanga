@@ -1,0 +1,128 @@
+name: Play publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Ścieżka Google Play
+        type: choice
+        required: true
+        default: alpha
+        options:
+          - alpha
+          - internal
+      tag:
+        description: Tag GitHub Release (np. v1.6.6). Puste = najnowszy release.
+        type: string
+        required: false
+        default: ""
+
+concurrency:
+  group: play-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publikacja AAB zawodnika
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ustal tag i ścieżkę
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_TRACK: ${{ inputs.track }}
+        run: |
+          set -euo pipefail
+          TAG="${EVENT_TAG:-}"
+          if [ -z "$TAG" ]; then
+            TAG="${INPUT_TAG:-}"
+          fi
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          case "$TAG" in
+            v*) ;;
+            *) TAG="v${TAG}" ;;
+          esac
+          TRACK="${INPUT_TRACK:-alpha}"
+          case "$TRACK" in
+            alpha|internal) ;;
+            *)
+              echo "Niedozwolona ścieżka Play: $TRACK (dozwolone: alpha, internal)." >&2
+              exit 1
+              ;;
+          esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "track=$TRACK" >> "$GITHUB_OUTPUT"
+          echo "Release $TAG → Google Play track $TRACK (pakiet pl.cksslavia.slavsztanga)."
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+
+      - name: Pobierz slavsztanga.aab z GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern slavsztanga.aab --dir dist
+          if [ ! -f dist/slavsztanga.aab ]; then
+            echo "Brak assetu slavsztanga.aab w release $TAG." >&2
+            exit 1
+          fi
+          if [ -f dist/slavsztanga-trener.aab ]; then
+            echo "Pobrano AAB trenera — ten workflow publikuje tylko aplikację zawodnika." >&2
+            exit 1
+          fi
+          ls -l dist/slavsztanga.aab
+
+      - name: Notatki wydania z CHANGELOG.md
+        id: notes
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p whatsnew
+          awk -v ver="$VERSION" '
+            $0 ~ "^## " ver " " {found=1; next}
+            found && /^## / {exit}
+            found {print}
+          ' CHANGELOG.md > whatsnew/whatsnew-pl-PL
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("whatsnew/whatsnew-pl-PL")
+          text = path.read_text(encoding="utf-8").strip()
+          if len(text) > 500:
+              text = text[:497].rstrip() + "..."
+          if text:
+              path.write_text(text + "\n", encoding="utf-8")
+              print(f"whatsnew_chars={len(text)}")
+          else:
+              path.unlink(missing_ok=True)
+              print("Brak sekcji CHANGELOG dla tej wersji — publikacja bez whatsNew.")
+          PY
+          if [ -s whatsnew/whatsnew-pl-PL ]; then
+            echo "dir=whatsnew" >> "$GITHUB_OUTPUT"
+          else
+            echo "dir=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wyślij do Google Play
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: pl.cksslavia.slavsztanga
+          releaseFiles: dist/slavsztanga.aab
+          track: ${{ steps.meta.outputs.track }}
+          status: completed
+          whatsNewDirectory: ${{ steps.notes.outputs.dir }}
