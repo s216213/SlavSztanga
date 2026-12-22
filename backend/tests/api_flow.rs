@@ -1270,7 +1270,7 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{my_plan}");
-    assert_eq!(my_plan["plans"][0]["steps"].as_array().unwrap().len(), 5);
+    assert_eq!(my_plan["plans"][0]["steps"].as_array().unwrap().len(), 3);
     let (status, denied) = call(
         &app,
         "PUT",

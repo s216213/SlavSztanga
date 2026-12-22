@@ -156,8 +156,8 @@ type StepDraft = {
 
 function draftsFromPlan(plan: StartPlan): StepDraft[] {
   return plan.steps.filter((step) => step.kind === "attempt").map((step) => ({
-    lift: step.lift,
-    kind: step.kind,
+    lift: step.lift as LiftKey,
+    kind: "attempt",
     weight: String(step.weight_kg).replace(".", ","),
     reps: String(step.reps),
     minutes: step.minutes_before == null ? "" : String(step.minutes_before),

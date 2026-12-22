@@ -487,13 +487,6 @@ fun StartPlanSection(
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         )
-                                                },
-                                                label = { Text("min przed") },
-                                                modifier = Modifier.width(92.dp),
-                                                singleLine = true,
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            )
-                                        }
                                         IconButton(onClick = {
                                             drafts = drafts.filterIndexed { i, _ -> i != index }
                                         }) {
