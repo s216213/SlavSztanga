@@ -287,7 +287,7 @@ fun relativeTimePl(createdAt: String, now: Instant = Instant.now()): String {
         minutes < 60 -> "$minutes min temu"
         date == today -> "dziś $time"
         date == today.minusDays(1) -> "wczoraj $time"
-        else -> date.format(DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("pl-PL")))
+        else -> instant.atZone(warsaw).format(DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("pl-PL")))
     }
 }
 

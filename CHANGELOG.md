@@ -8,6 +8,11 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.6.5 — 2026-12-22
+
+- Naprawa crasha ekranu powiadomień przy powiadomieniach starszych
+  niż wczoraj (formatowanie daty z godziną).
+
 ## 1.6.4 — 2026-12-22
 
 - Naprawa sekcji raportów awarii w Dev tools („Błąd serwera"):
