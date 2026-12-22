@@ -1,13 +1,13 @@
 # Jedyna wersja platformy SlavSztanga (backend, web, Android).
 # Po zmianie na main CI tworzy tag vX.Y.Z i GitHub Release z APK.
 # versionCode Androida wynika z wersji: major*100000 + minor*1000 + patch
-# (1.6.3 = 106003). min_* zostaje 29, żeby starsze aplikacje działały.
+# (1.6.4 = 106004). min_* zostaje 29, żeby starsze aplikacje działały.
 # min_* to najniższy obsługiwany versionCode — starsza aplikacja pokazuje
 # komunikat wymaganej aktualizacji (GET /health).
 
 [slavsztanga]
-version = "1.6.3"
-athlete_android_version_code = 106003
-trainer_android_version_code = 106003
+version = "1.6.4"
+athlete_android_version_code = 106004
+trainer_android_version_code = 106004
 min_athlete_android_version_code = 29
 min_trainer_android_version_code = 29

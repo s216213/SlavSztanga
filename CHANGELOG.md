@@ -8,6 +8,11 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.6.4 — 2026-12-22
+
+- Naprawa sekcji raportów awarii w Dev tools („Błąd serwera"):
+  typy kolumn crash_reports zgodne z PostgreSQL.
+
 ## 1.6.3 — 2026-12-21
 
 - Naprawa crasha aplikacji trenera przy otwieraniu powiadomień
