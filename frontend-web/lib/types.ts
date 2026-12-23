@@ -351,9 +351,20 @@ export type AchievementView = {
   target?: number;
 };
 
+export type NoteAudience = "athlete" | "coach";
+
+/** Liczniki nieprzeczytanych powiadomień per rola (odpowiedź GET /notifications). */
+export type NoteUnread = {
+  athlete: number;
+  coach: number;
+  total: number;
+};
+
 export type Note = {
   id: string;
   kind: string;
+  /** Rola, do której skierowane jest powiadomienie (brak w starszych odpowiedziach API). */
+  audience?: NoteAudience;
   title: string;
   body: string;
   entity_type?: string | null;

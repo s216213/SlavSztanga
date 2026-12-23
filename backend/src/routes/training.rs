@@ -10,6 +10,7 @@ use crate::state::AppState;
 use crate::validate::{self, notes};
 use axum::{
     Json, Router,
+    body::Bytes,
     extract::{
         Path, Query, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
@@ -2284,26 +2285,104 @@ async fn achievement_view(
     Ok(Json(json!({ "achievements": achievements })))
 }
 
+/// Filtr skrzynki roli: `audience` albo aliasy `role` / `app`
+/// (athlete = skrzynka zawodnika, coach/trainer = skrzynka trenera).
+#[derive(Deserialize)]
+struct AudienceQuery {
+    audience: Option<String>,
+    role: Option<String>,
+    app: Option<String>,
+}
+
+impl AudienceQuery {
+    fn resolve(&self) -> Result<Option<&'static str>, AppError> {
+        resolve_audience([
+            self.audience.as_deref(),
+            self.role.as_deref(),
+            self.app.as_deref(),
+        ])
+    }
+}
+
+fn resolve_audience<'a>(
+    values: impl IntoIterator<Item = Option<&'a str>>,
+) -> Result<Option<&'static str>, AppError> {
+    let mut resolved: Option<&'static str> = None;
+    for value in values.into_iter().flatten() {
+        let parsed = match value.trim().to_ascii_lowercase().as_str() {
+            "athlete" => "athlete",
+            "coach" | "trainer" => "coach",
+            _ => {
+                return Err(AppError::validation(
+                    "Nieznana skrzynka powiadomień: użyj athlete albo coach".into(),
+                ));
+            }
+        };
+        match resolved {
+            None => resolved = Some(parsed),
+            Some(previous) if previous != parsed => {
+                return Err(AppError::validation(
+                    "Sprzeczne filtry skrzynki powiadomień".into(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(resolved)
+}
+
 async fn list_notifications(
     State(state): State<AppState>,
     Ready(actor): Ready,
+    Query(query): Query<AudienceQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
+    let audience = query.resolve()?;
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
         NoteRow,
-        r#"select id, kind, title, body, entity_type, entity_id, deep_link, read_at, created_at
-           from notifications where user_id = $1 and deleted_at is null
+        r#"select id, kind, audience, title, body, entity_type, entity_id, deep_link, read_at, created_at
+           from notifications
+           where user_id = $1 and deleted_at is null
+             and ($2::text is null or audience = $2)
            order by created_at desc limit 100"#,
+        actor.effective_id(),
+        audience
+    )?;
+    // Nieprzeczytane per rola zawsze dla obu skrzynek (badge aplikacji
+    // zawodnika i trenera), niezależnie od filtra listy.
+    let unread_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (String, i64),
+        r#"select audience, count(*) from notifications
+           where user_id = $1 and deleted_at is null and read_at is null
+           group by audience"#,
         actor.effective_id()
     )?;
-    Ok(Json(json!({"notifications": rows})))
+    let mut unread_athlete = 0_i64;
+    let mut unread_coach = 0_i64;
+    for (row_audience, count) in unread_rows {
+        match row_audience.as_str() {
+            "athlete" => unread_athlete = count,
+            _ => unread_coach += count,
+        }
+    }
+    Ok(Json(json!({
+        "notifications": rows,
+        "unread": {
+            "athlete": unread_athlete,
+            "coach": unread_coach,
+            "total": unread_athlete + unread_coach,
+        },
+    })))
 }
 
 #[derive(Serialize, sqlx::FromRow)]
 struct NoteRow {
     id: Uuid,
     kind: String,
+    audience: String,
     title: String,
     body: String,
     entity_type: Option<String>,
@@ -2316,6 +2395,9 @@ struct NoteRow {
 #[derive(Deserialize)]
 struct ReadBody {
     ids: Option<Vec<Uuid>>,
+    audience: Option<String>,
+    role: Option<String>,
+    app: Option<String>,
 }
 
 async fn read_notifications(
@@ -2323,6 +2405,11 @@ async fn read_notifications(
     Ready(actor): Ready,
     ValidatedJson(body): ValidatedJson<ReadBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
+    let audience = resolve_audience([
+        body.audience.as_deref(),
+        body.role.as_deref(),
+        body.app.as_deref(),
+    ])?;
     if let Some(ids) = body.ids {
         for id in ids {
             dbq!(
@@ -2335,11 +2422,15 @@ async fn read_notifications(
             )?;
         }
     } else {
+        // Mark-all opcjonalnie tylko jednej skrzynki roli.
         dbq!(
             execute,
             pool & state.pool,
-            "update notifications set read_at = now() where user_id = $1 and read_at is null",
-            actor.effective_id()
+            r#"update notifications set read_at = now()
+               where user_id = $1 and read_at is null
+                 and ($2::text is null or audience = $2)"#,
+            actor.effective_id(),
+            audience
         )?;
     }
     Ok(Json(json!({"ok": true})))
@@ -2408,18 +2499,43 @@ async fn restore_notification(
     Ok(Json(json!({ "ok": true })))
 }
 
+#[derive(Deserialize)]
+struct AudienceBody {
+    audience: Option<String>,
+    role: Option<String>,
+    app: Option<String>,
+}
+
 async fn delete_read_notifications(
     State(state): State<AppState>,
     Ready(actor): Ready,
+    Query(query): Query<AudienceQuery>,
+    body: Bytes,
 ) -> Result<Json<serde_json::Value>, AppError> {
     if actor.preview_as.is_some() {
         return Err(AppError::Forbidden);
     }
+    // Audience opcjonalnie w query albo w body (starzy klienci wołają
+    // bez body); sprzeczne wartości to błąd walidacji.
+    let mut values = vec![
+        query.audience.as_deref().map(str::to_string),
+        query.role.as_deref().map(str::to_string),
+        query.app.as_deref().map(str::to_string),
+    ];
+    if !body.is_empty() {
+        let parsed: AudienceBody = serde_json::from_slice(&body)
+            .map_err(|_| AppError::validation("Niepoprawny JSON".into()))?;
+        values.extend([parsed.audience, parsed.role, parsed.app]);
+    }
+    let audience = resolve_audience(values.iter().map(|value| value.as_deref()))?;
     let result = dbq!(
         execute,
         pool & state.pool,
-        "update notifications set deleted_at = now() where user_id = $1 and read_at is not null and deleted_at is null",
-        actor.id
+        r#"update notifications set deleted_at = now()
+           where user_id = $1 and read_at is not null and deleted_at is null
+             and ($2::text is null or audience = $2)"#,
+        actor.id,
+        audience
     )?;
     let deleted = result.rows_affected();
     crate::access::audit(

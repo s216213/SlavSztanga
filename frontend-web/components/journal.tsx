@@ -14,7 +14,7 @@ import { filterWeightRange, weightForecast, weightRanges, type WeightRange } fro
 import { groupNotes, relativeTimePl } from "@/lib/notifications";
 import { lifts, t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
-import type { AchievementView, LogSet, Note, Progress, RecordsView, WorkoutLog } from "@/lib/types";
+import type { AchievementView, LogSet, Note, NoteAudience, NoteUnread, Progress, RecordsView, WorkoutLog } from "@/lib/types";
 
 
 function useAthleteQuery() {
@@ -685,29 +685,98 @@ function SwipeToDelete({ onDelete, children }: { onDelete: () => void; children:
   );
 }
 
+type AudienceFilter = "all" | NoteAudience;
+
+const AUDIENCE_LABELS: Record<NoteAudience, string> = {
+  athlete: "Zawodnik",
+  coach: "Trener",
+};
+
 export function NotificationsScreen() {
   const { mode } = useSession();
   const feedback = useFeedback();
   const [rows, setRows] = useState<Note[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "unread" | "requests">("all");
+  const [roleFilter, setRoleFilter] = useState<AudienceFilter>("all");
+  const [unreadCounts, setUnreadCounts] = useState<NoteUnread | null>(null);
+  const [loading, setLoading] = useState(false);
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
-    api<{ notifications: Note[] }>("/notifications")
-      .then((data) => setRows(data.notifications))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
-  }, []);
+    const seq = ++loadSeq.current;
+    const path = roleFilter === "all" ? "/notifications" : `/notifications?audience=${roleFilter}`;
+    api<{ notifications: Note[]; unread?: NoteUnread }>(path)
+      .then((data) => {
+        if (seq !== loadSeq.current) return;
+        setRows(data.notifications);
+        setError(null);
+        if (data.unread) {
+          setUnreadCounts(data.unread);
+          return;
+        }
+        // Starsze API bez liczników per rola: policz z wierszy, a przy filtrze
+        // roli zaktualizuj tylko tę rolę (druga zostaje z poprzedniego pobrania).
+        const scopedUnread = data.notifications.filter((row) => !row.read_at);
+        if (roleFilter === "all") {
+          setUnreadCounts({
+            athlete: scopedUnread.filter((row) => row.audience === "athlete").length,
+            coach: scopedUnread.filter((row) => row.audience === "coach").length,
+            total: scopedUnread.length,
+          });
+        } else {
+          setUnreadCounts((prev) => {
+            const base = prev ?? { athlete: 0, coach: 0, total: 0 };
+            return {
+              ...base,
+              [roleFilter]: scopedUnread.length,
+              total: Math.max(scopedUnread.length, base.total - (base[roleFilter] - scopedUnread.length)),
+            };
+          });
+        }
+      })
+      .catch((err: unknown) => {
+        if (seq === loadSeq.current) setError(err instanceof Error ? err.message : t.error);
+      })
+      .finally(() => {
+        if (seq === loadSeq.current) setLoading(false);
+      });
+  }, [roleFilter]);
   useEffect(load, [load]);
+
+  function dropUnread(audience: NoteAudience | undefined) {
+    setUnreadCounts((prev) =>
+      prev
+        ? {
+            athlete: Math.max(0, prev.athlete - (audience === "athlete" ? 1 : 0)),
+            coach: Math.max(0, prev.coach - (audience === "coach" ? 1 : 0)),
+            total: Math.max(0, prev.total - 1),
+          }
+        : prev,
+    );
+  }
+
   async function readAll() {
     try {
-      await api("/notifications/read", { method: "POST", body: "{}" });
+      const body = roleFilter === "all" ? "{}" : JSON.stringify({ audience: roleFilter });
+      await api("/notifications/read", { method: "POST", body });
       setRows((current) => current?.map((row) => ({ ...row, read_at: row.read_at ?? new Date().toISOString() })) ?? null);
-      feedback.toast("Oznaczono wszystkie jako przeczytane");
+      setUnreadCounts((prev) => {
+        if (!prev) return prev;
+        if (roleFilter === "all") return { athlete: 0, coach: 0, total: 0 };
+        return { ...prev, [roleFilter]: 0, total: Math.max(0, prev.total - prev[roleFilter]) };
+      });
+      feedback.toast(
+        roleFilter === "all"
+          ? "Oznaczono wszystkie jako przeczytane"
+          : `Oznaczono powiadomienia roli „${AUDIENCE_LABELS[roleFilter]}” jako przeczytane`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
     }
   }
   async function deleteOne(row: Note) {
     setRows((current) => current?.filter((item) => item.id !== row.id) ?? null);
+    if (!row.read_at) dropUnread(row.audience);
     try {
       await api(`/notifications/${row.id}`, { method: "DELETE" });
       feedback.toast("Usunięto powiadomienie", () => {
@@ -719,9 +788,11 @@ export function NotificationsScreen() {
     }
   }
   async function deleteRead() {
-    if (!window.confirm("Usunąć wszystkie przeczytane powiadomienia?")) return;
+    const scope = roleFilter === "all" ? "wszystkie przeczytane powiadomienia" : `przeczytane powiadomienia roli „${AUDIENCE_LABELS[roleFilter]}”`;
+    if (!window.confirm(`Usunąć ${scope}?`)) return;
     try {
-      const result = await api<{ deleted: number }>("/notifications/delete-read", { method: "POST", body: "{}" });
+      const body = roleFilter === "all" ? "{}" : JSON.stringify({ audience: roleFilter });
+      const result = await api<{ deleted: number }>("/notifications/delete-read", { method: "POST", body });
       setRows((current) => current?.filter((row) => !row.read_at) ?? null);
       feedback.toast(`Usunięto przeczytane powiadomienia: ${result.deleted}`);
     } catch (err) {
@@ -733,6 +804,7 @@ export function NotificationsScreen() {
     try {
       await api("/notifications/read", { method: "POST", body: JSON.stringify({ ids: [row.id] }) });
       setRows((current) => current?.map((item) => (item.id === row.id ? { ...item, read_at: new Date().toISOString() } : item)) ?? null);
+      dropUnread(row.audience);
     } catch {
       // oznaczenie pojedynczego powiadomienia jest best-effort
     }
@@ -745,6 +817,11 @@ export function NotificationsScreen() {
   );
   const unread = rows.filter((row) => !row.read_at).length;
   const requests = rows.filter((row) => requestKinds.includes(row.kind) && !row.read_at).length;
+  const counts: NoteUnread = unreadCounts ?? {
+    athlete: rows.filter((row) => !row.read_at && row.audience === "athlete").length,
+    coach: rows.filter((row) => !row.read_at && row.audience === "coach").length,
+    total: unread,
+  };
   return (
     <div className="flex flex-col gap-4">
       <PageTitle
@@ -756,10 +833,34 @@ export function NotificationsScreen() {
         }
       />
       {mode === "athlete" ? <CoachContactCard /> : <CoachSendPanel />}
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtr roli powiadomień">
+        {(
+          [
+            ["all", "Wszystkie", counts.total],
+            ["athlete", AUDIENCE_LABELS.athlete, counts.athlete],
+            ["coach", AUDIENCE_LABELS.coach, counts.coach],
+          ] as const
+        ).map(([key, label, count]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={roleFilter === key}
+            aria-label={`${label} — nieprzeczytanych: ${count}`}
+            onClick={() => {
+              if (key !== roleFilter) setLoading(true);
+              setRoleFilter(key);
+            }}
+            className={`min-h-11 rounded-full px-4 text-sm font-semibold ${roleFilter === key ? "bg-accent text-on-accent" : "border border-line"}`}
+          >
+            {label} ({count})
+          </button>
+        ))}
+        {loading ? <span className="text-sm text-mute">Ładowanie…</span> : null}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {(
           [
-            ["all", `Wszystkie (${rows.length})`],
+            ["all", `Wszystkie typy (${rows.length})`],
             ["unread", `Nieprzeczytane (${unread})`],
             ["requests", `Zgłoszenia zawodników (${requests})`],
           ] as const
@@ -776,7 +877,13 @@ export function NotificationsScreen() {
         <Button tone="line" disabled={unread === 0} onClick={() => void readAll()}>
           {t.markAll}
         </Button>
-        <Button tone="ghost" onClick={load}>
+        <Button
+          tone="ghost"
+          onClick={() => {
+            setLoading(true);
+            load();
+          }}
+        >
           Odśwież
         </Button>
         <Button tone="ghost" disabled={!rows.some((row) => row.read_at)} onClick={() => void deleteRead()}>
@@ -789,7 +896,9 @@ export function NotificationsScreen() {
           text={
             filter === "requests"
               ? "Gdy zawodnik poprosi o plan albo zgłosi obecność, zobaczysz to tutaj i dostaniesz push w aplikacji trenera."
-              : "Nowe plany, komentarze i zgłoszenia pojawią się tutaj."
+              : roleFilter !== "all"
+                ? `Brak powiadomień dla roli „${AUDIENCE_LABELS[roleFilter]}” w wybranym widoku.`
+                : "Nowe plany, komentarze i zgłoszenia pojawią się tutaj."
           }
           href={mode === "athlete" ? "/today" : "/plans"}
           action={mode === "athlete" ? "Przejdź do treningu" : "Przejdź do planów"}
@@ -805,6 +914,15 @@ export function NotificationsScreen() {
               <Card className={row.read_at ? "opacity-60" : "border-accent/40"}>
                 <div className="flex flex-wrap items-center gap-2">
                   <NoteKindBadge kind={row.kind} />
+                  {row.audience ? (
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                        row.audience === "coach" ? "border-accent/50 text-accent-text" : "border-line text-mute"
+                      }`}
+                    >
+                      {AUDIENCE_LABELS[row.audience]}
+                    </span>
+                  ) : null}
                   {!row.read_at ? (
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-text">
                       <span className="h-2 w-2 rounded-full bg-accent" /> Nowe
