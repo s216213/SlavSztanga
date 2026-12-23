@@ -1150,7 +1150,7 @@ async fn confirm_entry(
     )
     .await?;
     if event.coach_id != actor.id {
-        notify::deliver(
+        notify::deliver_from(
             &state,
             event.coach_id,
             "event_confirmation",
@@ -1167,6 +1167,7 @@ async fn confirm_entry(
                 event_when(&event)
             ),
             Some(EntityRef::event(id)),
+            Some(actor.id),
         )
         .await?;
     }

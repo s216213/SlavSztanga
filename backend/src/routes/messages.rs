@@ -222,13 +222,16 @@ async fn send_to_coach(
     if sent_today >= daily_limit {
         return Err(AppError::too_many_requests(limit_message.into()));
     }
-    let (notification_id, push) = notify::deliver(
+    // Nadawca = zawodnik: jeśli trener go wyciszył, powiadomienie jest
+    // pomijane (notification_id = nil), a zawodnik widzi zwykłe „ok".
+    let (notification_id, push) = notify::deliver_from(
         state,
         athlete.coach_id,
         kind,
         title,
         text,
         Some(EntityRef::athlete(actor.id)),
+        Some(actor.id),
     )
     .await?;
     let mut audit_details = json!({

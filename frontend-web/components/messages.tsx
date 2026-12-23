@@ -42,6 +42,8 @@ export const KIND_LABELS: Record<string, string> = {
   plan_tomorrow: "Plan na jutro",
   comment: "Komentarz trenera",
   achievement: "Osiągnięcie",
+  club_record: "Rekord klubu",
+  weekly_summary: "Podsumowanie tygodnia",
   test: "Test powiadomień",
   event_new: "Nowe zawody / wydarzenie",
   event_entry: "Zgłoszenie na zawody",

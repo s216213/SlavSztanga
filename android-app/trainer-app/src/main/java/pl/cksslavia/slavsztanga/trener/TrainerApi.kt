@@ -73,6 +73,38 @@ data class AssignBody(
     @SerializedName("group_id") val groupId: String? = null,
 )
 
+data class WeeklySummaryRow(
+    @SerializedName("week_start") val weekStart: String = "",
+    val summary: String = "",
+    @SerializedName("created_at") val createdAt: String? = null,
+)
+
+data class WeeklySummaryOut(val summaries: List<WeeklySummaryRow> = emptyList())
+
+/** Zawodnicy wyciszeni przez trenera (bez powiadomień od nich). */
+data class MutedAthletesOut(
+    @SerializedName("athlete_ids") val athleteIds: List<String> = emptyList(),
+)
+
+data class MutedBody(val muted: Boolean)
+
+/** Wkład jednego zawodnika w sumę Sinclair drużyny. */
+data class TeamSinclairRow(
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    val sinclair: Double? = null,
+    val total: Double? = null,
+    @SerializedName("body_weight_kg") val bodyWeightKg: Double? = null,
+)
+
+/** Suma Sinclair drużyny: suma pkt sklasyfikowanych zawodników. */
+data class TeamSinclairOut(
+    @SerializedName("total_sinclair") val totalSinclair: Double = 0.0,
+    @SerializedName("classified_count") val classifiedCount: Int = 0,
+    @SerializedName("athletes_count") val athletesCount: Int = 0,
+    val rows: List<TeamSinclairRow> = emptyList(),
+)
+
 data class AlertRow(
     @SerializedName("athlete_id") val athleteId: String = "",
     @SerializedName("display_name") val displayName: String = "",
@@ -265,6 +297,18 @@ data class AthleteForm(
 interface TrainerApi {
     @GET("api/v1/dashboard")
     suspend fun dashboard(@Query("date") date: String? = null): DashboardOut
+
+    @GET("api/v1/coach/weekly-summary")
+    suspend fun weeklySummary(): WeeklySummaryOut
+
+    @GET("api/v1/coach/muted-athletes")
+    suspend fun mutedAthletes(): MutedAthletesOut
+
+    @POST("api/v1/coach/muted-athletes/{id}")
+    suspend fun setMutedAthlete(@Path("id") id: String, @Body body: MutedBody)
+
+    @GET("api/v1/coach/team-sinclair")
+    suspend fun teamSinclair(): TeamSinclairOut
 
     @GET("api/v1/alerts")
     suspend fun alerts(): AlertsOut

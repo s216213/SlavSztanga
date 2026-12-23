@@ -7,6 +7,7 @@ import { AchievementsScreen } from "@/components/journal";
 import { AnimatedNumber, AttendanceHeatmap, Medal, MiniBars, athleteStatusMeta } from "@/components/premium";
 import { LineChart } from "@/components/charts";
 import { ProgressionPanel } from "@/components/stage2";
+import { TeamSinclairCard } from "@/components/ranking";
 import { LocationStatsCard, PendingSessionsCard } from "@/components/sessions";
 import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -29,6 +30,8 @@ type CoachAlert = {
   date: string | null;
 };
 
+type WeeklySummary = { week_start: string; summary: string; created_at: string };
+
 type DashboardData = {
   athletes: DashAthlete[];
   training_start: string;
@@ -44,6 +47,7 @@ export function DashboardScreen() {
   const [date, setDate] = useState(todayIso());
   const [data, setData] = useState<DashboardData | null>(null);
   const [alerts, setAlerts] = useState<CoachAlert[]>([]);
+  const [weekly, setWeekly] = useState<WeeklySummary[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -59,6 +63,12 @@ export function DashboardScreen() {
       live = false;
     };
   }, [date]);
+
+  useEffect(() => {
+    api<{ summaries: WeeklySummary[] }>("/coach/weekly-summary")
+      .then((next) => setWeekly(next.summaries))
+      .catch(() => setWeekly([]));
+  }, []);
 
   useEffect(() => {
     api<{ alerts: CoachAlert[] }>("/alerts")
@@ -101,6 +111,24 @@ export function DashboardScreen() {
         </Field>
       </div>
       {error ? <Banner kind="error">{error}</Banner> : null}
+      {weekly.length ? (
+        <Card className="mb-5">
+          <p className="font-bold">Podsumowanie tygodnia</p>
+          <p className="text-sm text-mute">Tydzień od {weekly[0].week_start} · generowane w poniedziałek rano</p>
+          <p className="mt-2 whitespace-pre-line text-sm">{weekly[0].summary}</p>
+          {weekly.length > 1 ? (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm text-mute">Poprzednie tygodnie</summary>
+              {weekly.slice(1).map((item) => (
+                <div key={item.week_start} className="mt-3">
+                  <p className="text-sm font-semibold">Tydzień od {item.week_start}</p>
+                  <p className="whitespace-pre-line text-sm">{item.summary}</p>
+                </div>
+              ))}
+            </details>
+          ) : null}
+        </Card>
+      ) : null}
       {!data ? <Pending /> : null}
       {data ? (
         <>
@@ -151,6 +179,9 @@ export function DashboardScreen() {
           ) : null}
         </>
       ) : null}
+      <div className="mb-5">
+        <TeamSinclairCard />
+      </div>
       <div className="mb-5 grid gap-5">
         <PendingSessionsCard />
         <ProgressionPanel compact />
@@ -541,6 +572,101 @@ function visibilityHint(value: string) {
   return "Zawodnik widzi dziś, a jutro dopiero od 18:00.";
 }
 
+/**
+ * Wyciszenie powiadomień od jednego zawodnika (tylko trener/superadmin):
+ * stan z GET /coach/muted-athletes, przełączenie POST /coach/muted-athletes/{id}.
+ */
+function MutedNotificationsCard({ id, displayName }: { id: string; displayName: string }) {
+  const feedback = useFeedback();
+  const [muted, setMuted] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    api<{ athlete_ids: string[] }>("/coach/muted-athletes")
+      .then((data) => {
+        if (!live) return;
+        setMuted(data.athlete_ids.includes(id));
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (live) setError(err instanceof Error ? err.message : t.error);
+      });
+    return () => {
+      live = false;
+    };
+  }, [id, reload]);
+
+  async function toggle() {
+    if (muted == null || busy) return;
+    const next = !muted;
+    setBusy(true);
+    try {
+      const result = await api<{ athlete_id: string; muted: boolean }>(`/coach/muted-athletes/${id}`, {
+        method: "POST",
+        body: JSON.stringify({ muted: next }),
+      });
+      setMuted(result.muted);
+      feedback.toast(
+        result.muted
+          ? `Wyciszono powiadomienia zawodnika ${displayName}`
+          : `Włączono powiadomienia zawodnika ${displayName}`,
+      );
+    } catch (err) {
+      feedback.toast(err instanceof Error ? err.message : t.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2 font-bold">
+            Wycisz powiadomienia
+            {muted ? <Badge tone="warn">Wyciszony</Badge> : null}
+          </p>
+          <p className="mt-1 text-sm text-mute">
+            Prośby, obecność i pytania tego zawodnika nie trafią do Twojej skrzynki powiadomień.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={muted ?? false}
+          aria-label={`Wycisz powiadomienia zawodnika ${displayName}`}
+          disabled={muted == null || busy}
+          onClick={() => void toggle()}
+          className="inline-flex min-h-11 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)] disabled:opacity-50"
+        >
+          <span
+            className={`relative h-8 w-14 shrink-0 rounded-full border transition-colors duration-200 ${
+              muted ? "border-accent bg-accent" : "border-line bg-ink"
+            }`}
+          >
+            <span
+              className={`absolute top-1/2 h-6 w-6 -translate-y-1/2 rounded-full transition-all duration-200 ${
+                muted ? "left-[1.625rem] bg-on-accent" : "left-1 bg-mute"
+              }`}
+            />
+          </span>
+        </button>
+      </div>
+      {error ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Banner kind="error">Nie udało się wczytać stanu wyciszenia: {error}</Banner>
+          <Button tone="line" onClick={() => setReload((value) => value + 1)}>
+            Spróbuj ponownie
+          </Button>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
 export function AthleteScreen({ id }: { id: string }) {
   const router = useRouter();
   const session = useSession();
@@ -658,6 +784,9 @@ export function AthleteScreen({ id }: { id: string }) {
           </Button>
         </div>
       </Card>
+      {session.modes.includes("coach") || session.modes.includes("admin") ? (
+        <MutedNotificationsCard id={id} displayName={athlete.display_name} />
+      ) : null}
       <AthleteOverview id={id} />
       <div className="flex flex-wrap gap-3">
         <Link href={`/history?athlete=${id}`} className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold">{t.history}</Link>

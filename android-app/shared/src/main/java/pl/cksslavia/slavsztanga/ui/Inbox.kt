@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Summarize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -235,7 +236,8 @@ private fun kindIcon(kind: String): ImageVector = when {
     kind == "announcement" -> Icons.Filled.Campaign
     kind == "reminder" || kind == "plan_tomorrow" -> Icons.Filled.Schedule
     kind == "plan" -> Icons.Filled.FitnessCenter
-    kind == "achievement" -> Icons.Filled.EmojiEvents
+    kind == "achievement" || kind == "club_record" -> Icons.Filled.EmojiEvents
+    kind == "weekly_summary" -> Icons.Filled.Summarize
     kind.startsWith("event_") || kind == "start_plan" -> Icons.Filled.EmojiEvents
     kind == "readiness_alert" -> Icons.Filled.HealthAndSafety
     kind == "progression" -> Icons.Filled.FitnessCenter
@@ -267,6 +269,8 @@ private fun kindLabel(kind: String): String = when (kind) {
     "plan_tomorrow" -> "Plan na jutro"
     "comment" -> "Komentarz trenera"
     "achievement" -> "Osiągnięcie"
+    "club_record" -> "Rekord klubu"
+    "weekly_summary" -> "Podsumowanie tygodnia"
     "test" -> "Test powiadomień"
     "start_plan" -> "Plan startu"
     "readiness_alert" -> "Alert gotowości"

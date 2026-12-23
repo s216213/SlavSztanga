@@ -8,6 +8,18 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.6.9 — 2026-12-22
+
+- Powiadomienie o nowym rekordzie Sinclair klubu dla trenera
+  i zawodników klubu, gdy wpisany rekord pobija dotychczasowy.
+- Podsumowanie tygodnia dla trenera w poniedziałek rano:
+  treningi, opuszczenia, gotowość i nowe rekordy; widok
+  w webie i aplikacji trenera.
+- Trener może wyciszyć powiadomienia od wybranego zawodnika
+  (web i aplikacja trenera).
+- Suma punktów Sinclair całej ekipy trenera z listą wkładów
+  (web i aplikacja trenera).
+
 ## 1.6.8 — 2026-12-22
 
 - Plan startu na zawodach bez planu rozgrzewki: zostają tylko

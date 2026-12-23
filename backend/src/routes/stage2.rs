@@ -1139,7 +1139,7 @@ async fn check_in(
         .is_some_and(|row| result.score < row.score);
     let mut notified_coach = false;
     if result.alert && (!previous_alert || worsened) {
-        notify::deliver(
+        let (notification_id, _) = notify::deliver_from(
             &state,
             athlete.coach_id,
             "readiness_alert",
@@ -1151,9 +1151,11 @@ async fn check_in(
                 result.reasons.join(", ")
             ),
             Some(EntityRef::athlete(athlete.user_id)),
+            Some(athlete.user_id),
         )
         .await?;
-        notified_coach = true;
+        // Nil = trener wyciszył zawodnika, alert faktycznie nie wyszedł.
+        notified_coach = !notification_id.is_nil();
     }
     let row = dbq!(
         fetch_optional,

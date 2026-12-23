@@ -232,13 +232,14 @@ async fn create_own_session(
                 ),
             )
         };
-        if let Err(err) = notify::notify_user(
+        if let Err(err) = notify::notify_user_from(
             &state,
             athlete.coach_id,
             "session_confirmation",
             title_n,
             &body_n,
             Some(notify::EntityRef::athlete(athlete_id)),
+            Some(athlete_id),
         )
         .await
         {

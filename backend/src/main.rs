@@ -23,6 +23,9 @@ async fn main() -> anyhow::Result<()> {
             if let Err(err) = slavsztanga::routes::events::event_reminder_tick(&background).await {
                 tracing::error!(error = %err, "tick przypomnień o zawodach");
             }
+            if let Err(err) = slavsztanga::notify::weekly_summary_tick(&background).await {
+                tracing::error!(error = %err, "tick podsumowania tygodniowego");
+            }
             slavsztanga::platform::tick(&background).await;
             tokio::time::sleep(Duration::from_secs(30)).await;
         }

@@ -53,6 +53,13 @@ pub fn router() -> Router<AppState> {
         .route("/attendance", get(list_attendance).put(mark_attendance))
         .route("/attendance/me", get(my_attendance))
         .route("/dashboard", get(dashboard))
+        .route("/coach/weekly-summary", get(coach_weekly_summary))
+        .route("/coach/muted-athletes", get(list_muted_athletes))
+        .route(
+            "/coach/muted-athletes/{athlete_id}",
+            post(set_muted_athlete),
+        )
+        .route("/coach/team-sinclair", get(team_sinclair))
         .route("/progress", get(progress))
         .route("/achievements", get(list_achievement_defs))
         .route("/athletes/{id}/achievements", get(athlete_achievements))
@@ -691,6 +698,9 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
     };
 
     let mut candidates: HashMap<String, Candidate> = HashMap::new();
+    // Zawodnicy z nowym rekordem rwania/podrzutu z tego zapisu: sprawdzenie
+    // rekordu klubu leci dopiero po commit transakcji (patrz niżej).
+    let mut club_check_athletes: Vec<Uuid> = Vec::new();
     for set in &body.sets {
         validate_set(set)?;
         let record_lift: Option<String> = dbq!(scalar_opt, tx tx, "select record_lift from exercises where id = $1 and archived_at is null", set.exercise_id)?
@@ -721,7 +731,7 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
             continue;
         }
         if set.confirm_record.unwrap_or(false) {
-            records::promote_if_heavier(
+            let promoted = records::promote_if_heavier(
                 &mut tx,
                 athlete_id,
                 &lift,
@@ -730,6 +740,12 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
                 Some(set_id),
             )
             .await?;
+            if promoted
+                && matches!(lift.as_str(), "snatch" | "clean_and_jerk")
+                && !club_check_athletes.contains(&athlete_id)
+            {
+                club_check_athletes.push(athlete_id);
+            }
         } else {
             let replace = candidates
                 .get(&lift)
@@ -767,6 +783,9 @@ async fn write_log(state: &AppState, actor: &Actor, body: NewLog) -> Result<LogW
             tracing::error!(error = %err, "ocena osiągnięć");
             Vec::new()
         });
+    for club_athlete_id in club_check_athletes {
+        club_record_check_logged(state, club_athlete_id).await;
+    }
     Ok(LogWrite {
         log: load_log(state, log_id).await?,
         pr_candidates: candidates.into_values().collect(),
@@ -861,6 +880,18 @@ async fn delete_log(
     Ok(Json(json!({"ok": true, "revoked_achievements": revoked})))
 }
 
+/// Sprawdzenie rekordu klubu po zapisie rekordu rwania/podrzutu. Błąd
+/// sprawdzenia nigdy nie wywala zapisu rekordu — tylko log.
+async fn club_record_check_logged(state: &AppState, athlete_id: Uuid) {
+    if let Err(err) = notify::club_record_check(state, athlete_id).await {
+        tracing::warn!(
+            error = %err,
+            athlete_id = %athlete_id,
+            "sprawdzenie rekordu klubu nie wyszło"
+        );
+    }
+}
+
 async fn list_records(
     State(state): State<AppState>,
     Ready(actor): Ready,
@@ -949,6 +980,7 @@ async fn manual_record(
     let date = validate::date(&body.achieved_on)?;
     let mut tx = state.pool.begin().await?;
     let is_pr = records::insert_history(&mut tx, athlete_id, &lift, weight, date).await?;
+    let club_check = is_pr && matches!(lift.as_str(), "snatch" | "clean_and_jerk");
     crate::access::audit_tx(
         &mut tx,
         actor.id,
@@ -962,6 +994,9 @@ async fn manual_record(
     let achievements = notify::evaluate(&state, athlete_id)
         .await
         .unwrap_or_default();
+    if club_check {
+        club_record_check_logged(&state, athlete_id).await;
+    }
     Ok(Json(json!({"is_pr": is_pr, "achievements": achievements})))
 }
 
@@ -1011,6 +1046,7 @@ async fn confirm_record(
     if !saved {
         return Err(AppError::validation("To nie jest nowy rekord".into()));
     }
+    let club_check = matches!(lift.as_str(), "snatch" | "clean_and_jerk");
     crate::access::audit_tx(
         &mut tx,
         actor.id,
@@ -1024,6 +1060,9 @@ async fn confirm_record(
     let achievements = notify::evaluate(&state, row.athlete_id)
         .await
         .unwrap_or_default();
+    if club_check {
+        club_record_check_logged(&state, row.athlete_id).await;
+    }
     Ok(Json(
         json!({"lift": lift, "weight_kg": row.weight_kg, "achievements": achievements}),
     ))
@@ -1672,6 +1711,224 @@ async fn my_attendance(
             "assignment_id": assignment_id, "location_type": location_type,
             "location_label": sessions::location_label(&location_type),
         })).collect::<Vec<_>>(),
+    })))
+}
+
+/// Tygodniowe podsumowania zalogowanego trenera (najnowsze 8). Superadmin
+/// widzi własne podsumowania (zawodnicy z `coach_id` = on), nie cudze.
+async fn coach_weekly_summary(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<serde_json::Value>, AppError> {
+    crate::access::require_staff(&actor)?;
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (NaiveDate, String, chrono::DateTime<chrono::Utc>),
+        r#"select week_start, summary, created_at
+           from weekly_summaries
+           where coach_id = $1
+           order by week_start desc
+           limit 8"#,
+        actor.id
+    )?;
+    Ok(Json(json!({
+        "summaries": rows.into_iter().map(|(week_start, summary, created_at)| json!({
+            "week_start": week_start,
+            "summary": summary,
+            "created_at": created_at,
+        })).collect::<Vec<_>>(),
+    })))
+}
+
+/// Endpointy trenerskie: staff (coach/superadmin) albo admin klubu
+/// (club_admin może mieć rolę athlete, więc samo `require_staff` nie
+/// wystarcza). Podgląd jako zawodnik nie działa w imieniu trenera.
+fn require_coach_staff(actor: &Actor) -> Result<(), AppError> {
+    if actor.preview_as.is_none() && (actor.is_staff() || actor.is_club_admin_any()) {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden)
+    }
+}
+
+#[derive(Deserialize)]
+struct MutedBody {
+    muted: bool,
+}
+
+/// Wyciszenie/odciszenie zawodnika przez zalogowanego trenera.
+/// `muted=true` dopisuje wiersz w `muted_athletes` (idempotentnie),
+/// `false` kasuje go. Zawodnik musi być widoczny dla aktora
+/// (cudzy wygląda jak brak zasobu).
+async fn set_muted_athlete(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(athlete_id): Path<Uuid>,
+    ValidatedJson(body): ValidatedJson<MutedBody>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_coach_staff(&actor)?;
+    require_athlete(&state, &actor, athlete_id).await?;
+    let mut tx = state.pool.begin().await?;
+    if body.muted {
+        dbq!(
+            execute,
+            tx tx,
+            "insert into muted_athletes (coach_id, athlete_id) values ($1, $2) on conflict do nothing",
+            actor.id,
+            athlete_id
+        )?;
+    } else {
+        dbq!(
+            execute,
+            tx tx,
+            "delete from muted_athletes where coach_id = $1 and athlete_id = $2",
+            actor.id,
+            athlete_id
+        )?;
+    }
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        if body.muted { "create" } else { "delete" },
+        "muted_athlete",
+        Some(athlete_id),
+        json!({"muted": body.muted}),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"athlete_id": athlete_id, "muted": body.muted})))
+}
+
+/// Zawodnicy wyciszeni przez zalogowanego trenera.
+async fn list_muted_athletes(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_coach_staff(&actor)?;
+    let athlete_ids: Vec<Uuid> = dbq!(
+        scalar_all,
+        pool & state.pool,
+        "select athlete_id from muted_athletes where coach_id = $1 order by created_at, athlete_id",
+        actor.id
+    )?;
+    Ok(Json(json!({"athlete_ids": athlete_ids})))
+}
+
+/// Suma punktów Sinclaira drużyny trenera: zawodnicy z `coach_id` =
+/// aktor, a dla admina klubu także zawodnicy jego klubu (superadmin
+/// też tylko swoi + klub, nie cała platforma). W `rows` tylko
+/// sklasyfikowani (rwanie + podrzut + masa ciała + płeć), malejąco
+/// po Sinclairze; zapytania zbiorcze jak w `ranking()`.
+async fn team_sinclair(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_coach_staff(&actor)?;
+    let athletes = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String, Option<String>),
+        r#"select a.user_id, u.display_name, u.sex
+           from athletes a
+           join users u on u.id = a.user_id
+           where u.blocked = false and u.archived_at is null
+             and (a.coach_id = $1 or exists (select 1 from club_members cm where cm.user_id = $1 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
+           order by u.display_name, a.user_id"#,
+        actor.id
+    )?;
+    let pr_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String, Option<f64>),
+        r#"select pr.athlete_id, pr.lift, max(pr.weight_kg)
+           from personal_records pr
+           join athletes a on a.user_id = pr.athlete_id
+           join users u on u.id = a.user_id
+           where pr.archived_at is null and u.blocked = false and u.archived_at is null
+             and pr.lift in ('snatch', 'clean_and_jerk')
+             and (a.coach_id = $1 or exists (select 1 from club_members cm where cm.user_id = $1 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
+           group by pr.athlete_id, pr.lift"#,
+        actor.id
+    )?;
+    let mut prs_by_athlete: HashMap<Uuid, HashMap<String, f64>> = HashMap::new();
+    for (athlete_id, lift, weight) in pr_rows {
+        if let Some(weight) = weight {
+            prs_by_athlete
+                .entry(athlete_id)
+                .or_default()
+                .insert(lift, weight);
+        }
+    }
+    let body_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, f64),
+        r#"select bw.athlete_id, bw.weight_kg
+           from body_weight_entries bw
+           join athletes a on a.user_id = bw.athlete_id
+           join users u on u.id = a.user_id
+           where u.blocked = false and u.archived_at is null
+             and (a.coach_id = $1 or exists (select 1 from club_members cm where cm.user_id = $1 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
+           order by bw.athlete_id, bw.recorded_on desc, bw.created_at desc"#,
+        actor.id
+    )?;
+    let mut body_by_athlete: HashMap<Uuid, f64> = HashMap::new();
+    for (athlete_id, weight) in body_rows {
+        // Pierwszy wpis per zawodnik = najnowszy (sortowanie malejące).
+        body_by_athlete.entry(athlete_id).or_insert(weight);
+    }
+
+    let athletes_count = athletes.len();
+    let mut rows = Vec::new();
+    for (athlete_id, display_name, sex) in athletes {
+        let Some(prs) = prs_by_athlete.get(&athlete_id) else {
+            continue;
+        };
+        let Some(total) = prs
+            .get("snatch")
+            .copied()
+            .zip(prs.get("clean_and_jerk").copied())
+            .map(|(a, b)| rules::round2(a + b))
+        else {
+            continue;
+        };
+        let Some(body_weight_kg) = body_by_athlete.get(&athlete_id).copied() else {
+            continue;
+        };
+        let Some(sex) = sex.as_deref().and_then(Sex::parse) else {
+            continue;
+        };
+        rows.push(json!({
+            "athlete_id": athlete_id,
+            "display_name": display_name,
+            "sinclair": rules::sinclair_total(total, body_weight_kg, sex),
+            "total": total,
+            "body_weight_kg": body_weight_kg,
+        }));
+    }
+    rows.sort_by(|a, b| {
+        let left = a.get("sinclair").and_then(|v| v.as_f64()).unwrap_or(-1.0);
+        let right = b.get("sinclair").and_then(|v| v.as_f64()).unwrap_or(-1.0);
+        right
+            .partial_cmp(&left)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| {
+                a.get("display_name")
+                    .and_then(|v| v.as_str())
+                    .cmp(&b.get("display_name").and_then(|v| v.as_str()))
+            })
+    });
+    let total_sinclair = rules::round2(
+        rows.iter()
+            .filter_map(|row| row.get("sinclair").and_then(|v| v.as_f64()))
+            .sum(),
+    );
+    Ok(Json(json!({
+        "total_sinclair": total_sinclair,
+        "classified_count": rows.len(),
+        "athletes_count": athletes_count,
+        "rows": rows,
     })))
 }
 
@@ -2518,6 +2775,11 @@ async fn patch_record(
         Some(value) => Some(validate::date(&value)?),
         None => None,
     };
+    // Rekord klubu sprawdzamy tylko, gdy aktywny rekord rwania/podrzutu
+    // faktycznie urósł (row.2 = waga sprzed edycji, row.3 = archived_at).
+    let club_check = row.3.is_none()
+        && matches!(row.1.as_str(), "snatch" | "clean_and_jerk")
+        && weight.is_some_and(|new_weight| new_weight > row.2 + 0.001);
     let mut tx = state.pool.begin().await?;
     dbq!(
         execute,
@@ -2540,6 +2802,9 @@ async fn patch_record(
     )
     .await?;
     tx.commit().await?;
+    if club_check {
+        club_record_check_logged(&state, row.0).await;
+    }
     Ok(Json(json!({"ok": true})))
 }
 
@@ -2587,12 +2852,16 @@ async fn restore_record(
     Ok(Json(json!({"ok": true})))
 }
 
-async fn record_owner(state: &AppState, id: Uuid) -> Result<(Uuid, String), AppError> {
+/// (athlete_id, lift, weight_kg, archived_at) rekordu.
+async fn record_owner(
+    state: &AppState,
+    id: Uuid,
+) -> Result<(Uuid, String, f64, Option<chrono::DateTime<chrono::Utc>>), AppError> {
     dbq!(
         fetch_optional,
         pool & state.pool,
-        (Uuid, String),
-        "select athlete_id, lift from personal_records where id = $1",
+        (Uuid, String, f64, Option<chrono::DateTime<chrono::Utc>>),
+        "select athlete_id, lift, weight_kg, archived_at from personal_records where id = $1",
         id
     )?
     .ok_or(AppError::NotFound)

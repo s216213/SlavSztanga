@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Summarize
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Palette
@@ -56,6 +57,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -168,6 +170,8 @@ data class TrainerSnapshot(
     val pendingSessions: List<SessionRow> = emptyList(),
     val locationStats: List<LocationStat> = emptyList(),
     val programRealizations: List<ProgramRealization> = emptyList(),
+    val mutedAthleteIds: List<String> = emptyList(),
+    val teamSinclair: TeamSinclairOut? = null,
 )
 
 @HiltViewModel
@@ -182,6 +186,7 @@ class TrainerViewModel @Inject constructor(
 ) : ViewModel() {
     var dashboard by mutableStateOf<DashboardOut?>(null)
     var alerts by mutableStateOf<List<AlertRow>>(emptyList())
+    var weeklySummaries by mutableStateOf<List<WeeklySummaryRow>>(emptyList())
     var athletes by mutableStateOf<List<AthleteRow>>(emptyList())
     var plans by mutableStateOf<List<PlanRow>>(emptyList())
     var attendance by mutableStateOf<List<AttendanceRow>>(emptyList())
@@ -195,6 +200,11 @@ class TrainerViewModel @Inject constructor(
     var pendingSessions by mutableStateOf<List<SessionRow>>(emptyList())
     var locationStats by mutableStateOf<List<LocationStat>>(emptyList())
     var programRealizations by mutableStateOf<List<ProgramRealization>>(emptyList())
+    /** Id zawodników wyciszonych przez trenera; [mutedLoaded] = pobrano z serwera/cache. */
+    var mutedAthleteIds by mutableStateOf<Set<String>>(emptySet())
+    var mutedLoaded by mutableStateOf(false)
+    var mutingAthleteId by mutableStateOf<String?>(null)
+    var teamSinclair by mutableStateOf<TeamSinclairOut?>(null)
     var loading by mutableStateOf(true)
     var refreshing by mutableStateOf(false)
     var fromCache by mutableStateOf(false)
@@ -251,6 +261,12 @@ class TrainerViewModel @Inject constructor(
             try {
                 dashboard = api.dashboard()
                 alerts = runCatching { api.alerts().alerts }.getOrDefault(emptyList())
+                weeklySummaries = runCatching { api.weeklySummary().summaries }.getOrDefault(emptyList())
+                runCatching { api.mutedAthletes().athleteIds }.getOrNull()?.let {
+                    mutedAthleteIds = it.toSet()
+                    mutedLoaded = true
+                }
+                runCatching { api.teamSinclair() }.getOrNull()?.let { teamSinclair = it }
                 athletes = runCatching { api.athletes() }.getOrDefault(emptyList())
                 plans = runCatching { api.plans().filter { !it.archived } }.getOrDefault(emptyList())
                 attendance = runCatching { api.attendance().marks }.getOrDefault(emptyList())
@@ -286,6 +302,7 @@ class TrainerViewModel @Inject constructor(
                         dashboard, alerts, athletes, plans, attendance, ranking,
                         requests, me, groups, clubs, clubDetail, pendingSessions,
                         locationStats, programRealizations,
+                        mutedAthleteIds.toList(), teamSinclair,
                     ),
                 )
             } catch (e: Exception) {
@@ -309,6 +326,9 @@ class TrainerViewModel @Inject constructor(
                     pendingSessions = snap.pendingSessions
                     locationStats = snap.locationStats
                     programRealizations = snap.programRealizations
+                    mutedAthleteIds = snap.mutedAthleteIds.orEmpty().toSet()
+                    mutedLoaded = true
+                    teamSinclair = snap.teamSinclair
                     fromCache = true
                 } else {
                     toast(ApiErrors.message(e, "Nie udało się wczytać danych trenera."))
@@ -491,6 +511,28 @@ class TrainerViewModel @Inject constructor(
             shared.removeClubMember(clubId, userId)
             null
         }
+
+    /** Wyciszenie/odciszenie powiadomień od zawodnika (karta zawodnika). */
+    fun setAthleteMuted(athleteId: String, muted: Boolean) {
+        if (mutingAthleteId != null) return
+        val previous = mutedAthleteIds
+        mutedAthleteIds = if (muted) previous + athleteId else previous - athleteId
+        mutingAthleteId = athleteId
+        viewModelScope.launch {
+            try {
+                api.setMutedAthlete(athleteId, MutedBody(muted))
+                toast(
+                    if (muted) "Powiadomienia od zawodnika wyciszone."
+                    else "Powiadomienia od zawodnika włączone.",
+                )
+            } catch (e: Exception) {
+                mutedAthleteIds = previous
+                toast(ApiErrors.message(e, "Nie udało się zmienić wyciszenia."))
+            } finally {
+                mutingAthleteId = null
+            }
+        }
+    }
 
     suspend fun planDetail(planId: String): PlanDetail? =
         runCatching { api.plan(planId) }.getOrNull()
@@ -1081,6 +1123,9 @@ private fun AthletesContent(model: TrainerViewModel) {
                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                             )
+                            if (athlete.userId in model.mutedAthleteIds) {
+                                Badge("Wyciszony", MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                     Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1151,6 +1196,30 @@ private fun AthletesContent(model: TrainerViewModel) {
                     }
                     Text("Obecność dziś", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     AttendanceActions(model, athlete.userId)
+                    val muted = athlete.userId in model.mutedAthleteIds
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Wycisz powiadomienia", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(
+                                when {
+                                    !model.mutedLoaded -> "Wczytuję ustawienia powiadomień…"
+                                    muted -> "Powiadomienia od tego zawodnika są wyciszone."
+                                    else -> "Nie dostaniesz powiadomień od tego zawodnika."
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 13.sp,
+                            )
+                        }
+                        Switch(
+                            checked = muted,
+                            onCheckedChange = { model.setAthleteMuted(athlete.userId, it) },
+                            enabled = model.mutedLoaded && model.mutingAthleteId == null,
+                        )
+                    }
                     OutlinedTextField(
                         reminder,
                         { reminder = it },
@@ -1240,6 +1309,7 @@ private fun MoreContent(
         "club" -> MorePage("Panel klubu", onPage) { ClubPage(model) }
         "groups" -> MorePage("Grupy", onPage) { GroupsContent(model) }
         "progression" -> MorePage("Progresja i gotowość", onPage) { CoachStage2Section() }
+        "weekly" -> MorePage("Podsumowanie tygodnia", onPage) { WeeklySummaryPage(model) }
         "announcement" -> MorePage("Ogłoszenie do zawodników", onPage) { AnnouncementPage(model) }
         "appearance" -> MorePage("Wygląd", onPage) { AppearancePage() }
         "profile" -> MorePage("Profil i aplikacja", onPage) { ProfilePage(model) }
@@ -1254,6 +1324,7 @@ private fun MoreContent(
             MoreCategoryRow(Icons.Filled.EventAvailable, "Obecność dziś", "Oznacz obecnych, nieobecnych i usprawiedliwionych") { onPage("attendance") }
             MoreCategoryRow(Icons.Filled.Groups, "Panel klubu", "Trenerzy, grupy i zawodnicy klubu oraz role klubowe") { onPage("club") }
             MoreCategoryRow(Icons.Filled.Groups, "Grupy", "Składy grup i przypisywanie zawodników") { onPage("groups") }
+            MoreCategoryRow(Icons.Filled.Summarize, "Podsumowanie tygodnia", "Treningi, opuszczenia, gotowość i rekordy z poprzedniego tygodnia") { onPage("weekly") }
             MoreCategoryRow(Icons.Filled.TrendingUp, "Progresja i gotowość", "Propozycje ciężarów i alerty drużyny") { onPage("progression") }
             MoreCategoryRow(Icons.Filled.Campaign, "Ogłoszenie do zawodników", "Wiadomość push i do skrzynki wszystkich zawodników") { onPage("announcement") }
             MoreCategoryRow(Icons.Filled.Notifications, "Skrzynka powiadomień", "Zgłoszenia zawodników i powiadomienia") { openInbox() }
@@ -1301,10 +1372,35 @@ private fun MoreCategoryRow(icon: ImageVector, title: String, subtitle: String, 
 }
 
 @Composable
+private fun WeeklySummaryPage(model: TrainerViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (model.weeklySummaries.isEmpty()) {
+            EmptyState(
+                Icons.Filled.Summarize,
+                "Brak podsumowania",
+                "Pierwsze podsumowanie tygodnia pojawi się w poniedziałek rano.",
+            )
+        }
+        model.weeklySummaries.forEach { item ->
+            Card {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Tydzień od ${item.weekStart}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(item.summary, fontSize = 14.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun RankingPage(model: TrainerViewModel) {
     val ranked = model.ranking.filter { it.sinclair != null }
     val unranked = model.ranking.filter { it.sinclair == null }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TeamSinclairSection(model)
 if (ranked.isEmpty()) {
     EmptyState(
         Icons.Filled.EmojiEvents,
@@ -1368,6 +1464,82 @@ if (unranked.isNotEmpty()) {
         }
     }
 }
+    }
+}
+
+/** Suma Sinclair drużyny: suma pkt, sklasyfikowani X/Y i wkłady zawodników. */
+@Composable
+private fun TeamSinclairSection(model: TrainerViewModel) {
+    val team = model.teamSinclair
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Suma Sinclair drużyny", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                Text(
+                    if (team != null) {
+                        "Sklasyfikowani ${team.classifiedCount}/${team.athletesCount} zawodników"
+                    } else {
+                        "Brak danych — suma pojawi się po połączeniu z serwerem."
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            }
+            if (team != null) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        "%.1f".format(Locale("pl"), team.totalSinclair),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 22.sp,
+                    )
+                    Text("pkt Sinclair", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                }
+            }
+        }
+        if (team != null) {
+            val contributions = team.rows.filter { it.sinclair != null }
+                .sortedByDescending { it.sinclair }
+            if (contributions.isEmpty()) {
+                Text(
+                    "Nikt nie jest jeszcze sklasyfikowany — wkłady pojawią się, " +
+                        "gdy zawodnicy będą mieli rekordy dwuboju i masę ciała.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            } else {
+                contributions.forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Avatar(row.displayName, size = 36)
+                        Column(Modifier.weight(1f)) {
+                            Text(row.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(
+                                "Dwubój ${kg(row.total)} · masa ${kg(row.bodyWeightKg)}",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        Text(
+                            "+%.1f pkt".format(Locale("pl"), row.sinclair),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
