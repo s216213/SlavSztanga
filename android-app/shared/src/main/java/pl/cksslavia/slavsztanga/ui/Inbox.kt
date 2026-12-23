@@ -111,6 +111,10 @@ import javax.inject.Inject
 
 @HiltViewModel
 class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel() {
+    // Rola tej skrzynki: "athlete" w apce zawodnika, "coach" w apce trenera.
+    // Ustawiana przez load(audience = ...) z InboxScreen/NotificationBell.
+    var audience by mutableStateOf("athlete")
+        private set
     var items by mutableStateOf<List<NotificationRow>>(emptyList())
     var loading by mutableStateOf(true)
     var refreshing by mutableStateOf(false)
@@ -118,26 +122,47 @@ class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel()
     var info by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
 
-    val unreadCount: Int get() = items.count { it.readAt == null }
+    // Licznik z backendu dla bieżącej roli; null (starszy backend) = licz z listy.
+    private var serverUnread by mutableStateOf<Int?>(null)
 
-    fun load(refresh: Boolean = false) {
+    val unreadCount: Int get() = serverUnread ?: items.count { it.readAt == null }
+
+    fun load(refresh: Boolean = false, audience: String? = null) {
+        val requested = audience ?: this.audience
+        if (requested != this.audience) {
+            // Zmiana roli: nie pokazuj ani nie licz powiadomień poprzedniej.
+            this.audience = requested
+            items = emptyList()
+            serverUnread = null
+        }
         viewModelScope.launch {
             if (refresh) refreshing = true else loading = true
             try {
-                items = api.notifications().notifications
-                error = null
+                val result = api.notifications(requested)
+                if (this@InboxViewModel.audience == requested) {
+                    // Defensywnie odfiltruj drugą rolę, gdyby backend zignorował
+                    // parametr; wiersze bez audience (starszy backend) zostają.
+                    items = result.notifications.filter { it.audience == null || it.audience == requested }
+                    serverUnread = result.unread?.let { if (requested == "coach") it.coach else it.athlete }
+                    error = null
+                }
             } catch (_: Exception) {
-                error = "Nie udało się wczytać powiadomień."
+                if (this@InboxViewModel.audience == requested) {
+                    error = "Nie udało się wczytać powiadomień."
+                }
             } finally {
-                loading = false
-                refreshing = false
+                if (this@InboxViewModel.audience == requested) {
+                    loading = false
+                    refreshing = false
+                }
             }
         }
     }
 
     fun markAllRead() {
         viewModelScope.launch {
-            runCatching { api.readNotifications(ReadBody()) }.getOrNull()
+            runCatching { api.readNotifications(ReadBody(audience = audience)) }.getOrNull()
+            serverUnread = 0
             val now = Instant.now().toString()
             items = items.map { it.copy(readAt = it.readAt ?: now) }
         }
@@ -145,12 +170,14 @@ class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel()
 
     fun markRead(item: NotificationRow) {
         if (item.readAt != null) return
+        serverUnread = serverUnread?.minus(1)?.coerceAtLeast(0)
         items = items.map { if (it.id == item.id) it.copy(readAt = Instant.now().toString()) else it }
         viewModelScope.launch { runCatching { api.readNotifications(ReadBody(listOf(item.id))) }.getOrNull() }
     }
 
     /** Usuwa lokalnie od razu; zwraca true, gdy backend potwierdził (Cofnij = restore). */
     suspend fun delete(item: NotificationRow): Boolean {
+        if (item.readAt == null) serverUnread = serverUnread?.minus(1)?.coerceAtLeast(0)
         items = items.filterNot { it.id == item.id }
         return try {
             api.deleteNotification(item.id)
@@ -176,7 +203,7 @@ class InboxViewModel @Inject constructor(private val api: SlavApi) : ViewModel()
     fun deleteRead(onDone: (Int) -> Unit) {
         viewModelScope.launch {
             try {
-                val result = api.deleteReadNotifications()
+                val result = api.deleteReadNotifications(audience)
                 items = items.filter { it.readAt == null }
                 onDone(result.deleted)
             } catch (e: Exception) {
@@ -308,8 +335,8 @@ private fun groupLabel(createdAt: String): String {
 
 /** Dzwonek z licznikiem nieprzeczytanych — wspólny dla obu aplikacji. */
 @Composable
-fun NotificationBell(onClick: () -> Unit, model: InboxViewModel = hiltViewModel()) {
-    LaunchedEffect(Unit) { model.load() }
+fun NotificationBell(onClick: () -> Unit, audience: String = "athlete", model: InboxViewModel = hiltViewModel()) {
+    LaunchedEffect(audience) { model.load(audience = audience) }
     IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
         BadgedBox(
             badge = {
@@ -325,8 +352,13 @@ fun NotificationBell(onClick: () -> Unit, model: InboxViewModel = hiltViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxScreen(onBack: () -> Unit, showBack: Boolean = true, model: InboxViewModel = hiltViewModel()) {
-    LaunchedEffect(Unit) { model.load() }
+fun InboxScreen(
+    onBack: () -> Unit,
+    showBack: Boolean = true,
+    audience: String = "athlete",
+    model: InboxViewModel = hiltViewModel(),
+) {
+    LaunchedEffect(audience) { model.load(audience = audience) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val snackbar = remember { SnackbarHostState() }

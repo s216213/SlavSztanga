@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.7.0 — 2026-12-23
+
+- Powiadomienia rozdzielone względem roli: trenerskie trafiają tylko do
+  aplikacji trenera, zawodnicze tylko do aplikacji zawodnika (skrzynka,
+  licznik i push). W webie skrzynka ma filtr Wszystkie/Zawodnik/Trener.
+
 ## 1.6.9 — 2026-12-22
 
 - Powiadomienie o nowym rekordzie Sinclair klubu dla trenera

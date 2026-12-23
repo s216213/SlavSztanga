@@ -99,7 +99,7 @@ interface SlavApi {
     suspend fun unregisterDevice(@Body body: DeviceBody)
 
     @GET("api/v1/notifications")
-    suspend fun notifications(): NotificationList
+    suspend fun notifications(@Query("audience") audience: String? = null): NotificationList
 
     @POST("api/v1/notifications/read")
     suspend fun readNotifications(@Body body: ReadBody)
@@ -111,7 +111,7 @@ interface SlavApi {
     suspend fun restoreNotification(@Path("id") id: String)
 
     @POST("api/v1/notifications/delete-read")
-    suspend fun deleteReadNotifications(): DeleteReadResult
+    suspend fun deleteReadNotifications(@Query("audience") audience: String? = null): DeleteReadResult
 
     @POST("api/v1/messages/plan-request")
     suspend fun planRequest(@Body body: PlanRequestBody): MessageResult

@@ -141,6 +141,39 @@ pub async fn is_muted(
     Ok(count > 0)
 }
 
+/// Skrzynka roli dla powiadomienia danego rodzaju: konto
+/// zawodnik+trener (self-coach) ma osobne powiadomienia zawodnika
+/// i trenera. Do zawodnika trafia to, co dotyczy jego treningu
+/// (plan, przypomnienia, wydarzenia, osiągnięcia); do trenera
+/// zgłoszenia zawodników i sprawy trenerskie. Rodzaje testowe,
+/// systemowe i nieznane lądują u trenera, żeby nic nie zginęło
+/// w skrzynce zawodnika.
+pub fn audience_for_kind(kind: &str) -> &'static str {
+    match kind {
+        "plan"
+        | "plan_tomorrow"
+        | "program"
+        | "reminder"
+        | "announcement"
+        | "comment"
+        | "achievement"
+        | "event_new"
+        | "event_entry"
+        | "event_changed"
+        | "event_cancelled"
+        | "event_deadline"
+        | "event_soon"
+        | "event_result"
+        | "start_plan"
+        | "progression"
+        | "session_confirmation" => "athlete",
+        // plan_request, presence, wellbeing, question,
+        // event_confirmation, readiness_alert, alert, club_record,
+        // weekly_summary, test, system i wszystko nieznane.
+        _ => "coach",
+    }
+}
+
 pub async fn notify_user(
     state: &AppState,
     user_id: Uuid,
@@ -203,11 +236,20 @@ pub async fn deliver_from(
     {
         return Ok((Uuid::nil(), PushStats::zero()));
     }
-    deliver_app(state, user_id, kind, title, body, entity, None).await
+    // Zgłoszenie zawodnika do trenera (nadawca != odbiorca) zawsze
+    // trafia do skrzynki trenera, także gdy kind sam w sobie jest
+    // zawodniczy (np. session_confirmation, kopia achievement).
+    let audience = match sender {
+        Some(sender) if sender != user_id => Some("coach"),
+        _ => None,
+    };
+    deliver_inner(state, user_id, kind, title, body, entity, None, audience).await
 }
 
 /// Jak `deliver`, ale push tylko na tokeny jednej aplikacji
-/// ("athlete" / "trainer") — do testu z Dev tools.
+/// ("athlete" / "trainer") — do testu z Dev tools. Skrzynka idzie
+/// za aplikacją: test na aplikację zawodnika ląduje w skrzynce
+/// zawodnika, na trenera w skrzynce trenera.
 pub async fn deliver_app(
     state: &AppState,
     user_id: Uuid,
@@ -217,6 +259,34 @@ pub async fn deliver_app(
     entity: Option<EntityRef>,
     app: Option<&str>,
 ) -> Result<(Uuid, PushStats), AppError> {
+    deliver_inner(state, user_id, kind, title, body, entity, app, None).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn deliver_inner(
+    state: &AppState,
+    user_id: Uuid,
+    kind: &str,
+    title: &str,
+    body: &str,
+    entity: Option<EntityRef>,
+    app: Option<&str>,
+    audience_override: Option<&'static str>,
+) -> Result<(Uuid, PushStats), AppError> {
+    let audience = audience_override
+        .or(match app {
+            Some("athlete") => Some("athlete"),
+            Some("trainer") => Some("coach"),
+            _ => None,
+        })
+        .unwrap_or_else(|| audience_for_kind(kind));
+    // Push tylko na aplikację właściwej roli, chyba że wywołujący
+    // wskazał aplikację wprost (test z Dev tools).
+    let push_app = app.or(Some(if audience == "athlete" {
+        "athlete"
+    } else {
+        "trainer"
+    }));
     let (entity_type, entity_id, deep_link) = match &entity {
         Some(entity) => (
             Some(entity.entity_type),
@@ -228,8 +298,8 @@ pub async fn deliver_app(
     let id: Uuid = dbq!(
         scalar_one,
         pool & state.pool,
-        r#"insert into notifications (user_id, kind, title, body, entity_type, entity_id, deep_link)
-           values ($1, $2, $3, $4, $5, $6, $7)
+        r#"insert into notifications (user_id, kind, title, body, entity_type, entity_id, deep_link, audience)
+           values ($1, $2, $3, $4, $5, $6, $7, $8)
            returning id"#,
         user_id,
         kind,
@@ -237,7 +307,8 @@ pub async fn deliver_app(
         body,
         entity_type,
         entity_id,
-        deep_link
+        deep_link,
+        audience
     )?;
     state.ws.send(
         user_id,
@@ -245,6 +316,7 @@ pub async fn deliver_app(
             "type": "notification",
             "id": id,
             "kind": kind,
+            "audience": audience,
             "title": title,
             "body": body,
             "entity_type": entity_type,
@@ -252,7 +324,7 @@ pub async fn deliver_app(
             "deep_link": deep_link,
         }),
     );
-    let stats = push_user(state, user_id, title, body, kind, entity.as_ref(), app).await?;
+    let stats = push_user(state, user_id, title, body, kind, entity.as_ref(), push_app).await?;
     Ok((id, stats))
 }
 
@@ -356,13 +428,16 @@ pub async fn evaluate(state: &AppState, athlete_id: Uuid) -> Result<Vec<Earned>,
                     athlete_id
                 )?
                 .unwrap_or_else(|| "Zawodnik".into());
-                notify_user(
+                // Kopia dla trenera: nadawca = zawodnik, więc ląduje
+                // w skrzynce trenera i respektuje wyciszenie.
+                notify_user_from(
                     state,
                     coach_id,
                     "achievement",
                     "Osiągnięcie zawodnika",
                     &format!("{name}: {}", row.name),
                     Some(EntityRef::achievement(row.id)),
+                    Some(athlete_id),
                 )
                 .await?;
             }
@@ -1364,13 +1439,54 @@ struct MarkRow {
 #[cfg(test)]
 mod tests {
     use super::{
-        EntityRef, WeeklySummaryData, clean_env_value, club_record_check, fcm_error_code,
-        fcm_token_dead, format_weekly_summary, is_club_leader, normalize_private_key,
-        previous_week_start, sinclair_x100, weekly_summary_for_coach,
+        EntityRef, WeeklySummaryData, audience_for_kind, clean_env_value, club_record_check,
+        fcm_error_code, fcm_token_dead, format_weekly_summary, is_club_leader,
+        normalize_private_key, previous_week_start, sinclair_x100, weekly_summary_for_coach,
     };
     use crate::rules::at_warsaw;
     use chrono::NaiveDate;
     use uuid::Uuid;
+
+    #[test]
+    fn audience_classifies_kinds_by_role() {
+        for kind in [
+            "plan",
+            "plan_tomorrow",
+            "program",
+            "reminder",
+            "announcement",
+            "comment",
+            "achievement",
+            "event_new",
+            "event_entry",
+            "event_changed",
+            "event_cancelled",
+            "event_deadline",
+            "event_soon",
+            "event_result",
+            "start_plan",
+            "progression",
+            "session_confirmation",
+        ] {
+            assert_eq!(audience_for_kind(kind), "athlete", "{kind}");
+        }
+        for kind in [
+            "plan_request",
+            "presence",
+            "wellbeing",
+            "question",
+            "event_confirmation",
+            "readiness_alert",
+            "alert",
+            "club_record",
+            "weekly_summary",
+            "test",
+            "system",
+            "nieznany_kind",
+        ] {
+            assert_eq!(audience_for_kind(kind), "coach", "{kind}");
+        }
+    }
 
     #[test]
     fn deep_links_point_at_views() {

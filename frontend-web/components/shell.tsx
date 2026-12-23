@@ -8,7 +8,7 @@ import { api, readAccess, readView, writeView, wsUrl } from "@/lib/api";
 import { modes, t } from "@/lib/i18n/pl";
 import { offlineTimeLabel } from "@/lib/offline";
 import { homePath, useSession } from "@/lib/session";
-import type { Mode, Note } from "@/lib/types";
+import type { Mode, Note, NoteUnread } from "@/lib/types";
 
 /**
  * Nawigacja 2.0 (etap A): responsywny shell weba.
@@ -246,8 +246,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
     let stop = false;
 
     async function loadNotes() {
-      const data = await api<{ notifications: Note[] }>("/notifications");
-      if (!stop) setUnread(data.notifications.filter((note) => !note.read_at).length);
+      // Bez parametru audience: licznik w webie obejmuje wszystkie role.
+      const data = await api<{ notifications: Note[]; unread?: NoteUnread }>("/notifications");
+      if (!stop) setUnread(data.unread?.total ?? data.notifications.filter((note) => !note.read_at).length);
     }
 
     async function connect() {

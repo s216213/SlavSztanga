@@ -272,7 +272,7 @@ class TrainerViewModel @Inject constructor(
                 attendance = runCatching { api.attendance().marks }.getOrDefault(emptyList())
                 ranking = runCatching { shared.ranking().rows }.getOrDefault(emptyList())
                 requests = runCatching {
-                    shared.notifications().notifications.filter {
+                    shared.notifications(audience = "coach").notifications.filter {
                         it.kind in setOf("plan_request", "presence", "wellbeing", "question")
                     }
                 }.getOrDefault(emptyList())
@@ -630,7 +630,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
         }
     }
     if (inbox) {
-        InboxScreen(onBack = { inbox = false; model.refresh() })
+        InboxScreen(onBack = { inbox = false; model.refresh() }, audience = "coach")
     } else {
         val tabs = listOf(
             BottomTab("day", "Dzień", Icons.Filled.CalendarMonth),
@@ -665,7 +665,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
                         }
                     },
                     actions = {
-                        NotificationBell(onClick = { inbox = true })
+                        NotificationBell(onClick = { inbox = true }, audience = "coach")
                         IconButton(onClick = { model.logout() }, modifier = Modifier.size(44.dp)) {
                             Icon(Icons.Filled.Logout, contentDescription = "Wyloguj")
                         }

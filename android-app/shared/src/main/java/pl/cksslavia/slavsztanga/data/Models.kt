@@ -429,11 +429,24 @@ data class NotificationRow(
     @SerializedName("deep_link") val deepLink: String? = null,
     @SerializedName("read_at") val readAt: String? = null,
     @SerializedName("created_at") val createdAt: String = "",
+    // Rola odbiorcy: "athlete" albo "coach" (null = starszy backend bez rozdzielenia).
+    val audience: String? = null,
 )
 
-data class NotificationList(val notifications: List<NotificationRow>)
+data class NotificationUnread(
+    val athlete: Int = 0,
+    val coach: Int = 0,
+    val total: Int = 0,
+)
 
-data class ReadBody(val ids: List<String>? = null)
+data class NotificationList(
+    val notifications: List<NotificationRow>,
+    val unread: NotificationUnread? = null,
+)
+
+// ids = null + audience = oznacz wszystkie nieprzeczytane tylko tej roli;
+// same ids = konkretne powiadomienia.
+data class ReadBody(val ids: List<String>? = null, val audience: String? = null)
 
 data class DeleteReadResult(val ok: Boolean = true, val deleted: Int = 0)
 

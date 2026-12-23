@@ -1766,7 +1766,7 @@ fun TodayScreen(
             TopAppBar(
                 title = { Text("SlavSztanga", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp) },
                 actions = {
-                    NotificationBell(onClick = onInbox)
+                    NotificationBell(onClick = onInbox, audience = "athlete")
                     IconButton(onClick = { model.refresh() }, modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Odśwież")
                     }
@@ -4461,7 +4461,7 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
     val currentRoute = backStackEntry?.destination?.route
     // Licznik nieprzeczytanych na zakładce Powiadomień — odświeżany przy
     // każdej zmianie ekranu (np. po przeczytaniu w skrzynce).
-    LaunchedEffect(currentRoute) { inboxModel.load(refresh = true) }
+    LaunchedEffect(currentRoute) { inboxModel.load(refresh = true, audience = "athlete") }
     val tabs = listOf(
         BottomTab("today", "Dziś", Icons.Filled.FitnessCenter),
         BottomTab("records", "Rekordy", Icons.Filled.EmojiEvents),
@@ -4535,7 +4535,7 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
                 )
             }
             composable("readiness") { ReadinessScreen(onBack = { nav.popBackStack() }) }
-            composable("inbox") { InboxScreen(onBack = { openTab("today") }, showBack = false) }
+            composable("inbox") { InboxScreen(onBack = { openTab("today") }, showBack = false, audience = "athlete") }
             composable("events") { EventsScreen(trainer = false) }
             composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
             composable("records") { RecordsScreen(onBack = { openTab("today") }) }
