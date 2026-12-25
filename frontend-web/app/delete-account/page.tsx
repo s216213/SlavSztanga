@@ -25,7 +25,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "3. Jakie dane zostaną usunięte",
     body: [
-      "Usuwamy konto i wszystkie powiązane z nim dane: dane konta (imię i nazwisko lub nazwa wyświetlana, login, rola, przynależność do klubu i grupy), plany treningowe i ich przypisania, wpisy dziennika treningowego (serie, obciążenia, notatki), rekordy życiowe, masę ciała i kategorię wagową, obecność na treningach, wpisy gotowości (sen, ból, zmęczenie), zgłoszenia i wyniki zawodów, wiadomości wymieniane z trenerem w aplikacji oraz tokeny powiadomień push urządzeń.",
+      "Usuwamy konto i wszystkie powiązane z nim dane: dane konta (imię i nazwisko lub nazwa wyświetlana, login, rola, przynależność do klubu i grupy), plany treningowe i ich przypisania, wpisy dziennika treningowego (serie, obciążenia, notatki), rekordy życiowe, masę ciała i kategorię wagową, obecność na treningach, zgłoszenia i wyniki zawodów, wiadomości wymieniane z trenerem w aplikacji oraz tokeny powiadomień push urządzeń.",
       "Dane zapisane lokalnie na telefonie (tryb offline) usuwa wylogowanie w aplikacji; po usunięciu konta aplikacja nie zsynchronizuje ich już z serwerem. Aplikację możesz też odinstalować z urządzenia.",
     ],
   },

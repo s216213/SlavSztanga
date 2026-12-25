@@ -46,14 +46,14 @@ SlavSztanga Trener to panel trenera dwuboju olimpijskiego z klubu
 CKS Slavia Ruda Śląska — cała praca z zawodnikami w jednej aplikacji.
 
 - Dzień trenera: kto ma plan, kto potwierdził obecność, alerty
-  gotowości i zgłoszenia zawodników.
+  i zgłoszenia zawodników.
 - Premium kreator planów: kompaktowa lista ćwiczeń z przeciąganiem,
   edycja w arkuszu, obciążenia w procentach rekordu z przeliczeniem
   na kilogramy i wizualizacją talerzy.
 - Planowanie długoterminowe: szablony tygodnia na 1–16 tygodni oraz
   programy z blokami, progresją procentów, deloadem i sprawdzianem.
 - Karty zawodników: forma, rekordy, ranking Sinclair, heatmapa
-  obecności, gotowość i raport miesięczny.
+  obecności i raport miesięczny.
 - Zawody i wydarzenia: kalendarz, zgłoszenia, plan rozgrzewki
   i podejść, kalkulator talerzy, wyniki.
 - Komunikacja: przypomnienia i ogłoszenia do zawodników i grup,

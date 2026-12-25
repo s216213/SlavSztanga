@@ -8,7 +8,7 @@ import { APP_VERSION } from "@/lib/version";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-4 sm:p-5 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-shadow hover:shadow-[0_20px_48px_-28px_rgba(0,0,0,0.85)] ${className}`}>
+    <section className={`app-card rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-4 sm:p-5 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-shadow hover:shadow-[0_20px_48px_-28px_rgba(0,0,0,0.85)] ${className}`}>
       {children}
     </section>
   );
@@ -129,7 +129,7 @@ export function Button({
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold outline-none transition-all duration-150 hover:-translate-y-px active:translate-y-0 focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)] disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold outline-none transition-all duration-150 hover:-translate-y-px active:translate-y-0 focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)] disabled:opacity-50 ${styles} ${className}`}
     >
       {children}
     </button>
@@ -220,6 +220,21 @@ const paths: Record<string, string> = {
   inbox: "M4 5h16v14H4zM4 13h5l1.5 2h3L15 13h5",
   events: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  notifications: "M6 16V10a6 6 0 1 1 12 0v6l1.5 2h-15zM10 19a2 2 0 0 0 4 0",
+  message: "M4 4h16v12H8l-4 4zM8 9h8M8 12.5h5",
+  megaphone: "M3 10v4h3l12 6V4L6 10H3zM7.5 14.5V19a2 2 0 0 0 4 0v-2.6",
+  alert: "M12 4L2.8 20h18.4zM12 10v4M12 17.4h.01",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  checkCheck: "M3 13l4 4L15.5 8.5M11.5 17l1 1L21 9.5",
+  reply: "M10 7L5 12l5 5M5 12h8a6 6 0 0 1 6 6",
+  refresh: "M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4",
+  send: "M4 12L20 4l-4.5 16-3.5-6.5zM12 13.5L20 4",
+  arrowRight: "M4 12h15M14 6l6 6-6 6",
+  flag: "M5 21V4h11l-2.5 4L16 12H5",
+  question: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4A2.5 2.5 0 1 1 12 12v1M12 16.6h.01",
+  edit: "M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17zM13.5 6.5l3 3",
+  archive: "M4 5h16v4H4zM6 9v10h12V9M10 13h4",
+  plus: "M12 5v14M5 12h14",
   eyeOff: "M4 4l16 16M9.9 6.2A9.4 9.4 0 0 1 12 6c5.5 0 9 6 9 6a17.6 17.6 0 0 1-2.7 3.2M6 8.5A16.9 16.9 0 0 0 3 12s3.5 6 9 6c1.2 0 2.3-.3 3.3-.7",
 };
 

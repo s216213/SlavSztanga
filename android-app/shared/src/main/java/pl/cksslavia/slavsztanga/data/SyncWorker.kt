@@ -44,6 +44,8 @@ class SyncWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (session.accessToken().isNullOrBlank()) return Result.success()
+        // Flaga offline=false: kolejka jest wyłączona, nic nie wysyłamy.
+        if (!FlagStore.cached(applicationContext).offline) return Result.success()
         val userId = session.userId()
         val rows = dao.all().filter { it.userId == null || userId == null || it.userId == userId }
             .filter { !SyncLogic.isConflictError(it.lastError) }
@@ -190,6 +192,7 @@ class SyncWorker @AssistedInject constructor(
         private const val UNIQUE_NAME = "slav-sync"
 
         fun enqueue(context: Context) {
+            if (!FlagStore.cached(context).offline) return
             val request = OneTimeWorkRequestBuilder<SyncWorker>()
                 .setConstraints(
                     Constraints.Builder()

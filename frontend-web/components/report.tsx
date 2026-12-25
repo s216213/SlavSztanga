@@ -151,9 +151,6 @@ export function MonthlyReportScreen() {
             </h2>
             {report.group_name ? <Badge>{report.group_name}</Badge> : null}
             {report.weight_category ? <Badge>kategoria {report.weight_category} kg</Badge> : null}
-            {report.readiness_alerts > 0 ? (
-              <Badge tone="warn">alerty gotowości: {report.readiness_alerts}</Badge>
-            ) : null}
           </div>
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -284,54 +281,23 @@ export function MonthlyReportScreen() {
             </Card>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card>
-              <h3 className="font-bold">Gotowość</h3>
-              <dl className="mt-3 flex flex-col gap-2 text-sm">
-                <div className="flex justify-between gap-3">
-                  <dt className="text-mute">Check-inów</dt>
-                  <dd className="font-semibold">{report.readiness_checkins}</dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-mute">Średni wynik</dt>
-                  <dd className="font-semibold">
-                    {report.readiness_avg_score == null
-                      ? "—"
-                      : `${Math.round(report.readiness_avg_score)}/100`}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-mute">Średni sen</dt>
-                  <dd className="font-semibold">
-                    {report.readiness_avg_sleep_hours == null
-                      ? "—"
-                      : `${String(report.readiness_avg_sleep_hours).replace(".", ",")} h`}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-mute">Dni z alertem</dt>
-                  <dd className="font-semibold">{report.readiness_alerts}</dd>
-                </div>
-              </dl>
-            </Card>
-            <Card>
-              <h3 className="font-bold">Najczęstsze ćwiczenia</h3>
-              {report.top_exercises.length === 0 ? (
-                <p className="mt-2 text-sm text-mute">Brak zapisanych serii w tym miesiącu.</p>
-              ) : (
-                <ul className="mt-3 flex flex-col gap-2 text-sm">
-                  {report.top_exercises.map((exercise) => (
-                    <li key={exercise.name} className="flex justify-between gap-3">
-                      <span>{exercise.name}</span>
-                      <span className="text-mute">
-                        {exercise.sets} serii · maks. {kgText(exercise.best_kg)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
+          <Card>
+            <h3 className="font-bold">Najczęstsze ćwiczenia</h3>
+            {report.top_exercises.length === 0 ? (
+              <p className="mt-2 text-sm text-mute">Brak zapisanych serii w tym miesiącu.</p>
+            ) : (
+              <ul className="mt-3 flex flex-col gap-2 text-sm">
+                {report.top_exercises.map((exercise) => (
+                  <li key={exercise.name} className="flex justify-between gap-3">
+                    <span>{exercise.name}</span>
+                    <span className="text-mute">
+                      {exercise.sets} serii · maks. {kgText(exercise.best_kg)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
         </>
       ) : null}
     </div>

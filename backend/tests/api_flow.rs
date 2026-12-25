@@ -982,15 +982,11 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     .await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{own_again}");
 
-    // Obecność, samopoczucie i pytanie też lądują u trenera.
+    // Obecność i pytanie też lądują u trenera.
     for (uri, payload) in [
         (
             "/api/v1/messages/presence",
             json!({"present": true, "date": today}),
-        ),
-        (
-            "/api/v1/messages/wellbeing",
-            json!({"score": 2, "note": "Boli mnie kolano"}),
         ),
         (
             "/api/v1/messages/question",
@@ -1001,11 +997,8 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         assert_eq!(status, StatusCode::OK, "{uri}: {sent}");
         assert_eq!(sent["recipients"], 1, "{uri}: {sent}");
     }
-    // Puste zgłoszenie samopoczucia i puste pytanie są odrzucane.
-    for (uri, payload) in [
-        ("/api/v1/messages/wellbeing", json!({})),
-        ("/api/v1/messages/question", json!({"body": "   "})),
-    ] {
+    // Puste pytanie jest odrzucane.
+    for (uri, payload) in [("/api/v1/messages/question", json!({"body": "   "}))] {
         let (status, rejected) = call(&app, "POST", uri, Some(&athlete), Some(payload)).await;
         assert_eq!(
             status,
@@ -1019,7 +1012,7 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         call(&app, "GET", "/api/v1/notifications", Some(&admin), None).await;
     assert_eq!(status, StatusCode::OK, "{coach_notes}");
     let coach_kinds = coach_notes["notifications"].as_array().unwrap();
-    for kind in ["plan_request", "presence", "wellbeing", "question"] {
+    for kind in ["plan_request", "presence", "question"] {
         assert!(
             coach_kinds.iter().any(|row| row["kind"] == kind
                 && row["entity_type"] == "athlete"
@@ -1281,47 +1274,6 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{denied}");
 
-    // --- Etap 2 (10): check-in gotowości, edycja tego samego dnia, alert.
-    let (status, checkin) = call(
-        &app,
-        "PUT",
-        "/api/v1/readiness/check-in",
-        Some(&athlete),
-        Some(json!({
-            "sleep_hours": 4.5, "sleep_quality": 2, "pain": 4, "fatigue": 5,
-            "note": "TEST ból barku"
-        })),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "{checkin}");
-    assert_eq!(checkin["checkin"]["alert"], true, "{checkin}");
-    assert_eq!(checkin["notified_coach"], true, "{checkin}");
-    let (status, edited) = call(
-        &app,
-        "PUT",
-        "/api/v1/readiness/check-in",
-        Some(&athlete),
-        Some(json!({
-            "sleep_hours": 7.5, "sleep_quality": 4, "pain": 1, "fatigue": 2, "note": ""
-        })),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "{edited}");
-    assert_eq!(edited["checkin"]["alert"], false, "{edited}");
-    let (status, readiness) = call(
-        &app,
-        "GET",
-        "/api/v1/readiness/me?days=30",
-        Some(&athlete),
-        None,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "{readiness}");
-    assert_eq!(
-        readiness["history"].as_array().unwrap().len(),
-        1,
-        "jeden check-in na dzień: {readiness}"
-    );
     let (status, coach_alerts) = call(&app, "GET", "/api/v1/alerts", Some(&admin), None).await;
     assert_eq!(status, StatusCode::OK, "{coach_alerts}");
 

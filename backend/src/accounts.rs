@@ -88,7 +88,7 @@ async fn insert_user_tx(tx: &mut Tx<'_>, account: &PreparedAccount) -> Result<Us
             temp_password_enc)
            values ($1, $2, $3, $4, $5, $6, $7, $8)
            returning id, login, password_hash, display_name, role, sex,
-                     must_change_password, blocked, session_version, has_athlete_profile"#,
+                     must_change_password, blocked, session_version, has_athlete_profile, hidden"#,
         account.login,
         account.hash,
         account.display_name,
@@ -317,6 +317,7 @@ pub async fn ensure_athlete_tx(
     if let Some(club_id) = club_id {
         ensure_member_tx(tx, club_id, user_id, "athlete").await?;
     }
+    crate::access::ensure_athlete_slug_tx(tx, user_id).await?;
     dbq!(
         execute,
         tx tx,

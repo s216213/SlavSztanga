@@ -7,6 +7,8 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.PUT
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import okhttp3.ResponseBody
 import retrofit2.http.Query
 import retrofit2.http.Streaming
@@ -65,6 +67,25 @@ interface SlavApi {
     @GET("api/v1/me")
     suspend fun me(): MeView
 
+    /** Flagi funkcji (mapa); parsuje FeatureFlagParser, cache w FlagStore. */
+    @GET("api/v1/flags")
+    suspend fun flags(): JsonElement
+
+    /** Historia startów zawodnika (własna albo podopiecznego trenera). */
+    @GET("api/v1/athletes/{id}/starts")
+    suspend fun athleteStarts(@Path("id") id: String): JsonElement
+
+    /** Dodanie historycznego startu przez trenera. */
+    @POST("api/v1/athletes/{id}/starts")
+    suspend fun createAthleteStart(
+        @Path("id") id: String,
+        @Body body: JsonObject,
+    ): JsonElement
+
+    /** Statystyki premium zawodnika (serie, rekordy, porównania). */
+    @GET("api/v1/athletes/{id}/stats")
+    suspend fun athleteStats(@Path("id") id: String): JsonElement
+
     @GET("api/v1/body-weight")
     suspend fun bodyWeights(): BodyWeightList
 
@@ -85,6 +106,10 @@ interface SlavApi {
 
     @GET("api/v1/me/achievements")
     suspend fun achievements(): MedalList
+
+    /** Osiągnięcia zawodnika dla trenera (backend pilnuje dostępu). */
+    @GET("api/v1/athletes/{id}/achievements")
+    suspend fun athleteAchievements(@Path("id") id: String): MedalList
 
     @GET("api/v1/progress")
     suspend fun progress(@Query("athlete_id") athleteId: String? = null): ProgressView
@@ -118,9 +143,6 @@ interface SlavApi {
 
     @POST("api/v1/messages/presence")
     suspend fun presence(@Body body: PresenceBody): MessageResult
-
-    @POST("api/v1/messages/wellbeing")
-    suspend fun wellbeing(@Body body: WellbeingBody): MessageResult
 
     @POST("api/v1/messages/question")
     suspend fun question(@Body body: QuestionBody): MessageResult
@@ -207,7 +229,7 @@ interface SlavApi {
         @Body body: GroupMembersBody,
     ): GroupLite
 
-    // --- Etap 2: plan startu, progresja, gotowość ---
+    // --- Etap 2: plan startu, progresja ---
 
     @GET("api/v1/events/{id}/start-plans")
     suspend fun startPlans(@Path("id") id: String): StartPlansResponse
@@ -232,18 +254,6 @@ interface SlavApi {
 
     @POST("api/v1/progression/proposals/{id}/reject")
     suspend fun rejectProposal(@Path("id") id: String): ProgressionDecisionResult
-
-    @PUT("api/v1/readiness/check-in")
-    suspend fun readinessCheckin(@Body body: CheckinBody): CheckinResult
-
-    @GET("api/v1/readiness/me")
-    suspend fun readinessMe(@Query("days") days: Int = 30): ReadinessMe
-
-    @GET("api/v1/readiness/athletes")
-    suspend fun readinessAthletes(@Query("days") days: Int = 30): AthletesReadiness
-
-    @GET("api/v1/readiness/alerts")
-    suspend fun readinessAlerts(): ReadinessAlerts
 
     // --- Raport miesięczny (pozycja 8) ---
 

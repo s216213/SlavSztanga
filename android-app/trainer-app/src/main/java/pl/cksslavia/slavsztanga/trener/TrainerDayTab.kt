@@ -1,0 +1,267 @@
+package pl.cksslavia.slavsztanga.trener
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import pl.cksslavia.slavsztanga.util.Sessions
+import pl.cksslavia.slavsztanga.ui.glassCardBorder
+import pl.cksslavia.slavsztanga.ui.glassCardElevation
+import pl.cksslavia.slavsztanga.ui.Pill
+import pl.cksslavia.slavsztanga.ui.warningColor
+import java.time.LocalDate
+import java.time.ZoneId
+
+internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
+    model: TrainerViewModel,
+    openInbox: () -> Unit,
+    openPlans: () -> Unit,
+) {
+    val dash = model.dashboard
+    item {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Dzień trenera", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
+            Text(
+                polishDate(LocalDate.now(ZoneId.of("Europe/Warsaw"))),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp,
+            )
+        }
+    }
+    if (dash == null) {
+        item {
+            EmptyState(
+                Icons.Filled.CalendarMonth,
+                "Brak danych dnia",
+                "Nie udało się wczytać podsumowania. Pociągnij w dół, żeby odświeżyć.",
+                "Odśwież",
+            ) { model.refresh() }
+        }
+        return
+    }
+    item {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatCard("Zawodnicy", dash.summary.total, Modifier.weight(1f))
+            StatCard("W trakcie", dash.summary.inProgress, Modifier.weight(1f))
+            StatCard("Skończyło", dash.summary.finished, Modifier.weight(1f))
+            StatCard("Nieobecni", dash.summary.absent, Modifier.weight(1f))
+        }
+    }
+    val unreadRequests = model.requests.filter { it.readAt == null }
+    if (unreadRequests.isNotEmpty()) {
+        item { SectionTitle("Prośby i zgłoszenia (${unreadRequests.size})") }
+        items(unreadRequests.take(5)) { request ->
+            Card(onClick = openInbox) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f)) {
+                        Text(request.title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(
+                            request.body,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    if (model.pendingSessions.isNotEmpty()) {
+        item { SectionTitle("Sesje pozaklubowe do potwierdzenia (${model.pendingSessions.size})") }
+        items(model.pendingSessions) { row ->
+            Card {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "${row.displayName ?: "Zawodnik"} · ${row.planName}",
+                        fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                    )
+                    Text(
+                        "${row.date} · " + Sessions.badge(
+                            row.locationType, row.locationName, row.startsAtTime,
+                        ) + " · " + Sessions.sessionTypeLabel(row.sessionType),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { model.confirmSession(row, true) },
+                            enabled = !model.busy,
+                            shape = Pill, modifier = Modifier.weight(1f).height(42.dp),
+                        ) { Text("Potwierdź", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(
+                            onClick = { model.confirmSession(row, false) },
+                            enabled = !model.busy,
+                            shape = Pill, modifier = Modifier.weight(1f).height(42.dp),
+                        ) {
+                            Text(
+                                "Odrzuć",
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val activeStats = model.locationStats.filter {
+        it.plannedSessions > 0 || it.volumeKg > 0 || it.attendanceMarked > 0
+    }
+    if (activeStats.isNotEmpty()) {
+        item { SectionTitle("Frekwencja i objętość wg miejsca") }
+        items(activeStats) { stat ->
+            Card {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stat.locationLabel, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(
+                        "Sesje ${stat.completedSessions}/${stat.plannedSessions} " +
+                            "(${stat.completionPercent.toInt()}%) · objętość ${kg(stat.volumeKg)}" +
+                            if (stat.attendanceMarked > 0) {
+                                " · obecność ${stat.attendancePresent}/${stat.attendanceMarked} " +
+                                    "(${stat.attendancePercent.toInt()}%)"
+                            } else "",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                    )
+                }
+            }
+        }
+    }
+    if (model.programRealizations.isNotEmpty()) {
+        item { SectionTitle("Realizacja programów") }
+        items(model.programRealizations) { realization ->
+            Card {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(realization.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(
+                        "Wykonane ${realization.done}/${realization.planned} " +
+                            "(${realization.completionPercent.toInt()}%) · pominięte " +
+                            "${realization.missed} · dodatkowe własne ${realization.extraSessions}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
+                    )
+                    LinearProgressIndicator(
+                        progress = {
+                            (realization.completionPercent / 100.0).toFloat().coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(Pill),
+                    )
+                    val current = realization.weekRows.firstOrNull { it.upcoming > 0 }
+                        ?: realization.weekRows.lastOrNull()
+                    current?.let { week ->
+                        Text(
+                            "Tydzień ${week.weekNo}: wykonane ${week.done}, pominięte " +
+                                "${week.missed}, nadchodzące ${week.upcoming}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (model.alerts.isNotEmpty()) {
+        item { SectionTitle("Alerty") }
+        items(model.alerts) { alert ->
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = warningColor())
+                    Column(Modifier.weight(1f)) {
+                        Text(alert.title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(alert.detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+    item { SectionTitle("Zawodnicy dziś") }
+    if (dash.athletes.isEmpty()) {
+        item {
+            EmptyState(
+                Icons.Filled.People,
+                "Brak zawodników",
+                "Dodaj zawodników w wersji webowej, a pojawią się tutaj ze statusami dnia.",
+            )
+        }
+    }
+    items(dash.athletes) { athlete ->
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Avatar(athlete.displayName)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(athlete.displayName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(
+                        when {
+                            !athlete.hasPlan -> "Bez planu na dziś"
+                            else -> "${athlete.exerciseCount} ćwiczeń · serie ${athlete.setsDone}/${athlete.setsPlanned} · ${kg(athlete.volumeKg)}"
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                    )
+                    if (athlete.hasPlan && athlete.setsPlanned > 0) {
+                        LinearProgressIndicator(
+                            progress = { (athlete.setsDone.toFloat() / athlete.setsPlanned).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(Pill),
+                        )
+                    }
+                }
+                Badge(statusLabel(athlete.status), statusColor(athlete.status))
+            }
+            if (!athlete.hasPlan) {
+                OutlinedButton(onClick = openPlans, shape = Pill, modifier = Modifier.fillMaxWidth().height(42.dp)) {
+                    Text("Przypisz plan", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StatCard(label: String, value: Int, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = glassCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        shadowElevation = glassCardElevation(),
+        modifier = modifier,
+    ) {
+        Column(
+            Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text("$value", fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary)
+            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Zawodnicy
+// ---------------------------------------------------------------------------

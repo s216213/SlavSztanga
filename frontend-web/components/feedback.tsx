@@ -39,12 +39,14 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     cancelRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // Potwierdzenie jest nad modalem — Esc zamyka tylko je.
+        event.stopPropagation();
         confirmState.resolve(false);
         setConfirmState(null);
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [confirmState]);
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   return (
     <FeedbackContext.Provider value={{ toast, confirm }}>
       {children}
-      <div className="fixed right-4 bottom-24 z-50 flex w-[min(24rem,calc(100%-2rem))] flex-col gap-2 sm:bottom-6" aria-live="polite">
+      <div className="fixed right-4 bottom-24 z-[90] flex w-[min(24rem,calc(100%-2rem))] flex-col gap-2 sm:bottom-6" aria-live="polite">
         {toasts.map((item) => (
           <div key={item.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3">
             <p>{item.text}</p>
@@ -76,7 +78,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       </div>
       {confirmState ? (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[80] grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="Potwierdzenie"

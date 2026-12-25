@@ -31,6 +31,13 @@ pub enum AppError {
     /// zawodnika czekał offline. Klient dosyła wpis jako trening wolny.
     #[error("Przypisanie planu już nie istnieje")]
     AssignmentGone,
+    /// Tryb konserwacji (flaga maintenance_mode): 503 z komunikatem
+    /// superadmina dla zwykłych użytkowników.
+    #[error("{0}")]
+    Maintenance(String),
+    /// Funkcja wyłączona flagą (np. stats, start_history): 403.
+    #[error("{0}")]
+    FeatureDisabled(String),
     #[error(transparent)]
     Sql(sqlx::Error),
     #[error(transparent)]
@@ -65,6 +72,8 @@ impl AppError {
             Self::Conflict(_) => Some("conflict"),
             Self::NotFound => Some("not_found"),
             Self::Validation(_) => Some("validation"),
+            Self::Maintenance(_) => Some("maintenance_mode"),
+            Self::FeatureDisabled(_) => Some("feature_disabled"),
             _ => None,
         }
     }
@@ -161,6 +170,18 @@ impl IntoResponse for AppError {
                 StatusCode::CONFLICT,
                 Some("assignment_gone"),
                 self.to_string(),
+                None,
+            ),
+            Self::Maintenance(msg) => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Some("maintenance_mode"),
+                msg.clone(),
+                None,
+            ),
+            Self::FeatureDisabled(msg) => (
+                StatusCode::FORBIDDEN,
+                Some("feature_disabled"),
+                msg.clone(),
                 None,
             ),
             Self::Sql(err) => (

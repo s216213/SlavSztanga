@@ -9,10 +9,15 @@ export type User = {
   has_athlete_profile: boolean;
   must_change_password: boolean;
   blocked: boolean;
+  /** Ukryte konto: niewidoczne na listach/rankingu dla innych, bez powiadomień od niego. */
+  hidden?: boolean;
 };
 
 export type Athlete = {
   user_id: string;
+  hidden?: boolean;
+  /** Slug do linków /athletes/<slug> (brak w starszych odpowiedziach API). */
+  slug?: string | null;
   coach_id: string;
   group_id: string | null;
   weight_category: string | null;
@@ -60,6 +65,8 @@ export type ClubCoach = {
   role: string;
   club_role: ClubRole;
   blocked: boolean;
+  /** Ukryte konto — backend pokazuje je tylko superadminowi. */
+  hidden?: boolean;
   athlete_count: number;
   group_count: number;
 };
@@ -75,6 +82,7 @@ export type ClubGroup = {
 
 export type ClubAthlete = {
   user_id: string;
+  slug?: string | null;
   login: string;
   display_name: string;
   coach_id: string;
@@ -83,6 +91,8 @@ export type ClubAthlete = {
   group_name: string | null;
   weight_category: string | null;
   club_id: string;
+  /** Ukryte konto — backend pokazuje je tylko superadminowi. */
+  hidden?: boolean;
 };
 
 export type ClubDetail = {
@@ -102,6 +112,18 @@ export type Me = {
 };
 
 export type Tag = { id: string; name: string; archived: boolean };
+
+/** Wpis harmonogramu treningów klubu/grupy (automatyczne nieobecności). */
+export type TrainingScheduleEntry = {
+  id: string;
+  club_id: string;
+  group_id: string | null;
+  /** 1 = poniedziałek … 7 = niedziela. */
+  weekday: number;
+  start_time: string;
+  end_time: string;
+  active: boolean;
+};
 
 export type Exercise = {
   id: string;
@@ -216,6 +238,7 @@ export type ScheduleSession = {
 export type SessionRow = {
   assignment_id: string;
   athlete_id: string;
+  slug?: string | null;
   display_name: string;
   date: string;
   plan_id: string;
@@ -315,6 +338,7 @@ export type RecordsView = {
 
 export type DashAthlete = {
   athlete_id: string;
+  slug?: string | null;
   display_name: string;
   has_plan: boolean;
   exercise_count?: number;
@@ -331,6 +355,7 @@ export type DashAthlete = {
 export type RankRow = {
   rank: number;
   athlete_id: string;
+  slug?: string | null;
   display_name: string;
   group_name: string | null;
   body_weight_kg: number | null;
@@ -369,6 +394,8 @@ export type Note = {
   body: string;
   entity_type?: string | null;
   entity_id?: string | null;
+  /** Slug zawodnika z entity_id (link /athletes/<slug>), gdy backend go zwraca. */
+  entity_slug?: string | null;
   deep_link?: string | null;
   read_at: string | null;
   created_at: string;
@@ -429,7 +456,7 @@ export type EventEntry = {
   updated_at: string;
 };
 
-// --- Etap 2: plan startu, progresja, gotowość ---
+// --- Etap 2: plan startu, progresja ---
 
 export type StartStep = {
   lift: "snatch" | "clean_and_jerk";
@@ -494,32 +521,6 @@ export type ProgressionProposal = {
   created_at: string;
 };
 
-export type ReadinessCheckin = {
-  id: string;
-  athlete_id: string;
-  athlete_name: string;
-  checkin_date: string;
-  sleep_hours: number;
-  sleep_quality: number;
-  pain: number;
-  fatigue: number;
-  score: number;
-  note?: string;
-  alert: boolean;
-  alert_reasons: string[];
-  updated_at: string;
-};
-
-export type AthleteReadiness = {
-  athlete_id: string;
-  display_name: string;
-  group_name: string | null;
-  latest: ReadinessCheckin | null;
-  average_score: number | null;
-  checkins: number;
-  history: ReadinessCheckin[];
-};
-
 /** Raport miesięczny zawodnika (pozycja 8) — podgląd z backendu. */
 export type MonthlyReport = {
   athlete_id: string;
@@ -556,10 +557,6 @@ export type MonthlyReport = {
   sinclair: number | null;
   sinclair_delta: number | null;
   sinclair_points: { date: string; total_kg: number; sinclair: number | null }[];
-  readiness_checkins: number;
-  readiness_avg_score: number | null;
-  readiness_avg_sleep_hours: number | null;
-  readiness_alerts: number;
   weeks: { label: string; volume_kg: number; sessions: number; present: number }[];
   top_exercises: { name: string; sets: number; volume_kg: number; best_kg: number }[];
 };

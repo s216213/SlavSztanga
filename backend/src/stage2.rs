@@ -1,5 +1,5 @@
 //! Czysta logika etapu 2: kalkulator talerzy, podpowiedzi prób startowych,
-//! algorytm propozycji progresji i wynik gotowości. Bez bazy — testowalna
+//! algorytm propozycji progresji. Bez bazy — testowalna
 //! jednostkowo, te same reguły odzwierciedlają web i Android.
 
 use serde::Serialize;
@@ -286,43 +286,6 @@ pub fn progression_decision(
     })
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct ReadinessResult {
-    pub score: i32,
-    pub alert: bool,
-    pub reasons: Vec<String>,
-}
-
-/// Wynik gotowości 0–100: sen (godziny do 8 + jakość), ból i zmęczenie
-/// odwrotnie. Alert trenera: ból >= 4, sen < 5 h albo zmęczenie >= 4.
-pub fn readiness(sleep_hours: f64, sleep_quality: i32, pain: i32, fatigue: i32) -> ReadinessResult {
-    let sleep_part = (sleep_hours.clamp(0.0, 8.0) / 8.0) * 35.0;
-    let quality_part = (sleep_quality.clamp(1, 5) - 1) as f64 / 4.0 * 20.0;
-    let pain_part = (5 - pain.clamp(1, 5)) as f64 / 4.0 * 25.0;
-    let fatigue_part = (5 - fatigue.clamp(1, 5)) as f64 / 4.0 * 20.0;
-    let score = (sleep_part + quality_part + pain_part + fatigue_part)
-        .round()
-        .clamp(0.0, 100.0) as i32;
-    let mut reasons = Vec::new();
-    if pain >= 4 {
-        reasons.push(format!("ból {pain}/5"));
-    }
-    if sleep_hours < 5.0 {
-        reasons.push(format!(
-            "sen {} h",
-            format!("{sleep_hours:.1}").replace('.', ",")
-        ));
-    }
-    if fatigue >= 4 {
-        reasons.push(format!("zmęczenie {fatigue}/5"));
-    }
-    ReadinessResult {
-        score,
-        alert: !reasons.is_empty(),
-        reasons,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -432,18 +395,5 @@ mod tests {
         }
         let decision = progression_decision("Wyciskanie", &sets).unwrap();
         assert_eq!(decision.direction, "hold");
-    }
-
-    #[test]
-    fn readiness_score_and_alerts() {
-        let good = readiness(8.0, 5, 1, 1);
-        assert_eq!(good.score, 100);
-        assert!(!good.alert);
-        let bad = readiness(4.5, 2, 4, 5);
-        assert!(bad.alert);
-        assert_eq!(bad.reasons.len(), 3);
-        assert!(bad.score < 40);
-        let borderline = readiness(5.0, 3, 3, 3);
-        assert!(!borderline.alert);
     }
 }

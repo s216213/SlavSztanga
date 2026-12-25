@@ -1,0 +1,257 @@
+use super::*;
+
+pub(super) async fn load_program(
+    state: &AppState,
+    id: Uuid,
+) -> Result<serde_json::Value, AppError> {
+    let head = dbq!(
+        fetch_optional,
+        pool & state.pool,
+        (
+            Uuid,
+            Option<Uuid>,
+            Option<Uuid>,
+            String,
+            i32,
+            NaiveDate,
+            String,
+            String,
+            Option<Uuid>,
+            String
+        ),
+        r#"select coach_id, athlete_id, group_id, name, weeks, start_date,
+                  status, visibility, template_id, notes
+           from programs where id = $1"#,
+        id
+    )?
+    .ok_or(AppError::NotFound)?;
+    let (
+        coach_id,
+        athlete_id,
+        group_id,
+        name,
+        weeks,
+        start_date,
+        status,
+        visibility,
+        template_id,
+        notes,
+    ) = head;
+    let athlete_name: Option<String> = match athlete_id {
+        Some(athlete_id) => dbq!(
+            scalar_opt,
+            pool & state.pool,
+            "select display_name from users where id = $1",
+            athlete_id
+        )?,
+        None => None,
+    };
+    let blocks = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String, String, i32, i32, String, String),
+        r#"select id, kind, name, start_week, end_week, goal, status
+           from program_blocks where program_id = $1 order by sort_order"#,
+        id
+    )?;
+    let week_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            i32,
+            Option<Uuid>,
+            String,
+            f64,
+            f64,
+            i32,
+            i32,
+            Option<f64>,
+            bool
+        ),
+        r#"select week_no, block_id, goal, percent_delta, kg_delta,
+                  sets_delta, reps_delta, deload_factor, is_test
+           from program_weeks where program_id = $1 order by week_no"#,
+        id
+    )?;
+    // Podgląd obciążenia: suma serii×powt. planów przypisań per tydzień.
+    let load = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (i32, i64, i64),
+        r#"select pa.program_week_no, count(distinct pa.id),
+                  coalesce(sum(pi.sets * pi.reps), 0)
+           from plan_assignments pa
+           left join plan_items pi on pi.plan_id = pa.plan_id
+           where pa.program_id = $1 and pa.archived_at is null
+             and pa.program_week_no is not null
+           group by pa.program_week_no"#,
+        id
+    )?;
+    Ok(json!({
+        "id": id,
+        "coach_id": coach_id,
+        "athlete_id": athlete_id,
+        "athlete_name": athlete_name,
+        "group_id": group_id,
+        "name": name,
+        "weeks": weeks,
+        "start_date": start_date,
+        "end_date": start_date + Duration::days(i64::from(weeks) * 7 - 1),
+        "status": status,
+        "visibility": visibility,
+        "template_id": template_id,
+        "notes": notes,
+        "blocks": blocks.into_iter().map(|(block_id, kind, block_name, start_week, end_week, goal, block_status)| json!({
+            "id": block_id,
+            "kind": kind,
+            "kind_label": programs::block_label(&kind),
+            "name": block_name,
+            "start_week": start_week,
+            "end_week": end_week,
+            "goal": goal,
+            "status": block_status,
+            "start_date": start_date + Duration::days(i64::from(start_week - 1) * 7),
+            "end_date": start_date + Duration::days(i64::from(end_week) * 7 - 1),
+        })).collect::<Vec<_>>(),
+        "week_rows": week_rows.into_iter().map(|(week_no, block_id, goal, percent_delta, kg_delta, sets_delta, reps_delta, deload_factor, is_test)| {
+            let (sessions, volume) = load.iter()
+                .find(|(no, _, _)| *no == week_no)
+                .map(|(_, sessions, volume)| (*sessions, *volume))
+                .unwrap_or((0, 0));
+            json!({
+                "week_no": week_no,
+                "block_id": block_id,
+                "goal": goal,
+                "percent_delta": percent_delta,
+                "kg_delta": kg_delta,
+                "sets_delta": sets_delta,
+                "reps_delta": reps_delta,
+                "deload_factor": deload_factor,
+                "is_test": is_test,
+                "week_start": start_date + Duration::days(i64::from(week_no - 1) * 7),
+                "planned_sessions": sessions,
+                "planned_volume_reps": volume,
+            })
+        }).collect::<Vec<_>>(),
+    }))
+}
+
+pub(super) async fn list_programs(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    let ids: Vec<Uuid> = dbq!(
+        scalar_all,
+        pool & state.pool,
+        r#"select id from programs
+           where ($1::bool or coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = coach_id)) and status != 'archived'
+           order by start_date desc limit 100"#,
+        actor.is_superadmin(),
+        actor.id
+    )?;
+    let mut out = Vec::new();
+    for id in ids {
+        out.push(load_program(&state, id).await?);
+    }
+    Ok(Json(json!({"programs": out})))
+}
+
+pub(super) async fn get_program(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    own_program(&state, &actor, id).await?;
+    load_program(&state, id).await.map(Json)
+}
+
+pub(super) async fn patch_program(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    ValidatedJson(body): ValidatedJson<PatchProgramBody>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    own_program(&state, &actor, id).await?;
+    if let Some(visibility) = &body.visibility {
+        if visibility != "14_days" && visibility != "block" {
+            return Err(AppError::validation(
+                "Widoczność programu: 14_days albo block".into(),
+            ));
+        }
+    }
+    if let Some(status) = &body.status {
+        if !matches!(status.as_str(), "draft" | "published" | "archived") {
+            return Err(AppError::validation(
+                "Status programu: draft, published albo archived".into(),
+            ));
+        }
+    }
+    let name = match &body.name {
+        Some(value) => Some(validate::trimmed(value, 2, 120, "Nazwa programu")?),
+        None => None,
+    };
+    let notes = match &body.notes {
+        Some(value) => Some(validate::notes(value)?),
+        None => None,
+    };
+    let mut tx = state.pool.begin().await?;
+    dbq!(
+        execute,
+        tx tx,
+        r#"update programs set
+             name = coalesce($2, name),
+             visibility = coalesce($3, visibility),
+             notes = coalesce($4, notes),
+             status = coalesce($5, status),
+             updated_at = now()
+           where id = $1"#,
+        id,
+        &name,
+        &body.visibility,
+        &notes,
+        &body.status
+    )?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "update",
+        "program",
+        Some(id),
+        json!({"visibility": body.visibility, "status": body.status}),
+    )
+    .await?;
+    tx.commit().await?;
+    load_program(&state, id).await.map(Json)
+}
+
+pub(super) async fn archive_program(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    require_staff(&actor)?;
+    own_program(&state, &actor, id).await?;
+    let mut tx = state.pool.begin().await?;
+    dbq!(
+        execute,
+        tx tx,
+        "update programs set status = 'archived', updated_at = now() where id = $1",
+        id
+    )?;
+    crate::access::audit_tx(&mut tx, actor.id, "archive", "program", Some(id), json!({})).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+#[derive(Deserialize)]
+pub(super) struct GenerateBody {
+    /// Szablon tygodnia bazowego; brak = szablon zapisany w programie.
+    #[serde(default)]
+    pub(super) template_id: Option<Uuid>,
+    /// Publikacja od razu po wygenerowaniu (program + wszystkie bloki).
+    #[serde(default)]
+    pub(super) publish: Option<bool>,
+}

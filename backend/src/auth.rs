@@ -30,6 +30,8 @@ pub struct Actor {
     pub must_change_password: bool,
     pub blocked: bool,
     pub session_version: i32,
+    /// Ukryte konto: działa normalnie, ale nie widnieje dla innych.
+    pub hidden: bool,
     /// Konto, które personel ogląda w trybie tylko do odczytu.
     pub preview_as: Option<Uuid>,
     /// Kluby aktora z rolami klubowymi (club_admin / coach / athlete).
@@ -99,6 +101,7 @@ impl From<&UserRow> for Actor {
             must_change_password: row.must_change_password,
             blocked: row.blocked,
             session_version: row.session_version,
+            hidden: row.hidden,
             preview_as: None,
             clubs: Vec::new(),
             managed_coach_ids: Vec::new(),
@@ -263,7 +266,7 @@ pub async fn load_user_by_id(state: &AppState, id: Uuid) -> Result<UserRow, AppE
         pool & state.pool,
         UserRow,
         r#"select id, login, password_hash, display_name, role, sex,
-                  must_change_password, blocked, session_version, has_athlete_profile
+                  must_change_password, blocked, session_version, has_athlete_profile, hidden
            from users where id = $1"#,
         id
     )?
@@ -291,7 +294,7 @@ pub async fn load_user_by_login(
         pool & state.pool,
         UserRow,
         r#"select id, login, password_hash, display_name, role, sex,
-                  must_change_password, blocked, session_version, has_athlete_profile
+                  must_change_password, blocked, session_version, has_athlete_profile, hidden
            from users where login = $1"#,
         login
     )?;
@@ -339,7 +342,7 @@ pub async fn rotate_refresh(
         pool & state.pool,
         UserRow,
         r#"select id, login, password_hash, display_name, role, sex,
-                  must_change_password, blocked, session_version, has_athlete_profile
+                  must_change_password, blocked, session_version, has_athlete_profile, hidden
            from users where id = $1"#,
         row.user_id
     )?

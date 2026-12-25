@@ -1,0 +1,339 @@
+"use client";
+
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useFeedback } from "@/components/feedback";
+import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { SessionFieldsPicker, defaultSessionFields, sessionFieldsBody, type SessionFieldsValue } from "@/components/sessions";
+import { api } from "@/lib/api";
+import { todayIso } from "@/lib/format";
+import { categories, t } from "@/lib/i18n/pl";
+import { parseKg, parsePercent, parsePositiveInt } from "@/lib/numbers";
+import type { Athlete, Exercise, Group, Plan, RecordsView } from "@/lib/types";
+import { planHidden, fromPlan, previewKg, SortableRow } from "./row";
+import type { Draft } from "./row";
+
+export function PlanEditor({ id }: { id: string }) {
+  const router = useRouter();
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [items, setItems] = useState<Draft[]>([]);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [picked, setPicked] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [loadedPrs, setLoadedPrs] = useState<{ id: string; values: Record<string, number> } | null>(null);
+  const [groupId, setGroupId] = useState("");
+  const [date, setDate] = useState(todayIso);
+  const [sessionFields, setSessionFields] = useState<SessionFieldsValue>(defaultSessionFields);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, Record<string, string>>>({});
+  const feedback = useFeedback();
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const [barKg, setBarKg] = useState(20);
+  const previewId = selected.length === 1 ? selected[0] : null;
+  const prs = loadedPrs?.id === previewId ? loadedPrs.values : null;
+
+  useEffect(() => {
+    if (!previewId) return;
+    let live = true;
+    api<RecordsView>(`/records?athlete_id=${previewId}`)
+      .then((data) => {
+        if (!live) return;
+        const next: Record<string, number> = {};
+        for (const key of ["snatch", "clean_and_jerk", "back_squat", "front_squat", "deadlift"] as const) {
+          const value = data.current[key];
+          if (value != null) next[key] = value;
+        }
+        setLoadedPrs({ id: previewId, values: next });
+      })
+      .catch(() => {
+        if (live) setLoadedPrs({ id: previewId, values: {} });
+      });
+    return () => {
+      live = false;
+    };
+  }, [previewId]);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([
+      api<Plan>(`/plans/${id}`),
+      api<Exercise[]>("/exercises"),
+      api<Athlete[]>("/athletes"),
+      api<Group[]>("/groups"),
+    ])
+      .then(([nextPlan, nextExercises, nextAthletes, nextGroups]) => {
+        if (!live) return;
+        setPlan(nextPlan);
+        setItems(fromPlan(nextPlan));
+        setExercises(nextExercises);
+        setAthletes(nextAthletes);
+        setGroups(nextGroups);
+        setPicked(nextExercises[0]?.id ?? "");
+      })
+      .catch((err: unknown) => {
+        if (live) setError(err instanceof Error ? err.message : t.error);
+      });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  function onDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    setItems((current) => {
+      const from = current.findIndex((item) => item.key === active.id);
+      const to = current.findIndex((item) => item.key === over.id);
+      return arrayMove(current, from, to);
+    });
+  }
+
+  async function save() {
+    setError(null);
+    const nextErrors: Record<string, Record<string, string>> = {};
+    const payload = [];
+    for (const item of items) {
+      const errors: Record<string, string> = {};
+      const sets = parsePositiveInt(item.sets, "Serie", 1, 50);
+      const reps = parsePositiveInt(item.reps, "Powtórzenia", 1, 100);
+      const rest = parsePositiveInt(item.rest_seconds || "0", "Przerwa", 0, 3600);
+      const same = !item.percent_exercise_id || item.percent_exercise_id === item.exercise_id;
+      const load =
+        item.load_type === "percent"
+          ? parsePercent(item.load_value, same)
+          : parseKg(item.load_value, "Obciążenie", 0.5, 500);
+      if ("error" in sets) errors.sets = sets.error;
+      if ("error" in reps) errors.reps = reps.error;
+      if ("error" in rest) errors.rest = rest.error;
+      if ("error" in load) errors.load = load.error;
+      if (Object.keys(errors).length) nextErrors[item.key] = errors;
+      else if (!("error" in sets) && !("error" in reps) && !("error" in rest) && !("error" in load)) {
+        payload.push({ item, sets: sets.value, reps: reps.value, rest: rest.value, load: load.value, same });
+      }
+    }
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      setError("Popraw pola oznaczone na czerwono.");
+      return;
+    }
+    const heavy = payload.find((row) => row.item.load_type === "percent" && row.load > 100);
+    if (heavy) {
+      const source = exercises.find((exercise) => exercise.id === heavy.item.percent_exercise_id);
+      const ok = await feedback.confirm(
+        `${heavy.load}% ${heavy.same ? "tego samego ćwiczenia" : (source?.name ?? "innego ćwiczenia")} jest powyżej rekordu. Zapisać?`,
+      );
+      if (!ok) return;
+    }
+    try {
+      const next = await api<Plan>(`/plans/${id}/items`, {
+        method: "PUT",
+        body: JSON.stringify({
+          items: payload.map((row) => ({
+            exercise_id: row.item.exercise_id,
+            sets: row.sets,
+            reps: row.reps,
+            load_type: row.item.load_type,
+            load_value: row.load,
+            percent_exercise_id: row.item.load_type === "percent" ? row.item.percent_exercise_id : null,
+            rest_seconds: row.rest,
+            notes: row.item.notes,
+            tempo: row.item.tempo,
+            complex_key: row.item.complex_key,
+            section: row.item.section,
+          })),
+        }),
+      });
+      setPlan(next);
+      setItems(fromPlan(next));
+      setInfo(t.saved);
+      feedback.toast(t.saved);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  async function assign() {
+    setError(null);
+    setInfo(null);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setError("Data ma mieć format RRRR-MM-DD");
+      return;
+    }
+    if (selected.length === 0 && !groupId) {
+      setError("Wskaż zawodnika albo grupę");
+      return;
+    }
+    const hidden = athletes.filter((athlete) => selected.includes(athlete.user_id) && planHidden(athlete.plan_visibility, date));
+    if (hidden.length) {
+      const ok = await feedback.confirm(
+        `Plan na ${date} będzie ukryty dla: ${hidden.map((athlete) => athlete.display_name).join(", ")} (widoczność planu). Przypisać mimo to?`,
+      );
+      if (!ok) return;
+    }
+    try {
+      const result = await api<{ assigned: number }>(`/plans/${id}/assign`, {
+        method: "POST",
+        body: JSON.stringify({
+          date,
+          athlete_ids: selected,
+          group_id: groupId || null,
+          ...sessionFieldsBody(sessionFields),
+        }),
+      });
+      const warn = hidden.length
+        ? ` Plan jest ukryty dla: ${hidden.map((athlete) => athlete.display_name).join(", ")}.`
+        : "";
+      setInfo(`Przypisano: ${result.assigned}.${warn}`);
+      feedback.toast(`Przypisano: ${result.assigned}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  async function copy() {
+    setError(null);
+    try {
+      const next = await api<Plan>(`/plans/${id}/copy`, { method: "POST", body: "{}" });
+      router.push(`/plans/${next.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  if (error && !plan) return <Banner kind="error">{error}</Banner>;
+  if (!plan) return <Pending />;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageTitle title={plan.name} hint={plan.notes} />
+      {error ? <Banner kind="error">{error}</Banner> : null}
+      {info ? <Banner kind="ok">{info}</Banner> : null}
+      <Card>
+        <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto]">
+          <Field label={t.dictionary}>
+            <select className={fieldClass} value={picked} onChange={(e) => setPicked(e.target.value)}>
+              {exercises.map((exercise) => (
+                <option key={exercise.id} value={exercise.id}>
+                  {exercise.name} · {categories[exercise.category] ?? exercise.category}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Button
+            onClick={() => {
+              const exercise = exercises.find((item) => item.id === picked);
+              if (!exercise) return;
+              setItems((current) => [
+                ...current,
+                {
+                  key: crypto.randomUUID(),
+                  exercise_id: exercise.id,
+                  exercise_name: exercise.name,
+                  sets: "3",
+                  reps: "3",
+                  load_type: "kg",
+                  load_value: "20",
+                  percent_exercise_id: exercise.id,
+                  rest_seconds: "120",
+                  notes: "",
+                  tempo: "",
+                  complex_key: "",
+                  section: "main",
+                },
+              ]);
+            }}
+          >
+            {t.add}
+          </Button>
+        </div>
+      </Card>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-mute">Podgląd talerzy · gryf:</span>
+        {[20, 15].map((bar) => (
+          <button
+            key={bar}
+            type="button"
+            aria-pressed={barKg === bar}
+            onClick={() => setBarKg(bar)}
+            className={`min-h-11 rounded-full px-4 font-semibold ${barKg === bar ? "bg-accent text-on-accent" : "border border-line"}`}
+          >
+            {bar} kg{bar === 20 ? " (męski)" : " (damski)"}
+          </button>
+        ))}
+        <span className="text-faint">Przeciągnij ⋮⋮, aby zmienić kolejność ćwiczeń.</span>
+      </div>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={items.map((item) => item.key)} strategy={verticalListSortingStrategy}>
+          <div className="flex flex-col gap-3">
+            {items.map((draft) => (
+              <SortableRow
+                key={draft.key}
+                draft={draft}
+                exercises={exercises}
+                preview={previewKg(draft, exercises, prs)}
+                barKg={barKg}
+                errors={fieldErrors[draft.key] ?? {}}
+                onChange={(patch) =>
+                  setItems((current) => current.map((item) => (item.key === draft.key ? { ...item, ...patch } : item)))
+                }
+                onRemove={() => setItems((current) => current.filter((item) => item.key !== draft.key))}
+              />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
+      <div className="flex gap-3">
+        <Button onClick={() => void save()}>{t.save}</Button>
+        <Button tone="line" onClick={() => void copy()}>
+          {t.copy}
+        </Button>
+      </div>
+      <Card>
+        <h2 className="mb-3 text-xl font-semibold">{t.assign}</h2>
+        <div className="flex flex-col gap-3">
+          <Field label={t.date}>
+            <input className={fieldClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <SessionFieldsPicker value={sessionFields} onChange={setSessionFields} />
+          <Field label={t.group}>
+            <select className={fieldClass} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+              <option value="">—</option>
+              {groups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <fieldset>
+            <legend className="mb-2 text-sm text-mute">{t.athletes}</legend>
+            <div className="grid gap-2">
+              {athletes.map((athlete) => (
+                <label key={athlete.user_id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(athlete.user_id)}
+                    onChange={(event) =>
+                      setSelected((current) =>
+                        event.target.checked
+                          ? [...current, athlete.user_id]
+                          : current.filter((item) => item !== athlete.user_id),
+                      )
+                    }
+                  />
+                  {athlete.display_name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <Button onClick={() => void assign()}>{t.assign}</Button>
+        </div>
+      </Card>
+    </div>
+  );
+}

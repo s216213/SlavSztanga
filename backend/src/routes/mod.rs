@@ -1,16 +1,31 @@
-mod admin;
+#[path = "admin/mod.rs"]
+pub mod admin;
+mod athlete_history;
 mod auth;
+#[path = "catalog/mod.rs"]
 mod catalog;
 mod clubs;
+mod dev;
+#[path = "events/mod.rs"]
 pub mod events;
+mod flags;
+#[path = "messages/mod.rs"]
 mod messages;
+#[path = "plans/mod.rs"]
 mod plans;
+#[path = "platform/mod.rs"]
 mod platform;
+#[path = "programs/mod.rs"]
 mod programs;
 mod report;
+pub mod schedule;
+#[path = "sessions/mod.rs"]
 mod sessions;
+#[path = "stage2/mod.rs"]
 mod stage2;
+#[path = "training/mod.rs"]
 mod training;
+#[path = "transfer/mod.rs"]
 mod transfer;
 
 use crate::config::Config;
@@ -39,6 +54,10 @@ pub fn router(state: AppState) -> axum::Router {
         .layer(axum::middleware::from_fn(read_only_preview))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
+            maintenance_mode,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
             log_api_errors,
         ))
         .layer(axum::middleware::from_fn(security_headers))
@@ -61,9 +80,13 @@ fn v1() -> axum::Router<AppState> {
         .merge(transfer::router())
         .merge(stage2::router())
         .merge(report::router())
+        .merge(schedule::router())
         .merge(sessions::router())
         .merge(platform::router())
         .merge(programs::router())
+        .merge(flags::router())
+        .merge(dev::router())
+        .merge(athlete_history::router())
 }
 
 fn cors_layer(config: &Config) -> CorsLayer {
@@ -104,6 +127,57 @@ async fn read_only_preview(request: Request<axum::body::Body>, next: Next) -> Re
             .into_response();
     }
     next.run(request).await
+}
+
+/// Tryb konserwacji (flaga maintenance_mode): zwykli użytkownicy dostają
+/// 503 z komunikatem superadmina. Zawsze działają: /health, GET /flags,
+/// logowanie/odświeżanie/wylogowanie (samo logowanie zwykłego konta
+/// odrzuca handler po weryfikacji hasła), API admina (/admin/*),
+/// raporty zewnętrzne (/system/*), crash-reporty oraz każde żądanie
+/// zalogowanego superadmina.
+async fn maintenance_mode(
+    axum::extract::State(state): axum::extract::State<AppState>,
+    request: Request<axum::body::Body>,
+    next: Next,
+) -> Response {
+    if !crate::flags::flag_bool(&state, "maintenance_mode").await {
+        return next.run(request).await;
+    }
+    let path = request.uri().path();
+    let exempt = matches!(
+        path,
+        "/health"
+            | "/api/v1/flags"
+            | "/api/v1/auth/login"
+            | "/api/v1/auth/refresh"
+            | "/api/v1/auth/logout"
+            | "/api/v1/crash-reports"
+    ) || path.starts_with("/api/v1/admin/")
+        || path.starts_with("/api/v1/system/");
+    if exempt || *request.method() == Method::OPTIONS {
+        return next.run(request).await;
+    }
+    let superadmin = match request
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+    {
+        Some(token) => crate::auth::authenticate(&state, token)
+            .await
+            .is_ok_and(|actor| actor.is_superadmin()),
+        None => false,
+    };
+    if superadmin {
+        return next.run(request).await;
+    }
+    let message = crate::flags::flag_string(&state, "maintenance_message").await;
+    let message = if message.trim().is_empty() {
+        "Trwa przerwa techniczna. Spróbuj ponownie za chwilę.".to_string()
+    } else {
+        message
+    };
+    AppError::Maintenance(message).into_response()
 }
 
 async fn log_api_errors(

@@ -43,7 +43,20 @@ object WidgetText {
 object WidgetCache {
     private const val PREFS = "slav_widget"
 
+    /** Flaga widget: wyłączony widget pokazuje pusty komunikat. */
+    fun applyWidgetFlag(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("widget_enabled", enabled)
+            .apply()
+        refresh(context)
+    }
+
+    fun widgetEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("widget_enabled", true)
+
     fun savePlan(context: Context, planName: String?, exercises: List<String>) {
+        if (!widgetEnabled(context)) return
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("plan", WidgetText.planSummary(planName, exercises))
             .putString("plan_date", LocalDate.now().toString())
@@ -52,6 +65,7 @@ object WidgetCache {
     }
 
     fun saveEvent(context: Context, eventName: String?, eventDateIso: String?) {
+        if (!widgetEnabled(context)) return
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("event_name", eventName.orEmpty())
             .putString("event_date", eventDateIso.orEmpty())
@@ -90,6 +104,15 @@ class PlanWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        if (!WidgetCache.widgetEnabled(context)) {
+            for (id in appWidgetIds) {
+                val views = RemoteViews(context.packageName, R.layout.widget_plan)
+                views.setTextViewText(R.id.widget_plan_text, "Widget wyłączony")
+                views.setTextViewText(R.id.widget_event_text, "")
+                appWidgetManager.updateAppWidget(id, views)
+            }
+            return
+        }
         val (plan, eventName, eventDate) = WidgetCache.read(context)
         val countdown = WidgetText.countdown(eventDate, LocalDate.now())
         val eventLine = when {

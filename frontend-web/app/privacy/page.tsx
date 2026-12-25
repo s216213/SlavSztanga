@@ -19,7 +19,7 @@ const sections: { title: string; body: string[] }[] = [
     title: "2. Jakie dane przetwarzamy",
     body: [
       "Dane konta: imię i nazwisko (lub nazwa wyświetlana), login, rola (zawodnik, trener, administrator klubu), przynależność do klubu i grupy treningowej. Hasła przechowujemy wyłącznie w postaci skrótu kryptograficznego — nie znamy haseł użytkowników.",
-      "Dane treningowe: plany treningowe, wykonane serie i obciążenia, rekordy życiowe, masa ciała, kategoria wagowa, obecność na treningach, gotowość (sen, ból, zmęczenie), wyniki zawodów, ranking Sinclair oraz wiadomości wymieniane między trenerem a zawodnikiem w obrębie platformy.",
+      "Dane treningowe: plany treningowe, wykonane serie i obciążenia, rekordy życiowe, masa ciała, kategoria wagowa, obecność na treningach, wyniki zawodów, ranking Sinclair oraz wiadomości wymieniane między trenerem a zawodnikiem w obrębie platformy.",
       "Dane techniczne: token powiadomień push urządzenia (Firebase Cloud Messaging), wersja aplikacji oraz dzienniki błędów potrzebne do utrzymania usługi. Aplikacja działa też offline — dane treningowe są wtedy zapisywane na urządzeniu i synchronizowane po powrocie sieci.",
     ],
   },

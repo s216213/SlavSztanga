@@ -1,6 +1,6 @@
 /**
  * Etap 2 — czysta logika weba (te same reguły co backend `stage2.rs`):
- * kalkulator talerzy, wynik gotowości i podpowiedź prób startowych.
+ * kalkulator talerzy i podpowiedź prób startowych.
  */
 
 export const PLATE_SIZES = [25, 20, 15, 10, 5, 2.5, 2, 1.5, 1, 0.5] as const;
@@ -54,33 +54,4 @@ export function plateColor(kg: number): string {
   if (kg >= 1.5) return "#facc15";
   if (kg >= 1) return "#22c55e";
   return "#e2e8f0";
-}
-
-export type ReadinessResult = { score: number; alert: boolean; reasons: string[] };
-
-export function readinessScore(
-  sleepHours: number,
-  sleepQuality: number,
-  pain: number,
-  fatigue: number,
-): ReadinessResult {
-  const clamp15 = (value: number) => Math.min(5, Math.max(1, value));
-  const score = Math.round(
-    (Math.min(8, Math.max(0, sleepHours)) / 8) * 35 +
-      ((clamp15(sleepQuality) - 1) / 4) * 20 +
-      ((5 - clamp15(pain)) / 4) * 25 +
-      ((5 - clamp15(fatigue)) / 4) * 20,
-  );
-  const reasons: string[] = [];
-  if (pain >= 4) reasons.push(`ból ${pain}/5`);
-  if (sleepHours < 5) reasons.push(`sen ${String(sleepHours).replace(".", ",")} h`);
-  if (fatigue >= 4) reasons.push(`zmęczenie ${fatigue}/5`);
-  return { score: Math.min(100, Math.max(0, score)), alert: reasons.length > 0, reasons };
-}
-
-export function readinessLabel(score: number): string {
-  if (score >= 85) return "Świetna forma";
-  if (score >= 70) return "Dobra gotowość";
-  if (score >= 50) return "Umiarkowana gotowość";
-  return "Niska gotowość — uważaj na obciążenie";
 }

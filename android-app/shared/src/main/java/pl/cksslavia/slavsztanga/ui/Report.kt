@@ -182,7 +182,8 @@ private fun ReportCard(content: @Composable () -> Unit) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        border = glassCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        shadowElevation = glassCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -393,20 +394,6 @@ fun MonthlyReportCard(
                     heightDp = 130,
                 )
             }
-            Text(
-                "Gotowość: ${report.readinessCheckins} check-inów" +
-                    (report.readinessAvgScore?.let { " · średnio ${it.toInt()}/100" } ?: "") +
-                    (report.readinessAvgSleepHours?.let {
-                        " · sen ${it.toString().replace(".", ",")} h"
-                    } ?: "") +
-                    " · alerty: ${report.readinessAlerts}",
-                color = if (report.readinessAlerts > 0) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                fontSize = 13.sp,
-            )
             report.topExercises.take(4).forEach { exercise ->
                 Row(Modifier.fillMaxWidth()) {
                     Text(exercise.name, Modifier.weight(1f), fontSize = 13.sp)

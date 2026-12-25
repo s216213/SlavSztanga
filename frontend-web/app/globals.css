@@ -179,3 +179,20 @@ textarea:focus-visible {
   to { opacity: 1; }
 }
 .fade-in { animation: fade-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Powiadomienia 2.0: wejście wierszy skrzynki (stagger ustawiany inline). */
+@keyframes note-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.note-in { animation: note-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Flagi wyglądu: Glass tylko jako delikatny akcent, czytelność bez zmian. */
+[data-glass="on"] .app-card {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--raised) 82%, transparent), color-mix(in srgb, var(--card) 88%, transparent) 55%);
+  backdrop-filter: blur(10px) saturate(1.15);
+  border-color: color-mix(in srgb, var(--line) 70%, rgba(212,245,66,0.25));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 16px 40px -28px rgba(0,0,0,0.7);
+}
+[data-look="classic"] .app-card { border-radius: 12px; }
+.status-dot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent); }

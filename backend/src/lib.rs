@@ -6,14 +6,19 @@ pub mod auth;
 pub mod config;
 pub mod error;
 pub mod extract;
+pub mod flags;
+#[path = "notify/mod.rs"]
 pub mod notify;
 pub mod platform;
 pub mod programs;
 pub mod records;
+#[path = "report/mod.rs"]
 pub mod report;
 pub mod report_font;
 pub mod routes;
+#[path = "rules/mod.rs"]
 pub mod rules;
+#[path = "seed/mod.rs"]
 pub mod seed;
 pub mod sessions;
 pub mod stage2;
@@ -39,6 +44,10 @@ pub async fn bootstrap(config: Config) -> anyhow::Result<(AppState, axum::Router
     tracing::info!("schemat bazy jest aktualny");
     seed::run(&pool, &config).await?;
     let app_state = AppState::new(pool, config).await;
+    if let Err(err) = access::backfill_athlete_slugs(&app_state).await {
+        // Leniwe nadanie przy odczycie pokryje braki; start nie może paść.
+        tracing::warn!(error = %err, "backfill slugów zawodników nieudany");
+    }
     platform::startup_check(&app_state).await;
     let router = routes::router(app_state.clone());
     Ok((app_state, router))

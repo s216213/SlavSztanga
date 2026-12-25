@@ -87,6 +87,11 @@ async fn login(
     if !password_ok || user.blocked || auth::user_archived(&state, user.id).await? {
         return Err(AppError::InvalidCredentials);
     }
+    // Tryb konserwacji: loguje się tylko superadmin (middleware puszcza
+    // /auth/login, bo roli nie zna przed weryfikacją hasła).
+    if user.role != "superadmin" {
+        maintenance_gate(&state).await?;
+    }
     let access = auth::issue_access(&state, &user)?;
     let refresh = auth::issue_refresh(&state, user.id, Uuid::new_v4()).await?;
     Ok(session_response(&state, &user, access, refresh))
@@ -104,6 +109,9 @@ async fn refresh(
         .and_then(|raw| auth::read_cookie(raw, "refresh_token"))
         .map(str::to_string);
     let token = from_body.or(from_cookie).ok_or(AppError::Unauthorized)?;
+    // Odświeżanie celowo bez bramki konserwacji: rotacja tokenu przed
+    // odrzuceniem niszczyłaby sesję, a sam nowy access token i tak nie
+    // przejdzie middleware'u konserwacji na pozostałych endpointach.
     let (user, access, refresh_token) = auth::rotate_refresh(&state, &token).await?;
     Ok(session_response(&state, &user, access, refresh_token))
 }
@@ -213,6 +221,18 @@ async fn me(
         actor_id: actor.id,
         clubs,
     }))
+}
+
+async fn maintenance_gate(state: &AppState) -> Result<(), AppError> {
+    if crate::flags::flag_bool(state, "maintenance_mode").await {
+        let message = crate::flags::flag_string(state, "maintenance_message").await;
+        return Err(AppError::Maintenance(if message.trim().is_empty() {
+            "Trwa przerwa techniczna. Spróbuj ponownie za chwilę.".into()
+        } else {
+            message
+        }));
+    }
+    Ok(())
 }
 
 fn token_from_body(body: &[u8]) -> Result<Option<String>, AppError> {

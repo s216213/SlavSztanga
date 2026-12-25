@@ -45,6 +45,8 @@ fun OfflineBanner(
     lastUpdatedAt: Long? = null,
     modifier: Modifier = Modifier,
 ) {
+    // Flaga offline=false: brak bannera offline/kolejki.
+    if (!LocalFeatureFlags.current.offline) return
     val context = LocalContext.current
     val monitor = remember(context) { NetworkMonitor(context.applicationContext) }
     val online by monitor.onlineFlow().collectAsState(initial = monitor.isOnline())

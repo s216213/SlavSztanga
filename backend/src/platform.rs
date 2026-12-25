@@ -58,6 +58,20 @@ pub async fn state_set(state: &AppState, key: &str, value: Value) {
     );
 }
 
+/// Znacznik ostatniego wykonania ticka/zadania (Dev tools: stan systemu).
+/// `result` to krótkie podsumowanie liczbowe; błąd zapisu nie psuje ticka.
+pub async fn record_tick(state: &AppState, name: &str, result: Value) {
+    state_set(
+        state,
+        &format!("tick:{name}"),
+        json!({
+            "at": chrono::Utc::now().timestamp(),
+            "result": result,
+        }),
+    )
+    .await;
+}
+
 /// Powiadomienie systemowe do wszystkich superadminów (skrzynka + push
 /// personalny FCM, jak każde powiadomienie w platformie).
 pub async fn notify_superadmins(state: &AppState, kind: &str, title: &str, body: &str) {

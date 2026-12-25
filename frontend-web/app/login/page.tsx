@@ -5,9 +5,11 @@ import { FormEvent, useState } from "react";
 import { Banner, Button, Card, Field, PasswordInput, VersionTag, fieldClass } from "@/components/ui";
 import { t } from "@/lib/i18n/pl";
 import { homePath, useSession } from "@/lib/session";
+import { useFlags } from "@/lib/flags-context";
 
 export default function LoginPage() {
   const session = useSession();
+  const { flags } = useFlags();
   const router = useRouter();
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
@@ -47,6 +49,7 @@ export default function LoginPage() {
       </p>
       <Card>
         <h1 className="text-lg font-semibold">{t.loginTitle}</h1>
+        {flags.maintenance_mode ? <div className="mt-4"><Banner kind="warn">Tryb konserwacji{flags.maintenance_message ? `: ${flags.maintenance_message}` : "."} Zalogować może się tylko superadmin.</Banner></div> : null}
         <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-4">
           {error ? <Banner kind="error">{error}</Banner> : null}
           <Field label={t.login}>

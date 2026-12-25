@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { FeedbackProvider } from "@/components/feedback";
 import { SessionProvider } from "@/lib/session";
+import { FlagsProvider } from "@/lib/flags-context";
 import { ServiceWorkerRegister } from "@/components/pwa";
 import { t } from "@/lib/i18n/pl";
 import "./globals.css";
@@ -40,9 +41,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
         <ServiceWorkerRegister />
-        <SessionProvider>
-          <FeedbackProvider>{children}</FeedbackProvider>
-        </SessionProvider>
+        <FlagsProvider>
+          <SessionProvider>
+            <FeedbackProvider>{children}</FeedbackProvider>
+          </SessionProvider>
+        </FlagsProvider>
       </body>
     </html>
   );

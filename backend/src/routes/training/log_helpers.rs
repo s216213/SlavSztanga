@@ -1,0 +1,338 @@
+use super::*;
+
+pub(super) async fn resolve_athlete(
+    state: &AppState,
+    actor: &Actor,
+    requested: Option<Uuid>,
+) -> Result<Uuid, AppError> {
+    if let Some(preview) = actor.preview_as {
+        require_athlete(state, actor, preview).await?;
+        return Ok(preview);
+    }
+    match requested {
+        Some(id) => {
+            require_athlete(state, actor, id).await?;
+            Ok(id)
+        }
+        None if actor.has_athlete_profile || !actor.is_staff() => Ok(actor.id),
+        None => Err(AppError::validation("Wskaż zawodnika".into())),
+    }
+}
+
+pub(super) async fn current_prs(
+    state: &AppState,
+    athlete_id: Uuid,
+) -> Result<HashMap<String, f64>, AppError> {
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (String, Option<f64>),
+        "select lift, max(weight_kg) from personal_records where athlete_id = $1 and archived_at is null group by lift",
+        athlete_id
+    )?;
+    let mut map = HashMap::new();
+    for (lift, weight) in rows {
+        if let Some(weight) = weight {
+            map.insert(lift, weight);
+        }
+    }
+    Ok(map)
+}
+
+pub(super) async fn latest_body(
+    state: &AppState,
+    athlete_id: Uuid,
+) -> Result<Option<f64>, AppError> {
+    let value = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        r#"select weight_kg from body_weight_entries
+           where athlete_id = $1 order by recorded_on desc limit 1"#,
+        athlete_id
+    )?;
+    Ok(value)
+}
+
+pub(super) fn resolve_load(
+    load_type: &str,
+    load_value: f64,
+    percent_basis: Option<&str>,
+    record_lift: Option<&str>,
+    prs: &HashMap<String, f64>,
+) -> Option<f64> {
+    if load_type == "kg" {
+        return Some(rules::round2(load_value));
+    }
+    let basis = percent_basis.or(record_lift)?;
+    let record = prs.get(basis)?;
+    Some(rules::round_plate(record * load_value / 100.0))
+}
+
+pub(super) async fn load_log(state: &AppState, id: Uuid) -> Result<LogDto, AppError> {
+    let head = dbq!(
+        fetch_optional,
+        pool & state.pool,
+        LogHead,
+        r#"select id, athlete_id, session_date, assignment_id, wellbeing, notes,
+                  title, location_type, location_name, session_type, starts_at_time
+           from workout_logs where id = $1"#,
+        id
+    )?
+    .ok_or(AppError::NotFound)?;
+    let sets = dbq!(
+        fetch_all,
+        pool & state.pool,
+        SetRow,
+        r#"select s.id, s.exercise_id, e.name as exercise_name, s.set_index, s.reps,
+                  s.weight_kg, s.rpe, s.skipped, s.success, s.notes
+           from log_sets s
+           join exercises e on e.id = s.exercise_id
+           where s.log_id = $1
+           order by s.set_index"#,
+        id
+    )?;
+    let comments = load_comments(state, id).await?;
+    Ok(LogDto {
+        id: head.id,
+        athlete_id: head.athlete_id,
+        date: head.session_date,
+        assignment_id: head.assignment_id,
+        wellbeing: head.wellbeing,
+        notes: head.notes,
+        title: head.title,
+        location_label: sessions::location_label(&head.location_type),
+        location_type: head.location_type,
+        location_name: head.location_name,
+        session_type_label: sessions::session_type_label(&head.session_type),
+        session_type: head.session_type,
+        starts_at_time: head.starts_at_time,
+        sets: sets
+            .into_iter()
+            .map(|set| LogSetDto {
+                id: set.id,
+                exercise_id: set.exercise_id,
+                exercise_name: set.exercise_name,
+                set_index: set.set_index,
+                reps: set.reps,
+                weight_kg: set.weight_kg,
+                rpe: set.rpe,
+                skipped: set.skipped,
+                success: set.success,
+                notes: set.notes,
+            })
+            .collect(),
+        comments,
+    })
+}
+
+pub(super) async fn load_comments(
+    state: &AppState,
+    log_id: Uuid,
+) -> Result<Vec<CommentDto>, AppError> {
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String, String, chrono::DateTime<chrono::Utc>),
+        r#"select c.id, u.display_name, c.body, c.created_at
+           from workout_comments c
+           join users u on u.id = c.author_id
+           where c.log_id = $1
+           order by c.created_at"#,
+        log_id
+    )?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, author_name, body, created_at)| CommentDto {
+            id,
+            author_name,
+            body,
+            created_at,
+        })
+        .collect())
+}
+
+#[derive(Deserialize)]
+pub(super) struct PatchRecord {
+    pub(super) weight_kg: Option<f64>,
+    pub(super) achieved_on: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct CommentBody {
+    pub(super) body: String,
+}
+
+#[derive(Deserialize)]
+pub(super) struct SearchQuery {
+    pub(super) q: Option<String>,
+    pub(super) from: Option<String>,
+    pub(super) to: Option<String>,
+}
+
+pub(super) async fn patch_record(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    ValidatedJson(body): ValidatedJson<PatchRecord>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let row = record_owner(&state, id).await?;
+    require_athlete(&state, &actor, row.0).await?;
+    if row.1 == "total" {
+        return Err(AppError::validation(
+            "Dwubój liczy się z rwania i podrzutu".into(),
+        ));
+    }
+    let weight = match body.weight_kg {
+        Some(value) => {
+            let weight = validate::kg(value, "Rekord")?;
+            if weight <= 0.0 {
+                return Err(AppError::validation(
+                    "Rekord musi być liczbą większą od zera".into(),
+                ));
+            }
+            Some(weight)
+        }
+        None => None,
+    };
+    let date = match body.achieved_on {
+        Some(value) => Some(validate::date(&value)?),
+        None => None,
+    };
+    // Rekord klubu sprawdzamy tylko, gdy aktywny rekord rwania/podrzutu
+    // faktycznie urósł (row.2 = waga sprzed edycji, row.3 = archived_at).
+    let club_check = row.3.is_none()
+        && matches!(row.1.as_str(), "snatch" | "clean_and_jerk")
+        && weight.is_some_and(|new_weight| new_weight > row.2 + 0.001);
+    let mut tx = state.pool.begin().await?;
+    dbq!(
+        execute,
+        tx tx,
+        r#"update personal_records
+           set weight_kg = coalesce($2, weight_kg),
+               achieved_on = coalesce($3, achieved_on)
+           where id = $1"#,
+        id,
+        weight,
+        date
+    )?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "update",
+        "personal_record",
+        Some(id),
+        json!({"athlete_id": row.0, "lift": row.1}),
+    )
+    .await?;
+    tx.commit().await?;
+    if club_check {
+        club_record_check_logged(&state, row.0).await;
+    }
+    Ok(Json(json!({"ok": true})))
+}
+
+pub(super) async fn archive_record(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let row = record_owner(&state, id).await?;
+    require_athlete(&state, &actor, row.0).await?;
+    let mut tx = state.pool.begin().await?;
+    dbq!(execute, tx tx, "update personal_records set archived_at = now() where id = $1", id)?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "archive",
+        "personal_record",
+        Some(id),
+        json!({"athlete_id": row.0, "lift": row.1}),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+pub(super) async fn restore_record(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let row = record_owner(&state, id).await?;
+    require_athlete(&state, &actor, row.0).await?;
+    let mut tx = state.pool.begin().await?;
+    dbq!(execute, tx tx, "update personal_records set archived_at = null where id = $1", id)?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "restore",
+        "personal_record",
+        Some(id),
+        json!({"athlete_id": row.0, "lift": row.1}),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+/// (athlete_id, lift, weight_kg, archived_at) rekordu.
+pub(super) async fn record_owner(
+    state: &AppState,
+    id: Uuid,
+) -> Result<(Uuid, String, f64, Option<chrono::DateTime<chrono::Utc>>), AppError> {
+    dbq!(
+        fetch_optional,
+        pool & state.pool,
+        (Uuid, String, f64, Option<chrono::DateTime<chrono::Utc>>),
+        "select athlete_id, lift, weight_kg, archived_at from personal_records where id = $1",
+        id
+    )?
+    .ok_or(AppError::NotFound)
+}
+
+pub(super) async fn comment_log(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+    ValidatedJson(body): ValidatedJson<CommentBody>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    crate::access::require_staff(&actor)?;
+    let log = load_log(&state, id).await?;
+    require_athlete(&state, &actor, log.athlete_id).await?;
+    let text = notes(&body.body)?;
+    if text.is_empty() {
+        return Err(AppError::validation("Komentarz nie może być pusty".into()));
+    }
+    let mut tx = state.pool.begin().await?;
+    let comment_id: Uuid = dbq!(
+        scalar_one,
+        tx tx,
+        "insert into workout_comments (log_id, author_id, body) values ($1, $2, $3) returning id",
+        id,
+        actor.id,
+        &text
+    )?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "create",
+        "workout_comment",
+        Some(comment_id),
+        json!({"log_id": id, "athlete_id": log.athlete_id}),
+    )
+    .await?;
+    tx.commit().await?;
+    if let Err(err) = notify::notify_user(
+        &state,
+        log.athlete_id,
+        "comment",
+        "Komentarz trenera",
+        &text,
+        Some(notify::EntityRef::workout_log(id)),
+    )
+    .await
+    {
+        tracing::warn!(error = %err, "powiadomienie o komentarzu nie wyszło");
+    }
+    Ok(Json(json!({"ok": true, "id": comment_id})))
+}

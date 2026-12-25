@@ -1,0 +1,122 @@
+package pl.cksslavia.slavsztanga.trener
+
+import com.google.gson.annotations.SerializedName
+
+data class DashSummary(
+    val total: Int = 0,
+    @SerializedName("not_started") val notStarted: Int = 0,
+    @SerializedName("in_progress") val inProgress: Int = 0,
+    val finished: Int = 0,
+    val absent: Int = 0,
+)
+
+data class DashAthlete(
+    @SerializedName("athlete_id") val athleteId: String,
+    @SerializedName("display_name") val displayName: String,
+    @SerializedName("has_plan") val hasPlan: Boolean = false,
+    @SerializedName("exercise_count") val exerciseCount: Int = 0,
+    val logged: Boolean = false,
+    val present: Boolean? = null,
+    val wellbeing: Int? = null,
+    val status: String = "",
+    @SerializedName("sets_planned") val setsPlanned: Int = 0,
+    @SerializedName("sets_done") val setsDone: Int = 0,
+    @SerializedName("volume_kg") val volumeKg: Double = 0.0,
+)
+
+data class DashboardOut(
+    val date: String = "",
+    val summary: DashSummary = DashSummary(),
+    val athletes: List<DashAthlete> = emptyList(),
+)
+
+data class AthleteRow(
+    @SerializedName("user_id") val userId: String,
+    @SerializedName("display_name") val displayName: String,
+    val login: String = "",
+    @SerializedName("weight_category") val weightCategory: String? = null,
+    @SerializedName("group_name") val groupName: String? = null,
+    @SerializedName("group_id") val groupId: String? = null,
+    /** Ukryte konto — backend zwraca flagę tylko superadminowi. */
+    val hidden: Boolean = false,
+)
+
+data class PlanRow(
+    val id: String,
+    val name: String,
+    val kind: String = "day",
+    val notes: String = "",
+    val archived: Boolean = false,
+    @SerializedName("item_count") val itemCount: Int = 0,
+    @SerializedName("updated_at") val updatedAt: String? = null,
+)
+
+data class AssignBody(
+    val date: String,
+    @SerializedName("athlete_ids") val athleteIds: List<String>,
+    @SerializedName("group_id") val groupId: String? = null,
+)
+
+data class WeeklySummaryRow(
+    @SerializedName("week_start") val weekStart: String = "",
+    val summary: String = "",
+    @SerializedName("created_at") val createdAt: String? = null,
+)
+
+data class WeeklySummaryOut(val summaries: List<WeeklySummaryRow> = emptyList())
+
+/** Zawodnicy wyciszeni przez trenera (bez powiadomień od nich). */
+data class MutedAthletesOut(
+    @SerializedName("athlete_ids") val athleteIds: List<String> = emptyList(),
+)
+
+data class MutedBody(val muted: Boolean)
+
+/** Wkład jednego zawodnika w sumę Sinclair drużyny. */
+data class TeamSinclairRow(
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    val sinclair: Double? = null,
+    val total: Double? = null,
+    @SerializedName("body_weight_kg") val bodyWeightKg: Double? = null,
+)
+
+/** Suma Sinclair drużyny: suma pkt sklasyfikowanych zawodników. */
+data class TeamSinclairOut(
+    @SerializedName("total_sinclair") val totalSinclair: Double = 0.0,
+    @SerializedName("classified_count") val classifiedCount: Int = 0,
+    @SerializedName("athletes_count") val athletesCount: Int = 0,
+    val rows: List<TeamSinclairRow> = emptyList(),
+)
+
+data class AlertRow(
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    val kind: String = "",
+    val severity: String = "",
+    val title: String = "",
+    val detail: String = "",
+)
+
+data class AlertsOut(val alerts: List<AlertRow> = emptyList())
+
+data class AttendanceRow(
+    @SerializedName("athlete_id") val athleteId: String,
+    @SerializedName("display_name") val displayName: String,
+    val present: Boolean? = null,
+    val late: Boolean? = null,
+    val excused: Boolean? = null,
+    /** true = nieobecność oznaczona automatycznie po treningu z harmonogramu. */
+    val auto: Boolean = false,
+)
+
+data class AttendanceOut(val date: String = "", val marks: List<AttendanceRow> = emptyList())
+
+data class AttendanceMark(
+    @SerializedName("athlete_id") val athleteId: String,
+    val present: Boolean,
+    val late: Boolean = false,
+    val excused: Boolean = false,
+)
+
+data class AttendanceMarkBody(val date: String, val marks: List<AttendanceMark>)

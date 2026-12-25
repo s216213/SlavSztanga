@@ -19,6 +19,188 @@ pub struct AthleteRow {
     pub training_days: String,
     pub club_id: Option<Uuid>,
     pub club_name: Option<String>,
+    /// Czytelny identyfikator do adresów /athletes/<slug> (migracja 021).
+    /// Generowany raz z display_name; zmiana nazwy go nie zmienia.
+    pub slug: Option<String>,
+}
+
+/// Slug z imienia i nazwiska: małe litery, polskie znaki bez ogonków,
+/// wszystko poza [a-z0-9] zamieniane na pojedyncze myślniki.
+/// Pusty wynik (sama interpunkcja) daje "zawodnik".
+pub fn slugify(display_name: &str) -> String {
+    let mut slug = String::new();
+    for ch in display_name.chars() {
+        let mapped = match ch {
+            'ą' | 'Ą' => Some('a'),
+            'ć' | 'Ć' => Some('c'),
+            'ę' | 'Ę' => Some('e'),
+            'ł' | 'Ł' => Some('l'),
+            'ń' | 'Ń' => Some('n'),
+            'ó' | 'Ó' => Some('o'),
+            'ś' | 'Ś' => Some('s'),
+            'ź' | 'Ź' | 'ż' | 'Ż' => Some('z'),
+            other if other.is_ascii_alphanumeric() => Some(other.to_ascii_lowercase()),
+            _ => None,
+        };
+        match mapped {
+            Some(ch) => slug.push(ch),
+            None if !slug.is_empty() && !slug.ends_with('-') => slug.push('-'),
+            None => {}
+        }
+    }
+    let slug = slug.trim_matches('-').to_string();
+    if slug.is_empty() {
+        "zawodnik".to_string()
+    } else {
+        slug
+    }
+}
+
+fn slug_candidate(base: &str, attempt: u32) -> String {
+    if attempt <= 1 {
+        base.to_string()
+    } else {
+        format!("{base}-{attempt}")
+    }
+}
+
+/// Nadaje slug zawodnikowi, jeśli go jeszcze nie ma (kolizja = sufiks
+/// -2, -3...). Istniejący slug zwraca bez zmian. `None`, gdy nie ma
+/// profilu zawodnika.
+pub async fn ensure_athlete_slug(
+    state: &AppState,
+    user_id: Uuid,
+) -> Result<Option<String>, AppError> {
+    for _ in 0..3 {
+        let row: Option<(Option<String>, String)> = dbq!(
+            fetch_optional,
+            pool & state.pool,
+            (Option<String>, String),
+            r#"select a.slug, u.display_name from athletes a
+               join users u on u.id = a.user_id
+               where a.user_id = $1"#,
+            user_id
+        )?;
+        let Some((slug, display_name)) = row else {
+            return Ok(None);
+        };
+        if let Some(slug) = slug {
+            return Ok(Some(slug));
+        }
+        let base = slugify(&display_name);
+        for attempt in 1..=1000_u32 {
+            let candidate = slug_candidate(&base, attempt);
+            let taken: Option<Uuid> = dbq!(
+                scalar_opt,
+                pool & state.pool,
+                "select user_id from athletes where slug = $1 and user_id <> $2",
+                &candidate,
+                user_id
+            )?;
+            if taken.is_some() {
+                continue;
+            }
+            match dbq!(
+                execute,
+                pool & state.pool,
+                "update athletes set slug = $2 where user_id = $1 and slug is null",
+                user_id,
+                &candidate
+            ) {
+                Ok(updated) if updated.rows_affected() > 0 => return Ok(Some(candidate)),
+                // Równoległe nadanie sluga: odczytaj istniejący.
+                Ok(_) => break,
+                Err(err) => match AppError::from(err) {
+                    AppError::Conflict(_) => continue,
+                    err => return Err(err),
+                },
+            }
+        }
+    }
+    let slug: Option<String> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        "select slug from athletes where user_id = $1",
+        user_id
+    )?;
+    Ok(slug)
+}
+
+/// Jak `ensure_athlete_slug`, ale w transakcji tworzenia/edycji konta.
+pub async fn ensure_athlete_slug_tx(
+    tx: &mut crate::pg::Tx<'_>,
+    user_id: Uuid,
+) -> Result<(), AppError> {
+    let row: Option<(Option<String>, String)> = dbq!(
+        fetch_optional,
+        tx tx,
+        (Option<String>, String),
+        r#"select a.slug, u.display_name from athletes a
+           join users u on u.id = a.user_id
+           where a.user_id = $1"#,
+        user_id
+    )?;
+    let Some((slug, display_name)) = row else {
+        return Ok(());
+    };
+    if slug.is_some() {
+        return Ok(());
+    }
+    let base = slugify(&display_name);
+    for attempt in 1..=1000_u32 {
+        let candidate = slug_candidate(&base, attempt);
+        let taken: Option<Uuid> = dbq!(
+            scalar_opt,
+            tx tx,
+            "select user_id from athletes where slug = $1 and user_id <> $2",
+            &candidate,
+            user_id
+        )?;
+        if taken.is_some() {
+            continue;
+        }
+        dbq!(
+            execute,
+            tx tx,
+            "update athletes set slug = $2 where user_id = $1 and slug is null",
+            user_id,
+            &candidate
+        )?;
+        return Ok(());
+    }
+    Ok(())
+}
+
+/// Backfill slugów istniejących zawodników (start backendu).
+/// Kolejność deterministyczna: display_name, potem user_id — przy
+/// kolizji nazw niższy sufiks dostaje wcześniejszy w tej kolejności.
+pub async fn backfill_athlete_slugs(state: &AppState) -> Result<(), AppError> {
+    let missing: Vec<Uuid> = dbq!(
+        scalar_all,
+        pool & state.pool,
+        r#"select a.user_id from athletes a
+           join users u on u.id = a.user_id
+           where a.slug is null
+           order by u.display_name, a.user_id"#
+    )?;
+    for user_id in missing {
+        ensure_athlete_slug(state, user_id).await?;
+    }
+    Ok(())
+}
+
+/// Parametr ścieżki /athletes/{id}: slug albo stary UUID.
+pub async fn resolve_athlete_id(state: &AppState, raw: &str) -> Result<Uuid, AppError> {
+    if let Ok(id) = Uuid::parse_str(raw.trim()) {
+        return Ok(id);
+    }
+    let id: Option<Uuid> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        "select user_id from athletes where slug = $1",
+        raw.trim()
+    )?;
+    id.ok_or(AppError::NotFound)
 }
 
 pub async fn load_athlete(
@@ -31,7 +213,7 @@ pub async fn load_athlete(
         AthleteRow,
         r#"select a.user_id, a.coach_id, a.group_id, a.weight_category, a.plan_visibility,
                   u.display_name, u.login, u.sex, g.name as group_name,
-                  a.birth_date, a.training_days, a.club_id, c.name as club_name
+                  a.birth_date, a.training_days, a.club_id, c.name as club_name, a.slug
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id
@@ -39,7 +221,13 @@ pub async fn load_athlete(
            where a.user_id = $1"#,
         athlete_id
     )?;
-    Ok(row)
+    let Some(mut row) = row else {
+        return Ok(None);
+    };
+    if row.slug.is_none() {
+        row.slug = ensure_athlete_slug(state, athlete_id).await?;
+    }
+    Ok(Some(row))
 }
 
 pub async fn require_athlete(
@@ -179,7 +367,18 @@ impl ArchiveFilter {
 
 #[cfg(test)]
 mod tests {
-    use super::ArchiveFilter;
+    use super::{ArchiveFilter, slugify};
+
+    #[test]
+    fn slugify_polish_names() {
+        assert_eq!(slugify("Jakub Gawron"), "jakub-gawron");
+        assert_eq!(slugify("Łukasz Żółwik"), "lukasz-zolwik");
+        assert_eq!(slugify("Anna-Maria Ćwikła"), "anna-maria-cwikla");
+        assert_eq!(slugify("  Jan   Kowalski  "), "jan-kowalski");
+        assert_eq!(slugify("Źródło Ń"), "zrodlo-n");
+        assert_eq!(slugify("Jan Kowalski 2"), "jan-kowalski-2");
+        assert_eq!(slugify("!!!"), "zawodnik");
+    }
 
     #[test]
     fn archive_filter_params_are_consistent() {

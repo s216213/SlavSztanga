@@ -8,6 +8,76 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.8.5 — 2026-12-24
+
+### BREAKING CHANGES
+
+- Usunięta gotowość na dziś i check-iny wraz z danymi: endpointy
+  gotowości i zgłoszeń samopoczucia znikają, tabela check-inów
+  jest kasowana migracją, stare powiadomienia gotowości usunięte.
+  Starsze aplikacje stracą te ekrany po aktualizacji.
+- Migracje bazy 020–026 (gotowość, slug zawodnika, harmonogram
+  i automatyczne nieobecności, ukryte konto, flagi funkcji).
+- Linki zawodników mają nazwę zamiast UUID
+  (stare linki z UUID nadal działają i przekierowują).
+- Archiwum samo usuwa pozycje po 30 dniach.
+- Zachowaniem klientów steruje system flag funkcji z serwera.
+
+- Usunięto gotowość na dziś i codzienne check-iny (sen, ból, zmęczenie)
+  z całej platformy: web, obie aplikacje i backend. Znikają też alerty
+  gotowości, zgłoszenia samopoczucia do trenera i sekcja gotowości
+  w podsumowaniu tygodnia oraz raporcie miesięcznym.
+- Dev tools superadmina i system flag funkcji: zachowanie
+  platformy sterowane z serwera bez aktualizacji aplikacji,
+  tryb konserwacji, ręczne zadania i inspekcja kont.
+- Historia startów zawodnika (też sprzed platformy, uzupełniana
+  przez trenera), statystyki i wykresy: Sinclair, dwubój,
+  obecność, objętość i rekordy.
+- Ważenie przed zawodami: przypomnienia 14, 7 i 1 dzień przed,
+  masa zawodnika względem kategorii u trenera.
+- Minimalizm: jeden główny przycisk Trenuj, szybkie logowanie
+  serii w arkuszu, puste stany z jedną akcją.
+- Ranking w webie przeprojektowany: podium top 3, tabela
+  Sinclair z medalami i suma ekipy. Plany długoterminowe
+  czytelniejsze na telefonie, bez poziomego przewijania.
+  Panel klubu odświeżony na telefon i desktop, import/eksport
+  wreszcie responsywny na telefonie, osiągnięcia odświeżone.
+- Szybsze i mniejsze wydania: optymalizacja kompilacji
+  backendu, weba i aplikacji Android.
+- Aplikacje Android z parytetem weba: ranking z podium,
+  słownik i plany u trenera, szybkie logowanie serii
+  i motywacja (streak, rekordy) u zawodnika.
+- Motyw Glass UI w aplikacjach Android wreszcie widać:
+  półprzezroczyste karty, gradient z akcentem, świetlne
+  obramowania i szklany dolny pasek (nadal opcjonalny).
+- Archiwum samo usuwa rzeczy po 30 dniach, a superadmin
+  może usunąć wszystko z Archiwum jednym przyciskiem.
+- Formularze w webie (słownik, harmonogram, ukrycie konta
+  i inne) otwierają się w oknach modalnych zamiast zajmować
+  miejsce na stronie.
+- Superadmin może ukryć konto (np. testowe): nie widnieje
+  na listach, w rankingu ani statystykach dla innych, a jego
+  powiadomienia do innych są wyłączone; samo konto działa normalnie.
+- Automatyczne nieobecności: trener ustala harmonogram
+  treningów klubu/grupy (web i aplikacja trenera), a platforma
+  sama oznacza nieobecność kilka godzin po treningu, jeśli
+  zawodnik nie ma raportu obecności ani treningu. Trener może
+  ją potem edytować i dostaje jedno zbiorcze powiadomienie.
+- Podgląd zawodnika u trenera przeprojektowany: rekordy
+  i Sinclair w nagłówku, forma, heatmapa obecności, plan,
+  historia i akcje trenera w jednym miejscu.
+- Linki zawodników w webie mają nazwę zamiast UUID,
+  np. /athletes/jakub-gawron; stare linki z UUID nadal działają.
+- Słownik ćwiczeń w webie: pełne dodawanie, edycja i usuwanie
+  z tagami partii mięśniowych; ćwiczenia używanego w planach
+  lub dzienniku nie da się usunąć — platforma podpowie archiwizację.
+- Strona Plany w webie podzielona na dwie zakładki: Treningi
+  jednodniowe (plany dnia, przypisania, kreator) i Plany
+  długoterminowe (programy i bloki).
+- Powiadomienia w webie przeprojektowane: grupowanie Dziś/Wczoraj/
+  Wcześniejsze, ikony i kolory per typ, badge roli Zawodnik/Trener,
+  filtr z licznikami, względny czas i usuwanie z Cofnij.
+
 ## 1.7.0 — 2026-12-23
 
 - Powiadomienia rozdzielone względem roli: trenerskie trafiają tylko do

@@ -14,6 +14,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -47,7 +49,13 @@ fun SlavBottomBar(
         enter = expandVertically(),
         exit = shrinkVertically(),
     ) {
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+        NavigationBar(
+            modifier = Modifier
+                .then(if (isGlassStyle()) Modifier.shadow(14.dp) else Modifier)
+                .glassBarEdge(top = true),
+            containerColor = glassBarContainerColor(),
+            tonalElevation = 0.dp,
+        ) {
             tabs.forEach { tab ->
                 NavigationBarItem(
                     selected = tab.id == selectedId,

@@ -24,13 +24,21 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
+import pl.cksslavia.slavsztanga.data.FlagStore
 import pl.cksslavia.slavsztanga.data.SessionStore
+import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.ui.SLAV_MOTION_FAST_MS
 import pl.cksslavia.slavsztanga.ui.SLAV_MOTION_MEDIUM_MS
 import pl.cksslavia.slavsztanga.ui.SlavEasing
+import pl.cksslavia.slavsztanga.ui.LocalFeatureFlags
+import pl.cksslavia.slavsztanga.ui.MaintenanceScreen
 import pl.cksslavia.slavsztanga.ui.ThemeStore
+import pl.cksslavia.slavsztanga.ui.UiStyle
 import pl.cksslavia.slavsztanga.ui.defaultThemeMode
 import pl.cksslavia.slavsztanga.ui.Home
 import pl.cksslavia.slavsztanga.ui.LoginScreen
@@ -48,6 +56,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var session: SessionStore
     @Inject lateinit var themeStore: ThemeStore
     @Inject lateinit var updater: AppUpdater
+    @Inject lateinit var flagStore: FlagStore
+    @Inject lateinit var api: SlavApi
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,7 +70,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             val storedMode by themeStore.storedMode.collectAsState()
             val accent by themeStore.accent.collectAsState()
-            val style by themeStore.style.collectAsState()
+            val storedStyle by themeStore.storedStyle.collectAsState()
+            val flags by flagStore.flags.collectAsState()
+            // Flagi przy starcie aplikacji (cache offline działa od razu).
+            LaunchedEffect(Unit) { flagStore.refresh(api) }
+            val accessForFlags by session.access.collectAsState()
+            LaunchedEffect(accessForFlags) {
+                if (accessForFlags != null) flagStore.refresh(api)
+            }
+            // glass_default = domyślny styl tylko, gdy użytkownik nie wybrał.
+            val style = storedStyle
+                ?: if (flags.glassDefault) UiStyle.GLASS else UiStyle.STANDARD
             SlavTheme(
                 mode = storedMode ?: defaultThemeMode(trainerApp = false),
                 onModeChange = themeStore::setMode,
@@ -69,6 +89,13 @@ class MainActivity : ComponentActivity() {
                 style = style,
                 onStyleChange = themeStore::setStyle,
             ) {
+              CompositionLocalProvider(LocalFeatureFlags provides flags) {
+                if (flags.maintenanceMode) {
+                    val scope = rememberCoroutineScope()
+                    MaintenanceScreen(flags.maintenanceMessage) {
+                        scope.launch { flagStore.refresh(api) }
+                    }
+                } else {
                 RequiredUpdateGate(trainerApp = false, updater = updater)
                 val access by session.access.collectAsState()
                 val must by session.mustChange.collectAsState()
@@ -114,6 +141,8 @@ class MainActivity : ComponentActivity() {
                         else -> Home()
                     }
                 }
+                }
+              }
             }
         }
     }

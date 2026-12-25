@@ -26,6 +26,16 @@ async fn main() -> anyhow::Result<()> {
             if let Err(err) = slavsztanga::notify::weekly_summary_tick(&background).await {
                 tracing::error!(error = %err, "tick podsumowania tygodniowego");
             }
+            if let Err(err) = slavsztanga::routes::schedule::auto_absence_tick(&background).await {
+                tracing::error!(error = %err, "tick automatycznych nieobecności");
+            }
+            if let Err(err) = slavsztanga::routes::admin::archive_purge_tick(&background).await {
+                tracing::error!(error = %err, "tick czyszczenia archiwum");
+            }
+            if let Err(err) = slavsztanga::routes::events::weigh_in_reminder_tick(&background).await
+            {
+                tracing::error!(error = %err, "tick przypomnień o ważeniu");
+            }
             slavsztanga::platform::tick(&background).await;
             tokio::time::sleep(Duration::from_secs(30)).await;
         }

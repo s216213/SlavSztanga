@@ -37,6 +37,9 @@ pub struct AppState {
     /// Jednorazowe, krótkotrwałe tickety WebSocket (hash ticketu ->
     /// (użytkownik, wygaśnięcie)). Access token nie trafia do URL WS.
     pub ws_tickets: Arc<DashMap<String, (Uuid, Instant)>>,
+    /// Symulacja daty Dev tools (offset tylko dla ręcznych zadań dev,
+    /// w pamięci procesu; patrz flags::DevClock).
+    pub dev_clock: Arc<Mutex<Option<crate::flags::DevClock>>>,
 }
 
 impl AppState {
@@ -54,6 +57,7 @@ impl AppState {
                 .unwrap_or_else(|_| reqwest::Client::new()),
             fcm_cache: Arc::new(Mutex::new(None)),
             ws_tickets: Arc::new(DashMap::new()),
+            dev_clock: Arc::new(Mutex::new(None)),
         }
     }
 }
@@ -179,6 +183,7 @@ pub struct UserRow {
     pub blocked: bool,
     pub session_version: i32,
     pub has_athlete_profile: bool,
+    pub hidden: bool,
 }
 
 #[derive(Serialize)]
@@ -191,6 +196,7 @@ pub struct UserDto {
     pub has_athlete_profile: bool,
     pub must_change_password: bool,
     pub blocked: bool,
+    pub hidden: bool,
 }
 
 impl From<&UserRow> for UserDto {
@@ -204,6 +210,7 @@ impl From<&UserRow> for UserDto {
             has_athlete_profile: row.has_athlete_profile,
             must_change_password: row.must_change_password,
             blocked: row.blocked,
+            hidden: row.hidden,
         }
     }
 }

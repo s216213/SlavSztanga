@@ -226,28 +226,6 @@ async fn build_report(
         .zip(sinclair_before)
         .map(|(now, prev)| rules::round2(now - prev));
 
-    let readiness = dbq!(
-        fetch_all,
-        pool & state.pool,
-        (f64, i16, i16, i32),
-        r#"select sleep_hours, pain, fatigue, score from readiness_checkins
-           where athlete_id = $1 and checkin_date between $2 and $3"#,
-        athlete_id,
-        from,
-        to
-    )?;
-    let readiness_checkins = readiness.len() as i64;
-    let avg = |values: Vec<f64>| -> Option<f64> {
-        (!values.is_empty())
-            .then(|| rules::round2(values.iter().sum::<f64>() / values.len() as f64))
-    };
-    let readiness_avg_score = avg(readiness.iter().map(|r| f64::from(r.3)).collect());
-    let readiness_avg_sleep = avg(readiness.iter().map(|r| r.0).collect());
-    let readiness_alerts = readiness
-        .iter()
-        .filter(|(sleep, pain, fatigue, _)| *pain >= 4 || *sleep < 5.0 || *fatigue >= 4)
-        .count() as i64;
-
     let top = dbq!(
         fetch_all,
         pool & state.pool,
@@ -278,6 +256,7 @@ async fn build_report(
 
     Ok(MonthlyReport {
         athlete_id,
+        slug: athlete.slug,
         athlete_name: athlete.display_name,
         group_name: athlete.group_name,
         weight_category: athlete.weight_category,
@@ -307,10 +286,6 @@ async fn build_report(
         sinclair,
         sinclair_delta,
         sinclair_points: points,
-        readiness_checkins,
-        readiness_avg_score,
-        readiness_avg_sleep_hours: readiness_avg_sleep,
-        readiness_alerts,
         weeks,
         top_exercises,
     })
@@ -319,9 +294,10 @@ async fn build_report(
 async fn monthly_report_summary(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Path(athlete_id): Path<Uuid>,
+    Path(athlete_id): Path<String>,
     Query(query): Query<MonthQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
+    let athlete_id = crate::access::resolve_athlete_id(&state, &athlete_id).await?;
     require_athlete(&state, &actor, athlete_id).await?;
     let report = build_report(&state, athlete_id, query.month.as_deref()).await?;
     Ok(Json(json!(report)))
@@ -358,9 +334,10 @@ fn slug(name: &str) -> String {
 async fn monthly_report_pdf(
     State(state): State<AppState>,
     Ready(actor): Ready,
-    Path(athlete_id): Path<Uuid>,
+    Path(athlete_id): Path<String>,
     Query(query): Query<MonthQuery>,
 ) -> Result<impl IntoResponse, AppError> {
+    let athlete_id = crate::access::resolve_athlete_id(&state, &athlete_id).await?;
     require_athlete(&state, &actor, athlete_id).await?;
     let report = build_report(&state, athlete_id, query.month.as_deref()).await?;
     let pdf = report::render_pdf(&report);

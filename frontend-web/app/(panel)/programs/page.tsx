@@ -1,5 +1,5 @@
-import { ProgramsScreen } from "@/components/programs";
+import { PlansHub } from "@/components/plans-hub";
 
 export default function Page() {
-  return <ProgramsScreen />;
+  return <PlansHub tab="long" />;
 }

@@ -1,6 +1,6 @@
 [package]
 name = "slavsztanga"
-version = "1.7.0"
+version = "1.8.5"
 edition = "2024"
 rust-version = "1.85"
 description = "SlavSztanga — dziennik treningowy dwuboju olimpijskiego"
@@ -41,3 +41,13 @@ http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }
 
 
+
+# Produkcja na VM 2 OCPU: thin LTO + mniej jednostek kodowych daje
+# mniejszy/szybszy binarny plik przy umiarkowanym koszcie czasu buildu
+# (pełne LTO + codegen-units=1 budowałoby się za długo na tej maszynie).
+# strip usuwa symbole z binarki; cache BuildKit trzyma target między deployami.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "symbols"

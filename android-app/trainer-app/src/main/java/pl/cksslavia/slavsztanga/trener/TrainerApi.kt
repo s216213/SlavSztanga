@@ -1,7 +1,8 @@
 package pl.cksslavia.slavsztanga.trener
 
 import com.google.gson.Gson
-import com.google.gson.annotations.SerializedName
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -19,280 +20,6 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 import javax.inject.Singleton
-
-data class DashSummary(
-    val total: Int = 0,
-    @SerializedName("not_started") val notStarted: Int = 0,
-    @SerializedName("in_progress") val inProgress: Int = 0,
-    val finished: Int = 0,
-    val absent: Int = 0,
-)
-
-data class DashAthlete(
-    @SerializedName("athlete_id") val athleteId: String,
-    @SerializedName("display_name") val displayName: String,
-    @SerializedName("has_plan") val hasPlan: Boolean = false,
-    @SerializedName("exercise_count") val exerciseCount: Int = 0,
-    val logged: Boolean = false,
-    val present: Boolean? = null,
-    val wellbeing: Int? = null,
-    val status: String = "",
-    @SerializedName("sets_planned") val setsPlanned: Int = 0,
-    @SerializedName("sets_done") val setsDone: Int = 0,
-    @SerializedName("volume_kg") val volumeKg: Double = 0.0,
-)
-
-data class DashboardOut(
-    val date: String = "",
-    val summary: DashSummary = DashSummary(),
-    val athletes: List<DashAthlete> = emptyList(),
-)
-
-data class AthleteRow(
-    @SerializedName("user_id") val userId: String,
-    @SerializedName("display_name") val displayName: String,
-    val login: String = "",
-    @SerializedName("weight_category") val weightCategory: String? = null,
-    @SerializedName("group_name") val groupName: String? = null,
-    @SerializedName("group_id") val groupId: String? = null,
-)
-
-data class PlanRow(
-    val id: String,
-    val name: String,
-    val kind: String = "day",
-    val notes: String = "",
-    val archived: Boolean = false,
-    @SerializedName("item_count") val itemCount: Int = 0,
-    @SerializedName("updated_at") val updatedAt: String? = null,
-)
-
-data class AssignBody(
-    val date: String,
-    @SerializedName("athlete_ids") val athleteIds: List<String>,
-    @SerializedName("group_id") val groupId: String? = null,
-)
-
-data class WeeklySummaryRow(
-    @SerializedName("week_start") val weekStart: String = "",
-    val summary: String = "",
-    @SerializedName("created_at") val createdAt: String? = null,
-)
-
-data class WeeklySummaryOut(val summaries: List<WeeklySummaryRow> = emptyList())
-
-/** Zawodnicy wyciszeni przez trenera (bez powiadomień od nich). */
-data class MutedAthletesOut(
-    @SerializedName("athlete_ids") val athleteIds: List<String> = emptyList(),
-)
-
-data class MutedBody(val muted: Boolean)
-
-/** Wkład jednego zawodnika w sumę Sinclair drużyny. */
-data class TeamSinclairRow(
-    @SerializedName("athlete_id") val athleteId: String = "",
-    @SerializedName("display_name") val displayName: String = "",
-    val sinclair: Double? = null,
-    val total: Double? = null,
-    @SerializedName("body_weight_kg") val bodyWeightKg: Double? = null,
-)
-
-/** Suma Sinclair drużyny: suma pkt sklasyfikowanych zawodników. */
-data class TeamSinclairOut(
-    @SerializedName("total_sinclair") val totalSinclair: Double = 0.0,
-    @SerializedName("classified_count") val classifiedCount: Int = 0,
-    @SerializedName("athletes_count") val athletesCount: Int = 0,
-    val rows: List<TeamSinclairRow> = emptyList(),
-)
-
-data class AlertRow(
-    @SerializedName("athlete_id") val athleteId: String = "",
-    @SerializedName("display_name") val displayName: String = "",
-    val kind: String = "",
-    val severity: String = "",
-    val title: String = "",
-    val detail: String = "",
-)
-
-data class AlertsOut(val alerts: List<AlertRow> = emptyList())
-
-data class AttendanceRow(
-    @SerializedName("athlete_id") val athleteId: String,
-    @SerializedName("display_name") val displayName: String,
-    val present: Boolean? = null,
-    val late: Boolean? = null,
-    val excused: Boolean? = null,
-)
-
-data class AttendanceOut(val date: String = "", val marks: List<AttendanceRow> = emptyList())
-
-data class AttendanceMark(
-    @SerializedName("athlete_id") val athleteId: String,
-    val present: Boolean,
-    val late: Boolean = false,
-    val excused: Boolean = false,
-)
-
-data class AttendanceMarkBody(val date: String, val marks: List<AttendanceMark>)
-
-data class GroupRow(val id: String, val name: String)
-
-data class PlanItemRow(
-    val id: String = "",
-    @SerializedName("exercise_id") val exerciseId: String = "",
-    @SerializedName("exercise_name") val exerciseName: String = "",
-    val category: String = "",
-    @SerializedName("record_lift") val recordLift: String? = null,
-    val sets: Int = 0,
-    val reps: Int = 0,
-    @SerializedName("load_type") val loadType: String = "",
-    @SerializedName("load_value") val loadValue: Double = 0.0,
-    @SerializedName("percent_basis") val percentBasis: String? = null,
-    @SerializedName("percent_exercise_id") val percentExerciseId: String? = null,
-    @SerializedName("percent_exercise_name") val sourceName: String? = null,
-    @SerializedName("rest_seconds") val restSeconds: Int = 0,
-    val notes: String = "",
-    val tempo: String = "",
-    @SerializedName("complex_key") val complexKey: String = "",
-    @SerializedName("set_loads") val setLoads: List<Double> = emptyList(),
-    val section: String = "main",
-)
-
-data class PlanDetail(
-    val id: String,
-    val name: String,
-    val kind: String = "day",
-    val notes: String = "",
-    val archived: Boolean = false,
-    @SerializedName("updated_at") val updatedAt: String? = null,
-    val items: List<PlanItemRow> = emptyList(),
-)
-
-data class PlanBody(
-    val name: String,
-    val kind: String = "day",
-    val notes: String = "",
-    @SerializedName("client_id") val clientId: String? = null,
-    @SerializedName("base_updated_at") val baseUpdatedAt: String? = null,
-)
-
-data class PlanItemBody(
-    @SerializedName("exercise_id") val exerciseId: String,
-    val sets: Int,
-    val reps: Int,
-    @SerializedName("load_type") val loadType: String,
-    @SerializedName("load_value") val loadValue: Double,
-    @SerializedName("percent_basis") val percentBasis: String? = null,
-    @SerializedName("percent_exercise_id") val percentExerciseId: String? = null,
-    @SerializedName("rest_seconds") val restSeconds: Int = 0,
-    val notes: String = "",
-    val tempo: String = "",
-    @SerializedName("complex_key") val complexKey: String = "",
-    @SerializedName("set_loads") val setLoads: List<Double>? = null,
-    val section: String = "main",
-)
-
-data class PlanItemsBody(
-    val items: List<PlanItemBody>,
-    @SerializedName("base_updated_at") val baseUpdatedAt: String? = null,
-)
-
-data class CopyBody(val name: String? = null)
-
-data class TagRow(val id: String, val name: String, val archived: Boolean = false)
-
-data class ExerciseRow(
-    val id: String,
-    val name: String,
-    val description: String = "",
-    val category: String = "",
-    @SerializedName("record_lift") val recordLift: String? = null,
-    val archived: Boolean = false,
-    val tags: List<TagRow> = emptyList(),
-)
-
-data class TemplateDayRow(
-    val weekday: Int,
-    @SerializedName("plan_id") val planId: String,
-    @SerializedName("plan_name") val planName: String = "",
-)
-
-data class WeekTemplateRow(
-    val id: String,
-    val name: String,
-    val days: List<TemplateDayRow> = emptyList(),
-)
-
-data class TemplateDayBody(val weekday: Int, @SerializedName("plan_id") val planId: String)
-
-data class WeekTemplateBody(val name: String, val days: List<TemplateDayBody>)
-
-data class WeekAssignBody(
-    @SerializedName("week_start") val weekStart: String,
-    @SerializedName("athlete_ids") val athleteIds: List<String>,
-    @SerializedName("group_id") val groupId: String? = null,
-)
-
-data class CopyWeekBody(val from: String, @SerializedName("athlete_ids") val athleteIds: List<String>)
-
-data class AssignedOut(val assigned: Int = 0, val copied: Int = 0)
-
-data class RecordsCurrent(
-    val snatch: Double? = null,
-    @SerializedName("clean_and_jerk") val cleanAndJerk: Double? = null,
-    @SerializedName("back_squat") val backSquat: Double? = null,
-    @SerializedName("front_squat") val frontSquat: Double? = null,
-    val deadlift: Double? = null,
-) {
-    fun asMap(): Map<String, Double> = listOfNotNull(
-        snatch?.let { "snatch" to it },
-        cleanAndJerk?.let { "clean_and_jerk" to it },
-        backSquat?.let { "back_squat" to it },
-        frontSquat?.let { "front_squat" to it },
-        deadlift?.let { "deadlift" to it },
-    ).toMap()
-}
-
-data class RecordsOut(val current: RecordsCurrent = RecordsCurrent())
-
-data class FormCurrent(
-    val snatch: Double? = null,
-    @SerializedName("clean_and_jerk") val cleanAndJerk: Double? = null,
-    val total: Double? = null,
-    @SerializedName("body_weight_kg") val bodyWeightKg: Double? = null,
-    val sinclair: Double? = null,
-)
-
-data class RecentPr(
-    val lift: String = "",
-    @SerializedName("weight_kg") val weightKg: Double = 0.0,
-    @SerializedName("achieved_on") val achievedOn: String = "",
-)
-
-data class FormTrendPoint(
-    val month: String = "",
-    val total: Double? = null,
-    val sinclair: Double? = null,
-)
-
-data class FormHeatmapMark(
-    val date: String = "",
-    val present: Boolean = false,
-    val late: Boolean = false,
-    val excused: Boolean = false,
-)
-
-data class FormAttendance(
-    val heatmap: List<FormHeatmapMark> = emptyList(),
-)
-
-data class AthleteForm(
-    @SerializedName("display_name") val displayName: String = "",
-    val current: FormCurrent = FormCurrent(),
-    @SerializedName("recent_prs") val recentPrs: List<RecentPr> = emptyList(),
-    val trend: List<FormTrendPoint> = emptyList(),
-    val attendance: FormAttendance = FormAttendance(),
-)
 
 interface TrainerApi {
     @GET("api/v1/dashboard")
@@ -342,10 +69,45 @@ interface TrainerApi {
         @Query("q") query: String? = null,
         @Query("category") category: String? = null,
         @Query("tags") tags: String? = null,
+        @Query("include_archived") includeArchived: Boolean? = null,
     ): List<ExerciseRow>
 
+    // Słownik ćwiczeń CRUD (staff). Ciała idą jawnym JSON-em, żeby
+    // czyszczenie video_url/record_lift wysyłało null, a nie brak pola.
+    // DELETE ćwiczenia używanego w planach/dzienniku zwraca 409
+    // z komunikatem i sugestią archiwizacji.
+    @POST("api/v1/exercises")
+    suspend fun createExercise(@Body body: JsonObject): ExerciseRow
+
+    @PATCH("api/v1/exercises/{id}")
+    suspend fun patchExercise(@Path("id") id: String, @Body body: JsonObject): ExerciseRow
+
+    @DELETE("api/v1/exercises/{id}")
+    suspend fun deleteExercise(@Path("id") id: String)
+
+    @POST("api/v1/exercises/{id}/archive")
+    suspend fun archiveExercise(@Path("id") id: String): ExerciseRow
+
+    @POST("api/v1/exercises/{id}/restore")
+    suspend fun restoreExercise(@Path("id") id: String): ExerciseRow
+
     @GET("api/v1/tags")
-    suspend fun tags(): List<TagRow>
+    suspend fun tags(
+        @Query("include_archived") includeArchived: Boolean? = null,
+    ): List<TagRow>
+
+    @POST("api/v1/tags")
+    suspend fun createTag(@Body body: TagBody): TagRow
+
+    @PATCH("api/v1/tags/{id}")
+    suspend fun patchTag(@Path("id") id: String, @Body body: TagBody): TagRow
+
+    /** DELETE tagu = archiwizacja po stronie backendu. */
+    @DELETE("api/v1/tags/{id}")
+    suspend fun archiveTag(@Path("id") id: String)
+
+    @POST("api/v1/tags/{id}/restore")
+    suspend fun restoreTag(@Path("id") id: String)
 
     @GET("api/v1/week-templates")
     suspend fun weekTemplates(): List<WeekTemplateRow>
@@ -379,6 +141,21 @@ interface TrainerApi {
 
     @PUT("api/v1/attendance")
     suspend fun markAttendance(@Body body: AttendanceMarkBody)
+
+    // Harmonogram treningów (automatyczne nieobecności po terminie).
+    // GET parsuje TrainingScheduleLogic.parseList (tablica albo wrapper),
+    // zapis idzie jawnym JSON-em, żeby group_id: null nie zniknęło.
+    @GET("api/v1/training-schedule")
+    suspend fun trainingSchedule(): JsonElement
+
+    @POST("api/v1/training-schedule")
+    suspend fun createTrainingSchedule(@Body body: JsonObject)
+
+    @PATCH("api/v1/training-schedule/{id}")
+    suspend fun patchTrainingSchedule(@Path("id") id: String, @Body body: JsonObject)
+
+    @DELETE("api/v1/training-schedule/{id}")
+    suspend fun deleteTrainingSchedule(@Path("id") id: String)
 
     @GET("api/v1/plans/{id}")
     suspend fun plan(@Path("id") id: String): PlanDetail

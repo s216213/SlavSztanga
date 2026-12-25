@@ -27,6 +27,7 @@ class OfflineStore @Inject constructor(
     private val outbox: OutboxDao,
     private val session: SessionStore,
     private val gson: Gson,
+    private val flagStore: FlagStore,
 ) {
     suspend fun <T> read(key: String, type: Type): Cached<T>? {
         val userId = session.userId() ?: return null
@@ -59,7 +60,13 @@ class OfflineStore @Inject constructor(
         session.userId()?.let { cache.deleteOthers(it) }
     }
 
-    suspend fun enqueue(kind: String, clientId: String, payload: Any) {
+    /**
+     * Kolejka zapisu offline. Flaga offline=false wyłącza kolejkę:
+     * nic nie trafia do outboxa i zwracamy false, żeby wywołujący
+     * pokazał błąd zapisu zamiast komunikatu „zapisano offline".
+     */
+    suspend fun enqueue(kind: String, clientId: String, payload: Any): Boolean {
+        if (!flagStore.current.offline) return false
         outbox.insert(
             OutboxEntity(
                 clientId = clientId,
@@ -69,6 +76,7 @@ class OfflineStore @Inject constructor(
                 createdAt = System.currentTimeMillis(),
             ),
         )
+        return true
     }
 
     fun pendingFlow(): Flow<Int> =

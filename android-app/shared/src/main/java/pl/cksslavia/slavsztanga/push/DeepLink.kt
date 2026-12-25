@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Cel kliknięcia powiadomienia push w obu aplikacjach. */
-enum class DeepLinkTarget { INBOX, TODAY, RECORDS, ACHIEVEMENTS, ATTENDANCE, PLANS, MORE, EVENTS }
+enum class DeepLinkTarget { INBOX, TODAY, RECORDS, ACHIEVEMENTS, ATTENDANCE, PLANS, MORE, EVENTS, STATS, STARTS, WEIGH_IN }
 
 object NotificationDeepLink {
     const val EXTRA_KIND = "kind"
@@ -20,10 +20,21 @@ object NotificationDeepLink {
     ): DeepLinkTarget {
         val link = deepLink.orEmpty()
         return when {
+            // Ważenie: zawodnik ląduje na profilu z arkuszem ważenia,
+            // trener na liście zawodników (status vs kategoria).
+            kind?.startsWith("weigh_in") == true || entityType == "weigh_in" ||
+                link.startsWith("/weigh") -> DeepLinkTarget.WEIGH_IN
+            kind in setOf("stats", "statistics") || link.startsWith("/stats") ->
+                DeepLinkTarget.STATS
+            kind in setOf("start_history", "competition_result") ||
+                link.startsWith("/starts") -> DeepLinkTarget.STARTS
             kind?.startsWith("event_") == true || entityType == "event" || link.startsWith("/events") ->
                 DeepLinkTarget.EVENTS
-            kind in setOf("plan_request", "presence", "wellbeing", "question", "announcement", "reminder", "test") ->
+            kind in setOf("plan_request", "presence", "question", "announcement", "reminder", "test") ->
                 DeepLinkTarget.INBOX
+            // Automatyczna nieobecność: trener ląduje na obecności dnia,
+            // gdzie może ją zmienić na obecność/usprawiedliwienie.
+            kind == "auto_absence" -> DeepLinkTarget.ATTENDANCE
             kind == "achievement" || entityType == "achievement" || link.startsWith("/achievements") ->
                 DeepLinkTarget.ACHIEVEMENTS
             kind in setOf("plan", "plan_tomorrow") || entityType == "plan_assignment" ||
@@ -65,6 +76,9 @@ fun athleteRouteFor(target: DeepLinkTarget): String = when (target) {
     DeepLinkTarget.EVENTS -> "events"
     DeepLinkTarget.ACHIEVEMENTS -> "achievements"
     DeepLinkTarget.ATTENDANCE -> "attendance"
+    DeepLinkTarget.STATS -> "stats"
+    DeepLinkTarget.STARTS -> "starts"
+    DeepLinkTarget.WEIGH_IN -> "weigh-in"
     DeepLinkTarget.INBOX, DeepLinkTarget.PLANS, DeepLinkTarget.MORE -> "inbox"
 }
 

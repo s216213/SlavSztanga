@@ -18,13 +18,4 @@ class Stage2Test {
         assertFalse(odd.exact)
         assertTrue(platesPerSide(15.0, 15.0, 0.0).platesPerSide.isEmpty())
     }
-
-    @Test
-    fun readinessScoreAndAlerts() {
-        assertEquals(100, readinessScore(8.0, 5, 1, 1).score)
-        val bad = readinessScore(4.5, 2, 4, 5)
-        assertTrue(bad.alert)
-        assertEquals(3, bad.reasons.size)
-        assertFalse(readinessScore(5.0, 3, 3, 3).alert)
-    }
 }
