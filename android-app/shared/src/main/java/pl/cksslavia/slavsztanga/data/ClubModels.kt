@@ -48,6 +48,9 @@ data class ClubAthlete(
     @SerializedName("coach_id") val coachId: String = "",
     @SerializedName("coach_name") val coachName: String = "",
     @SerializedName("group_name") val groupName: String? = null,
+    @SerializedName("group_id") val groupId: String? = null,
+    @SerializedName("group_ids") val groupIds: List<String>? = null,
+    @SerializedName("group_names") val groupNames: List<String>? = null,
     @SerializedName("weight_category") val weightCategory: String? = null,
     /** Ukryte konto — widoczne tylko dla superadmina. */
     val hidden: Boolean = false,

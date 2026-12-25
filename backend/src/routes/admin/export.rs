@@ -316,6 +316,7 @@ pub(super) async fn export(
     )?;
     let log_count = i64::try_from(logs.len()).unwrap_or(i64::MAX);
     crate::access::audit(&state, actor.id, "export", "platform", None, json!({})).await?;
+    let group_map = crate::athlete_groups::load_map(&state.pool).await?;
     let mut export = json!({
         "platform": "SlavSztanga",
         "exported_at": chrono::Utc::now(),
@@ -329,9 +330,13 @@ pub(super) async fn export(
         })).collect::<Vec<_>>(),
         "athletes": athletes.into_iter().map(|(user_id, coach_id, group_id, weight_category, plan_visibility, birth_date, training_days)| json!({
             "user_id": user_id, "coach_id": coach_id, "group_id": group_id,
+            "group_ids": group_map.get(&user_id).map(|groups| groups.iter().map(|(id, _)| *id).collect::<Vec<_>>()).unwrap_or_default(),
             "weight_category": weight_category, "plan_visibility": plan_visibility,
             "birth_date": birth_date, "training_days": training_days
         })).collect::<Vec<_>>(),
+        "athlete_groups": group_map.iter().flat_map(|(athlete_id, groups)| groups.iter().map(move |(group_id, _)| json!({
+            "athlete_id": athlete_id, "group_id": group_id
+        }))).collect::<Vec<_>>(),
         "groups": groups.into_iter().map(|(id, coach_id, name)| json!({
             "id": id, "coach_id": coach_id, "name": name
         })).collect::<Vec<_>>(),

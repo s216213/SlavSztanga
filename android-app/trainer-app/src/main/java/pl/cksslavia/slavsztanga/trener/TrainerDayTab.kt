@@ -265,6 +265,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun NewAthleteSheet(model: TrainerViewModel, onDismiss: () -> Unit) {
     var login by remember { mutableStateOf("") }
@@ -272,6 +273,7 @@ private fun NewAthleteSheet(model: TrainerViewModel, onDismiss: () -> Unit) {
     var sex by remember { mutableStateOf("male") }
     var birth by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("") }
+    var groupIds by remember { mutableStateOf<List<String>>(emptyList()) }
     pl.cksslavia.slavsztanga.ui.MinimalSheet(title = "Nowy zawodnik", onDismiss = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.OutlinedTextField(name, { name = it }, label = { Text("Imię i nazwisko") }, modifier = Modifier.fillMaxWidth())
@@ -282,8 +284,31 @@ private fun NewAthleteSheet(model: TrainerViewModel, onDismiss: () -> Unit) {
             }
             androidx.compose.material3.OutlinedTextField(birth, { birth = it }, label = { Text("Data urodzenia RRRR-MM-DD") }, modifier = Modifier.fillMaxWidth())
             androidx.compose.material3.OutlinedTextField(category, { category = it }, label = { Text("Kategoria wagowa") }, modifier = Modifier.fillMaxWidth())
+            if (model.groups.isNotEmpty()) {
+                Text("Grupy (można kilka, pierwsza jest główna)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    model.groups.forEach { group ->
+                        val active = group.id in groupIds
+                        OutlinedButton(
+                            onClick = {
+                                groupIds = pl.cksslavia.slavsztanga.util.AthleteGroups.toggle(groupIds, group.id)
+                            },
+                            shape = Pill,
+                        ) {
+                            Text(
+                                group.name + if (groupIds.firstOrNull() == group.id) " · główna" else "",
+                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+            }
             Button(
-                onClick = { model.createAthlete(login, name, sex, birth, category) },
+                onClick = { model.createAthlete(login, name, sex, birth, category, groupIds) },
                 enabled = login.isNotBlank() && name.isNotBlank() && !model.busy && model.createdPassword == null,
                 shape = Pill,
                 modifier = Modifier.fillMaxWidth().height(48.dp),

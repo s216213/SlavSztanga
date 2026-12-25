@@ -178,7 +178,7 @@ private fun AddAthletesCard(event: SportEvent, model: EventsViewModel) {
                         Text(
                             listOfNotNull(
                                 athlete.weightCategory?.let { "kat. $it" },
-                                athlete.groupName,
+                                pl.cksslavia.slavsztanga.util.AthleteGroups.label(athlete.groupNames, athlete.groupName),
                                 if (already) "już zgłoszony" else null,
                             ).joinToString(" · "),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

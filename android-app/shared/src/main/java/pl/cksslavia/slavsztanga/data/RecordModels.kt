@@ -45,6 +45,8 @@ data class RankRow(
     /** Ukryte konto — backend zwraca je tylko superadminowi (badge „Ukryte”). */
     val hidden: Boolean = false,
     @SerializedName("group_name") val groupName: String? = null,
+    @SerializedName("group_ids") val groupIds: List<String>? = null,
+    @SerializedName("group_names") val groupNames: List<String>? = null,
     val snatch: Double? = null,
     @SerializedName("clean_and_jerk") val cleanAndJerk: Double? = null,
     val sinclair: Double?,
@@ -163,6 +165,9 @@ data class MeAthlete(
     val login: String = "",
     val sex: String? = null,
     @SerializedName("group_name") val groupName: String? = null,
+    @SerializedName("group_id") val groupId: String? = null,
+    @SerializedName("group_ids") val groupIds: List<String>? = null,
+    @SerializedName("group_names") val groupNames: List<String>? = null,
     @SerializedName("birth_date") val birthDate: String? = null,
     @SerializedName("training_days") val trainingDays: String = "",
 )

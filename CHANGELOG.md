@@ -8,6 +8,13 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.9.1 — 2026-12-25
+
+- Zawodnik może być w kilku grupach naraz (cały klub, kategoria wagowa, grupa wiekowa): wybór chipsami w webie i apce trenera, chipsy w profilu i rankingu.
+- Plany, programy, wydarzenia, wiadomości i harmonogram obejmują każdą grupę zawodnika, bez duplikatów.
+- Naprawiony kalendarz sesji w Planach: karty nie nachodzą na sąsiednie dni.
+- Starsze apki od 1.8.5 widzą grupę główną.
+
 ## 1.9.0 — 2026-12-25
 
 - Historia w apce zawodnika pokazuje serie: kg, powtórzenia, RPE i pominięcia.

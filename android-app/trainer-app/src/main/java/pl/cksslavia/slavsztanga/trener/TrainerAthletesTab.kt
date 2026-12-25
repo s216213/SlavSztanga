@@ -94,7 +94,7 @@ private fun AthletesContent(model: TrainerViewModel) {
                             listOfNotNull(
                                 athlete.login.takeIf { it.isNotBlank() },
                                 athlete.weightCategory?.let { "kat. $it kg" },
-                                athlete.groupName,
+                                pl.cksslavia.slavsztanga.util.AthleteGroups.label(athlete.groupNames, athlete.groupName),
                             ).joinToString(" · "),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,

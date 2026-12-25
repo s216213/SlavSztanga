@@ -186,7 +186,7 @@ private fun RankingRowCard(place: Int, row: RankRow) {
                 }
                 Text(
                     "Rwanie ${kgText(row.snatch)} · Podrzut ${kgText(row.cleanAndJerk)} · Dwubój ${kgText(row.total)}" +
-                        (row.groupName?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                        (pl.cksslavia.slavsztanga.util.AthleteGroups.label(row.groupNames, row.groupName)?.let { " · $it" } ?: ""),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp,
                 )

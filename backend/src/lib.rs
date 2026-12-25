@@ -2,6 +2,7 @@
 pub mod pg;
 pub mod access;
 pub mod accounts;
+pub mod athlete_groups;
 pub mod auth;
 pub mod config;
 pub mod error;

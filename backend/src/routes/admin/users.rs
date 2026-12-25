@@ -40,6 +40,8 @@ pub(super) struct NewUser {
     pub(super) has_athlete_profile: Option<bool>,
     pub(super) coach_id: Option<Uuid>,
     pub(super) group_id: Option<Uuid>,
+    #[serde(default)]
+    pub(super) group_ids: Option<Vec<Uuid>>,
     pub(super) weight_category: Option<String>,
     pub(super) plan_visibility: Option<String>,
     pub(super) club_id: Option<Uuid>,
@@ -55,6 +57,9 @@ pub(super) struct PatchUser {
     pub(super) has_athlete_profile: Option<bool>,
     pub(super) coach_id: Option<Uuid>,
     pub(super) group_id: Option<Uuid>,
+    /// Pełna lista grup zawodnika; brak = członkostwa bez zmian.
+    #[serde(default)]
+    pub(super) group_ids: Option<Vec<Uuid>>,
     pub(super) weight_category: Option<String>,
     pub(super) plan_visibility: Option<String>,
     /// Ukryte konto (tylko superadmin — cały PATCH jest superadmina).
@@ -190,7 +195,10 @@ pub(super) async fn create_user(
     let club_id = body.club_id.or_else(|| actor.primary_club_id());
     let athlete = has_athlete.then_some(accounts::AthleteSetup {
         coach_id: body.coach_id,
-        group_id: body.group_id,
+        group_id: body
+            .group_id
+            .or_else(|| body.group_ids.as_ref().and_then(|ids| ids.first().copied())),
+        group_ids: body.group_ids.clone().unwrap_or_default(),
         weight_category: body.weight_category,
         plan_visibility: body.plan_visibility,
         birth_date: None,
@@ -310,14 +318,24 @@ pub(super) async fn patch_user(
         // hidden nie może kasować trenera/grupy ani wywalać się na
         // coach_id = zawodnik).
         let current = crate::access::load_athlete(&state, id).await?;
+        let coach_id = body
+            .coach_id
+            .or_else(|| current.as_ref().map(|row| row.coach_id))
+            .unwrap_or(id);
+        let primary = match &body.group_ids {
+            Some(ids) => body
+                .group_id
+                .filter(|group_id| ids.contains(group_id))
+                .or_else(|| ids.first().copied()),
+            None => body
+                .group_id
+                .or_else(|| current.as_ref().and_then(|row| row.group_id)),
+        };
         accounts::ensure_athlete_tx(
             &mut tx,
             id,
-            body.coach_id
-                .or_else(|| current.as_ref().map(|row| row.coach_id))
-                .unwrap_or(id),
-            body.group_id
-                .or_else(|| current.as_ref().and_then(|row| row.group_id)),
+            coach_id,
+            primary,
             body.weight_category
                 .or_else(|| current.as_ref().and_then(|row| row.weight_category.clone())),
             body.plan_visibility
@@ -325,6 +343,9 @@ pub(super) async fn patch_user(
             None,
         )
         .await?;
+        if let Some(ids) = &body.group_ids {
+            crate::athlete_groups::set_groups_tx(&mut tx, id, coach_id, ids, primary).await?;
+        }
     }
     crate::access::audit_tx(
         &mut tx,

@@ -21,8 +21,10 @@ pub(super) async fn list_groups(
         fetch_all,
         pool & state.pool,
         (Uuid, Uuid),
-        r#"select a.group_id, a.user_id from athletes a
+        r#"select g.id, a.user_id from athletes a
            join groups g on g.id = a.group_id
+                or exists (select 1 from athlete_groups ag
+                           where ag.athlete_id = a.user_id and ag.group_id = g.id)
            join users u on u.id = a.user_id
            where ($1::bool or g.coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = g.coach_id))
              and u.blocked = false and u.archived_at is null
@@ -157,9 +159,10 @@ pub(super) async fn own_group(
     Ok((owner, name))
 }
 
-/// Usunięcie grupy NIE kasuje zawodników: odpinamy ich od grupy
-/// (group_id = null), a przypisania planów/wydarzenia tracą tylko
-/// powiązanie z grupą (FK on delete set null).
+/// Usunięcie grupy NIE kasuje zawodników: tracą tylko to jedno
+/// członkostwo (athlete_groups kasuje FK), grupa główna przechodzi
+/// na kolejną grupę zawodnika, a przypisania planów/wydarzenia
+/// tracą tylko powiązanie z grupą (FK on delete set null).
 pub(super) async fn delete_group(
     State(state): State<AppState>,
     Ready(actor): Ready,
@@ -171,7 +174,12 @@ pub(super) async fn delete_group(
     let detached = dbq!(
         execute,
         tx tx,
-        "update athletes set group_id = null where group_id = $1",
+        r#"update athletes set group_id = (
+               select ag.group_id from athlete_groups ag
+               join groups g on g.id = ag.group_id
+               where ag.athlete_id = athletes.user_id and ag.group_id <> $1
+               order by g.name limit 1)
+           where group_id = $1"#,
         id
     )?
     .rows_affected();
@@ -191,10 +199,11 @@ pub(super) async fn delete_group(
     ))
 }
 
-/// Ustawia skład grupy dokładnie na podaną listę: dopisani trafiają do
-/// grupy, pominięci dotychczasowi członkowie zostają odpięci (konto i
-/// dziennik bez zmian). Trener może przypisywać tylko swoich zawodników,
-/// superadmin — wszystkich; cudzy zawodnik = błąd walidacji po polsku.
+/// Ustawia skład TEJ grupy dokładnie na podaną listę: dopisani
+/// trafiają do grupy, pominięci dotychczasowi członkowie zostają
+/// wypisani tylko z niej — inne grupy zawodnika zostają bez zmian.
+/// Trener może przypisywać tylko swoich zawodników, superadmin —
+/// wszystkich; cudzy zawodnik = błąd walidacji po polsku.
 pub(super) async fn set_group_members(
     State(state): State<AppState>,
     Ready(actor): Ready,
@@ -242,7 +251,10 @@ pub(super) async fn set_group_members(
         fetch_all,
         tx tx,
         (Uuid,),
-        "select user_id from athletes where group_id = $1",
+        r#"select a.user_id from athletes a
+           where a.group_id = $1
+              or exists (select 1 from athlete_groups ag
+                         where ag.athlete_id = a.user_id and ag.group_id = $1)"#,
         id
     )?
     .into_iter()
@@ -250,23 +262,11 @@ pub(super) async fn set_group_members(
     .collect();
     for athlete_id in &current {
         if !wanted.contains(athlete_id) {
-            dbq!(
-                execute,
-                tx tx,
-                "update athletes set group_id = null where user_id = $1 and group_id = $2",
-                athlete_id,
-                id
-            )?;
+            crate::athlete_groups::remove_group_tx(&mut tx, *athlete_id, id).await?;
         }
     }
     for athlete_id in &wanted {
-        dbq!(
-            execute,
-            tx tx,
-            "update athletes set group_id = $2 where user_id = $1",
-            athlete_id,
-            id
-        )?;
+        crate::athlete_groups::add_group_tx(&mut tx, *athlete_id, id).await?;
     }
     crate::access::audit_tx(
         &mut tx,
@@ -314,5 +314,6 @@ pub(super) async fn list_athletes(
             row.slug = crate::access::ensure_athlete_slug(&state, row.user_id).await?;
         }
     }
+    crate::access::fill_athlete_groups(&state, &mut rows).await?;
     Ok(Json(rows))
 }

@@ -75,7 +75,9 @@ pub(super) async fn resolve_recipients(
              and a.user_id <> $1
              and ($2::bool or a.coach_id = $1 or exists (select 1 from club_members cm where cm.user_id = $1 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
              and (($4::uuid is not null and a.user_id = $4)
-                  or ($3::uuid is not null and a.group_id = $3)
+                  or ($3::uuid is not null and (a.group_id = $3
+                      or exists (select 1 from athlete_groups ag
+                                 where ag.athlete_id = a.user_id and ag.group_id = $3)))
                   or ($3::uuid is null and $4::uuid is null))
            order by u.display_name"#,
         actor.id,

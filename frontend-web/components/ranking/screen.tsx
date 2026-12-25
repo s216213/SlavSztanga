@@ -6,6 +6,7 @@ import { AnimatedNumber, Medal } from "@/components/premium";
 import { Banner, Card, Empty, Pending } from "@/components/ui";
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
+import { athleteGroupNames, athleteGroupsLabel } from "@/lib/groups";
 import { formatKg } from "@/lib/format";
 import { lifts, t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
@@ -34,8 +35,8 @@ export function RankingScreen() {
 
   const coach = session.mode === "coach" || session.mode === "admin";
   const myId = session.athlete?.user_id ?? session.user?.id;
-  const groups = [...new Set(rows.map((row) => row.group_name).filter((name): name is string => Boolean(name)))];
-  const visibleRows = groupFilter ? rows.filter((row) => row.group_name === groupFilter) : rows;
+  const groups = [...new Set(rows.flatMap((row) => athleteGroupNames(row)))];
+  const visibleRows = groupFilter ? rows.filter((row) => athleteGroupNames(row).includes(groupFilter)) : rows;
   const podium = visibleRows.filter((row) => row.sinclair != null).slice(0, 3);
   const classified = visibleRows.filter((row) => row.sinclair != null).length;
   const sortedPeriod = [...periodRows].sort((a, b) => {
@@ -210,7 +211,7 @@ export function RankingScreen() {
                     Porównaj
                   </label>
                 </div>
-                {row.group_name ? <p className="mt-0.5 pl-9 text-xs text-faint">{row.group_name}</p> : null}
+                {athleteGroupsLabel(row) ? <p className="mt-0.5 truncate pl-9 text-xs text-faint">{athleteGroupsLabel(row)}</p> : null}
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
                   {(
                     [
@@ -267,7 +268,7 @@ export function RankingScreen() {
                       <span className="truncate">{row.display_name}</span>
                       {row.athlete_id === myId ? <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">Ty</span> : null}
                     </Link>
-                    {row.group_name ? <span className="-mt-2 block truncate text-xs text-faint">{row.group_name}</span> : null}
+                    {athleteGroupsLabel(row) ? <span className="-mt-2 block truncate text-xs text-faint">{athleteGroupsLabel(row)}</span> : null}
                   </span>
                   <span className="tabular-nums text-mute">{liftValue(row.snatch)}</span>
                   <span className="tabular-nums text-mute">{liftValue(row.clean_and_jerk)}</span>

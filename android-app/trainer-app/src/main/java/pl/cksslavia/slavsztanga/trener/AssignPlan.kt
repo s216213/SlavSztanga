@@ -366,7 +366,7 @@ internal fun AssignScreen(
                             Text(
                                 listOfNotNull(
                                     athlete.weightCategory?.let { "kat. $it kg" },
-                                    athlete.groupName,
+                                    pl.cksslavia.slavsztanga.util.AthleteGroups.label(athlete.groupNames, athlete.groupName),
                                 ).joinToString(" · ").ifBlank { athlete.login },
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp,

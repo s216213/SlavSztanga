@@ -203,7 +203,9 @@ async fn my_schedule(
            from athletes a
            join training_schedule ts
              on ts.club_id = a.club_id and ts.active
-            and (ts.group_id is null or ts.group_id = a.group_id)
+            and (ts.group_id is null or ts.group_id = a.group_id
+                 or exists (select 1 from athlete_groups ag
+                            where ag.athlete_id = a.user_id and ag.group_id = ts.group_id))
            join clubs c on c.id = ts.club_id and c.archived_at is null
            left join groups g on g.id = ts.group_id
            where a.user_id = $1

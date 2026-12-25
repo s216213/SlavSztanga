@@ -205,9 +205,12 @@ internal fun GroupsContent(model: TrainerViewModel) {
                             )
                             Column {
                                 Text(athlete.displayName, fontWeight = FontWeight.Medium)
-                                athlete.groupName?.takeIf { it != group.name }?.let { other ->
+                                pl.cksslavia.slavsztanga.util.AthleteGroups.names(athlete.groupNames, athlete.groupName)
+                                    .filter { it != group.name }
+                                    .takeIf { it.isNotEmpty() }
+                                    ?.let { other ->
                                     Text(
-                                        "obecnie: $other",
+                                        "też w: ${other.joinToString(", ")}",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 12.sp,
                                     )
@@ -216,7 +219,7 @@ internal fun GroupsContent(model: TrainerViewModel) {
                         }
                     }
                     Text(
-                        "Odznaczeni zawodnicy zostaną wypisani z grupy — ich konta i dzienniki zostają bez zmian.",
+                        "Zawodnik może być w kilku grupach naraz. Odznaczeni zostaną wypisani tylko z tej grupy — inne grupy, konta i dzienniki zostają bez zmian.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                     )

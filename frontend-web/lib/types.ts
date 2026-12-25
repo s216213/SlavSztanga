@@ -19,7 +19,10 @@ export type Athlete = {
   /** Slug do linków /athletes/<slug> (brak w starszych odpowiedziach API). */
   slug?: string | null;
   coach_id: string;
+  /** Grupa główna (starsze API); pełna lista w group_ids. */
   group_id: string | null;
+  group_ids?: string[];
+  group_names?: string[];
   weight_category: string | null;
   plan_visibility: string;
   birth_date?: string | null;
@@ -89,6 +92,8 @@ export type ClubAthlete = {
   coach_name: string;
   group_id: string | null;
   group_name: string | null;
+  group_ids?: string[];
+  group_names?: string[];
   weight_category: string | null;
   club_id: string;
   /** Ukryte konto — backend pokazuje je tylko superadminowi. */
@@ -360,6 +365,8 @@ export type RankRow = {
   slug?: string | null;
   display_name: string;
   group_name: string | null;
+  group_ids?: string[];
+  group_names?: string[];
   body_weight_kg: number | null;
   snatch: number | null;
   clean_and_jerk: number | null;

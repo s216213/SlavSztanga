@@ -11,6 +11,7 @@ import { useFeedback } from "@/components/feedback";
 import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n/pl";
+import { athleteGroupNames } from "@/lib/groups";
 import type { Athlete, Group } from "@/lib/types";
 
 export function GroupsScreen() {
@@ -128,7 +129,7 @@ export function GroupsScreen() {
     <div className="grid gap-4">
       <PageTitle
         title="Grupy"
-        hint="Grupy porządkują zawodników do planów, ogłoszeń i zawodów. Usunięcie grupy nie kasuje zawodników."
+        hint="Zawodnik może być w kilku grupach naraz (np. cały klub, kategoria wagowa i wiekowa). Usunięcie grupy nie kasuje zawodników."
       />
       {error ? <Banner kind="error">{error}</Banner> : null}
 
@@ -220,8 +221,8 @@ export function GroupsScreen() {
               {membersId === group.id ? (
                 <div className="mt-4 border-t border-line pt-4">
                   <p className="mb-3 text-sm text-mute">
-                    Zaznacz zawodników tej grupy. Odznaczeni zostaną z niej wypisani — ich konta i
-                    dzienniki zostają bez zmian.
+                    Zaznacz zawodników tej grupy. Odznaczeni zostaną wypisani tylko z niej —
+                    inne grupy, konta i dzienniki zostają bez zmian.
                   </p>
                   {athletes.length === 0 ? (
                     <p className="text-sm text-mute">Brak zawodników do przypisania.</p>
@@ -248,9 +249,9 @@ export function GroupsScreen() {
                               <Initials name={athlete.display_name} />
                               <span className="min-w-0">
                                 <span className="block truncate font-semibold">{athlete.display_name}</span>
-                                <span className="block text-xs text-mute">
-                                  {athlete.group_name && athlete.group_name !== group.name
-                                    ? `obecnie: ${athlete.group_name}`
+                                <span className="block truncate text-xs text-mute">
+                                  {athleteGroupNames(athlete).filter((name) => name !== group.name).length > 0
+                                    ? `też w: ${athleteGroupNames(athlete).filter((name) => name !== group.name).join(", ")}`
                                     : athlete.login}
                                 </span>
                               </span>

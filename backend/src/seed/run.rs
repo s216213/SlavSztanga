@@ -101,6 +101,14 @@ pub(super) async fn seed_test_accounts(pool: &Db, config: &Config) -> anyhow::Re
             coach_id,
             group_id
         )?;
+        dbq!(
+            execute,
+            pool pool,
+            "insert into athlete_groups (athlete_id, group_id) values ($1, $2) \
+             on conflict (athlete_id, group_id) do nothing",
+            athlete_id,
+            group_id
+        )?;
     }
     tracing::info!("konta TEST stagingu są gotowe (test-trener, test-zawodnik, test-zawodniczka)");
     Ok(())
@@ -330,6 +338,12 @@ pub(super) async fn ensure_owner_athlete(pool: &Db, user_id: Uuid) -> anyhow::Re
     dbq!(execute, pool pool, r#"insert into athletes (user_id, coach_id, group_id)
            values ($1, $1, $2)
            on conflict (user_id) do nothing"#, user_id, group_id)?;
+    // Grupa główna jest też członkostwem (migracja 032); przy
+    // istniejącym profilu bierzemy jego bieżącą grupę główną.
+    dbq!(execute, pool pool, r#"insert into athlete_groups (athlete_id, group_id)
+           select user_id, group_id from athletes
+           where user_id = $1 and group_id is not null
+           on conflict (athlete_id, group_id) do nothing"#, user_id)?;
     Ok(())
 }
 
