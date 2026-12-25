@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Banner, Button, Icon, Pending } from "@/components/ui";
 import { AudienceBadge, CoachContactCard, CoachSendPanel, NoteActions, NoteKindBadge, NoteKindIcon, SentHistory, noteHref } from "@/components/messages";
 import { groupNotes, relativeTimePl } from "@/lib/notifications";
@@ -10,6 +11,7 @@ import { SwipeToDelete, AUDIENCE_LABELS } from "./shared";
 import { useNotifications } from "./use-notifications";
 
 export function NotificationsScreen() {
+  const [tab, setTab] = useState<"send" | "inbox" | "history">("inbox");
   const {
     mode,
     rows,
@@ -51,7 +53,9 @@ export function NotificationsScreen() {
   if (!rows) return <Pending />;
   const requestKinds = ["plan_request", "presence", "question"];
   const visible = rows.filter((row) =>
-    filter === "unread" ? !row.read_at : filter === "requests" ? requestKinds.includes(row.kind) : true,
+    tab === "history" && mode === "athlete"
+      ? Boolean(row.read_at)
+      : filter === "unread" ? !row.read_at : filter === "requests" ? requestKinds.includes(row.kind) : true,
   );
   const unread = rows.filter((row) => !row.read_at).length;
   const requests = rows.filter((row) => requestKinds.includes(row.kind) && !row.read_at).length;
@@ -126,7 +130,15 @@ export function NotificationsScreen() {
         </div>
       </header>
 
-      {mode === "athlete" ? <CoachContactCard /> : <CoachSendPanel />}
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-ink p-1" role="tablist" aria-label="Sekcje powiadomień">
+        {([["send", "Wysyłka"], ["inbox", "Skrzynka"], ["history", "Historia"]] as const).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+            className={`inline-flex min-h-11 items-center justify-center rounded-xl px-2 text-sm font-bold transition ${tab === key ? "bg-accent text-on-accent" : "text-mute hover:bg-raised hover:text-paper"}`}>
+            {label}{key === "inbox" && unread > 0 ? ` (${unread})` : ""}
+          </button>
+        ))}
+      </div>
+      {tab === "send" ? (mode === "athlete" ? <CoachContactCard /> : <CoachSendPanel />) : null}
 
       {error ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -139,6 +151,7 @@ export function NotificationsScreen() {
         </div>
       ) : null}
 
+      {tab !== "send" && !(tab === "history" && mode !== "athlete") ? (<>
       {/* Pasek filtrów: rola (segmented) + typ + akcje zbiorcze. */}
       <div className="rounded-[24px] border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-3 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] sm:p-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -386,7 +399,8 @@ export function NotificationsScreen() {
           </section>
         );
       })}
-      {mode !== "athlete" ? <SentHistory /> : null}
+      </>) : null}
+      {tab === "history" && mode !== "athlete" ? <SentHistory /> : null}
     </div>
   );
 }

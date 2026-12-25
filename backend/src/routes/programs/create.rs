@@ -79,11 +79,6 @@ pub(super) fn validate_program_body(body: &ProgramBody) -> Result<(NaiveDate, St
             "Widoczność programu: 14_days albo block".into(),
         ));
     }
-    if body.athlete_id.is_none() && body.group_id.is_none() {
-        return Err(AppError::validation(
-            "Program wymaga zawodnika albo grupy".into(),
-        ));
-    }
     for block in &body.blocks {
         if !programs::BLOCK_KINDS.contains(&block.kind.as_str()) {
             return Err(AppError::validation(

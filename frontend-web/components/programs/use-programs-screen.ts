@@ -67,10 +67,6 @@ export function useProgramsScreen() {
 
   async function create(generate: boolean, publish: boolean) {
     setError(null);
-    if (!athleteId && !groupId) {
-      setError("Wskaż zawodnika albo grupę programu.");
-      return;
-    }
     if (generate && !templateId) {
       setError("Do wygenerowania przypisań wskaż szablon tygodnia bazowego.");
       return;

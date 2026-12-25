@@ -96,6 +96,7 @@ fun InboxScreen(
     val haptics = LocalHapticFeedback.current
     val snackbar = remember { SnackbarHostState() }
     var filter by remember { mutableStateOf("all") }
+    var tab by remember { mutableStateOf("inbox") }
     var confirmClear by remember { mutableStateOf(false) }
     var replyTo by remember { mutableStateOf<NotificationRow?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -124,7 +125,7 @@ fun InboxScreen(
             item.kind == "auto_absence" -> flags.autoAbsence
             else -> true
         }
-        flagVisible && when (filter) {
+        flagVisible && if (tab == "history") item.readAt != null else when (filter) {
             "unread" -> item.readAt == null
             "requests" -> item.kind in requestKinds
             else -> true
@@ -200,6 +201,15 @@ fun InboxScreen(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
             ) {
                 item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("inbox" to "Skrzynka", "history" to "Historia").forEach { (key, label) ->
+                            FilterChip(selected = tab == key, onClick = { tab = key },
+                                label = { Text(label, fontWeight = FontWeight.Bold) }, shape = Pill,
+                                modifier = Modifier.height(44.dp))
+                        }
+                    }
+                }
+                if (tab == "inbox") item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
                             "all" to "Wszystkie (${model.items.size})",

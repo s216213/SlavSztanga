@@ -134,7 +134,7 @@ export function ProgramsScreen() {
               onChange={(e) => setStartDate(mondayOf(e.target.value))}
             />
           </Field>
-          <Field label="Zawodnik">
+          <Field label="Zawodnik (opcjonalnie)">
             <select className={fieldClass} value={athleteId} onChange={(e) => setAthleteId(e.target.value)}>
               <option value="">—</option>
               {athletes.map((athlete) => (
@@ -144,7 +144,7 @@ export function ProgramsScreen() {
               ))}
             </select>
           </Field>
-          <Field label="Grupa">
+          <Field label="Grupa (opcjonalnie)">
             <select className={fieldClass} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
               <option value="">—</option>
               {groups.map((group) => (

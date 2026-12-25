@@ -12,6 +12,8 @@ pisana dla trenerów i zawodników, nie językiem commitów.
 
 - Bez rekordu zawodnik widzi w planie wartości procentowe zamiast wyliczanego ciężaru (web i apka).
 - Ciężar wyliczony z procentu rekordu zaokrąglany do pełnych kg, zawsze w górę.
+- Program długoterminowy można utworzyć jako szkic bez przypisania do zawodnika ani grupy.
+- Powiadomienia w webie (też mobile) rozdzielone na zakładki Wysyłka / Skrzynka / Historia.
 
 ## 1.8.6 — 2026-12-25
 
