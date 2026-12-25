@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -168,6 +169,8 @@ internal fun MyProgramCard(program: MyProgram) {
 }
 
 /** Zawodnik: „Dodaj własny trening" — miejsce, godzina i ćwiczenia ze słownika. */
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun OwnTrainingCard(model: TodayViewModel) {
     var open by remember { mutableStateOf(false) }

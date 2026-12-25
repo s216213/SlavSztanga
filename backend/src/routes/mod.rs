@@ -4,6 +4,7 @@ mod athlete_history;
 mod auth;
 #[path = "catalog/mod.rs"]
 mod catalog;
+#[path = "clubs/mod.rs"]
 mod clubs;
 mod dev;
 #[path = "events/mod.rs"]
