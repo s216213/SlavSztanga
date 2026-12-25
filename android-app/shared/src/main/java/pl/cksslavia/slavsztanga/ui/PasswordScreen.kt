@@ -50,7 +50,7 @@ class PasswordViewModel @Inject constructor(
             error = "Nowe hasła nie są takie same"
             return
         }
-        if (next.length !in 10..128 || next.none { it.isLetter() } || next.none { it.isDigit() }) {
+        if (next.length !in 10..128 || next.none { it in 'a'..'z' || it in 'A'..'Z' } || next.none { it.isDigit() }) {
             error = "Hasło ma mieć 10–128 znaków, literę i cyfrę"
             return
         }
@@ -98,7 +98,7 @@ fun PasswordScreen(
     val currentError = if (touched && !mustChange && current.isEmpty()) "Wpisz obecne hasło" else null
     val nextError = when {
         touched && next.isEmpty() -> "Wpisz nowe hasło"
-        touched && (next.length !in 10..128 || next.none { it.isLetter() } || next.none { it.isDigit() }) ->
+        touched && (next.length !in 10..128 || next.none { it in 'a'..'z' || it in 'A'..'Z' } || next.none { it.isDigit() }) ->
             "Hasło ma mieć 10–128 znaków, literę i cyfrę"
         else -> null
     }

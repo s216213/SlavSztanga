@@ -78,7 +78,7 @@ enum class WeighStatus { IN_CATEGORY, CLOSE, OVER, NO_CATEGORY, NO_WEIGHT }
 
 data class WeighAssessment(
     val status: WeighStatus,
-    /** Limit kategorii w kg; null dla kategorii otwartej (+109) i braku. */
+    /** Limit kategorii w kg; null dla kategorii otwartej (+110) i braku. */
     val limitKg: Double?,
     /** Masa minus limit: ujemna = zapas, dodatnia = nadwyżka. */
     val deltaKg: Double?,
@@ -94,7 +94,7 @@ data class WeighAssessment(
 }
 
 object WeighLogic {
-    /** "65", "65 kg", "U20 M 65 kg" -> 65; "+109" -> null (kategoria otwarta). */
+    /** "65", "65 kg", "U20 M 65 kg" -> 65; "+110" -> null (kategoria otwarta). */
     fun categoryLimit(category: String?): Double? {
         val raw = category?.trim().orEmpty()
         if (raw.isEmpty() || raw.startsWith("+")) return null

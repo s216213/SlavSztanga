@@ -27,6 +27,10 @@ interface SlavApi {
         @Query("as_athlete") asAthlete: Boolean = true,
     ): ScheduleOut
 
+    /** Harmonogram treningów zawodnika (klub/grupa, ustala trener). */
+    @GET("api/v1/training-schedule/mine")
+    suspend fun myTrainingSchedule(): TrainingScheduleList
+
     @POST("api/v1/logs")
     suspend fun createLog(@Body body: NewLog): LogWrite
 
@@ -104,6 +108,10 @@ interface SlavApi {
     @GET("api/v1/logs")
     suspend fun logs(): List<WorkoutLog>
 
+    /** Czyści całą historię treningów (backend wymaga confirm=true, audyt). */
+    @DELETE("api/v1/logs")
+    suspend fun clearLogs(@Query("confirm") confirm: Boolean = true)
+
     @GET("api/v1/me/achievements")
     suspend fun achievements(): MedalList
 
@@ -168,6 +176,12 @@ interface SlavApi {
     @DELETE("api/v1/events/{id}")
     suspend fun deleteEvent(@Path("id") id: String)
 
+    @PATCH("api/v1/events/{id}/departure")
+    suspend fun setDeparture(
+        @Path("id") id: String,
+        @Body body: pl.cksslavia.slavsztanga.data.DepartureBody,
+    ): EventSaveResult
+
     @POST("api/v1/events/{id}/confirm")
     suspend fun confirmEntry(@Path("id") id: String, @Body body: ConfirmEntryBody)
 
@@ -179,6 +193,46 @@ interface SlavApi {
         @Path("id") id: String,
         @Path("athleteId") athleteId: String,
         @Body body: EntryUpdateBody,
+    )
+
+    /** Zawodnik prosi o cofnięcie własnego zgłoszenia (push do trenera). */
+    @POST("api/v1/events/{id}/withdraw")
+    suspend fun requestWithdrawal(@Path("id") id: String)
+
+    /** Trener zatwierdza (usuwa zgłoszenie) albo odrzuca prośbę zawodnika. */
+    @POST("api/v1/events/{id}/entries/{athleteId}/withdrawal-decision")
+    suspend fun withdrawalDecision(
+        @Path("id") id: String,
+        @Path("athleteId") athleteId: String,
+        @Body body: WithdrawalDecisionBody,
+    )
+
+    /** Trener cofa zgłoszenie od razu (push do zawodnika). */
+    @DELETE("api/v1/events/{id}/entries/{athleteId}")
+    suspend fun deleteEntry(
+        @Path("id") id: String,
+        @Path("athleteId") athleteId: String,
+    )
+
+    // Uczestnicy bez konta (staff): dodaj / edytuj / usuń.
+    // Eventy obu aplikacji idą przez SlavApi (shared), TrainerApi ich nie ma.
+    @POST("api/v1/events/{id}/external-participants")
+    suspend fun addExternalParticipant(
+        @Path("id") id: String,
+        @Body body: ExternalParticipantBody,
+    )
+
+    @PATCH("api/v1/events/{id}/external-participants/{pid}")
+    suspend fun updateExternalParticipant(
+        @Path("id") id: String,
+        @Path("pid") pid: String,
+        @Body body: ExternalParticipantBody,
+    )
+
+    @DELETE("api/v1/events/{id}/external-participants/{pid}")
+    suspend fun deleteExternalParticipant(
+        @Path("id") id: String,
+        @Path("pid") pid: String,
     )
 
     @GET("api/v1/athletes")

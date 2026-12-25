@@ -98,7 +98,7 @@ async fn athlete_slug_collision_and_resolution() {
                 "login": login,
                 "display_name": "Łukasz Żółwik",
                 "sex": "male",
-                "weight_category": "81",
+                "weight_category": "85",
             })),
         )
         .await;

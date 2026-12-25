@@ -10,7 +10,7 @@ import { isUuid } from "@/lib/athletes";
 import { useFeedback } from "@/components/feedback";
 import { formatKg } from "@/lib/format";
 import { lifts, t, visibilities } from "@/lib/i18n/pl";
-import { categoriesFor } from "@/lib/numbers";
+import { ageGroupFor, ageGroupLabels, categoriesFor } from "@/lib/numbers";
 import { writeView } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useFlags } from "@/lib/flags-context";
@@ -344,12 +344,15 @@ export function AthleteScreen({ id }: { id: string }) {
                 </select>
               </Field>
               <Field label={t.birthDate}>
-                <input className={`${fieldClass} rounded-2xl px-3.5`} type="date" value={birth} onChange={(e) => setBirth(e.target.value)} />
+                <input className={`${fieldClass} rounded-2xl px-3.5`} type="date" value={birth} onChange={(e) => { setBirth(e.target.value); if (!categoriesFor(sex, e.target.value).includes(category)) setCategory(""); }} />
               </Field>
-              <Field label={t.weightClass}>
+              <Field label={t.weightClass} hint={ageGroupFor(birth) ? `PZPC 2026 · ${ageGroupLabels[ageGroupFor(birth)!]}` : "PZPC 2026"}>
                 <select className={`${fieldClass} rounded-2xl px-3.5`} value={category} onChange={(e) => setCategory(e.target.value)}>
                   <option value="">—</option>
-                  {categoriesFor(sex).map((item) => (
+                  {category && !categoriesFor(sex, birth).includes(category) ? (
+                    <option value={category}>{category} kg (stara kategoria)</option>
+                  ) : null}
+                  {categoriesFor(sex, birth).map((item) => (
                     <option key={item} value={item}>{item} kg</option>
                   ))}
                 </select>

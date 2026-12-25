@@ -148,7 +148,7 @@ export function Modal({
             <Icon name="close" />
           </button>
         </div>
-        <div className="relative overflow-y-auto px-5 pb-5 sm:px-6 sm:pb-6">{children}</div>
+        <div className="relative overflow-y-auto px-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">{children}</div>
       </div>
     </div>,
     document.body,

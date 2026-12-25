@@ -7,7 +7,7 @@ import { Banner, Button, Empty, Field, Icon, Initials, PageTitle, Pending, field
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
 import { t, visibilities } from "@/lib/i18n/pl";
-import { categoriesFor } from "@/lib/numbers";
+import { ageGroupFor, ageGroupLabels, categoriesFor } from "@/lib/numbers";
 import type { Athlete, Group } from "@/lib/types";
 
 export function AthletesScreen() {
@@ -164,12 +164,12 @@ export function NewAthleteScreen() {
         </select>
       </Field>
       <Field label={t.birthDate}>
-        <input className={fieldClass} type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
+        <input className={fieldClass} type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value, weight_category: categoriesFor(form.sex, e.target.value).includes(form.weight_category) ? form.weight_category : "" })} />
       </Field>
-      <Field label={t.weightClass}>
+      <Field label={t.weightClass} hint={ageGroupFor(form.birth_date) ? `PZPC 2026 · ${ageGroupLabels[ageGroupFor(form.birth_date)!]}` : "PZPC 2026 · podaj datę urodzenia, aby zawęzić do grupy wiekowej"}>
         <select className={fieldClass} value={form.weight_category} onChange={(e) => setForm({ ...form, weight_category: e.target.value })}>
           <option value="">Wybierz</option>
-          {categoriesFor(form.sex).map((category) => (
+          {categoriesFor(form.sex, form.birth_date).map((category) => (
             <option key={category} value={category}>
               {category} kg
             </option>

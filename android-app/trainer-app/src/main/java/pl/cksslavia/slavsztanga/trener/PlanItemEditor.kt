@@ -124,7 +124,7 @@ internal fun PlanItemRow(
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Akcje ćwiczenia")
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)) {
                     DropdownMenuItem(
                         text = { Text("Edytuj") },
                         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
@@ -160,6 +160,9 @@ internal fun PlanItemRow(
     }
     if (confirmRemove) {
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { confirmRemove = false },
             title = { Text("Usunąć ćwiczenie z planu?") },
             text = { Text("„${item.exerciseName}” zniknie z tego planu po zapisaniu.") },
@@ -190,6 +193,9 @@ internal fun PlanItemEditorSheet(
     var sourcePickerOpen by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     ModalBottomSheet(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.62f),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
@@ -471,6 +477,9 @@ internal fun PlanItemEditorSheet(
     }
     if (confirmRemove) {
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { confirmRemove = false },
             title = { Text("Usunąć ćwiczenie z planu?") },
             text = { Text("„${item.exerciseName}” zniknie z tego planu po zapisaniu.") },

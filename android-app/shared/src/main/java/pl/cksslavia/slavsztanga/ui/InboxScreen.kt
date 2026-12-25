@@ -164,7 +164,7 @@ fun InboxScreen(
                         IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Filled.MoreVert, contentDescription = "Więcej akcji")
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)) {
                             DropdownMenuItem(
                                 text = { Text("Oznacz wszystkie jako przeczytane") },
                                 leadingIcon = { Icon(Icons.Filled.Check, contentDescription = null) },
@@ -307,6 +307,9 @@ fun InboxScreen(
 
     if (confirmClear) {
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { confirmClear = false },
             title = { Text("Usunąć przeczytane powiadomienia?") },
             text = { Text("Przeczytane powiadomienia znikną z Twojej skrzynki. Nieprzeczytane zostaną.") },
@@ -329,6 +332,9 @@ fun InboxScreen(
     replyTo?.let { item ->
         var text by remember(item.id) { mutableStateOf("") }
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { replyTo = null },
             title = { Text("Odpowiedz zawodnikowi") },
             text = {

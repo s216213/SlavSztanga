@@ -70,6 +70,9 @@ internal fun TrainingScheduleFormDialog(
     }
 
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         onDismissRequest = onDismiss,
         title = {
             Text(if (entry == null) "Nowy termin treningu" else "Edytuj termin treningu")

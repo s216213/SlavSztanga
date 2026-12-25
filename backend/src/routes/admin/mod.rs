@@ -61,6 +61,10 @@ pub fn router() -> Router<AppState> {
             "/admin/achievements/{id}/restore",
             post(restore_achievement),
         )
+        .route(
+            "/admin/achievements/{id}/permanent",
+            axum::routing::delete(delete_achievement_permanent),
+        )
         .route("/admin/export", get(export))
         .route("/admin/import", post(import_catalog))
         .route("/admin/cleanup-test", post(cleanup_test))

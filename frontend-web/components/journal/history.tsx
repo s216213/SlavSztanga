@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { Modal } from "@/components/modal";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
 import { formatKg } from "@/lib/format";
@@ -17,6 +18,23 @@ export function HistoryScreen() {
   const feedback = useFeedback();
   const [logs, setLogs] = useState<WorkoutLog[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearBusy, setClearBusy] = useState(false);
+
+  async function clearAll() {
+    setClearBusy(true);
+    try {
+      const suffix = query ? `&${query}` : "";
+      const result = await api<{ deleted: number }>(`/logs?confirm=true${suffix}`, { method: "DELETE" });
+      setLogs([]);
+      setClearOpen(false);
+      feedback.toast(`Usunięto historię treningów (${result.deleted} wpisów)`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    } finally {
+      setClearBusy(false);
+    }
+  }
 
   async function remove(log: WorkoutLog) {
     const ok = await feedback.confirm(
@@ -41,6 +59,36 @@ export function HistoryScreen() {
   return (
     <div>
       <PageTitle title={t.history} />
+      {logs.length > 0 ? (
+        <div className="mb-3 flex justify-end">
+          <Button tone="danger" onClick={() => setClearOpen(true)}>
+            Wyczyść historię
+          </Button>
+        </div>
+      ) : null}
+      <Modal
+        open={clearOpen}
+        onClose={() => setClearOpen(false)}
+        title="Wyczyścić historię treningów?"
+        hint="Tej operacji nie da się cofnąć."
+        icon="history"
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-sm leading-relaxed text-mute">
+            Usuniesz wszystkie wpisy treningów ({logs.length}). Serie i komentarze
+            znikną, a statystyki i osiągnięcia zostaną przeliczone. Rekordy i masa
+            ciała zostają.
+          </p>
+          <div className="flex gap-2">
+            <Button tone="danger" disabled={clearBusy} onClick={() => void clearAll()}>
+              {clearBusy ? "Usuwanie…" : "Usuń wszystkie wpisy"}
+            </Button>
+            <Button tone="ghost" onClick={() => setClearOpen(false)}>
+              Anuluj
+            </Button>
+          </div>
+        </div>
+      </Modal>
       <div className="grid gap-3">
         {logs.length === 0 ? <Empty title="Brak wpisów" text="Po pierwszym zapisanym treningu historia pojawi się tutaj." href="/today" action="Przejdź do dziś" /> : null}
         {logs.map((log) => (

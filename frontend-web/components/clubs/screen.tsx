@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Modal } from "@/components/modal";
 import { Badge, Button, Card, Empty, Field, Initials, Icon, Pending, fieldClass } from "@/components/ui";
 import { athleteHref } from "@/lib/athletes";
+import { categoryGroupsFor } from "@/lib/numbers";
 import { ClubHeader, ClubSummary, ClubSwitcher } from "./cards";
 import { roleLabel } from "./shared";
 import { useClubs } from "./use-clubs";
@@ -327,15 +328,15 @@ export function ClubsScreen() {
                             className={fieldClass}
                             value={athleteForm.sex}
                             onChange={(event) =>
-                              setAthleteForm({ ...athleteForm, sex: event.target.value })
+                              setAthleteForm({ ...athleteForm, sex: event.target.value, weight_category: "" })
                             }
                           >
                             <option value="male">Mężczyzna</option>
                             <option value="female">Kobieta</option>
                           </select>
                         </Field>
-                        <Field label="Kategoria wagowa">
-                          <input
+                        <Field label="Kategoria wagowa" hint="PZPC 2026">
+                          <select
                             className={fieldClass}
                             value={athleteForm.weight_category}
                             onChange={(event) =>
@@ -344,9 +345,18 @@ export function ClubsScreen() {
                                 weight_category: event.target.value,
                               })
                             }
-                            placeholder="np. 65"
-                            maxLength={20}
-                          />
+                          >
+                            <option value="">—</option>
+                            {categoryGroupsFor(athleteForm.sex).map(({ group, label, categories }) => (
+                              <optgroup key={group} label={label}>
+                                {categories.map((category) => (
+                                  <option key={category} value={category}>
+                                    {category} kg
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ))}
+                          </select>
                         </Field>
                       </div>
                       <Button type="submit" disabled={busy || !athleteForm.coach_id}>

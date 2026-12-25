@@ -109,7 +109,7 @@ async fn hidden_account_invisible_to_others_but_works() {
             "login": "test-ukryty",
             "display_name": "TEST Ukryty",
             "sex": "male",
-            "weight_category": "81",
+            "weight_category": "85",
             "coach_id": coach_id,
         })),
     )

@@ -305,6 +305,9 @@ internal fun ExerciseDictionaryPage(
     }
     deleting?.let { row ->
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { deleting = null },
             title = { Text("Usunąć ćwiczenie na stałe?") },
             text = {

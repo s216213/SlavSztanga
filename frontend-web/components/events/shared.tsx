@@ -52,6 +52,37 @@ export function countdown(iso: string): string | null {
   return hours >= 1 ? `za ${hours} godz.` : "dziś";
 }
 
+/** Zawody są całodniowe, mogą być kilkudniowe: data od–do. Pozostałe typy z godziną. */
+export function eventWhen(event: SportEvent): string {
+  if (event.kind !== "competition") return when(event.starts_at);
+  const format = (iso: string) =>
+    new Date(iso).toLocaleDateString("pl-PL", {
+      timeZone: "Europe/Warsaw",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+  const start = format(event.starts_at);
+  if (event.ends_at && dayKey(new Date(event.ends_at)) > dayKey(new Date(event.starts_at))) {
+    return `${start}–${format(event.ends_at)} (cały dzień)`;
+  }
+  return `${start} (cały dzień)`;
+}
+
+export function eventCountdown(event: SportEvent): string | null {
+  if (event.kind !== "competition") return countdown(event.starts_at);
+  const today = dayKey(new Date());
+  const target = dayKey(new Date(event.starts_at));
+  const days = Math.round(
+    (new Date(`${target}T00:00:00Z`).getTime() - new Date(`${today}T00:00:00Z`).getTime()) /
+      86_400_000,
+  );
+  if (days < 0) return null;
+  if (days === 0) return "dziś";
+  if (days === 1) return "jutro";
+  return `za ${days} dni`;
+}
+
 export const EVENT_KIND_COLORS: Record<string, string> = {
   competition: "#d4f542",
   camp: "#2dd4bf",
@@ -102,7 +133,7 @@ export function fromLocalInput(value: string): string | null {
 }
 
 export function EventCard({ event }: { event: SportEvent }) {
-  const left = countdown(event.starts_at);
+  const left = eventCountdown(event);
   return (
     <Link
       href={`/events/${event.id}`}
@@ -122,10 +153,16 @@ export function EventCard({ event }: { event: SportEvent }) {
       </div>
       <p className="mt-2 text-lg font-bold">{event.name}</p>
       <p className="text-sm text-mute">
-        {when(event.starts_at)}
+        {eventWhen(event)}
         {event.location ? ` · ${event.location}` : ""}
         {event.organizer ? ` · ${event.organizer}` : ""}
       </p>
+      {event.departure_at ? (
+        <p className="mt-1 text-sm font-semibold text-accent-text">
+          Wyjazd: {when(event.departure_at)}
+          {event.departure_place ? ` · ${event.departure_place}` : ""}
+        </p>
+      ) : null}
       {event.registration_deadline ? (
         <p className="mt-1 text-xs text-faint">Zgłoszenia do {when(event.registration_deadline)}</p>
       ) : null}

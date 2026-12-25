@@ -8,6 +8,24 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.8.6 — 2026-12-25
+
+- Glass UI: karta planów szklista w kolorze akcentu zamiast pełnej czerwieni.
+- Glass UI: modale, arkusze i dolny pasek czytelne, treść spod spodu nie przebija.
+- Osiągnięcia jako siatka odznak, szczegóły i postęp po kliknięciu.
+- Trener zarządza osiągnięciami: edycja, archiwum i trwałe usunięcie (web i apka).
+- Jeden wpis masy ciała: ważenie przed zawodami korzysta z tego samego wpisu.
+- Czyszczenie historii treningów z potwierdzeniem (web i apka).
+- Harmonogram treningów na ekranie Dziś zawodnika (web i apka).
+- Pierwsze logowanie: ustawienie własnego hasła bez podawania starego (web i apka).
+- Kategorie wagowe PZPC 2026 wg płci i grupy wiekowej (senior/U23/U20, U17, U15); stare kategorie przeniesione na najbliższe nowe.
+- Zawody całodniowe bez godzin, mogą być kilkudniowe (data od–do); pozostałe wydarzenia z godzinami jak dotąd.
+- Godzina wyjazdu na zawody: trener ustawia tydzień przed, zapis wysyła push do zgłoszonych zawodników.
+- Zawody widoczne tylko dla wybranych zawodników (przed zgłoszeniem); niewybrani ich nie widzą.
+- Po zgłoszeniu zawodnik widzi listę jadących, także osoby bez kont dopisane przez trenera (inna grupa/inny trener).
+- Cofanie zgłoszenia: zawodnik prosi, trener zatwierdza albo odrzuca (push do obu stron); trener cofa od razu.
+- Lista startujących minimalistyczna: szczegóły zawodnika i plan startu w okienku/arkuszu po kliknięciu (web i apka).
+
 ## 1.8.5 — 2026-12-24
 
 ### BREAKING CHANGES

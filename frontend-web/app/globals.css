@@ -189,8 +189,8 @@ textarea:focus-visible {
 
 /* Flagi wyglądu: Glass tylko jako delikatny akcent, czytelność bez zmian. */
 [data-glass="on"] .app-card {
-  background: linear-gradient(160deg, color-mix(in srgb, var(--raised) 82%, transparent), color-mix(in srgb, var(--card) 88%, transparent) 55%);
-  backdrop-filter: blur(10px) saturate(1.15);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--raised) 93%, transparent), color-mix(in srgb, var(--card) 95%, transparent) 55%);
+  backdrop-filter: blur(6px) saturate(1.1);
   border-color: color-mix(in srgb, var(--line) 70%, rgba(212,245,66,0.25));
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 16px 40px -28px rgba(0,0,0,0.7);
 }

@@ -15,6 +15,8 @@ data class SportEvent(
     val url: String? = null,
     @SerializedName("registration_deadline") val registrationDeadline: String? = null,
     val categories: String = "",
+    @SerializedName("departure_at") val departureAt: String? = null,
+    @SerializedName("departure_place") val departurePlace: String = "",
     val status: String = "draft",
     val visibility: String = "all",
     @SerializedName("group_id") val groupId: String? = null,
@@ -25,12 +27,50 @@ data class SportEvent(
     @SerializedName("my_entry_status") val myEntryStatus: String? = null,
     @SerializedName("can_manage") val canManage: Boolean = false,
     val entries: List<EventEntry> = emptyList(),
+    /**
+     * Wybrani odbiorcy przy visibility=selected. Backend zwraca ich
+     * tylko staffowi w szczegółach; na liście pole może nie występować
+     * (Gson zostawia null mimo wartości domyślnej) — czytać przez orEmpty().
+     */
+    val audience: List<EventAudienceMember>? = emptyList(),
+    /**
+     * Uczestnicy bez konta. Staff widzi zawsze, zgłoszony zawodnik też
+     * (żeby wiedział, kto jedzie); pozostałym backend zwraca pustą listę.
+     */
+    @SerializedName("external_participants")
+    val externalParticipants: List<ExternalParticipant>? = emptyList(),
+)
+
+/** Odbiorca wydarzenia o widoczności „Tylko wybrani" (tylko staff). */
+data class EventAudienceMember(
+    @SerializedName("athlete_id") val athleteId: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+)
+
+/** Uczestnik wydarzenia bez konta w platformie (np. z innego klubu). */
+data class ExternalParticipant(
+    val id: String = "",
+    @SerializedName("event_id") val eventId: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    @SerializedName("group_label") val groupLabel: String? = null,
+    @SerializedName("weight_category") val weightCategory: String? = null,
+    val note: String? = null,
+)
+
+/** Dodanie/edycja zewnętrznego uczestnika (staff); pusty string czyści pole. */
+data class ExternalParticipantBody(
+    @SerializedName("display_name") val displayName: String,
+    @SerializedName("group_label") val groupLabel: String = "",
+    @SerializedName("weight_category") val weightCategory: String = "",
+    val note: String = "",
 )
 
 data class EventEntry(
     @SerializedName("event_id") val eventId: String = "",
     @SerializedName("athlete_id") val athleteId: String = "",
     @SerializedName("display_name") val displayName: String = "",
+    val sex: String? = null,
+    @SerializedName("birth_date") val birthDate: String? = null,
     val status: String = "invited",
     @SerializedName("weight_category") val weightCategory: String? = null,
     @SerializedName("weight_category_profile") val weightCategoryProfile: String? = null,
@@ -44,6 +84,8 @@ data class EventEntry(
     val sinclair: Double? = null,
     val place: Int? = null,
     val note: String = "",
+    /** Prośba zawodnika o cofnięcie zgłoszenia; null = brak prośby. */
+    @SerializedName("withdrawal_requested_at") val withdrawalRequestedAt: String? = null,
 )
 
 data class EventList(val events: List<SportEvent> = emptyList())
@@ -64,6 +106,13 @@ data class EventBody(
     val status: String = "published",
     val visibility: String = "all",
     @SerializedName("group_id") val groupId: String? = null,
+    /**
+     * Odbiorcy przy visibility=selected (min. 1, pilnuje formularz
+     * i backend). Przy innej widoczności wysyłamy pustą listę,
+     * żeby zmiana z „Tylko wybrani" czyściła poprzedni wybór.
+     */
+    @SerializedName("audience_athlete_ids")
+    val audienceAthleteIds: List<String> = emptyList(),
 )
 
 data class GroupLite(
@@ -88,6 +137,9 @@ data class ConfirmEntryBody(
     @SerializedName("declared_snatch_kg") val declaredSnatchKg: Double? = null,
     @SerializedName("declared_clean_and_jerk_kg") val declaredCleanAndJerkKg: Double? = null,
 )
+
+/** Decyzja trenera o prośbie zawodnika o cofnięcie zgłoszenia. */
+data class WithdrawalDecisionBody(val approve: Boolean)
 
 data class AddEntriesBody(
     @SerializedName("athlete_ids") val athleteIds: List<String>,
@@ -177,3 +229,9 @@ data class StartPlanBody(
 )
 
 data class StartPlanSaveResult(val plan: StartPlan)
+
+/** Godzina wyjazdu na zawody; pusty string czyści (Gson pomija null). */
+data class DepartureBody(
+    @SerializedName("departure_at") val departureAt: String,
+    @SerializedName("departure_place") val departurePlace: String = "",
+)

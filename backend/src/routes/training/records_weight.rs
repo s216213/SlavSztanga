@@ -291,11 +291,66 @@ pub(super) async fn add_weight(
         json!({"weight_kg": weight, "recorded_on": date}),
     )
     .await?;
+    // Jeden wpis masy: wpis w dniu checkpointu (14/7/1 dzień przed
+    // zawodami, na które zawodnik jest zgłoszony) zalicza też
+    // ważenie przed zawodami i aktualizuje masę w zgłoszeniu.
+    let weigh_events = dbq!(
+        fetch_all,
+        tx tx,
+        (Uuid, chrono::DateTime<chrono::Utc>),
+        r#"select e.id, e.starts_at
+           from events e
+           join event_entries ee on ee.event_id = e.id
+           where ee.athlete_id = $1
+             and ee.status in ('invited', 'confirmed', 'registered')
+             and e.archived_at is null and e.status = 'published'
+             and e.kind = 'competition'"#,
+        athlete_id
+    )?;
+    let mut weigh_ins = 0_i64;
+    for (event_id, starts_at) in weigh_events {
+        let event_date = starts_at
+            .with_timezone(&chrono_tz::Europe::Warsaw)
+            .date_naive();
+        let checkpoint = match (event_date - date).num_days() {
+            14 => "14d",
+            7 => "7d",
+            1 => "1d",
+            _ => continue,
+        };
+        dbq!(
+            execute,
+            tx tx,
+            r#"insert into weigh_ins (athlete_id, event_id, checkpoint, bodyweight_kg, created_by)
+               values ($1, $2, $3, $4, $5)
+               on conflict (athlete_id, event_id, checkpoint)
+               where checkpoint <> 'manual'
+               do update set bodyweight_kg = excluded.bodyweight_kg,
+                             created_by = excluded.created_by,
+                             updated_at = now()"#,
+            athlete_id,
+            event_id,
+            checkpoint,
+            weight,
+            actor.id
+        )?;
+        dbq!(
+            execute,
+            tx tx,
+            "update event_entries set body_weight_kg = $3, updated_at = now() where event_id = $1 and athlete_id = $2",
+            event_id,
+            athlete_id,
+            weight
+        )?;
+        weigh_ins += 1;
+    }
     tx.commit().await?;
     let achievements = notify::evaluate(&state, athlete_id)
         .await
         .unwrap_or_default();
-    Ok(Json(json!({"ok": true, "achievements": achievements})))
+    Ok(Json(
+        json!({"ok": true, "achievements": achievements, "weigh_ins": weigh_ins}),
+    ))
 }
 
 #[derive(Deserialize)]

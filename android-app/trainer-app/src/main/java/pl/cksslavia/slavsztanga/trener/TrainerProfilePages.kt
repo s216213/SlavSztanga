@@ -363,6 +363,9 @@ internal fun ClubPage(model: TrainerViewModel) {
 
     removeCoach?.let { (userId, name) ->
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { removeCoach = null },
             title = { Text("Usunąć z klubu?") },
             text = {

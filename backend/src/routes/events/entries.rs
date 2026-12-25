@@ -49,7 +49,21 @@ pub(super) async fn update_entry(
     let category = match body.weight_category.as_deref().map(str::trim) {
         None => existing.weight_category.clone(),
         Some("") => None,
-        Some(raw) => Some(validate::weight_category(raw)?),
+        // Bez zmiany kategorii zostaje zapisana (np. historyczne zawody
+        // ze starą kategorią); nowa musi być z listy PZPC 2026 dla
+        // płci i grupy wiekowej zawodnika w roku zawodów.
+        Some(raw) if Some(raw) == existing.weight_category.as_deref() => {
+            existing.weight_category.clone()
+        }
+        Some(raw) => Some(validate::weight_category_for(
+            raw,
+            existing.sex.as_deref(),
+            existing.birth_date,
+            event
+                .starts_at
+                .with_timezone(&chrono_tz::Europe::Warsaw)
+                .year(),
+        )?),
     };
     let declared_snatch =
         optional_kg(body.declared_snatch_kg, "Deklarowane rwanie")?.or(existing.declared_snatch_kg);
@@ -139,6 +153,8 @@ pub(super) async fn update_entry(
     Ok(Json(json!({"entry": entry_json(&entry)})))
 }
 
+/// Cofnięcie zgłoszenia przez trenera działa od razu; zawodnik dostaje
+/// powiadomienie. Lista jadących aktualizuje się przez usunięcie wpisu.
 pub(super) async fn remove_entry(
     State(state): State<AppState>,
     Ready(actor): Ready,
@@ -148,6 +164,7 @@ pub(super) async fn remove_entry(
     if !staff_can_manage(&actor, &event) {
         return Err(AppError::Forbidden);
     }
+    let existing = load_entry(&state, id, athlete_id).await?;
     dbq!(
         execute,
         pool & state.pool,
@@ -164,6 +181,21 @@ pub(super) async fn remove_entry(
         json!({"athlete_id": athlete_id}),
     )
     .await?;
+    if existing.is_some() && athlete_id != actor.id {
+        notify::deliver(
+            &state,
+            athlete_id,
+            "event_entry",
+            &format!("Cofnięto zgłoszenie: {}", event.name),
+            &format!(
+                "Trener cofnął Twoje zgłoszenie na {} ({}).",
+                event.name,
+                event_when(&event)
+            ),
+            Some(EntityRef::event(id)),
+        )
+        .await?;
+    }
     Ok(Json(json!({"ok": true})))
 }
 
@@ -193,7 +225,8 @@ pub(super) async fn confirm_entry(
             "Udział można potwierdzić tylko dla opublikowanego wydarzenia".into(),
         ));
     }
-    if access::load_athlete(&state, actor.id).await?.is_none() {
+    let athlete = access::load_athlete(&state, actor.id).await?;
+    if athlete.is_none() {
         return Err(AppError::validation(
             "Nie masz profilu zawodnika, więc nie możesz potwierdzić udziału".into(),
         ));
@@ -213,7 +246,15 @@ pub(super) async fn confirm_entry(
     };
     let category = match body.weight_category.as_deref().map(str::trim) {
         None | Some("") => None,
-        Some(raw) => Some(validate::weight_category(raw)?),
+        Some(raw) => Some(validate::weight_category_for(
+            raw,
+            athlete.as_ref().and_then(|row| row.sex.as_deref()),
+            athlete.as_ref().and_then(|row| row.birth_date),
+            event
+                .starts_at
+                .with_timezone(&chrono_tz::Europe::Warsaw)
+                .year(),
+        )?),
     };
     let declared_snatch = optional_kg(body.declared_snatch_kg, "Deklarowane rwanie")?;
     let declared_cj = optional_kg(body.declared_clean_and_jerk_kg, "Deklarowany podrzut")?;
@@ -233,6 +274,7 @@ pub(super) async fn confirm_entry(
                declared_snatch_kg = coalesce(excluded.declared_snatch_kg, event_entries.declared_snatch_kg),
                declared_clean_and_jerk_kg = coalesce(excluded.declared_clean_and_jerk_kg, event_entries.declared_clean_and_jerk_kg),
                note = excluded.note,
+               withdrawal_requested_at = null,
                updated_at = now()"#,
         id,
         actor.id,

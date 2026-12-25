@@ -16,13 +16,14 @@ export default function ChangePasswordPage() {
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
   const forced = session.user?.must_change_password ?? false;
+  const known = session.status === "ready" && session.user != null;
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    if (next.length < 10) {
+    if (next.length < 10 || next.length > 128 || !/[A-Za-z]/.test(next) || !/[0-9]/.test(next)) {
       setError(t.passwordHint);
       return;
     }
@@ -62,7 +63,7 @@ export default function ChangePasswordPage() {
         <p className="mt-1 text-sm text-mute">{forced ? t.firstLoginPassword : t.passwordHint}</p>
         <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-4">
           {error ? <Banner kind="error">{error}</Banner> : null}
-          {forced ? null : (
+          {!known || forced ? null : (
             <Field label={t.currentPassword}>
               <PasswordInput autoComplete="current-password" value={current} onChange={setCurrent} />
             </Field>
@@ -73,7 +74,7 @@ export default function ChangePasswordPage() {
           <Field label={t.repeatPassword}>
             <PasswordInput autoComplete="new-password" value={repeat} onChange={setRepeat} />
           </Field>
-          <Button type="submit" disabled={pending} className="w-full">
+          <Button type="submit" disabled={pending || !known} className="w-full">
             {t.save}
           </Button>
         </form>

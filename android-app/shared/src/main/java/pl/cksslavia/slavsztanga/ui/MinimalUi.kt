@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -159,7 +161,7 @@ fun StatusDot(color: Color, label: String? = null) {
     ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
         if (label != null) {
-            Text(label, color = color, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
     }
 }
@@ -230,14 +232,21 @@ fun MinimalSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = SlavTokens.SheetRadius, topEnd = SlavTokens.SheetRadius),
+        // Prawie nieprzezroczysty arkusz także w Glass: dolna nawigacja
+        // nie może prześwitywać przez treść ani przycisk zapisu.
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = Color.Black.copy(alpha = 0.62f),
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 720.dp)
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)

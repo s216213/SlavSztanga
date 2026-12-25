@@ -70,6 +70,9 @@ internal fun PlanPickerSheet(
         query.isBlank() || it.name.contains(query, ignoreCase = true)
     }
     ModalBottomSheet(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.62f),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {

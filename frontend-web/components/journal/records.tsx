@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { LineChart } from "@/components/charts";
+import { BodyMassForm } from "@/components/body-mass-form";
 import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
@@ -27,8 +28,6 @@ export function RecordsScreen() {
   const [editKg, setEditKg] = useState("");
   const [editDate, setEditDate] = useState("");
   const [lift, setLift] = useState("snatch");
-  const [body, setBody] = useState("");
-  const [bodyDate, setBodyDate] = useState(todayIso());
   const [kgError, setKgError] = useState<string | null>(null);
   const [bodyError, setBodyError] = useState<string | null>(null);
   const feedback = useFeedback();
@@ -78,21 +77,14 @@ export function RecordsScreen() {
     }
   }
 
-  async function addBody(event: FormEvent) {
-    event.preventDefault();
+  async function addBody(kg: number, recordedOn: string) {
     setError(null);
-    const parsed = parseKg(body, "Masa ciała", 20, 300);
-    if ("error" in parsed) {
-      setBodyError(parsed.error);
-      return;
-    }
     setBodyError(null);
     try {
       await api("/body-weight", {
         method: "POST",
-        body: JSON.stringify({ weight_kg: parsed.value, recorded_on: bodyDate }),
+        body: JSON.stringify({ weight_kg: kg, recorded_on: recordedOn }),
       });
-      setBody("");
       setInfo(t.saved);
       feedback.toast(t.saved);
       await reload();
@@ -236,15 +228,12 @@ export function RecordsScreen() {
         </form>
       </Card>
       <Card>
-        <form onSubmit={addBody} className="flex flex-wrap items-end gap-3">
-          <Field label={t.date}>
-            <input className={fieldClass} type="date" value={bodyDate} onChange={(e) => setBodyDate(e.target.value)} />
-          </Field>
-          <Field label={t.bodyWeight} error={bodyError}>
-            <input className={fieldClass} inputMode="decimal" value={body} onChange={(e) => setBody(e.target.value)} />
-          </Field>
-          <Button type="submit">{t.save}</Button>
-        </form>
+        <BodyMassForm
+          showDate
+          hint="Jeden wpis masy: w dniu ważenia przed zawodami (14/7/1 dzień) zalicza też checkpoint."
+          onSave={addBody}
+        />
+        {bodyError ? <p className="mt-2 text-sm text-danger">{bodyError}</p> : null}
       </Card>
       <Card>
         <form onSubmit={addRecord} className="flex flex-wrap items-end gap-3">

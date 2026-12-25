@@ -221,6 +221,9 @@ internal fun OwnTrainingCard(model: TodayViewModel) {
     }
     if (open) {
         ModalBottomSheet(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.62f),
             onDismissRequest = { open = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
@@ -251,7 +254,7 @@ internal fun OwnTrainingCard(model: TodayViewModel) {
                         OutlinedButton(onClick = { locationMenu = true }, shape = Pill, modifier = Modifier.fillMaxWidth()) {
                             Text(Sessions.locationLabel(locationType), fontWeight = FontWeight.Bold)
                         }
-                        DropdownMenu(expanded = locationMenu, onDismissRequest = { locationMenu = false }) {
+                        DropdownMenu(expanded = locationMenu, onDismissRequest = { locationMenu = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)) {
                             Sessions.locationTypes.forEach { type ->
                                 DropdownMenuItem(
                                     text = { Text(Sessions.locationLabel(type)) },
@@ -268,7 +271,7 @@ internal fun OwnTrainingCard(model: TodayViewModel) {
                         OutlinedButton(onClick = { typeMenu = true }, shape = Pill, modifier = Modifier.fillMaxWidth()) {
                             Text(Sessions.sessionTypeLabel(sessionType), fontWeight = FontWeight.Bold)
                         }
-                        DropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }) {
+                        DropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)) {
                             Sessions.sessionTypes.forEach { type ->
                                 DropdownMenuItem(
                                     text = { Text(Sessions.sessionTypeLabel(type)) },
@@ -314,7 +317,7 @@ internal fun OwnTrainingCard(model: TodayViewModel) {
                     OutlinedButton(onClick = { exerciseMenu = true }, shape = Pill, modifier = Modifier.fillMaxWidth()) {
                         Text(pickedExercise?.name ?: "Wybierz ćwiczenie ze słownika", fontWeight = FontWeight.Bold)
                     }
-                    DropdownMenu(expanded = exerciseMenu, onDismissRequest = { exerciseMenu = false }) {
+                    DropdownMenu(expanded = exerciseMenu, onDismissRequest = { exerciseMenu = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)) {
                         model.exercises.forEach { exercise ->
                             DropdownMenuItem(
                                 text = { Text(exercise.name) },

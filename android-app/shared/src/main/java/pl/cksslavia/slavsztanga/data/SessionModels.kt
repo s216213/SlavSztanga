@@ -66,6 +66,21 @@ data class ScheduleSession(
     @SerializedName("confirmation_status") val confirmationStatus: String? = null,
 )
 
+/** Wpis harmonogramu treningów klubu/grupy (ustala trener). */
+data class TrainingScheduleEntry(
+    val id: String,
+    @SerializedName("club_id") val clubId: String,
+    @SerializedName("club_name") val clubName: String? = null,
+    @SerializedName("group_id") val groupId: String? = null,
+    @SerializedName("group_name") val groupName: String? = null,
+    val weekday: Int,
+    @SerializedName("start_time") val startTime: String,
+    @SerializedName("end_time") val endTime: String,
+    val active: Boolean = true,
+)
+
+data class TrainingScheduleList(val schedule: List<TrainingScheduleEntry> = emptyList())
+
 data class ScheduleOut(
     @SerializedName("empty_message") val emptyMessage: String?,
     val sessions: List<ScheduleSession>,

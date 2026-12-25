@@ -106,6 +106,14 @@ pub(super) async fn patch_athlete(
         _ => current.coach_id,
     };
     let visibility_change = body.plan_visibility.clone();
+    let profile_changed = body
+        .sex
+        .as_deref()
+        .is_some_and(|sex| Some(sex) != current.sex.as_deref())
+        || birth_date.is_some_and(|birth| birth != current.birth_date)
+        // Pełny formularz profilu (web) wysyła płeć, datę i kategorię
+        // razem — pusta kategoria znaczy tam „wyczyść”.
+        || (body.sex.is_some() && birth_date.is_some());
     let mut tx = state.pool.begin().await?;
     if let Some(name) = name {
         dbq!(
@@ -125,17 +133,25 @@ pub(super) async fn patch_athlete(
             sex
         )?;
     }
+    // Data urodzenia przed ensure: walidacja kategorii PZPC 2026 zależy
+    // od grupy wiekowej. Zmiana płci albo daty bez nowej kategorii kasuje
+    // starą (web czyści pole), zamiast ją przywracać.
+    crate::accounts::save_profile_tx(&mut tx, id, birth_date, training_days).await?;
+    let weight_category = match body.weight_category {
+        Some(value) if !value.trim().is_empty() => Some(value),
+        _ if profile_changed => None,
+        _ => current.weight_category,
+    };
     crate::accounts::ensure_athlete_tx(
         &mut tx,
         id,
         coach_id,
         body.group_id.or(current.group_id),
-        body.weight_category.or(current.weight_category),
+        weight_category,
         body.plan_visibility.or(Some(current.plan_visibility)),
         None,
     )
     .await?;
-    crate::accounts::save_profile_tx(&mut tx, id, birth_date, training_days).await?;
     crate::access::audit_tx(
         &mut tx,
         actor.id,

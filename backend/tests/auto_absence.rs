@@ -86,7 +86,7 @@ async fn create_athlete(app: &axum::Router, admin: &str, login: &str, name: &str
             "login": login,
             "display_name": name,
             "sex": "male",
-            "weight_category": "81",
+            "weight_category": "85",
         })),
     )
     .await;
@@ -181,6 +181,52 @@ async fn schedule_crud_and_auto_absence_tick() {
 
     // Trzej zawodnicy: brakujący, obecny, z dziennikiem.
     let missing = create_athlete(&app, &admin, "test-auto-brak", "TEST Brakujący").await;
+
+    // Zawodnik widzi własny harmonogram na ekranie Dziś (tylko aktywne
+    // wpisy swojego klubu/grupy), bez dostępu do listy personelu.
+    let (status, reset) = call(
+        &app,
+        "POST",
+        &format!("/api/v1/athletes/{missing}/reset-password"),
+        Some(&admin),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{reset}");
+    let athlete = login(
+        &app,
+        "test-auto-brak",
+        reset["temporary_password"]
+            .as_str()
+            .expect("hasło tymczasowe"),
+    )
+    .await;
+    let (status, mine) = call(
+        &app,
+        "GET",
+        "/api/v1/training-schedule/mine",
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{mine}");
+    assert_eq!(
+        mine["schedule"].as_array().expect("schedule").len(),
+        1,
+        "{mine}"
+    );
+    assert_eq!(mine["schedule"][0]["weekday"], 1, "{mine}");
+    assert_eq!(mine["schedule"][0]["start_time"], "15:00", "{mine}");
+    assert!(mine["schedule"][0]["club_name"].is_string(), "{mine}");
+    let (status, staff_list) = call(
+        &app,
+        "GET",
+        "/api/v1/training-schedule",
+        Some(&athlete),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{staff_list}");
     let present = create_athlete(&app, &admin, "test-auto-obecny", "TEST Obecny").await;
     let logged = create_athlete(&app, &admin, "test-auto-dziennik", "TEST Dziennik").await;
     // 2026-12-21 to poniedziałek.

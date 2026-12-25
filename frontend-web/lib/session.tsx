@@ -95,8 +95,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ login: loginName, password }),
     });
     writeAccess(session.access_token);
-    if (!session.must_change_password) await refreshMe();
-    else setStatus("ready");
+    // /me działa też przy wymuszonej zmianie hasła tymczasowego —
+    // bez tego strona /change-password nie wie, że to pierwsze
+    // logowanie, i błędnie pokazuje pole obecnego hasła.
+    await refreshMe();
     return session;
   }
 

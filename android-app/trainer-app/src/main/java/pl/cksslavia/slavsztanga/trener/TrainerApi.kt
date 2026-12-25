@@ -91,6 +91,29 @@ interface TrainerApi {
     @POST("api/v1/exercises/{id}/restore")
     suspend fun restoreExercise(@Path("id") id: String): ExerciseRow
 
+    // Osiągnięcia CRUD trenera (staff): edycja, archiwum, trwałe
+    // usunięcie tylko z archiwum. Reguła idzie jawnym JSON-em.
+    @GET("api/v1/admin/achievements")
+    suspend fun achievementDefs(
+        @Query("include_archived") includeArchived: Boolean? = null,
+    ): AchievementDefsOut
+
+    @POST("api/v1/admin/achievements")
+    suspend fun createAchievement(@Body body: JsonObject)
+
+    @PATCH("api/v1/admin/achievements/{id}")
+    suspend fun patchAchievement(@Path("id") id: String, @Body body: JsonObject)
+
+    /** DELETE = archiwizacja po stronie backendu. */
+    @DELETE("api/v1/admin/achievements/{id}")
+    suspend fun archiveAchievement(@Path("id") id: String)
+
+    @POST("api/v1/admin/achievements/{id}/restore")
+    suspend fun restoreAchievement(@Path("id") id: String)
+
+    @DELETE("api/v1/admin/achievements/{id}/permanent")
+    suspend fun deleteAchievementPermanent(@Path("id") id: String)
+
     @GET("api/v1/tags")
     suspend fun tags(
         @Query("include_archived") includeArchived: Boolean? = null,

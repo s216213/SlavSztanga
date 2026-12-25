@@ -89,9 +89,39 @@ class InsightsFlagsTest {
     }
 
     @Test
+    fun weightCategoriesPzpc2026() {
+        assertEquals(
+            listOf("49", "53", "57", "61", "69", "77", "86", "+86"),
+            WeightCategories.forAthlete("female", "2006-06-01", 2026),
+        )
+        assertEquals(
+            listOf("60", "65", "70", "75", "85", "95", "110", "+110"),
+            WeightCategories.forAthlete("male", "2000-06-01", 2026),
+        )
+        assertEquals(
+            listOf("45", "49", "53", "57", "61", "69", "77", "+77"),
+            WeightCategories.forAthlete("female", "2010-06-01", 2026),
+        )
+        assertEquals(
+            listOf("55", "60", "65", "70", "75", "85", "95", "+95"),
+            WeightCategories.forAthlete("male", "2009-06-01", 2026),
+        )
+        assertEquals(
+            listOf("41", "45", "49", "53", "57", "61", "69", "+69"),
+            WeightCategories.forAthlete("female", "2011-06-01", 2026),
+        )
+        assertEquals(
+            listOf("51", "55", "60", "65", "70", "75", "85", "+85"),
+            WeightCategories.forAthlete("male", "2012-06-01", 2026),
+        )
+        assertTrue(WeightCategories.forAthlete("female", null, 2026).contains("41"))
+        assertFalse(WeightCategories.forAthlete("female", null, 2026).contains("51"))
+    }
+
+    @Test
     fun weighStatusVsCategory() {
         assertEquals(65.0, WeighLogic.categoryLimit("U20 M 65 kg")!!, 0.001)
-        assertNull(WeighLogic.categoryLimit("+109"))
+        assertNull(WeighLogic.categoryLimit("+110"))
         assertEquals(
             WeighStatus.IN_CATEGORY,
             WeighLogic.assess(63.0, "65").status,
@@ -100,7 +130,7 @@ class InsightsFlagsTest {
         assertEquals(WeighStatus.OVER, WeighLogic.assess(65.4, "65").status)
         assertEquals(
             WeighStatus.IN_CATEGORY,
-            WeighLogic.assess(120.0, "+109").status,
+            WeighLogic.assess(120.0, "+110").status,
         )
         assertEquals(WeighStatus.NO_WEIGHT, WeighLogic.assess(null, "65").status)
     }

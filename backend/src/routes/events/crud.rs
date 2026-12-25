@@ -15,6 +15,9 @@ pub(super) struct EventBody {
     pub(super) status: Option<String>,
     pub(super) visibility: Option<String>,
     pub(super) group_id: Option<Uuid>,
+    /// Wybrani zawodnicy przy visibility='selected' (widzą zawody przed
+    /// zgłoszeniem). Brak pola przy edycji = lista bez zmian.
+    pub(super) audience_athlete_ids: Option<Vec<Uuid>>,
 }
 
 pub(super) struct EventInput {
@@ -57,29 +60,59 @@ pub(super) fn validate_event(
         Some(raw) => parse_datetime(raw, "Data i godzina")?,
         None => existing
             .map(|e| e.starts_at)
-            .ok_or_else(|| AppError::validation("Podaj datę i godzinę wydarzenia".into()))?,
+            .ok_or_else(|| AppError::validation("Podaj datę wydarzenia".into()))?,
     };
-    let ends_at = match &body.ends_at {
-        Some(_) => optional_datetime(&body.ends_at, "Koniec")?,
-        None => existing.and_then(|e| e.ends_at),
+    // Zawody są całodniowe i mogą być kilkudniowe: data od–do, starts_at
+    // i ends_at = północ Europe/Warsaw pierwszego/ostatniego dnia.
+    // Ważenie i wyjazd liczone względem pierwszego dnia. Pozostałe typy
+    // zachowują godziny.
+    let (starts_at, ends_at) = if kind == "competition" {
+        let start_date = starts_at
+            .with_timezone(&chrono_tz::Europe::Warsaw)
+            .date_naive();
+        let raw_ends = match &body.ends_at {
+            Some(_) => optional_datetime(&body.ends_at, "Data do")?,
+            None => existing.and_then(|e| e.ends_at),
+        };
+        let ends_at = raw_ends.map(|ends| {
+            let end_date = ends.with_timezone(&chrono_tz::Europe::Warsaw).date_naive();
+            warsaw_midnight(end_date)
+        });
+        (warsaw_midnight(start_date), ends_at)
+    } else {
+        let ends_at = match &body.ends_at {
+            Some(_) => optional_datetime(&body.ends_at, "Koniec")?,
+            None => existing.and_then(|e| e.ends_at),
+        };
+        (starts_at, ends_at)
     };
     if let Some(ends) = ends_at
         && ends < starts_at
     {
         return Err(AppError::validation(
-            "Koniec wydarzenia nie może być przed początkiem".into(),
+            "Data do nie może być przed datą od".into(),
         ));
     }
     let registration_deadline = match &body.registration_deadline {
         Some(_) => optional_datetime(&body.registration_deadline, "Termin zgłoszeń")?,
         None => existing.and_then(|e| e.registration_deadline),
     };
-    if let Some(deadline) = registration_deadline
-        && deadline > starts_at
-    {
-        return Err(AppError::validation(
-            "Termin zgłoszeń nie może być po rozpoczęciu wydarzenia".into(),
-        ));
+    if let Some(deadline) = registration_deadline {
+        let too_late = if kind == "competition" {
+            deadline
+                .with_timezone(&chrono_tz::Europe::Warsaw)
+                .date_naive()
+                > starts_at
+                    .with_timezone(&chrono_tz::Europe::Warsaw)
+                    .date_naive()
+        } else {
+            deadline > starts_at
+        };
+        if too_late {
+            return Err(AppError::validation(
+                "Termin zgłoszeń nie może być po dniu wydarzenia".into(),
+            ));
+        }
     }
     let status = pick(
         &body.status,
@@ -167,6 +200,17 @@ pub(super) async fn create_event(
         return Err(AppError::Forbidden);
     }
     let input = validate_event(&body, None)?;
+    let audience = match &body.audience_athlete_ids {
+        Some(ids) => {
+            if input.visibility == "selected" && ids.is_empty() {
+                return Err(AppError::validation(
+                    "Wybierz co najmniej jednego zawodnika, który zobaczy zawody".into(),
+                ));
+            }
+            Some(validate_audience(&state, &actor, ids).await?)
+        }
+        None => None,
+    };
     let id: Uuid = dbq!(
         scalar_one,
         pool & state.pool,
@@ -190,6 +234,9 @@ pub(super) async fn create_event(
         &input.visibility,
         input.group_id
     )?;
+    if let Some(ids) = &audience {
+        sync_audience(&state, id, ids).await?;
+    }
     access::audit(
         &state,
         actor.id,
@@ -243,6 +290,17 @@ pub(super) async fn update_event(
         return Err(AppError::Forbidden);
     }
     let input = validate_event(&body, Some(&existing))?;
+    let audience = match &body.audience_athlete_ids {
+        Some(ids) => {
+            if input.visibility == "selected" && ids.is_empty() {
+                return Err(AppError::validation(
+                    "Wybierz co najmniej jednego zawodnika, który zobaczy zawody".into(),
+                ));
+            }
+            Some(validate_audience(&state, &actor, ids).await?)
+        }
+        None => None,
+    };
     dbq!(
         execute,
         pool & state.pool,
@@ -266,6 +324,10 @@ pub(super) async fn update_event(
         &input.visibility,
         input.group_id
     )?;
+    let newly_chosen = match &audience {
+        Some(ids) => sync_audience(&state, id, ids).await?,
+        None => Vec::new(),
+    };
     access::audit(
         &state,
         actor.id,
@@ -277,6 +339,25 @@ pub(super) async fn update_event(
     .await?;
     let event = load_event(&state, id).await?.ok_or(AppError::NotFound)?;
     let mut notified = 0;
+    // Nowo wybrani przy już opublikowanych zawodach dostają powiadomienie
+    // od razu (przy przejściu draft→published załatwia to notify_recipients).
+    if existing.status == "published" && event.status == "published" {
+        for athlete_id in &newly_chosen {
+            if *athlete_id == actor.id {
+                continue;
+            }
+            notify::deliver(
+                &state,
+                *athlete_id,
+                "event_new",
+                &format!("{}: {}", kind_label(&event.kind), event.name),
+                &format!("{} · {}", event_when(&event), event.location),
+                Some(EntityRef::event(id)),
+            )
+            .await?;
+            notified += 1;
+        }
+    }
     if existing.status != "published" && event.status == "published" {
         notified = notify_recipients(
             &state,
@@ -388,11 +469,27 @@ pub(super) async fn add_entries(
     }
     let category = match body.weight_category.as_deref().map(str::trim) {
         None | Some("") => None,
-        Some(raw) => Some(validate::weight_category(raw)?),
+        Some(raw) => Some(raw.to_string()),
     };
-    let mut added = 0_i64;
+    // Kategoria musi pasować do każdego zgłaszanego zawodnika (PZPC 2026,
+    // grupa wiekowa z roku zawodów) — walidacja przed pierwszym zapisem.
+    let event_year = event
+        .starts_at
+        .with_timezone(&chrono_tz::Europe::Warsaw)
+        .year();
     for athlete_id in &body.athlete_ids {
         let athlete = access::require_athlete(&state, &actor, *athlete_id).await?;
+        if let Some(category) = &category {
+            validate::weight_category_for(
+                category,
+                athlete.sex.as_deref(),
+                athlete.birth_date,
+                event_year,
+            )?;
+        }
+    }
+    let mut added = 0_i64;
+    for athlete_id in &body.athlete_ids {
         let existing = my_entry_status(&state, id, *athlete_id).await?;
         dbq!(
             execute,
@@ -416,15 +513,28 @@ pub(super) async fn add_entries(
                 "event_entry",
                 &format!("Zgłoszenie: {}", event.name),
                 &format!(
-                    "Trener zgłosił Cię na {} ({}). Potwierdź udział w aplikacji.",
+                    "Trener zgłosił Cię na {} ({}). Potwierdź udział w aplikacji.{}",
                     event.name,
-                    event_when(&event)
+                    event_when(&event),
+                    match event.departure_at {
+                        Some(departure) => format!(
+                            " Wyjazd {}{}.",
+                            departure
+                                .with_timezone(&chrono_tz::Europe::Warsaw)
+                                .format("%d.%m.%Y o %H:%M"),
+                            if event.departure_place.is_empty() {
+                                String::new()
+                            } else {
+                                format!(" z miejsca: {}", event.departure_place)
+                            }
+                        ),
+                        None => String::new(),
+                    }
                 ),
                 Some(EntityRef::event(id)),
             )
             .await?;
         }
-        let _ = athlete;
     }
     access::audit(
         &state,

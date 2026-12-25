@@ -459,6 +459,9 @@ internal fun PlanEditorScreen(
     }
     if (confirmLeave) {
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { confirmLeave = false },
             title = { Text("Wyjść bez zapisu na serwer?") },
             text = { Text("Szkic planu jest zapisany na telefonie i przywrócisz go przy ponownym otwarciu kreatora.") },

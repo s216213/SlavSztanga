@@ -2,22 +2,25 @@ package pl.cksslavia.slavsztanga.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,53 +28,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.data.Medal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-@Composable
-private fun AchievementSectionTitle(title: String, subtitle: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        if (!subtitle.isNullOrBlank()) {
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-        }
-    }
-}
-
-@Composable
-private fun AchievementBadge(text: String, color: Color) {
-    Surface(shape = Pill, color = color.copy(alpha = 0.16f)) {
-        Text(
-            text,
-            color = color,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    }
-}
-
-@Composable
-private fun AchievementSkeleton() {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        repeat(4) {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                modifier = Modifier.fillMaxWidth().height(92.dp),
-            ) {}
-        }
-    }
-}
 
 private fun achievementKgText(value: Double?): String =
     value?.let {
@@ -87,28 +59,39 @@ private fun achievementPolishDate(raw: String?): String =
         }.getOrDefault(it.take(10))
     } ?: ""
 
+private fun medalRatio(medal: Medal): Float {
+    val target = if (medal.target <= 0.0) 1.0 else medal.target
+    return if (medal.earned) 1f else (medal.progress / target).toFloat().coerceIn(0f, 1f)
+}
+
 /**
- * Premium lista osiągnięć (zawodnik i trener): podsumowanie zdobyte/wszystkie,
- * najbliższy cel na górze, zdobyte przed niezdobytymi, postęp w %.
+ * Osiągnięcia jako siatka odznak (minimalizm): na ekranie tylko
+ * podsumowanie i odznaki, szczegóły i postęp po dotknięciu w arkuszu.
+ * Zdobyte pierwsze, potem niezdobyte od największego postępu.
  */
 @Composable
 fun AchievementsList(medals: List<Medal>, loading: Boolean, modifier: Modifier = Modifier) {
     val earned = medals.filter { it.earned }
-    val locked = medals.filter { !it.earned }
-        .sortedByDescending { medal ->
-            val target = if (medal.target <= 0.0) 1.0 else medal.target
-            (medal.progress / target).coerceIn(0.0, 1.0)
-        }
-    val next = locked.firstOrNull()
-    LazyColumn(
-        modifier.padding(horizontal = 16.dp),
+    val locked = medals.filter { !it.earned }.sortedByDescending { medalRatio(it) }
+    var selected by remember { mutableStateOf<Medal?>(null) }
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 16.dp),
     ) {
         if (loading && medals.isEmpty()) {
-            item { AchievementSkeleton() }
+            items(6) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.aspectRatio(0.82f),
+                ) {}
+            }
         } else if (medals.isEmpty()) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Brak medali", fontWeight = FontWeight.Bold, fontSize = 22.sp)
                     Text(
@@ -119,7 +102,7 @@ fun AchievementsList(medals: List<Medal>, loading: Boolean, modifier: Modifier =
             }
         }
         if (medals.isNotEmpty()) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -147,16 +130,16 @@ fun AchievementsList(medals: List<Medal>, loading: Boolean, modifier: Modifier =
                                 )
                                 Text(
                                     when {
-                                        earned.isEmpty() -> "Pierwszy medal jest w zasięgu ręki."
-                                        locked.isEmpty() -> "Komplet — wszystkie osiągnięcia zdobyte!"
-                                        else -> "Zostało ${locked.size} do zdobycia. Tak trzymaj!"
+                                        earned.isEmpty() -> "Pierwsza odznaka jest w zasięgu ręki."
+                                        locked.isEmpty() -> "Komplet — wszystkie odznaki zdobyte!"
+                                        else -> "Dotknij odznaki, żeby zobaczyć postęp."
                                     },
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                                     fontSize = 13.sp,
                                 )
                             }
                             Text(
-                                "${(earned.size * 100 / medals.size.coerceAtLeast(1))}%",
+                                "${earned.size * 100 / medals.size.coerceAtLeast(1)}%",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 22.sp,
                                 color = MaterialTheme.colorScheme.primary,
@@ -173,103 +156,135 @@ fun AchievementsList(medals: List<Medal>, loading: Boolean, modifier: Modifier =
                     }
                 }
             }
-            next?.let { medal ->
-                item {
-                    AchievementSectionTitle("Najbliższe do zdobycia", "Największy postęp spośród niezdobytych")
-                }
-                item { AchievementMedalCard(medal, highlighted = true) }
+            items(earned + locked, key = { it.id }) { medal ->
+                AchievementBadgeTile(medal) { selected = medal }
             }
-            if (earned.isNotEmpty()) {
-                item { AchievementSectionTitle("Zdobyte (${earned.size})") }
-                itemsIndexed(earned, key = { _, medal -> medal.id }) { index, medal ->
-                    StaggeredItem(index) { AchievementMedalCard(medal) }
-                }
-            }
-            val rest = locked.drop(1)
-            if (rest.isNotEmpty()) {
-                item { AchievementSectionTitle("Do zdobycia (${rest.size})") }
-                itemsIndexed(rest, key = { _, medal -> medal.id }) { index, medal ->
-                    StaggeredItem(index) { AchievementMedalCard(medal) }
-                }
-            }
+        }
+    }
+
+    selected?.let { medal ->
+        MinimalSheet(title = medal.name, onDismiss = { selected = null }) {
+            AchievementDetails(medal)
         }
     }
 }
 
+/** Jedna odznaka w siatce: ikona, nazwa i status, nic więcej. */
 @Composable
-private fun AchievementMedalCard(medal: Medal, highlighted: Boolean = false) {
-    val target = if (medal.target <= 0.0) 1.0 else medal.target
-    val ratio = (medal.progress / target).toFloat().coerceIn(0f, 1f)
+private fun AchievementBadgeTile(medal: Medal, onClick: () -> Unit) {
+    val ratio = medalRatio(medal)
     Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = if (highlighted) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
-        } else {
-            glassCardBorder()
-        },
+        border = glassCardBorder(),
         shadowElevation = glassCardElevation(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.aspectRatio(0.82f),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (medal.earned) {
-                        Color(0xFFFFC107).copy(alpha = 0.3f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    modifier = Modifier.size(46.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.EmojiEvents,
-                            contentDescription = null,
-                            tint = if (medal.earned) Color(0xFFFFC107) else MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
+        Column(
+            Modifier.padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = if (medal.earned) {
+                    Color(0xFFFFC107).copy(alpha = 0.32f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+                modifier = Modifier.size(52.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (medal.earned) Icons.Filled.EmojiEvents else Icons.Filled.Lock,
+                        contentDescription = null,
+                        tint = if (medal.earned) Color(0xFFFFC107) else MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(28.dp),
+                    )
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(medal.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    if (medal.category.isNotBlank()) {
-                        Text(
-                            medal.category,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                        )
-                    }
-                }
-                AchievementBadge(
-                    if (medal.earned) "Zdobyte" else "${(ratio * 100).toInt()}%",
-                    if (medal.earned) successColor() else MaterialTheme.colorScheme.primary,
-                )
             }
-            Text(medal.description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            val medalProgress by animateFloatAsState(
-                targetValue = if (medal.earned) 1f else ratio,
-                animationSpec = tween(700),
-                label = "medalProgress",
-            )
-            LinearProgressIndicator(
-                progress = { medalProgress },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(Pill),
-                color = if (medal.earned) successColor() else MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            Text(
+                medal.name,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                when {
-                    medal.earned && medal.earnedAt != null ->
-                        "Zdobyte ${achievementPolishDate(medal.earnedAt)}"
-                    medal.earned -> "Zdobyte"
-                    else -> "Postęp: ${achievementKgText(medal.progress)} / ${achievementKgText(target)}"
-                },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
+                if (medal.earned) "Zdobyte" else "${(ratio * 100).toInt()}%",
+                color = if (medal.earned) successColor() else MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 12.sp,
             )
         }
     }
 }
 
+/** Szczegóły odznaki w arkuszu: opis, kategoria, postęp i data zdobycia. */
+@Composable
+private fun AchievementDetails(medal: Medal) {
+    val target = if (medal.target <= 0.0) 1.0 else medal.target
+    val ratio = medalRatio(medal)
+    val animated by animateFloatAsState(
+        targetValue = ratio,
+        animationSpec = tween(700),
+        label = "medalProgress",
+    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(
+            shape = CircleShape,
+            color = if (medal.earned) {
+                Color(0xFFFFC107).copy(alpha = 0.32f)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+            modifier = Modifier.size(56.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    if (medal.earned) Icons.Filled.EmojiEvents else Icons.Filled.Lock,
+                    contentDescription = null,
+                    tint = if (medal.earned) Color(0xFFFFC107) else MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (medal.category.isNotBlank()) {
+                Text(
+                    medal.category,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                )
+            }
+            Text(
+                if (medal.earned) "Zdobyte" else "${(ratio * 100).toInt()}% do zdobycia",
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 16.sp,
+            )
+        }
+    }
+    if (medal.description.isNotBlank()) {
+        Text(medal.description, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+    }
+    LinearProgressIndicator(
+        progress = { animated },
+        modifier = Modifier.fillMaxWidth().height(10.dp).clip(Pill),
+        color = if (medal.earned) successColor() else MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+    )
+    Text(
+        when {
+            medal.earned && medal.earnedAt != null ->
+                "Zdobyte ${achievementPolishDate(medal.earnedAt)}"
+            medal.earned -> "Odznaka na Twoim koncie."
+            else -> "Postęp: ${achievementKgText(medal.progress)} / ${achievementKgText(target)}"
+        },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontSize = 13.sp,
+    )
+}

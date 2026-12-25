@@ -132,7 +132,7 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
             "login": athlete_login,
             "display_name": "Jan Testowy",
             "sex": "male",
-            "weight_category": "81"
+            "weight_category": "85"
         })),
     )
     .await;

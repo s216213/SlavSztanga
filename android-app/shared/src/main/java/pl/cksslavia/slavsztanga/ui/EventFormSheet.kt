@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import pl.cksslavia.slavsztanga.data.AthleteLite
 import pl.cksslavia.slavsztanga.data.EventBody
 import pl.cksslavia.slavsztanga.data.GroupLite
 import pl.cksslavia.slavsztanga.data.SportEvent
@@ -52,6 +53,7 @@ internal fun EventFormSheet(
     initialDay: LocalDate,
     existing: SportEvent?,
     groups: List<GroupLite>,
+    athletes: List<AthleteLite>,
     busy: Boolean,
     onDismiss: () -> Unit,
     onSave: (EventBody) -> Unit,
@@ -63,6 +65,13 @@ internal fun EventFormSheet(
     var kind by remember(existing?.id) { mutableStateOf(existing?.kind ?: "competition") }
     var date by remember(existing?.id) {
         mutableStateOf(existingStart?.toLocalDate() ?: initialDay)
+    }
+    var endDate by remember(existing?.id) {
+        mutableStateOf(
+            existing?.endsAt?.let {
+                runCatching { Instant.parse(it).atZone(WARSAW).toLocalDate() }.getOrNull()
+            },
+        )
     }
     var time by remember(existing?.id) {
         mutableStateOf(
@@ -82,9 +91,14 @@ internal fun EventFormSheet(
     var description by remember(existing?.id) { mutableStateOf(existing?.description ?: "") }
     var visibility by remember(existing?.id) { mutableStateOf(existing?.visibility ?: "all") }
     var groupId by remember(existing?.id) { mutableStateOf(existing?.groupId) }
+    // Odbiorcy „Tylko wybrani"; przy edycji wstępnie z detail (staff).
+    var audienceIds by remember(existing?.id) {
+        mutableStateOf(existing?.audience.orEmpty().map { it.athleteId }.toSet())
+    }
     var status by remember(existing?.id) { mutableStateOf(existing?.status ?: "published") }
     var triedSave by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
+    var pickingEndDate by remember { mutableStateOf(false) }
     var pickingDeadline by remember { mutableStateOf(false) }
 
     val parsedTime = remember(time) {
@@ -106,18 +120,39 @@ internal fun EventFormSheet(
     } else {
         null
     }
-    val valid = name.isNotBlank() && parsedTime != null &&
+    val audienceError = if (triedSave && visibility == "selected" && audienceIds.isEmpty()) {
+        "Wybierz co najmniej jednego odbiorcę."
+    } else null
+    val endDateError = if (triedSave && kind == "competition" &&
+        endDate != null && endDate!!.isBefore(date)
+    ) {
+        "Data do nie może być przed datą od."
+    } else {
+        null
+    }
+    val valid = name.isNotBlank() && (kind == "competition" || parsedTime != null) &&
+        (kind != "competition" || endDate == null || !endDate!!.isBefore(date)) &&
         (deadline == null || !deadline!!.isAfter(date)) &&
-        (visibility != "group" || groupId != null)
+        (visibility != "group" || groupId != null) &&
+        (visibility != "selected" || audienceIds.isNotEmpty())
 
     fun buildBody(saveStatus: String): EventBody {
-        val startsAt = date.atTime(parsedTime ?: LocalTime.of(10, 0))
-            .atZone(WARSAW).toInstant().toString()
+        // Zawody całodniowe, mogą być kilkudniowe: data od–do (północe).
+        val startsAt = if (kind == "competition") {
+            date.atStartOfDay(WARSAW).toInstant().toString()
+        } else {
+            date.atTime(parsedTime ?: LocalTime.of(10, 0))
+                .atZone(WARSAW).toInstant().toString()
+        }
         return EventBody(
             name = name.trim(),
             kind = kind,
             startsAt = startsAt,
-            endsAt = existing?.endsAt,
+            endsAt = if (kind == "competition") {
+                endDate?.atStartOfDay(WARSAW)?.toInstant()?.toString() ?: ""
+            } else {
+                existing?.endsAt
+            },
             location = location.trim(),
             organizer = organizer.trim(),
             description = description.trim(),
@@ -129,10 +164,14 @@ internal fun EventFormSheet(
             status = saveStatus,
             visibility = visibility,
             groupId = if (visibility == "group") groupId else existing?.groupId,
+            audienceAthleteIds = if (visibility == "selected") audienceIds.toList() else emptyList(),
         )
     }
 
     ModalBottomSheet(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.62f),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
@@ -198,16 +237,47 @@ internal fun EventFormSheet(
                 ) {
                     Text(date.format(DateTimeFormatter.ofPattern("d MMMM yyyy", PL)))
                 }
-                OutlinedTextField(
-                    value = time,
-                    onValueChange = { time = it },
-                    label = { Text("Godzina") },
-                    placeholder = { Text("10:00") },
-                    isError = timeError != null,
-                    supportingText = timeError?.let { { Text(it) } },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                if (kind != "competition") {
+                    OutlinedTextField(
+                        value = time,
+                        onValueChange = { time = it },
+                        label = { Text("Godzina") },
+                        placeholder = { Text("10:00") },
+                        isError = timeError != null,
+                        supportingText = timeError?.let { { Text(it) } },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                }
+            }
+            if (kind == "competition") {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = { pickingEndDate = true },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                    ) {
+                        Text(
+                            endDate?.let {
+                                "Do ${it.format(DateTimeFormatter.ofPattern("d MMM yyyy", PL))}"
+                            } ?: "Data do (kilkudniowe)",
+                        )
+                    }
+                    if (endDate != null) {
+                        TextButton(onClick = { endDate = null }) { Text("Jeden dzień") }
+                    }
+                }
+                endDateError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                }
+                Text(
+                    "Zawody całodniowe, mogą być kilkudniowe. Ważenie i wyjazd " +
+                        "względem pierwszego dnia; godzinę wyjazdu ustawisz tydzień przed.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
                 )
             }
             Row(
@@ -249,7 +319,7 @@ internal fun EventFormSheet(
                 value = categories,
                 onValueChange = { categories = it },
                 label = { Text("Kategorie wagowe / wiekowe") },
-                placeholder = { Text("Np. U20 M 65/71 kg") },
+                placeholder = { Text("Np. U20 M 65/70 kg") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
@@ -264,7 +334,7 @@ internal fun EventFormSheet(
                 listOf(
                     "all" to "Wszyscy zawodnicy",
                     "group" to "Grupa",
-                    "selected" to "Tylko zgłoszeni",
+                    "selected" to "Tylko wybrani",
                 ).forEach { (value, label) ->
                     FilterChip(
                         selected = visibility == value,
@@ -300,6 +370,20 @@ internal fun EventFormSheet(
                 groupError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                 }
+            }
+            if (visibility == "selected") {
+                AthleteAudiencePicker(
+                    athletes = athletes,
+                    selected = audienceIds,
+                    error = audienceError,
+                    onToggle = { athleteId ->
+                        audienceIds = if (athleteId in audienceIds) {
+                            audienceIds - athleteId
+                        } else {
+                            audienceIds + athleteId
+                        }
+                    },
+                )
             }
             if (existing != null) {
                 Text("Status", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -359,6 +443,16 @@ internal fun EventFormSheet(
             onPick = {
                 date = it
                 pickingDate = false
+            },
+        )
+    }
+    if (pickingEndDate) {
+        EventDatePicker(
+            initial = endDate ?: date,
+            onDismiss = { pickingEndDate = false },
+            onPick = {
+                endDate = it
+                pickingEndDate = false
             },
         )
     }

@@ -50,7 +50,7 @@ use self::search::*;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/schedule", get(schedule))
-        .route("/logs", get(list_logs).post(create_log))
+        .route("/logs", get(list_logs).post(create_log).delete(clear_logs))
         .route("/logs/{id}", get(get_log).delete(delete_log))
         .route("/sync", post(sync_logs))
         .route("/records", get(list_records).post(manual_record))

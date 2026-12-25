@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
 import { Modal } from "@/components/modal";
-import { Badge, Banner, Button, Card, Empty, Field, Pending, fieldClass } from "@/components/ui";
+import { BodyMassForm } from "@/components/body-mass-form";
+import { Badge, Banner, Button, Card, Empty, Pending } from "@/components/ui";
 import { api, readView } from "@/lib/api";
 import { formatKg, todayIso } from "@/lib/format";
 import { useFlags } from "@/lib/flags-context";
@@ -48,10 +49,8 @@ export function WeighInSection({ athleteId, own, category }: { athleteId: string
   }, [athleteId]);
   useEffect(load, [load]);
 
-  async function save() {
+  async function save(kg: number) {
     if (!target) return;
-    const kg = Number(mass.trim().replace(",", "."));
-    if (!Number.isFinite(kg) || kg < 20 || kg > 300) { setError("Podaj masę od 20 do 300 kg."); return; }
     const checkpoint = checkpointFor(target.starts_at.slice(0, 10), todayIso());
     setBusy(true); setError(null);
     try {
@@ -118,23 +117,14 @@ export function WeighInSection({ athleteId, own, category }: { athleteId: string
         </Card>
       ) : null}
       <Modal open={target != null} onClose={() => setTarget(null)} title="Wpisz masę" hint={target ? `${target.name} · ${target.starts_at.slice(0, 10)}${category ? ` · kategoria ${category} kg` : ""}` : undefined} icon="records">
-        <div className="flex flex-col gap-4">
-          {error ? <Banner kind="error">{error}</Banner> : null}
-          <Field label="Masa ciała (kg)">
-            <input className={fieldClass} inputMode="decimal" autoFocus value={mass} onChange={(e) => setMass(e.target.value)} placeholder="Np. 64,8" />
-          </Field>
-          {categoryDelta(Number(mass.replace(",", ".")) || null, category ?? null) != null ? (
-            <p className="text-sm text-mute">
-              {(categoryDelta(Number(mass.replace(",", ".")) || null, category ?? null) ?? 0) > 0
-                ? `Nad kategorię o ${formatKg(categoryDelta(Number(mass.replace(",", ".")) || null, category ?? null))} kg.`
-                : "W limicie kategorii."}
-            </p>
-          ) : null}
-          <div className="flex gap-2">
-            <Button disabled={busy} onClick={() => void save()}>{busy ? "Zapisywanie…" : "Zapisz masę"}</Button>
-            <Button tone="ghost" onClick={() => setTarget(null)}>Anuluj</Button>
-          </div>
-        </div>
+        {error ? <Banner kind="error">{error}</Banner> : null}
+        <BodyMassForm
+          initialKg={mass}
+          busy={busy}
+          hint="Ten sam wpis co masa ciała — zapisze się też w historii masy i Sinclair."
+          onSave={(kg) => save(kg)}
+          onCancel={() => setTarget(null)}
+        />
       </Modal>
     </div>
   );

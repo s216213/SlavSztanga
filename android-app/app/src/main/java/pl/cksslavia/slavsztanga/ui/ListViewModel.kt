@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -106,6 +108,25 @@ class ListViewModel @Inject constructor(
             { api.logs() },
         ) { logs = it }
         loading = false
+    }
+
+    var clearingHistory by mutableStateOf(false)
+    var historyMessage by mutableStateOf<String?>(null)
+
+    fun clearHistory(onDone: () -> Unit) {
+        if (clearingHistory) return
+        viewModelScope.launch {
+            clearingHistory = true
+            historyMessage = null
+            runCatching { api.clearLogs() }
+                .onSuccess {
+                    logs = emptyList()
+                    historyMessage = "Usunięto historię treningów."
+                    onDone()
+                }
+                .onFailure { historyMessage = "Nie udało się wyczyścić historii. Spróbuj ponownie." }
+            clearingHistory = false
+        }
     }
 
     fun loadRecords() = viewModelScope.launch {
@@ -225,6 +246,7 @@ class ListViewModel @Inject constructor(
 fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
     androidx.compose.runtime.LaunchedEffect(Unit) { model.loadLogs() }
     var query by androidx.compose.runtime.remember { mutableStateOf("") }
+    var clearOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
     val visibleLogs = model.logs.filter { log ->
         query.isBlank() ||
             log.date.contains(query) ||
@@ -247,6 +269,49 @@ fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
             }
             if (model.logs.size > 4) {
                 MinimalSearchField(query, { query = it }, "Szukaj w historii")
+            }
+            model.historyMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+            }
+            if (model.logs.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { clearOpen = true },
+                    shape = Pill,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                ) {
+                    Text("Wyczyść historię", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (clearOpen) {
+                MinimalSheet(title = "Wyczyścić historię treningów?", onDismiss = { clearOpen = false }) {
+                    Text(
+                        "Usuniesz wszystkie wpisy treningów (${model.logs.size}). Serie i komentarze znikną, " +
+                            "a statystyki i osiągnięcia zostaną przeliczone. Rekordy i masa ciała zostają. " +
+                            "Tej operacji nie da się cofnąć.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 14.sp,
+                    )
+                    Button(
+                        onClick = { model.clearHistory { clearOpen = false } },
+                        enabled = !model.clearingHistory,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError,
+                        ),
+                        shape = Pill,
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                    ) {
+                        Text(
+                            if (model.clearingHistory) "Usuwanie…" else "Usuń wszystkie wpisy",
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { clearOpen = false },
+                        shape = Pill,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Anuluj") }
+                }
             }
             if (model.logs.isNotEmpty() && visibleLogs.isEmpty()) {
                 MinimalEmptyState(

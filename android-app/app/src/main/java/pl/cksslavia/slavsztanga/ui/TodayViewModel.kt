@@ -22,6 +22,8 @@ import pl.cksslavia.slavsztanga.data.ScheduleItem
 import pl.cksslavia.slavsztanga.data.ScheduleOut
 import pl.cksslavia.slavsztanga.widget.WidgetCache
 import pl.cksslavia.slavsztanga.data.ScheduleSession
+import pl.cksslavia.slavsztanga.data.TrainingScheduleEntry
+import pl.cksslavia.slavsztanga.data.TrainingScheduleList
 import pl.cksslavia.slavsztanga.data.SessionStore
 import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.data.SyncWorker
@@ -48,8 +50,6 @@ import javax.inject.Inject
 
 enum class SetOutcome { SUCCESS, FAILED, SKIPPED }
 
-// Powtórzenia i ciężar trzymamy jako tekst, żeby pole dało się wyczyścić
-// i wpisać przecinek dziesiętny; parsowanie następuje dopiero przy zapisie.
 data class SetDraft(
     val repsText: String,
     val weightText: String,
@@ -92,6 +92,7 @@ class TodayViewModel @Inject constructor(
     var lastUpdatedAt by mutableStateOf<Long?>(null)
     var fromCache by mutableStateOf(false)
     var weekSessions by mutableStateOf<List<ScheduleSession>>(emptyList())
+    var trainingSchedule by mutableStateOf<List<TrainingScheduleEntry>>(emptyList())
     var refreshing by mutableStateOf(false)
     var logged by mutableStateOf<Set<String>>(emptySet())
     var tomorrow by mutableStateOf<ScheduleSession?>(null)
@@ -107,16 +108,11 @@ class TodayViewModel @Inject constructor(
     var lastLogLabel by mutableStateOf<String?>(null)
     var saveStates by mutableStateOf<Map<String, ItemSaveState>>(emptyMap())
     var saveMessages by mutableStateOf<Map<String, String>>(emptyMap())
-    // itemId -> clientId wpisu czekającego w outboxie; ponowny zapis po edycji
-    // nadpisuje ten sam wpis zamiast tworzyć duplikat.
     private val outboxClientIds = mutableMapOf<String, String>()
     private var shownAssignmentId: String? = null
 
     init {
-        // Licznik „czeka na wysłanie" żyje na Flow z Room, więc odświeża się
-        // też po wysyłce przez SyncWorker w tle.
         viewModelScope.launch {
-            // Cache poprzedniego konta nie zostaje na urządzeniu.
             offline.pruneOtherUsersCache()
             offline.pendingFlow().collect { count ->
                 pending = count
@@ -147,7 +143,6 @@ class TodayViewModel @Inject constructor(
     fun refresh() {
         registerPush()
         viewModelScope.launch {
-            // Flagi przy każdym odświeżeniu ekranu Dziś.
             flagStore.refresh(api)
             refreshing = true
             val from = LocalDate.now().minusDays(6).toString()
@@ -200,6 +195,13 @@ class TodayViewModel @Inject constructor(
                     "$whenLabel · ${event.name}"
                 }
                 WidgetCache.saveEvent(context, next?.name, next?.startsAt)
+            }
+            runCatching { api.myTrainingSchedule() }.getOrNull()?.let { result ->
+                trainingSchedule = result.schedule.filter { it.active }
+                offline.write("training-schedule", result)
+            } ?: run {
+                trainingSchedule = offline.read("training-schedule", TrainingScheduleList::class.java)
+                    ?.value?.schedule?.filter { it.active } ?: emptyList()
             }
             myProgram = runCatching { api.myProgram().program }.getOrNull()
             runCatching { api.records().current }.getOrNull()?.let { current ->

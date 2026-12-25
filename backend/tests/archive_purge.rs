@@ -98,7 +98,7 @@ async fn create_athlete(app: &axum::Router, admin: &str, login: &str, name: &str
             "login": login,
             "display_name": name,
             "sex": "male",
-            "weight_category": "81",
+            "weight_category": "85",
         })),
     )
     .await;

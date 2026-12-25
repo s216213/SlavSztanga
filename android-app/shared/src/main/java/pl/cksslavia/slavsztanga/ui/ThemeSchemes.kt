@@ -143,8 +143,9 @@ fun campColor(): Color =
 // ---------------------------------------------------------------------------
 
 /**
- * Schemat Glass UI na bazie standardowego: wyraźnie półprzezroczyste
- * powierzchnie (karty używają głównie `surface`/`surfaceVariant`), jasne
+ * Schemat Glass UI na bazie standardowego: półprzezroczyste karty,
+ * ale arkusze/dialogi/menu (surfaceContainer*) w pełni nieprzezroczyste,
+ * żeby treść spod spodu nie przebijała przez modal. Jasne
  * świetlne obramowania i przezroczyste `background` — dzięki temu Scaffoldy
  * (także te z jawnym `containerColor = background`) przepuszczają gradient
  * spod treści zamiast malować nad nim płaskie tło, co wcześniej kasowało
@@ -153,22 +154,22 @@ fun campColor(): Color =
  */
 private fun glassScheme(base: androidx.compose.material3.ColorScheme, dark: Boolean) = base.copy(
     background = Color.Transparent,
-    surface = base.surface.copy(alpha = if (dark) 0.40f else 0.54f),
-    surfaceVariant = base.surfaceVariant.copy(alpha = if (dark) 0.32f else 0.44f),
-    surfaceDim = base.surfaceDim.copy(alpha = if (dark) 0.35f else 0.50f),
-    surfaceBright = base.surfaceBright.copy(alpha = if (dark) 0.48f else 0.62f),
-    surfaceContainerLowest = base.surfaceContainerLowest.copy(alpha = if (dark) 0.42f else 0.56f),
-    surfaceContainerLow = base.surfaceContainerLow.copy(alpha = if (dark) 0.55f else 0.68f),
-    surfaceContainer = base.surfaceContainer.copy(alpha = if (dark) 0.60f else 0.72f),
-    surfaceContainerHigh = base.surfaceContainerHigh.copy(alpha = if (dark) 0.68f else 0.80f),
-    surfaceContainerHighest = base.surfaceContainerHighest.copy(alpha = if (dark) 0.75f else 0.85f),
-    primaryContainer = base.primaryContainer.copy(alpha = if (dark) 0.55f else 0.70f),
-    secondaryContainer = base.secondaryContainer.copy(alpha = if (dark) 0.48f else 0.62f),
-    tertiaryContainer = base.tertiaryContainer.copy(alpha = if (dark) 0.48f else 0.62f),
-    errorContainer = base.errorContainer.copy(alpha = if (dark) 0.58f else 0.72f),
+    surface = base.surface.copy(alpha = if (dark) 0.66f else 0.78f),
+    surfaceVariant = base.surfaceVariant.copy(alpha = if (dark) 0.54f else 0.66f),
+    surfaceDim = base.surfaceDim.copy(alpha = if (dark) 0.62f else 0.74f),
+    surfaceBright = base.surfaceBright.copy(alpha = if (dark) 0.72f else 0.82f),
+    surfaceContainerLowest = base.surfaceContainerLowest,
+    surfaceContainerLow = base.surfaceContainerLow,
+    surfaceContainer = base.surfaceContainer,
+    surfaceContainerHigh = base.surfaceContainerHigh,
+    surfaceContainerHighest = base.surfaceContainerHighest,
+    primaryContainer = base.primaryContainer.copy(alpha = if (dark) 0.76f else 0.84f),
+    secondaryContainer = base.secondaryContainer.copy(alpha = if (dark) 0.72f else 0.80f),
+    tertiaryContainer = base.tertiaryContainer.copy(alpha = if (dark) 0.72f else 0.80f),
+    errorContainer = base.errorContainer.copy(alpha = if (dark) 0.80f else 0.86f),
     outline = Color.White.copy(alpha = if (dark) 0.55f else 0.90f),
     outlineVariant = Color.White.copy(alpha = if (dark) 0.28f else 0.60f),
-    onSurfaceVariant = if (dark) Color(0xFFB9C6D4) else Color(0xFF3D4A5C),
+    onSurfaceVariant = if (dark) Color(0xFFD3DEE9) else Color(0xFF2E3B4D),
     inverseSurface = base.inverseSurface.copy(alpha = 0.90f),
     // Bez tonalnego domieszania akcentu do półprzezroczystych powierzchni.
     surfaceTint = Color.Transparent,

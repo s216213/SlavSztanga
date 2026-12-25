@@ -15,6 +15,7 @@ export function AchievementAdmin() {
   const [error, setError] = useState<string | null>(null);
   const [ruleError, setRuleError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [tab, setTab] = useState<"active" | "archived">("active");
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({
     name: "",
@@ -24,7 +25,7 @@ export function AchievementAdmin() {
     threshold: "80",
   });
   useEffect(() => {
-    api<{ achievements: AchievementDef[] }>("/admin/achievements")
+    api<{ achievements: AchievementDef[] }>("/admin/achievements?include_archived=true")
       .then((data) => setRows(data.achievements))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, []);
@@ -60,7 +61,7 @@ export function AchievementAdmin() {
       feedback.toast(editing ? "Zapisano osiągnięcie" : "Dodano osiągnięcie");
       setEditing(null);
       setFormOpen(false);
-      const data = await api<{ achievements: AchievementDef[] }>("/admin/achievements");
+      const data = await api<{ achievements: AchievementDef[] }>("/admin/achievements?include_archived=true");
       setRows(data.achievements);
       setForm({ name: "", description: "", category: form.category, kind: form.kind, threshold: form.threshold });
     } catch (err) {
@@ -73,13 +74,38 @@ export function AchievementAdmin() {
     if (!ok) return;
     try {
       await api(`/admin/achievements/${row.id}`, { method: "DELETE" });
-      setRows((current) => current?.filter((item) => item.id !== row.id) ?? null);
+      setRows((current) => current?.map((item) => (item.id === row.id ? { ...item, archived: true, active: false } : item)) ?? null);
       feedback.toast("Zarchiwizowano", () =>
         void api(`/admin/achievements/${row.id}/restore`, { method: "POST" }).then(async () => {
-          const data = await api<{ achievements: AchievementDef[] }>("/admin/achievements");
+          const data = await api<{ achievements: AchievementDef[] }>("/admin/achievements?include_archived=true");
           setRows(data.achievements);
         }),
       );
+    } catch (err) {
+      setRuleError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+
+  async function restore(row: AchievementDef) {
+    try {
+      await api(`/admin/achievements/${row.id}/restore`, { method: "POST" });
+      setRows((current) => current?.map((item) => (item.id === row.id ? { ...item, archived: false, active: true } : item)) ?? null);
+      feedback.toast("Przywrócono osiągnięcie");
+    } catch (err) {
+      setRuleError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
+  async function removePermanent(row: AchievementDef) {
+    const ok = await feedback.confirm(
+      `Usunąć na stałe „${row.name}”? Zdobyte odznaki zawodników też znikną. Tej operacji nie da się cofnąć.`,
+    );
+    if (!ok) return;
+    try {
+      await api(`/admin/achievements/${row.id}/permanent`, { method: "DELETE" });
+      setRows((current) => current?.filter((item) => item.id !== row.id) ?? null);
+      feedback.toast("Usunięto na stałe");
     } catch (err) {
       setRuleError(err instanceof Error ? err.message : t.error);
     }
@@ -197,8 +223,19 @@ export function AchievementAdmin() {
           onAction={() => setFormOpen(true)}
         />
       ) : null}
+      <div className="flex gap-2" role="tablist" aria-label="Osiągnięcia">
+        <Button tone={tab === "active" ? "accent" : "line"} onClick={() => setTab("active")}>
+          Aktywne ({rows.filter((row) => !row.archived).length})
+        </Button>
+        <Button tone={tab === "archived" ? "accent" : "line"} onClick={() => setTab("archived")}>
+          Archiwum ({rows.filter((row) => row.archived).length})
+        </Button>
+      </div>
+      {rows.filter((row) => (tab === "archived" ? row.archived : !row.archived)).length === 0 ? (
+        <Empty title={tab === "archived" ? "Archiwum jest puste" : "Brak aktywnych osiągnięć"} text={tab === "archived" ? "Zarchiwizowane odznaki pojawią się tutaj." : "Dodaj nowe osiągnięcie albo przywróć z archiwum."} />
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
-      {rows.map((row) => (
+      {rows.filter((row) => (tab === "archived" ? row.archived : !row.archived)).map((row) => (
         <Card key={row.id} className={`rounded-[24px] p-4 sm:p-5 ${row.active ? "" : "opacity-60"}`}>
           <div className="flex items-start gap-3">
             <span
@@ -215,15 +252,23 @@ export function AchievementAdmin() {
               <p className="text-lg leading-snug font-extrabold tracking-[-0.01em] break-words">{row.name}</p>
               <p className="mt-0.5 text-sm leading-relaxed break-words text-mute">{row.description}</p>
             </div>
-            <Badge tone={row.active ? "good" : "neutral"}>{row.active ? "Aktywne" : "Wyłączone"}</Badge>
+            <Badge tone={row.archived ? "neutral" : row.active ? "good" : "neutral"}>{row.archived ? "Archiwum" : row.active ? "Aktywne" : "Wyłączone"}</Badge>
           </div>
           <p className="mt-3 text-xs font-semibold tracking-wide text-faint uppercase">
             {row.category} · {ruleLabel(row.rule)}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
+            {row.archived ? (
+              <>
+                <Button tone="line" onClick={() => void restore(row)}>Przywróć</Button>
+                <Button tone="danger" onClick={() => void removePermanent(row)}>Usuń na stałe</Button>
+              </>
+            ) : (
             <Button tone="line" onClick={() => void toggle(row)}>
               {row.active ? "Wyłącz" : "Włącz"}
             </Button>
+            )}
+            {!row.archived ? (<>
             <Button
               tone="line"
               onClick={() => {
@@ -249,6 +294,7 @@ export function AchievementAdmin() {
             <Button tone="danger" onClick={() => void remove(row)}>
               {t.archive}
             </Button>
+            </>) : null}
           </div>
         </Card>
       ))}

@@ -25,6 +25,7 @@ export type AchievementDef = {
   category: string;
   rule: unknown;
   active: boolean;
+  archived?: boolean;
 };
 
 export function auditLabel(action: string) {

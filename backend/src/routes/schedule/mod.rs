@@ -34,6 +34,7 @@ pub fn router() -> Router<AppState> {
             "/training-schedule",
             get(list_schedule).post(create_schedule),
         )
+        .route("/training-schedule/mine", get(my_schedule))
         .route(
             "/training-schedule/{id}",
             axum::routing::patch(patch_schedule).delete(delete_schedule),
@@ -170,6 +171,62 @@ async fn list_schedule(
         .map(schedule_json)
         .collect();
     Ok(Json(json!({"schedule": visible})))
+}
+
+#[derive(sqlx::FromRow)]
+struct MyScheduleRow {
+    id: Uuid,
+    club_id: Uuid,
+    club_name: String,
+    group_id: Option<Uuid>,
+    group_name: Option<String>,
+    weekday: i16,
+    start_time: String,
+    end_time: String,
+    active: bool,
+}
+
+/// Harmonogram dla ekranu Dziś zawodnika: tylko aktywne wpisy jego
+/// klubu (i jego grupy albo całego klubu), ustalane przez trenera.
+/// Podgląd jako zawodnik pokazuje harmonogram oglądanego zawodnika.
+async fn my_schedule(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        MyScheduleRow,
+        r#"select ts.id, ts.club_id, c.name as club_name, ts.group_id,
+                  g.name as group_name, ts.weekday, ts.start_time,
+                  ts.end_time, ts.active
+           from athletes a
+           join training_schedule ts
+             on ts.club_id = a.club_id and ts.active
+            and (ts.group_id is null or ts.group_id = a.group_id)
+           join clubs c on c.id = ts.club_id and c.archived_at is null
+           left join groups g on g.id = ts.group_id
+           where a.user_id = $1
+           order by ts.weekday, ts.start_time"#,
+        actor.effective_id()
+    )?;
+    let schedule: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "club_id": row.club_id,
+                "club_name": row.club_name,
+                "group_id": row.group_id,
+                "group_name": row.group_name,
+                "weekday": row.weekday,
+                "start_time": row.start_time,
+                "end_time": row.end_time,
+                "active": row.active,
+            })
+        })
+        .collect();
+    Ok(Json(json!({"schedule": schedule})))
 }
 
 #[derive(Deserialize)]

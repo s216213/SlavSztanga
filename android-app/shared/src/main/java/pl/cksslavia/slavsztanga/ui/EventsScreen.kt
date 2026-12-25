@@ -130,7 +130,7 @@ fun EventsScreen(
                             detail,
                             trainer,
                             model,
-                            onEdit = { editing = detail },
+                            onEdit = { model.openForEdit(detail) { editing = it } },
                             onDelete = { deleting = detail },
                         )
                     }
@@ -259,8 +259,8 @@ fun EventsScreen(
                 selectedDay = null
             },
             onEdit = { event ->
-                editing = event
                 selectedDay = null
+                model.openForEdit(event) { editing = it }
             },
             onDelete = { event -> deleting = event },
             onConfirm = { event, present -> model.confirm(event.id, present) },
@@ -272,6 +272,7 @@ fun EventsScreen(
             initialDay = day,
             existing = null,
             groups = model.groups,
+            athletes = model.athletes,
             busy = model.busy,
             onDismiss = { formDay = null },
             onSave = { body -> model.create(body) { formDay = null } },
@@ -283,6 +284,7 @@ fun EventsScreen(
             initialDay = EventCalendar.eventDay(event) ?: LocalDate.now(WARSAW),
             existing = event,
             groups = model.groups,
+            athletes = model.athletes,
             busy = model.busy,
             onDismiss = { editing = null },
             onSave = { body -> model.update(event.id, body) { editing = null } },
@@ -291,6 +293,9 @@ fun EventsScreen(
 
     deleting?.let { event ->
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { deleting = null },
             title = { Text("Odwołać i usunąć wydarzenie?") },
             text = {
@@ -328,6 +333,9 @@ private fun DaySheet(
     onConfirm: (SportEvent, Boolean) -> Unit,
 ) {
     ModalBottomSheet(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.62f),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {

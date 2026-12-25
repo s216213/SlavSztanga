@@ -19,9 +19,11 @@ import pl.cksslavia.slavsztanga.data.AthleteLite
 import pl.cksslavia.slavsztanga.data.ConfirmEntryBody
 import pl.cksslavia.slavsztanga.data.EntryUpdateBody
 import pl.cksslavia.slavsztanga.data.EventBody
+import pl.cksslavia.slavsztanga.data.ExternalParticipantBody
 import pl.cksslavia.slavsztanga.data.GroupLite
 import pl.cksslavia.slavsztanga.data.SlavApi
 import pl.cksslavia.slavsztanga.data.SportEvent
+import pl.cksslavia.slavsztanga.data.WithdrawalDecisionBody
 import pl.cksslavia.slavsztanga.widget.WidgetCache
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -72,6 +74,23 @@ internal fun eventWhen(iso: String): String = runCatching {
     Instant.parse(iso).atZone(WARSAW)
         .format(DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", PL))
 }.getOrDefault(iso)
+
+/** Zawody całodniowe, mogą być kilkudniowe: data od–do. Pozostałe typy z godziną. */
+internal fun eventWhen(event: SportEvent): String =
+    if (event.kind == "competition") {
+        runCatching {
+            val format = DateTimeFormatter.ofPattern("d MMMM yyyy", PL)
+            val start = Instant.parse(event.startsAt).atZone(WARSAW)
+            val end = event.endsAt?.let { Instant.parse(it).atZone(WARSAW) }
+            if (end != null && end.toLocalDate().isAfter(start.toLocalDate())) {
+                "${start.format(format)}–${end.format(format)} (cały dzień)"
+            } else {
+                "${start.format(format)} (cały dzień)"
+            }
+        }.getOrDefault(event.startsAt)
+    } else {
+        eventWhen(event.startsAt)
+    }
 
 internal fun eventTime(iso: String): String = runCatching {
     Instant.parse(iso).atZone(WARSAW)
@@ -200,12 +219,35 @@ class EventsViewModel @Inject constructor(
         detail = null
     }
 
-    private fun act(ok: String, block: suspend () -> Unit) {
+    /**
+     * Edycja zawsze na świeżych szczegółach: lista wydarzeń nie niesie
+     * wybranych odbiorców (audience jest tylko w detail dla staffu),
+     * więc formularz z samej listy mógłby ich zgubić. Przy błędzie
+     * otwieramy formularz na danych z listy — walidacja „Tylko wybrani"
+     * i tak wymusi ponowny wybór zamiast cichego wyczyszczenia.
+     */
+    fun openForEdit(event: SportEvent, onDone: (SportEvent) -> Unit) {
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                if (athletes.isEmpty()) {
+                    athletes = runCatching { api.athletes() }.getOrDefault(athletes)
+                }
+                onDone(runCatching { api.event(event.id) }.getOrDefault(event))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private fun act(ok: String, onDone: () -> Unit = {}, block: suspend () -> Unit) {
         if (busy) return
         viewModelScope.launch {
             busy = true
             try {
                 block()
+                onDone()
                 _toasts.tryEmit(ok)
                 detail?.id?.let { detail = runCatching { api.event(it) }.getOrDefault(detail) }
                 events = runCatching { api.events().events }.getOrDefault(events)
@@ -297,4 +339,77 @@ class EventsViewModel @Inject constructor(
     fun saveEntry(eventId: String, athleteId: String, body: EntryUpdateBody) = act(
         "Zapisano start zawodnika.",
     ) { api.updateEntry(eventId, athleteId, body) }
+
+    /** Prośba zawodnika o cofnięcie zgłoszenia; detail odświeża act(). */
+    fun requestWithdrawal(eventId: String) = act(
+        "Wysłano prośbę o cofnięcie zgłoszenia. Trener dostał powiadomienie.",
+    ) { api.requestWithdrawal(eventId) }
+
+    fun withdrawalDecision(eventId: String, athleteId: String, approve: Boolean) = act(
+        if (approve) {
+            "Cofnięto zgłoszenie zawodnika. Dostał powiadomienie."
+        } else {
+            "Odrzucono prośbę o cofnięcie. Zawodnik dostał powiadomienie."
+        },
+    ) { api.withdrawalDecision(eventId, athleteId, WithdrawalDecisionBody(approve)) }
+
+    /** Trener cofa zgłoszenie od razu, bez prośby zawodnika. */
+    fun deleteEntry(eventId: String, athleteId: String) = act(
+        "Cofnięto zgłoszenie zawodnika. Dostał powiadomienie.",
+    ) { api.deleteEntry(eventId, athleteId) }
+
+    fun addExternalParticipant(
+        eventId: String,
+        body: ExternalParticipantBody,
+        onDone: () -> Unit,
+    ) = act("Dodano uczestnika bez konta.", onDone) {
+        api.addExternalParticipant(eventId, body)
+    }
+
+    fun updateExternalParticipant(
+        eventId: String,
+        participantId: String,
+        body: ExternalParticipantBody,
+        onDone: () -> Unit,
+    ) = act("Zapisano uczestnika bez konta.", onDone) {
+        api.updateExternalParticipant(eventId, participantId, body)
+    }
+
+    fun deleteExternalParticipant(
+        eventId: String,
+        participantId: String,
+        onDone: () -> Unit,
+    ) = act("Usunięto uczestnika bez konta.", onDone) {
+        api.deleteExternalParticipant(eventId, participantId)
+    }
+
+    /** Wyjazd na zawody: zapis obowiązkowo wysyła push do zgłoszonych. */
+    fun setDeparture(eventId: String, departureAtIso: String, place: String) {
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                val result = api.setDeparture(
+                    eventId,
+                    pl.cksslavia.slavsztanga.data.DepartureBody(departureAtIso, place),
+                )
+                _toasts.tryEmit(
+                    when {
+                        departureAtIso.isBlank() && result.notified > 0 ->
+                            "Wyjazd odwołany. Push wysłany do ${result.notified} zawodników."
+                        result.notified > 0 ->
+                            "Wyjazd zapisany. Push wysłany do ${result.notified} zgłoszonych zawodników."
+                        else ->
+                            "Wyjazd zapisany. Brak zgłoszonych — push pójdzie przy zgłoszeniu."
+                    },
+                )
+                detail?.id?.let { detail = runCatching { api.event(it) }.getOrDefault(detail) }
+                events = runCatching { api.events().events }.getOrDefault(events)
+            } catch (e: Exception) {
+                _toasts.tryEmit(ApiErrors.message(e))
+            } finally {
+                busy = false
+            }
+        }
+    }
 }

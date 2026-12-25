@@ -57,6 +57,9 @@ internal fun CopyWeekSheet(model: PlanCreatorViewModel, onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.62f),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {

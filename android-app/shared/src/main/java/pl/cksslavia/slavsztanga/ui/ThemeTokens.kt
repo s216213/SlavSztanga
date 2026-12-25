@@ -240,7 +240,7 @@ fun glassCardElevation(standard: Dp = 0.dp): Dp = if (isGlassStyle()) 10.dp else
 fun glassBarContainerColor(): Color {
     val surface = MaterialTheme.colorScheme.surface
     return if (isGlassStyle()) {
-        surface.copy(alpha = if (LocalSlavDarkTheme.current) 0.58f else 0.70f)
+        surface.copy(alpha = if (LocalSlavDarkTheme.current) 0.88f else 0.92f)
     } else {
         surface
     }

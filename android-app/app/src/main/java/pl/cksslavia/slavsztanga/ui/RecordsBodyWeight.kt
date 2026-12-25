@@ -194,33 +194,22 @@ internal fun RecordsBodyWeightSection(
                     fontSize = 14.sp,
                 )
             }
-            OutlinedTextField(
-                model.body,
-                { model.body = sanitizeDecimalInput(it) },
-                label = { Text("Nowa masa ciała (kg)") },
-                placeholder = { Text("np. 64,5") },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                singleLine = true,
-                enabled = !model.savingBody,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { model.saveBody() }),
-            )
+            // Jeden wpis masy: ten sam arkusz co ważenie przed zawodami.
+            var weighOpen by remember { mutableStateOf(false) }
             Button(
-                onClick = { model.saveBody() },
-                enabled = !model.savingBody,
+                onClick = { weighOpen = true },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = Pill,
             ) {
-                if (model.savingBody) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Zapisywanie…")
-                } else {
-                    Icon(Icons.Filled.MonitorWeight, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Zapisz masę")
-                }
+                Icon(Icons.Filled.MonitorWeight, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Wpisz masę ciała")
+            }
+            if (weighOpen) {
+                WeighInSheet(onDismiss = {
+                    weighOpen = false
+                    model.loadRecords()
+                })
             }
             if (bodyEntries.isNotEmpty()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))

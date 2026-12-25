@@ -12,6 +12,7 @@ import { useFlags } from "@/lib/flags-context";
 import { lifts, t } from "@/lib/i18n/pl";
 import { draftsFrom } from "./shared";
 import { OwnTrainingCard } from "./own-training";
+import { AthleteTrainingScheduleCard } from "./training-schedule-card";
 import { useToday } from "./use-today";
 
 export function TodayScreen() {
@@ -145,6 +146,8 @@ export function TodayScreen() {
           {tomorrow ? <p className="text-sm text-mute">Jutro: <strong className="text-paper">{tomorrow.plan_name}</strong></p> : null}
         </>
       )}
+
+      <AthleteTrainingScheduleCard />
 
       {/* Szybkie logowanie serii — jeden arkusz na ćwiczenie. */}
       <Modal open={draft != null} onClose={() => setLogging(null)} title={draft?.item.exercise_name ?? "Serie"}

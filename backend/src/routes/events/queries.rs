@@ -25,6 +25,8 @@ pub(super) struct EventRow {
     pub(super) url: Option<String>,
     pub(super) registration_deadline: Option<DateTime<Utc>>,
     pub(super) categories: String,
+    pub(super) departure_at: Option<DateTime<Utc>>,
+    pub(super) departure_place: String,
     pub(super) status: String,
     pub(super) visibility: String,
     pub(super) group_id: Option<Uuid>,
@@ -38,12 +40,17 @@ pub(super) struct EventRow {
 
 pub(super) const EVENT_SELECT: &str = r#"select e.id, e.coach_id, e.name, e.kind, e.starts_at, e.ends_at,
        e.location, e.organizer, e.description, e.url, e.registration_deadline,
-       e.categories, e.status, e.visibility, e.group_id, g.name as group_name,
+       e.categories, e.departure_at, e.departure_place,
+       e.status, e.visibility, e.group_id, g.name as group_name,
        u.display_name as coach_name,
-       (select count(*) from event_entries ee where ee.event_id = e.id
-          and ee.status <> 'declined' and ee.status <> 'withdrawn') as entries_count,
-       (select count(*) from event_entries ee where ee.event_id = e.id
-          and (ee.status = 'confirmed' or ee.status = 'registered')) as confirmed_count,
+       ((select count(*) from event_entries ee where ee.event_id = e.id
+          and ee.status <> 'declined' and ee.status <> 'withdrawn')
+        + (select count(*) from event_external_participants ep
+             where ep.event_id = e.id)) as entries_count,
+       ((select count(*) from event_entries ee where ee.event_id = e.id
+          and (ee.status = 'confirmed' or ee.status = 'registered'))
+        + (select count(*) from event_external_participants ep
+             where ep.event_id = e.id)) as confirmed_count,
        e.created_at, e.updated_at
    from events e
    join users u on u.id = e.coach_id
@@ -56,6 +63,7 @@ pub(super) struct EntryRow {
     pub(super) display_name: String,
     pub(super) login: String,
     pub(super) sex: Option<String>,
+    pub(super) birth_date: Option<chrono::NaiveDate>,
     pub(super) weight_category_profile: Option<String>,
     pub(super) group_name: Option<String>,
     pub(super) status: String,
@@ -67,14 +75,16 @@ pub(super) struct EntryRow {
     pub(super) clean_and_jerk_kg: Option<f64>,
     pub(super) place: Option<i32>,
     pub(super) note: String,
+    pub(super) withdrawal_requested_at: Option<DateTime<Utc>>,
     pub(super) updated_at: DateTime<Utc>,
 }
 
 pub(super) const ENTRY_SELECT: &str = r#"select ee.event_id, ee.athlete_id, u.display_name, u.login, u.sex,
-       a.weight_category as weight_category_profile, g.name as group_name,
+       a.birth_date, a.weight_category as weight_category_profile, g.name as group_name,
        ee.status, ee.weight_category, ee.declared_snatch_kg,
        ee.declared_clean_and_jerk_kg, ee.body_weight_kg, ee.snatch_kg,
-       ee.clean_and_jerk_kg, ee.place, ee.note, ee.updated_at
+       ee.clean_and_jerk_kg, ee.place, ee.note, ee.withdrawal_requested_at,
+       ee.updated_at
    from event_entries ee
    join users u on u.id = ee.athlete_id
    left join athletes a on a.user_id = ee.athlete_id
@@ -113,7 +123,12 @@ pub(super) fn kind_label(kind: &str) -> &'static str {
 }
 
 pub(super) fn parse_datetime(value: &str, label: &str) -> Result<DateTime<Utc>, AppError> {
-    DateTime::parse_from_rfc3339(value.trim())
+    let value = value.trim();
+    // Sama data (zawody całodniowe) = północ Europe/Warsaw tego dnia.
+    if let Ok(date) = chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d") {
+        return Ok(warsaw_midnight(date));
+    }
+    DateTime::parse_from_rfc3339(value)
         .map(|parsed| parsed.with_timezone(&Utc))
         .map_err(|_| AppError::validation(format!("{label}: podaj datę i godzinę w formacie ISO")))
 }
@@ -169,6 +184,18 @@ pub(super) async fn athlete_can_see(
     let Some(athlete) = access::load_athlete(state, athlete_id).await? else {
         return Ok(false);
     };
+    if event.visibility == "selected" {
+        // Wybrani przez trenera widzą zawody jeszcze przed zgłoszeniem;
+        // niewybrani nie widzą ich wcale (lista, szczegóły, powiadomienia).
+        let chosen: i64 = dbq!(
+            scalar_one,
+            pool & state.pool,
+            "select count(*) from event_audience where event_id = $1 and athlete_id = $2",
+            event.id,
+            athlete_id
+        )?;
+        return Ok(chosen > 0);
+    }
     Ok(match event.visibility.as_str() {
         "all" => athlete.coach_id == event.coach_id,
         "group" => athlete.coach_id == event.coach_id && athlete.group_id == event.group_id,
@@ -216,9 +243,13 @@ pub(super) async fn recipients(state: &AppState, event: &EventRow) -> Result<Vec
             fetch_all,
             pool & state.pool,
             (Uuid,),
-            r#"select ee.athlete_id from event_entries ee
-               join users u on u.id = ee.athlete_id
-               where ee.event_id = $1 and u.blocked = false"#,
+            r#"select chosen.athlete_id from (
+                   select athlete_id from event_audience where event_id = $1
+                   union
+                   select athlete_id from event_entries where event_id = $1
+               ) chosen
+               join users u on u.id = chosen.athlete_id
+               where u.blocked = false"#,
             event.id
         )?
         .into_iter()
@@ -267,11 +298,45 @@ pub(super) async fn notify_recipients(
 }
 
 pub(super) fn event_when(event: &EventRow) -> String {
+    let start = event.starts_at.with_timezone(&chrono_tz::Europe::Warsaw);
+    if event.kind == "competition" {
+        // Zawody są całodniowe, mogą być kilkudniowe (data od–do).
+        match event.ends_at {
+            Some(ends) => {
+                let end = ends.with_timezone(&chrono_tz::Europe::Warsaw);
+                if end.date_naive() > start.date_naive() {
+                    format!(
+                        "{}–{} (cały dzień)",
+                        start.format("%d.%m.%Y"),
+                        end.format("%d.%m.%Y")
+                    )
+                } else {
+                    format!("{} (cały dzień)", start.format("%d.%m.%Y"))
+                }
+            }
+            None => format!("{} (cały dzień)", start.format("%d.%m.%Y")),
+        }
+    } else {
+        start.format("%d.%m.%Y %H:%M").to_string()
+    }
+}
+
+/// Północ Europe/Warsaw danego dnia jako UTC (zawody całodniowe).
+pub(super) fn warsaw_midnight(date: chrono::NaiveDate) -> DateTime<Utc> {
+    date.and_hms_opt(0, 0, 0)
+        .expect("północ")
+        .and_local_timezone(chrono_tz::Europe::Warsaw)
+        .earliest()
+        .expect("północ w Warszawie istnieje")
+        .with_timezone(&Utc)
+}
+
+/// Dzień zawodów/wydarzenia w strefie Europe/Warsaw.
+pub(super) fn event_date(event: &EventRow) -> chrono::NaiveDate {
     event
         .starts_at
         .with_timezone(&chrono_tz::Europe::Warsaw)
-        .format("%d.%m.%Y %H:%M")
-        .to_string()
+        .date_naive()
 }
 
 // ---------------------------------------------------------------------------
@@ -368,11 +433,25 @@ pub(super) async fn event_detail(
     )?;
     let manage = staff_can_manage(&actor, &event);
     let me = actor.effective_id();
-    // Zawodnik widzi własny start oraz wyniki pozostałych (bez deklaracji
-    // i notatek); personel widzi wszystko.
+    let my_status = my_entry_status(&state, id, me).await?;
+    // Po zgłoszeniu zawodnik widzi, kto jedzie (zgłoszeni + osoby bez kont);
+    // przed zgłoszeniem tylko własny wpis i wyniki. Personel widzi wszystko.
+    let i_am_going = manage
+        || my_status
+            .as_deref()
+            .is_some_and(|status| matches!(status, "invited" | "confirmed" | "registered"));
     let visible_entries: Vec<serde_json::Value> = entries
         .iter()
-        .filter(|entry| manage || entry.athlete_id == me || entry.snatch_kg.is_some())
+        .filter(|entry| {
+            manage
+                || entry.athlete_id == me
+                || entry.snatch_kg.is_some()
+                || (i_am_going
+                    && matches!(
+                        entry.status.as_str(),
+                        "invited" | "confirmed" | "registered"
+                    ))
+        })
         .map(|entry| {
             let mut value = entry_json(entry);
             if !manage
@@ -381,6 +460,8 @@ pub(super) async fn event_detail(
             {
                 object.remove("declared_snatch_kg");
                 object.remove("declared_clean_and_jerk_kg");
+                object.remove("body_weight_kg");
+                object.remove("birth_date");
                 object.remove("note");
                 object.remove("login");
             }
@@ -391,9 +472,19 @@ pub(super) async fn event_detail(
     if let Some(object) = value.as_object_mut() {
         object.insert("entries".into(), json!(visible_entries));
         object.insert("can_manage".into(), json!(manage));
+        object.insert("my_entry_status".into(), json!(my_status));
+        // Wybrani odbiorcy: tylko personel (zawodnik nie widzi, kto jeszcze
+        // dostał dostęp przed zgłoszeniami).
+        if manage {
+            object.insert("audience".into(), json!(load_audience(&state, id).await?));
+        }
         object.insert(
-            "my_entry_status".into(),
-            json!(my_entry_status(&state, id, me).await?),
+            "external_participants".into(),
+            json!(if i_am_going {
+                load_external_participants(&state, id).await?
+            } else {
+                Vec::new()
+            }),
         );
     }
     Ok(Json(value))

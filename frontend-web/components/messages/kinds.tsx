@@ -53,6 +53,7 @@ export const KIND_LABELS: Record<string, string> = {
   event_deadline: "Termin zgłoszeń",
   event_soon: "Zawody niedługo",
   event_result: "Wynik zawodów",
+  event_departure: "Wyjazd na zawody",
 };
 
 type KindVisual = { icon: string; tile: string; chip: string };
@@ -100,6 +101,7 @@ export const KIND_VISUALS: Record<string, KindVisual> = {
   session_confirmation: { icon: "check", ...GOOD },
   event_confirmation: { icon: "check", ...GOOD },
   event_result: { icon: "events", ...GOOD },
+  event_departure: { icon: "events", ...ACCENT },
   question: { icon: "question", ...INFO },
   comment: { icon: "message", ...INFO },
   reminder: { icon: "bell", ...INFO },

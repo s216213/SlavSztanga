@@ -117,7 +117,9 @@ export type Tag = { id: string; name: string; archived: boolean };
 export type TrainingScheduleEntry = {
   id: string;
   club_id: string;
+  club_name?: string;
   group_id: string | null;
+  group_name?: string | null;
   /** 1 = poniedziałek … 7 = niedziela. */
   weekday: number;
   start_time: string;
@@ -420,6 +422,8 @@ export type SportEvent = {
   url: string | null;
   registration_deadline: string | null;
   categories: string;
+  departure_at?: string | null;
+  departure_place?: string;
   status: string;
   visibility: string;
   group_id: string | null;
@@ -430,8 +434,28 @@ export type SportEvent = {
   my_entry_status?: string | null;
   can_manage?: boolean;
   entries?: EventEntry[];
+  /** Wybrani odbiorcy przy visibility="selected" — tylko staff, tylko w szczególe wydarzenia. */
+  audience?: EventAudienceMember[];
+  /** Osoby bez konta jadące na wydarzenie (staff zawsze; zgłoszony zawodnik widzi listę jadących). */
+  external_participants?: ExternalParticipant[];
   created_at: string;
   updated_at: string;
+};
+
+/** Zawodnik wybrany do widoczności wydarzenia (widzi je przed zgłoszeniem). */
+export type EventAudienceMember = {
+  athlete_id: string;
+  display_name: string;
+};
+
+/** Uczestnik wydarzenia bez konta w platformie (dopisywany przez staff). */
+export type ExternalParticipant = {
+  id: string;
+  event_id: string;
+  display_name: string;
+  group_label: string | null;
+  weight_category: string | null;
+  note: string | null;
 };
 
 export type EventEntry = {
@@ -440,6 +464,7 @@ export type EventEntry = {
   display_name: string;
   login?: string;
   sex: string | null;
+  birth_date?: string | null;
   weight_category_profile: string | null;
   group_name: string | null;
   status: string;
@@ -453,6 +478,8 @@ export type EventEntry = {
   sinclair: number | null;
   place: number | null;
   note: string;
+  /** Prośba zawodnika o cofnięcie zgłoszenia oczekuje na decyzję trenera. */
+  withdrawal_requested_at: string | null;
   updated_at: string;
 };
 

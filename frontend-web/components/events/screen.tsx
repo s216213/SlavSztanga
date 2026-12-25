@@ -93,7 +93,7 @@ export function EventsScreen() {
             key={editorDay ?? "bez-daty"}
             initial={{
               ...emptyForm,
-              starts_at: editorDay ? `${editorDay}T10:00` : "",
+              starts_at: editorDay ?? "",
             }}
             onSaved={(event) => router.push(`/events/${event.id}`)}
           />

@@ -131,6 +131,9 @@ internal fun GroupsContent(model: TrainerViewModel) {
     }
     renameTarget?.let { group ->
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { renameTarget = null },
             title = { Text("Nazwa grupy") },
             text = {
@@ -162,6 +165,9 @@ internal fun GroupsContent(model: TrainerViewModel) {
             mutableStateOf(group.athleteIds.orEmpty().toSet())
         }
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { membersTarget = null },
             title = { Text("Skład grupy „${group.name}”") },
             text = {
@@ -229,6 +235,9 @@ internal fun GroupsContent(model: TrainerViewModel) {
     }
     deleteTarget?.let { group ->
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { deleteTarget = null },
             title = { Text("Usunąć grupę „${group.name}”?") },
             text = {

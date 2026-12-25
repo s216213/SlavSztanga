@@ -294,6 +294,9 @@ internal fun TrainingSchedulePage(
 
     deleteTarget?.let { entry ->
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { deleteTarget = null },
             title = { Text("Usunąć termin treningu?") },
             text = {

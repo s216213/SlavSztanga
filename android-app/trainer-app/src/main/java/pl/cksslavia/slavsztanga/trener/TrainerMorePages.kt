@@ -129,8 +129,27 @@ internal fun AchievementsPage(model: TrainerViewModel) {
     LaunchedEffect(selected?.userId) {
         selected?.let { model.loadAthleteMedals(it.userId) }
     }
+    var manage by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (model.athletes.isEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !manage,
+                onClick = { manage = false },
+                label = { Text("Medale zawodnika", fontWeight = FontWeight.Bold) },
+                shape = Pill,
+                modifier = Modifier.height(44.dp),
+            )
+            FilterChip(
+                selected = manage,
+                onClick = { manage = true },
+                label = { Text("Zarządzaj odznakami", fontWeight = FontWeight.Bold) },
+                shape = Pill,
+                modifier = Modifier.height(44.dp),
+            )
+        }
+        if (manage) {
+            AchievementsAdminSection()
+        } else if (model.athletes.isEmpty()) {
             EmptyState(
                 Icons.Filled.EmojiEvents,
                 "Brak zawodników",
@@ -202,6 +221,9 @@ Card {
     }
     if (confirmAnnouncement) {
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { confirmAnnouncement = false },
             title = { Text("Wysłać ogłoszenie?") },
             text = { Text("„${title.trim()}” trafi do ${model.athletes.size} zawodników (push + skrzynka).") },

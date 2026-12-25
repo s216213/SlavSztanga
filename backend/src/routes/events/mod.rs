@@ -18,21 +18,27 @@ use axum::{
     extract::{Path, Query, State},
     routing::{get, patch, post},
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Datelike, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
+mod audience;
 mod crud;
+mod departure;
 mod entries;
 mod queries;
 mod weigh;
+mod withdrawal;
 
+use self::audience::*;
 use self::crud::*;
+use self::departure::*;
 pub use self::entries::*;
 use self::queries::*;
 use self::weigh::*;
 pub use self::weigh::{weigh_in_reminder_run_at, weigh_in_reminder_tick};
+use self::withdrawal::*;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -48,6 +54,20 @@ pub fn router() -> Router<AppState> {
             patch(update_entry).delete(remove_entry),
         )
         .route("/events/{id}/confirm", post(confirm_entry))
+        .route("/events/{id}/withdraw", post(request_withdrawal))
+        .route(
+            "/events/{id}/entries/{athlete_id}/withdrawal-decision",
+            post(decide_withdrawal),
+        )
+        .route("/events/{id}/departure", patch(set_departure))
+        .route(
+            "/events/{id}/external-participants",
+            post(add_external_participant),
+        )
+        .route(
+            "/events/{id}/external-participants/{participant_id}",
+            patch(update_external_participant).delete(remove_external_participant),
+        )
         .route(
             "/events/{id}/weigh-ins",
             get(weigh_in_status).post(create_weigh_in),

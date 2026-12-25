@@ -59,37 +59,44 @@ import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
 import pl.cksslavia.slavsztanga.ui.SlavTokens
 import pl.cksslavia.slavsztanga.ui.glassCardBorder
 import pl.cksslavia.slavsztanga.ui.glassCardElevation
+import pl.cksslavia.slavsztanga.ui.isGlassStyle
 import pl.cksslavia.slavsztanga.ui.successColor
 
 @Composable
 internal fun CreatorHero(title: String, body: String, actionLabel: String, onAction: () -> Unit) {
-    // Hero marki: stały gradient czerwieni Slavii w obu motywach, żeby
-    // biały tekst był czytelny także w jasnym (primaryContainer jest tam jasny).
-    Surface(shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
-        Box(
-            Modifier.background(
-                Brush.linearGradient(
-                    listOf(SlavTokens.BrandRed, SlavTokens.BrandRedDeep),
-                ),
-            ).padding(20.dp),
-        ) {
+    // Glass: szklista półprzezroczysta karta w kolorze akcentu, nie pełna
+    // czerwień marki. Standardowy: gradient czerwieni Slavii.
+    val glass = isGlassStyle()
+    val accent = MaterialTheme.colorScheme.primary
+    val heroBrush = if (glass) Brush.linearGradient(
+        listOf(accent.copy(alpha = 0.28f), MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)),
+    ) else Brush.linearGradient(listOf(SlavTokens.BrandRed, SlavTokens.BrandRedDeep))
+    val heroText = if (glass) MaterialTheme.colorScheme.onSurface else Color.White
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.Transparent,
+        border = glassCardBorder(),
+        shadowElevation = glassCardElevation(),
+    ) {
+        Box(Modifier.background(heroBrush).padding(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
-                        Modifier.size(46.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)),
+                        Modifier.size(46.dp).clip(CircleShape).background(if (glass) accent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = Color.White)
+                        Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = if (glass) accent else Color.White)
                     }
-                    Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp)
+                    Text(title, color = heroText, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp)
                 }
-                Text(body, color = Color.White.copy(alpha = 0.92f), fontSize = 14.sp)
+                Text(body, color = heroText.copy(alpha = 0.92f), fontSize = 14.sp)
                 Button(
                     onClick = onAction,
                     shape = Pill,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = SlavTokens.BrandRed,
+                        containerColor = if (glass) accent else Color.White,
+                        contentColor = if (glass) MaterialTheme.colorScheme.onPrimary else SlavTokens.BrandRed,
                     ),
                     modifier = Modifier.height(50.dp),
                 ) {
@@ -155,7 +162,7 @@ internal fun PlanCard(
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Akcje planu")
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)) {
                     DropdownMenuItem(
                         text = { Text("Edytuj w kreatorze") },
                         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
@@ -216,6 +223,9 @@ internal fun PlanCard(
     }
     if (confirmArchive) {
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { confirmArchive = false },
             title = { Text("Archiwizować plan?") },
             text = { Text("„${plan.name}” zniknie z aktywnej listy. Przypisane treningi zostaną, a plan przywrócisz z archiwum.") },
@@ -266,7 +276,7 @@ internal fun TemplateCard(
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Akcje szablonu")
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)) {
                     DropdownMenuItem(
                         text = { Text("Edytuj szablon") },
                         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
@@ -307,6 +317,9 @@ internal fun TemplateCard(
     }
     if (confirmDelete) {
         AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f),
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurface,
             onDismissRequest = { confirmDelete = false },
             title = { Text("Usunąć szablon tygodnia?") },
             text = { Text("„${template.name}” zostanie usunięty. Plany dni i już przypisane treningi zostaną.") },

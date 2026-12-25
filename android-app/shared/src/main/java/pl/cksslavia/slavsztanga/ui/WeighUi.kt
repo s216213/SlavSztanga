@@ -13,6 +13,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -133,6 +135,10 @@ fun WeighInSheet(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
         Row(
@@ -158,6 +164,11 @@ fun WeighInSheet(
                 weight?.let { kg -> model.weighIn(kg) { ok -> if (ok) onDismiss() } }
             },
             enabled = weight != null && !model.weighBusy,
+            // Wyłączony przycisk (brak masy) ma być widoczny, nie przezroczysty.
+            colors = ButtonDefaults.buttonColors(
+                disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
+                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            ),
             shape = Pill,
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {

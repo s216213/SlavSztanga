@@ -24,6 +24,6 @@ test("ważenie: checkpointy i delta kategorii", () => {
   assert.equal(checkpointFor("2026-01-02", "2026-01-01"), 1);
   assert.equal(checkpointFor("2026-02-01", "2026-01-01"), null);
   assert.equal(categoryDelta(66.2, "65"), 1.2);
-  assert.equal(categoryDelta(90, "+87"), null);
+  assert.equal(categoryDelta(90, "+86"), null);
   assert.equal(normalizeWeighIns([{ weight_kg: 64.5, checkpoint_days: 7 }])[0].status, "recorded");
 });

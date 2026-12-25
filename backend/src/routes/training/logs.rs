@@ -391,6 +391,64 @@ pub(super) async fn delete_log(
     Ok(Json(json!({"ok": true, "revoked_achievements": revoked})))
 }
 
+#[derive(Deserialize)]
+pub(super) struct ClearLogsQuery {
+    pub(super) athlete_id: Option<Uuid>,
+    pub(super) confirm: Option<bool>,
+}
+
+/// DELETE /logs?confirm=true — czyści całą historię treningów
+/// zawodnika (właściciel, jego trener albo superadmin; podgląd
+/// jako zawodnik nie może). Serie i komentarze znikają kaskadowo,
+/// osiągnięcia są przeliczane, operacja trafia do audytu z liczbą
+/// usuniętych wpisów. Bez confirm=true odrzuca — zabezpieczenie
+/// przed przypadkowym wywołaniem.
+pub(super) async fn clear_logs(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Query(query): Query<ClearLogsQuery>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    if actor.preview_as.is_some() {
+        return Err(AppError::Forbidden);
+    }
+    if query.confirm != Some(true) {
+        return Err(AppError::validation(
+            "Czyszczenie historii wymaga potwierdzenia (confirm=true).".into(),
+        ));
+    }
+    let athlete_id = resolve_athlete(&state, &actor, query.athlete_id).await?;
+    require_athlete(&state, &actor, athlete_id).await?;
+    let mut tx = state.pool.begin().await?;
+    let deleted = dbq!(
+        execute,
+        tx tx,
+        "delete from workout_logs where athlete_id = $1",
+        athlete_id
+    )?;
+    let count = deleted.rows_affected();
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "delete_all",
+        "workout_log",
+        Some(athlete_id),
+        json!({"athlete_id": athlete_id, "deleted": count}),
+    )
+    .await?;
+    tx.commit().await?;
+    let revoked = notify::reevaluate(&state, athlete_id)
+        .await
+        .unwrap_or_else(|err| {
+            tracing::error!(error = %err, "przeliczenie osiągnięć po czyszczeniu historii");
+            0
+        });
+    Ok(Json(json!({
+        "ok": true,
+        "deleted": count,
+        "revoked_achievements": revoked,
+    })))
+}
+
 /// Sprawdzenie rekordu klubu po zapisie rekordu rwania/podrzutu. Błąd
 /// sprawdzenia nigdy nie wywala zapisu rekordu — tylko log.
 pub(super) async fn club_record_check_logged(state: &AppState, athlete_id: Uuid) {

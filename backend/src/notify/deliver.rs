@@ -156,6 +156,7 @@ pub fn audience_for_kind(kind: &str) -> &'static str {
         | "event_deadline"
         | "event_soon"
         | "event_result"
+        | "event_departure"
         | "start_plan"
         | "progression"
         | "weigh_in_reminder"

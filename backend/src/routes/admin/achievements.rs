@@ -11,7 +11,7 @@ pub(super) async fn list_achievements(
     Ready(actor): Ready,
     Query(query): Query<AchListQuery>,
 ) -> Result<Json<Value>, AppError> {
-    require_admin(&actor)?;
+    crate::access::require_staff(&actor)?;
     let filter = crate::access::ArchiveFilter::resolve(query.archived, query.include_archived);
     let rows = dbq!(
         fetch_all,
@@ -55,7 +55,7 @@ pub(super) async fn create_achievement(
     Ready(actor): Ready,
     ValidatedJson(body): ValidatedJson<NewAchievement>,
 ) -> Result<Json<Value>, AppError> {
-    require_admin(&actor)?;
+    crate::access::require_staff(&actor)?;
     let name = validate::trimmed(&body.name, 2, 80, "Nazwa")?;
     let description = validate::notes(&body.description)?;
     let category = validate::trimmed(&body.category, 2, 40, "Kategoria")?;
@@ -95,7 +95,7 @@ pub(super) async fn patch_achievement(
     Path(id): Path<Uuid>,
     ValidatedJson(body): ValidatedJson<PatchAchievement>,
 ) -> Result<Json<Value>, AppError> {
-    require_admin(&actor)?;
+    crate::access::require_staff(&actor)?;
     let exists: Option<Uuid> = dbq!(
         scalar_opt,
         pool & state.pool,
@@ -154,7 +154,7 @@ pub(super) async fn archive_achievement(
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
-    require_admin(&actor)?;
+    crate::access::require_staff(&actor)?;
     let updated = dbq!(
         execute,
         pool & state.pool,
@@ -181,7 +181,7 @@ pub(super) async fn restore_achievement(
     Ready(actor): Ready,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
-    require_admin(&actor)?;
+    crate::access::require_staff(&actor)?;
     let updated = dbq!(
         execute,
         pool & state.pool,
@@ -195,6 +195,48 @@ pub(super) async fn restore_achievement(
         &state,
         actor.id,
         "restore",
+        "achievement",
+        Some(id),
+        json!({}),
+    )
+    .await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+/// Trwałe usunięcie osiągnięcia — tylko z archiwum, żeby aktywna
+/// odznaka nie zniknęła zawodnikom jednym kliknięciem. Zdobyte
+/// odznaki kasuje kaskada FK athlete_achievements.
+pub(super) async fn delete_achievement_permanent(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Value>, AppError> {
+    crate::access::require_staff(&actor)?;
+    let archived: Option<bool> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        "select archived_at is not null from achievements where id = $1",
+        id
+    )?;
+    match archived {
+        None => return Err(AppError::NotFound),
+        Some(false) => {
+            return Err(AppError::validation(
+                "Najpierw zarchiwizuj osiągnięcie, potem usuń je na stałe z archiwum.".into(),
+            ));
+        }
+        Some(true) => {}
+    }
+    dbq!(
+        execute,
+        pool & state.pool,
+        "delete from achievements where id = $1",
+        id
+    )?;
+    crate::access::audit(
+        &state,
+        actor.id,
+        "delete",
         "achievement",
         Some(id),
         json!({}),

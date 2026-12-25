@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.data.EntryUpdateBody
 import pl.cksslavia.slavsztanga.data.EventEntry
 import pl.cksslavia.slavsztanga.data.SportEvent
+import pl.cksslavia.slavsztanga.data.WeightCategories
 
 @Composable
 internal fun EventDetail(
@@ -65,7 +68,7 @@ internal fun EventDetail(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
                 )
-                Text(eventWhen(event.startsAt), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(eventWhen(event), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 if (event.location.isNotBlank()) Text("Miejsce: ${event.location}", fontSize = 14.sp)
                 if (event.organizer.isNotBlank()) Text("Organizator: ${event.organizer}", fontSize = 14.sp)
                 if (event.categories.isNotBlank()) Text("Kategorie: ${event.categories}", fontSize = 14.sp)
@@ -121,26 +124,14 @@ internal fun EventDetail(
             }
         }
 
+        DepartureCard(event, trainer && event.canManage, model)
+
         if (trainer && event.canManage) {
             AddAthletesCard(event, model)
         }
 
-        Text(
-            if (event.entries.any { it.totalKg != null }) "Starty i wyniki" else "Zgłoszeni zawodnicy",
-            fontWeight = FontWeight.Bold,
-            fontSize = 16.sp,
-        )
-        if (event.entries.isEmpty()) {
-            Text(
-                if (trainer) "Brak zgłoszeń. Zgłoś zawodników powyżej."
-                else "Nikt jeszcze nie został zgłoszony na to wydarzenie.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
-            )
-        }
-        event.entries.forEach { entry ->
-            EntryCard(event, entry, trainer && event.canManage, model, model.myId)
-        }
+        // „Kto jedzie": zgłoszeni + uczestnicy bez konta (+ odbiorcy dla staffu).
+        WhoIsGoing(event, trainer, model)
     }
 }
 
@@ -208,85 +199,90 @@ private fun AddAthletesCard(event: SportEvent, model: EventsViewModel) {
     }
 }
 
+/**
+ * Szczegóły zgłoszonego zawodnika w arkuszu po kliknięciu wiersza listy
+ * „Kto jedzie": deklaracje, wynik, edycja startu, cofanie zgłoszenia
+ * i plan startu. Lista pokazuje tylko zwarty wiersz (EntryRow).
+ */
 @Composable
-private fun EntryCard(event: SportEvent, entry: EventEntry, manage: Boolean, model: EventsViewModel, myId: String? = null) {
+internal fun EntryDetails(event: SportEvent, entry: EventEntry, manage: Boolean, model: EventsViewModel, myId: String? = null) {
     var editing by remember(entry.athleteId) { mutableStateOf(false) }
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                entry.place?.let {
-                    Text(
-                        "#$it ",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 16.sp,
-                    )
-                }
-                Text(entry.displayName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Spacer(Modifier.weight(1f))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            entry.place?.let {
                 Text(
-                    entryStatusLabel(entry.status),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            val category = entry.weightCategory ?: entry.weightCategoryProfile
-            if (category != null) {
-                Text("Kategoria: $category", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            }
-            if (entry.declaredSnatchKg != null || entry.declaredCleanAndJerkKg != null) {
-                Text(
-                    "Deklaracje: rwanie ${eventKgLabel(entry.declaredSnatchKg)} kg · podrzut ${eventKgLabel(entry.declaredCleanAndJerkKg)} kg",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
-                )
-            }
-            if (entry.bodyWeightKg != null) {
-                Text(
-                    "Masa na ważeniu: ${eventKgLabel(entry.bodyWeightKg)} kg",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
-                )
-            }
-            if (entry.totalKg != null) {
-                Text(
-                    "Wynik: rwanie ${eventKgLabel(entry.snatchKg)} kg + podrzut ${eventKgLabel(entry.cleanAndJerkKg)} kg = " +
-                        "dwubój ${eventKgLabel(entry.totalKg)} kg" +
-                        (entry.sinclair?.let { " · Sinclair ${"%.2f".format(PL, it)}" } ?: ""),
-                    fontWeight = FontWeight.SemiBold,
+                    "Miejsce #$it · ",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = 14.sp,
                 )
-            } else {
+            }
+            Text(
+                entryStatusLabel(entry.status),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (entry.withdrawalRequestedAt != null) {
                 Text(
-                    "Wynik jeszcze nie wpisany.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    " · prośba o cofnięcie",
+                    color = MaterialTheme.colorScheme.error,
                     fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
-            if (manage) {
-                Spacer(Modifier.height(4.dp))
-                OutlinedButton(onClick = { editing = !editing }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (editing) "Ukryj edycję" else "Edytuj start / wynik")
-                }
-                if (editing) {
-                    EntryEditForm(event, entry, model) { editing = false }
-                }
+        }
+        val category = entry.weightCategory ?: entry.weightCategoryProfile
+        if (category != null) {
+            Text("Kategoria: $category", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        }
+        if (entry.declaredSnatchKg != null || entry.declaredCleanAndJerkKg != null) {
+            Text(
+                "Deklaracje: rwanie ${eventKgLabel(entry.declaredSnatchKg)} kg · podrzut ${eventKgLabel(entry.declaredCleanAndJerkKg)} kg",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
+        }
+        if (entry.bodyWeightKg != null) {
+            Text(
+                "Masa na ważeniu: ${eventKgLabel(entry.bodyWeightKg)} kg",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
+        }
+        if (entry.totalKg != null) {
+            Text(
+                "Wynik: rwanie ${eventKgLabel(entry.snatchKg)} kg + podrzut ${eventKgLabel(entry.cleanAndJerkKg)} kg = " +
+                    "dwubój ${eventKgLabel(entry.totalKg)} kg" +
+                    (entry.sinclair?.let { " · Sinclair ${"%.2f".format(PL, it)}" } ?: ""),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+            )
+        } else {
+            Text(
+                "Wynik jeszcze nie wpisany.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
+        }
+        if (manage) {
+            Spacer(Modifier.height(4.dp))
+            OutlinedButton(onClick = { editing = !editing }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (editing) "Ukryj edycję" else "Edytuj start / wynik")
             }
-            if (event.kind == "competition" && (manage || entry.athleteId == myId)) {
-                Spacer(Modifier.height(8.dp))
-                StartPlanSection(event.id, entry.athleteId, manage)
+            if (editing) {
+                EntryEditForm(event, entry, model) { editing = false }
             }
+        }
+        EntryWithdrawalActions(event, entry, manage, myId, model)
+        if (event.kind == "competition" && (manage || entry.athleteId == myId)) {
+            Spacer(Modifier.height(8.dp))
+            StartPlanSection(event.id, entry.athleteId, manage)
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntryEditForm(
     event: SportEvent,
@@ -315,14 +311,37 @@ private fun EntryEditForm(
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = category,
-                onValueChange = { category = it },
-                label = { Text("Kategoria") },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
+        // Kategoria startowa z listy PZPC 2026 dla płci i grupy wiekowej
+        // zawodnika w roku zawodów; stara kategoria zostaje jako opcja.
+        Text(
+            "Kategoria startowa (PZPC 2026)",
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val options = WeightCategories.forAthlete(
+                entry.sex,
+                entry.birthDate,
+                event.startsAt.take(4).toIntOrNull()
+                    ?: java.time.LocalDate.now().year,
             )
+            val allOptions = if (category.isNotBlank() && category !in options) {
+                listOf(category) + options
+            } else {
+                options
+            }
+            allOptions.forEach { option ->
+                FilterChip(
+                    selected = category == option,
+                    onClick = { category = if (category == option) "" else option },
+                    label = { Text("$option kg", fontSize = 12.sp) },
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = place,
                 onValueChange = { place = it.filter(Char::isDigit) },

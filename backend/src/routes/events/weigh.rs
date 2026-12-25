@@ -1,4 +1,7 @@
-//! Ważenie przed zawodami (migracja 026): wpisy masy na punktach
+//! Ważenie przed zawodami (migracja 026): ten sam wpis masy co
+//! masa ciała — zapis ważenia aktualizuje `body_weight_entries`
+//! na dziś, a wpis masy w dniu checkpointu zalicza ważenie.
+//! Wpisy masy na punktach
 //! kontrolnych 14d/7d/1d (albo ręczne), status per zawody dla trenera
 //! i tick przypomnień dla zgłoszonych zawodników. Flaga
 //! `weigh_in_reminders` wyłącza tylko przypomnienia — wpisy i status
@@ -134,6 +137,18 @@ pub(super) async fn create_weigh_in(
         athlete_id,
         bodyweight
     )?;
+    // Jeden wpis masy: ważenie przed zawodami jest też wpisem masy
+    // ciała na dziś (Sinclair, wykres, cel) — bez osobnego formularza.
+    dbq!(
+        execute,
+        pool & state.pool,
+        r#"insert into body_weight_entries (athlete_id, weight_kg, recorded_on)
+           values ($1, $2, $3)
+           on conflict (athlete_id, recorded_on) do update set weight_kg = excluded.weight_kg"#,
+        athlete_id,
+        bodyweight,
+        rules::warsaw_now().date_naive()
+    )?;
     access::audit(
         &state,
         actor.id,
@@ -199,7 +214,7 @@ async fn load_weigh_in(state: &AppState, id: Uuid) -> Result<WeighRow, AppError>
     .ok_or(AppError::NotFound)
 }
 
-/// Limit kategorii wagowej w kg; kategorie „+109” limitu nie mają.
+/// Limit kategorii wagowej w kg; kategorie otwarte („+86”, „+110” itd.) limitu nie mają.
 fn category_limit(category: Option<&str>) -> Option<f64> {
     let category = category?.trim();
     if category.starts_with('+') {

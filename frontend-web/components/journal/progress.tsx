@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { PerformanceScreen } from "@/components/performance/screen";
-import { Banner, Card, Empty, Icon, Pending } from "@/components/ui";
+import { Banner, Empty, Icon, Pending } from "@/components/ui";
+import { Modal } from "@/components/modal";
 import { api } from "@/lib/api";
 import { formatKg } from "@/lib/format";
 import { t } from "@/lib/i18n/pl";
@@ -15,6 +16,7 @@ export function ProgressScreen() {
 export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
   const [rows, setRows] = useState<AchievementView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<AchievementView | null>(null);
   useEffect(() => {
     const path = athleteId ? `/athletes/${athleteId}/achievements` : null;
     if (!path) return;
@@ -26,6 +28,18 @@ export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
   if (error && !rows) return <Banner kind="error">{error}</Banner>;
   if (!rows) return <Pending />;
   const earned = rows.filter((row) => row.earned).length;
+  const ratio = (row: AchievementView) => {
+    const target = row.target && row.target > 0 ? row.target : 1;
+    return row.earned ? 1 : Math.min((row.progress ?? 0) / target, 1);
+  };
+  const sorted = [...rows].sort((a, b) =>
+    a.earned === b.earned ? ratio(b) - ratio(a) : a.earned ? -1 : 1,
+  );
+  const selTarget = selected?.target && selected.target > 0 ? selected.target : 1;
+  const selCurrent = selected
+    ? Math.min(selected.progress ?? (selected.earned ? selTarget : 0), selTarget)
+    : 0;
+  const selWidth = selected ? Math.round(ratio(selected) * 100) : 0;
   return (
     <div className="flex flex-col gap-5">
       <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
@@ -41,8 +55,7 @@ export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
               {t.achievements}
             </h1>
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-mute">
-              Rekordy, regularność i pierwsze kroki — pasek pokazuje, jak blisko jesteś
-              kolejnej odznaki.
+              Rekordy, regularność i pierwsze kroki — dotknij odznaki, żeby zobaczyć postęp.
             </p>
           </div>
           <div className="min-w-[76px] rounded-2xl border border-accent/40 bg-accent/10 px-3.5 py-3 text-center shadow-[0_14px_32px_-18px_rgba(212,245,66,0.9)]">
@@ -74,65 +87,80 @@ export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
           text="Trener nie zdefiniował jeszcze odznak. Pojawią się tutaj, gdy tylko powstaną."
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {rows.map((row) => {
-            const target = row.target && row.target > 0 ? row.target : 1;
-            const current = Math.min(row.progress ?? (row.earned ? target : 0), target);
-            const width = Math.round((current / target) * 100);
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          {sorted.map((row) => {
+            const width = Math.round(ratio(row) * 100);
             return (
-              <Card
+              <button
                 key={row.id}
-                className={`rounded-[24px] p-4 sm:p-5 ${
+                type="button"
+                onClick={() => setSelected(row)}
+                aria-label={`Osiągnięcie ${row.name}, ${row.earned ? "zdobyte" : `${width}%`}`}
+                className={`app-card flex aspect-[0.82] flex-col items-center justify-center gap-2 rounded-[20px] border p-3 text-center transition hover:border-accent/60 ${
                   row.earned
                     ? "border-accent/50 shadow-[0_20px_44px_-24px_rgba(212,245,66,0.55)]"
-                    : "opacity-80"
+                    : "border-line opacity-85"
                 }`}
               >
-                <div className="flex items-start gap-3">
-                  <span
-                    aria-hidden
-                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border ${
-                      row.earned
-                        ? "border-accent/50 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(212,245,66,0.9)]"
-                        : "border-line bg-raised text-faint"
-                    }`}
-                  >
-                    <Icon name="achievements" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-lg leading-snug font-extrabold tracking-[-0.01em] break-words">
-                      {row.name}
-                    </p>
-                    <p className="mt-0.5 text-sm leading-relaxed break-words text-mute">{row.description}</p>
-                  </div>
-                  {row.earned ? (
-                    <span className="shrink-0 rounded-full bg-accent px-2.5 py-1 text-[11px] font-black tracking-wide text-on-accent uppercase">
-                      Zdobyte
-                    </span>
-                  ) : null}
-                </div>
-                <div
-                  className="mt-4 h-2 overflow-hidden rounded-full bg-line/60"
-                  role="progressbar"
-                  aria-valuenow={width}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`Postęp: ${row.name}`}
+                <span
+                  aria-hidden
+                  className={`grid h-13 w-13 shrink-0 place-items-center rounded-full border ${
+                    row.earned
+                      ? "border-accent/50 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(212,245,66,0.9)]"
+                      : "border-line bg-raised text-faint"
+                  }`}
                 >
-                  <div
-                    className="h-full rounded-full bg-accent transition-[width] duration-700"
-                    style={{ width: `${width}%` }}
-                  />
-                </div>
-                <p className="mt-1.5 flex justify-between text-xs font-semibold text-faint tabular-nums">
-                  <span>{row.earned ? "Odznaka na koncie" : `${formatKg(current)} / ${formatKg(target)}`}</span>
-                  <span className={row.earned ? "text-accent-text" : ""}>{width}%</span>
-                </p>
-              </Card>
+                  <Icon name="achievements" />
+                </span>
+                <span className="line-clamp-2 text-[13px] leading-tight font-extrabold break-words">
+                  {row.name}
+                </span>
+                <span className={`text-xs font-black ${row.earned ? "text-accent-text" : "text-mute"}`}>
+                  {row.earned ? "Zdobyte" : `${width}%`}
+                </span>
+              </button>
             );
           })}
         </div>
       )}
+      <Modal
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        title={selected?.name ?? "Osiągnięcie"}
+        hint={selected?.category || undefined}
+        icon="achievements"
+      >
+        {selected ? (
+          <div className="flex flex-col gap-4">
+            {selected.description ? (
+              <p className="text-sm leading-relaxed text-mute">{selected.description}</p>
+            ) : null}
+            <div
+              className="h-2.5 overflow-hidden rounded-full bg-line/60"
+              role="progressbar"
+              aria-valuenow={selWidth}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Postęp: ${selected.name}`}
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-[width] duration-700"
+                style={{ width: `${selWidth}%` }}
+              />
+            </div>
+            <p className="flex justify-between text-sm font-semibold text-faint tabular-nums">
+              <span>
+                {selected.earned
+                  ? selected.earned_at
+                    ? `Zdobyte ${new Date(selected.earned_at).toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric" })}`
+                    : "Odznaka na Twoim koncie"
+                  : `Postęp: ${formatKg(selCurrent)} / ${formatKg(selTarget)}`}
+              </span>
+              <span className={selected.earned ? "text-accent-text" : ""}>{selWidth}%</span>
+            </p>
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }

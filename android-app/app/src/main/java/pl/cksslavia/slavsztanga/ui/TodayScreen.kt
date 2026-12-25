@@ -407,6 +407,7 @@ fun TodayScreen(
             }
             WeekPlanCard(model.weekSessions)
             OwnTrainingCard(model)
+            AthleteTrainingScheduleCard(model.trainingSchedule)
             // Minimalizm: jeden główny przycisk Trenuj na ekranie,
             // skróty i kontakt z trenerem w arkuszu „Więcej na dziś".
             val flags = LocalFeatureFlags.current

@@ -4,7 +4,7 @@ use crate::pg::Tx;
 use crate::rules::PlanVisibility;
 use crate::state::{AppState, UserRow};
 use crate::validate;
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use uuid::Uuid;
 
 pub struct NewAccount {
@@ -114,6 +114,22 @@ pub async fn create_account(
         .then(|| account.password.trim().to_string());
     let club_id = account.club_id;
     let club_role = account.club_role.clone();
+    // Kategoria wagowa musi pasować do płci i grupy wiekowej (PZPC 2026);
+    // ensure_athlete_tx nie zna jeszcze daty urodzenia nowego profilu.
+    if let Some(setup) = &athlete {
+        if let Some(category) = setup
+            .weight_category
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+        {
+            validate::weight_category_for(
+                category,
+                account.sex.as_deref(),
+                setup.birth_date,
+                crate::rules::warsaw_now().year(),
+            )?;
+        }
+    }
     let mut prepared = prepare_account(account)?;
     if let Some(plaintext) = temp_plaintext {
         // Hasło tymczasowe do podejrzenia przez superadmina — tylko szyfrogram.
@@ -271,7 +287,30 @@ pub async fn ensure_athlete_tx(
             .to_string(),
     };
     let category = match weight_category {
-        Some(value) if !value.trim().is_empty() => Some(validate::weight_category(&value)?),
+        Some(value) if !value.trim().is_empty() => {
+            // Płeć z konta i data urodzenia z profilu (jeśli już istnieje)
+            // wyznaczają listę kategorii PZPC 2026.
+            let sex: Option<Option<String>> = dbq!(
+                scalar_opt,
+                tx tx,
+                "select sex from users where id = $1",
+                user_id
+            )?;
+            let sex = sex.flatten();
+            let birth_date: Option<Option<NaiveDate>> = dbq!(
+                scalar_opt,
+                tx tx,
+                "select birth_date from athletes where user_id = $1",
+                user_id
+            )?;
+            let birth_date = birth_date.flatten();
+            Some(validate::weight_category_for(
+                &value,
+                sex.as_deref(),
+                birth_date,
+                crate::rules::warsaw_now().year(),
+            )?)
+        }
         _ => None,
     };
     // Klub zawodnika: jawnie podany, inaczej klub grupy, inaczej klub

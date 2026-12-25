@@ -96,12 +96,21 @@ internal fun EventCard(event: SportEvent, onClick: () -> Unit) {
                     textDecoration = if (event.status == "cancelled") TextDecoration.LineThrough else null,
                 )
                 Text(
-                    eventWhen(event.startsAt) +
+                    eventWhen(event) +
                         (if (event.location.isNotBlank()) " · ${event.location}" else "") +
                         (if (event.organizer.isNotBlank()) " · ${event.organizer}" else ""),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp,
                 )
+                event.departureAt?.let {
+                    Text(
+                        "Wyjazd: ${eventWhen(it)}" +
+                            (if (event.departurePlace.isNotBlank()) " · ${event.departurePlace}" else ""),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                    )
+                }
                 event.registrationDeadline?.let {
                     Text(
                         "Zgłoszenia do ${eventWhen(it)}",
