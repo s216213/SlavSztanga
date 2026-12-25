@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { LineChart } from "@/components/charts";
 import { BodyMassForm } from "@/components/body-mass-form";
 import { PremiumDatePicker } from "@/components/date-picker";
-import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { Banner, Button, Card, Empty, Field, GroupRow, GroupedList, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
 import { formatKg, todayIso } from "@/lib/format";
@@ -133,35 +133,56 @@ export function RecordsScreen() {
 
   if (!data && !error) return <Pending />;
   const current = data?.current;
-  const cards = ["snatch", "clean_and_jerk", "total", "back_squat", "front_squat", "deadlift"] as const;
+  const official = ["snatch", "clean_and_jerk", "total"] as const;
+  const training = ["back_squat", "front_squat", "deadlift"] as const;
+  const achievedOnFor = (liftKey: string) =>
+    data?.history.filter((row) => row.lift === liftKey).sort((a, b) => b.achieved_on.localeCompare(a.achieved_on))[0]?.achieved_on;
+  const hasOfficial = official.some((key) => current?.[key] != null);
   return (
     <div className="flex flex-col gap-5">
-      <PageTitle title={t.records} />
+      <PageTitle title={t.records} hint="Oficjalne boje dwuboju osobno, rekordy treningowe osobno." />
       {error ? <Banner kind="error">{error}</Banner> : null}
       {info ? <Banner kind="ok">{info}</Banner> : null}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {cards.map((key) => (
-          <Card key={key}>
-            <p className="text-xs font-semibold tracking-wide text-faint uppercase">{lifts[key]}</p>
-            <p className="mt-2 text-[30px] leading-none font-black">{formatKg(current?.[key] ?? null)}</p>
-          </Card>
+      <GroupedList label="Oficjalne rekordy">
+        {hasOfficial ? official.map((key) => (
+          <GroupRow
+            key={key}
+            icon="trophy"
+            title={lifts[key]}
+            hint={achievedOnFor(key) ? `Ustanowiony ${achievedOnFor(key)}` : "Z rekordów rwania i podrzutu"}
+            value={<span className="text-xl font-black text-paper tabular-nums">{formatKg(current?.[key] ?? null)}<span className="ml-1 text-xs font-bold text-mute">kg</span></span>}
+          />
+        )) : (
+          <div className="p-4">
+            <Empty icon="trophy" title="Brak oficjalnych rekordów" text="Wpisz rwanie i podrzut poniżej — dwubój i Sinclair policzą się same." />
+          </div>
+        )}
+        <GroupRow
+          icon="ranking"
+          title={t.sinclair}
+          hint={current?.sinclair == null
+            ? [!current?.body_weight_kg ? "Wpisz masę ciała poniżej." : "", !current?.sex ? "Brakuje płci w profilu." : "", current?.snatch == null || current?.clean_and_jerk == null ? "Potrzebne rwanie i podrzut." : ""].filter(Boolean).join(" ")
+            : `Masa ciała ${formatKg(current?.body_weight_kg)} kg`}
+          value={<span className="text-xl font-black text-accent-text tabular-nums">{current?.sinclair == null ? "—" : formatKg(current.sinclair)}<span className="ml-1 text-xs font-bold text-mute">pkt</span></span>}
+        />
+      </GroupedList>
+      <GroupedList label="Rekordy treningowe">
+        {training.map((key) => (
+          <GroupRow
+            key={key}
+            icon="progress"
+            title={lifts[key]}
+            hint={achievedOnFor(key) ? `Ustanowiony ${achievedOnFor(key)}` : "Brak wpisu"}
+            value={<span className="text-lg font-black text-paper tabular-nums">{formatKg(current?.[key] ?? null)}<span className="ml-1 text-xs font-bold text-mute">kg</span></span>}
+          />
         ))}
-        <Card>
-          <p className="text-xs font-semibold tracking-wide text-faint uppercase">{t.bodyWeight}</p>
-          <p className="mt-2 text-[30px] leading-none font-black">{formatKg(current?.body_weight_kg)}</p>
-        </Card>
-        <Card>
-          <p className="text-xs font-semibold tracking-wide text-faint uppercase">{t.sinclair}</p>
-          <p className="mt-2 text-[30px] leading-none font-black">{current?.sinclair == null ? "—" : formatKg(current.sinclair)}</p>
-          {current?.sinclair == null ? (
-            <p className="mt-2 text-sm text-mute">
-              {!current?.body_weight_kg ? "Wpisz masę ciała poniżej. " : ""}
-              {!current?.sex ? "Brakuje płci w profilu. " : ""}
-              {current?.snatch == null || current?.clean_and_jerk == null ? "Potrzebny rwanie i podrzut." : ""}
-            </p>
-          ) : null}
-        </Card>
-      </div>
+        <GroupRow
+          icon="target"
+          title={t.bodyWeight}
+          hint="Ostatni wpis masy"
+          value={<span className="text-lg font-black text-paper tabular-nums">{formatKg(current?.body_weight_kg)}<span className="ml-1 text-xs font-bold text-mute">kg</span></span>}
+        />
+      </GroupedList>
       <Card>
         <h2 className="mb-3 text-lg font-semibold">Masa ciała i cel</h2>
         <div className="mb-3 flex flex-wrap gap-2">

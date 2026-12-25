@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../design/tokens.css";
 
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -18,45 +19,8 @@
   --color-info: var(--info);
 }
 
-:root,
-[data-theme="dark"] {
-  --bg: #07090c;
-  --card: #10161d;
-  --raised: #171f29;
-  --line: #262c35;
-  --text: #f2f4f6;
-  --mute: #9aa7b4;
-  --faint: #71717a;
-  --accent: #d4f542;
-  --accent-hover: #e2ff5c;
-  --accent-text: #d4f542;
-  --danger: #ff6b63;
-  --good: #4ade80;
-  --warn: #f5c451;
-  --info: #7aa2ff;
-  --field: #07090c;
-  color-scheme: dark;
-}
 
-[data-theme="light"] {
-  --bg: #f3f4f6;
-  --card: #ffffff;
-  --raised: #f7f8f6;
-  --line: #e4e4e7;
-  --text: #0b0d10;
-  --mute: #3f3f46;
-  --faint: #52525b;
-  --accent: #d4f542;
-  --accent-hover: #e2ff5c;
-  --accent-text: #3f6212;
-  --danger: #b42318;
-  --good: #15803d;
-  --warn: #b45309;
-  --info: #1d4ed8;
-  --field: #f3f4f6;
-  color-scheme: light;
-}
-
+html { font-size: calc(16px * var(--ss-font-scale)); }
 html,
 body {
   background: var(--bg);
@@ -67,7 +31,7 @@ body {
 body {
   overflow-x: clip;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--ss-text-body);
   background:
     radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%),
     var(--bg);
@@ -142,7 +106,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   filter: invert(84%) sepia(62%) saturate(620%) hue-rotate(21deg) brightness(104%);
 }
 [data-theme="light"] input[type="time"]::-webkit-calendar-picker-indicator,
-[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator {
+[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator,
+[data-theme="system"] input[type="time"]::-webkit-calendar-picker-indicator,
+[data-theme="system"] input[type="date"]::-webkit-calendar-picker-indicator {
   filter: invert(28%) sepia(48%) saturate(720%) hue-rotate(48deg) brightness(88%);
 }
 
@@ -268,3 +234,53 @@ select option:checked {
 }
 [data-look="classic"] .app-card { border-radius: 12px; }
 .status-dot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent); }
+
+/* ── 2.0: listy grupowane (One UI) — karta tylko tam, gdzie trzeba ── */
+.ss-group {
+  overflow: hidden;
+  border: 1px solid var(--ss-line);
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-surface-grouped);
+  box-shadow: var(--ss-shadow-card);
+}
+.ss-group > * + * { border-top: 1px solid color-mix(in srgb, var(--ss-line) 70%, transparent); }
+.ss-row {
+  display: flex; align-items: center; gap: var(--ss-space-3);
+  min-height: var(--ss-touch); padding: var(--ss-space-3) var(--ss-space-4);
+  text-align: left; width: 100%;
+  transition: background var(--ss-motion-fast) var(--ss-ease);
+}
+a.ss-row:hover, button.ss-row:hover { background: var(--ss-surface-raised); }
+.ss-section-label {
+  padding: 0 var(--ss-space-2) var(--ss-space-2);
+  font-size: var(--ss-text-caption); font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--ss-text-faint);
+}
+.ss-icon { width: var(--ss-icon-size); height: var(--ss-icon-size); flex-shrink: 0; }
+
+/* Pusty stan premium: miękka poświata akcentu, jedna akcja. */
+.ss-empty {
+  position: relative; overflow: hidden; text-align: center;
+  border: 1px dashed color-mix(in srgb, var(--ss-line) 85%, var(--ss-accent));
+  border-radius: var(--ss-radius-lg);
+  background: radial-gradient(24rem 12rem at 50% -20%, color-mix(in srgb, var(--ss-accent) 10%, transparent), transparent 65%), var(--ss-surface);
+  padding: var(--ss-space-8) var(--ss-space-5);
+}
+.ss-empty-icon {
+  display: grid; place-items: center; margin: 0 auto var(--ss-space-3);
+  width: 56px; height: 56px; border-radius: var(--ss-radius-pill);
+  background: color-mix(in srgb, var(--ss-accent) 14%, var(--ss-surface-raised));
+  color: var(--ss-accent-text);
+}
+
+/* Szkielet premium: kształt docelowej listy, nie generyczne klocki. */
+.skeleton { border-radius: var(--ss-radius-sm); }
+.ss-skeleton-row { display: flex; align-items: center; gap: var(--ss-space-3); padding: var(--ss-space-3) var(--ss-space-4); }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] input[type="time"]::-webkit-calendar-picker-indicator,
+  [data-theme="system"] input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(84%) sepia(62%) saturate(620%) hue-rotate(21deg) brightness(104%);
+  }
+}

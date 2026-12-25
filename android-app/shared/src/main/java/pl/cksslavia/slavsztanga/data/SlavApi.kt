@@ -68,6 +68,20 @@ interface SlavApi {
     @POST("api/v1/records/confirm")
     suspend fun confirm(@Body body: ConfirmBody): LogWrite
 
+    @GET("api/v1/records/submissions")
+    suspend fun recordSubmissions(
+        @Query("status") status: String? = null,
+    ): RecordSubmissionsView
+
+    @POST("api/v1/records/submissions")
+    suspend fun submitRecord(@Body body: RecordSubmissionBody): JsonElement
+
+    @POST("api/v1/records/submissions/{id}/decision")
+    suspend fun decideRecordSubmission(
+        @Path("id") id: String,
+        @Body body: RecordSubmissionDecisionBody,
+    ): JsonElement
+
     @GET("api/v1/me")
     suspend fun me(): MeView
 

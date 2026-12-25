@@ -23,6 +23,9 @@ data class RecordsCurrent(
     @SerializedName("back_squat") val backSquat: Double?,
     @SerializedName("front_squat") val frontSquat: Double?,
     val deadlift: Double?,
+    val clean: Double? = null,
+    val jerk: Double? = null,
+    @SerializedName("power_snatch") val powerSnatch: Double? = null,
     @SerializedName("body_weight_kg") val bodyWeightKg: Double?,
     val sinclair: Double?,
     val sex: String? = null,
@@ -186,3 +189,34 @@ data class MeView(
 )
 
 // --- Panel klubu (1.3.0): trenerzy, grupy, zawodnicy, role klubowe ---
+
+/** Zgłoszenie rekordu do akceptacji trenera (9 oficjalnych bojów). */
+data class RecordSubmission(
+    val id: String,
+    @SerializedName("athlete_id") val athleteId: String,
+    @SerializedName("display_name") val displayName: String = "",
+    val lift: String,
+    @SerializedName("lift_label") val liftLabel: String? = null,
+    @SerializedName("weight_kg") val weightKg: Double,
+    @SerializedName("achieved_on") val achievedOn: String,
+    val note: String = "",
+    val status: String = "pending",
+    @SerializedName("decision_note") val decisionNote: String = "",
+)
+
+data class RecordSubmissionsView(
+    val submissions: List<RecordSubmission> = emptyList(),
+)
+
+data class RecordSubmissionBody(
+    @SerializedName("athlete_id") val athleteId: String? = null,
+    val lift: String,
+    @SerializedName("weight_kg") val weightKg: Double,
+    @SerializedName("achieved_on") val achievedOn: String,
+    val note: String? = null,
+)
+
+data class RecordSubmissionDecisionBody(
+    val decision: String,
+    val note: String? = null,
+)

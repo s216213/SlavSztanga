@@ -34,6 +34,7 @@ mod withdrawal;
 use self::audience::*;
 use self::crud::*;
 use self::departure::*;
+pub use self::departure::{departure_reminder_run_at, departure_reminder_tick};
 pub use self::entries::*;
 use self::queries::*;
 use self::weigh::*;

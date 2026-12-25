@@ -33,7 +33,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -244,6 +247,21 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     }
                 }
 
+                if (LocalFeatureFlags.current.recordSubmissions) {
+                    var submissionsOpen by remember { mutableStateOf(false) }
+                    Button(
+                        onClick = { submissionsOpen = true },
+                        shape = Pill,
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                    ) { Text("Zgłoś rekord do akceptacji trenera", fontWeight = FontWeight.Bold) }
+                    if (submissionsOpen) {
+                        RecordSubmissionsSheet(trainerMode = false) {
+                            submissionsOpen = false
+                            model.loadRecords()
+                        }
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     LiftRecordCard("Rwanie", current?.snatch, latestSnatch?.achievedOn, Modifier.weight(1f))
                     LiftRecordCard("Podrzut", current?.cleanAndJerk, latestCleanAndJerk?.achievedOn, Modifier.weight(1f))
@@ -253,6 +271,9 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     current?.backSquat?.let { "Przysiad tylny" to it },
                     current?.frontSquat?.let { "Przysiad przedni" to it },
                     current?.deadlift?.let { "Martwy ciąg" to it },
+                    current?.clean?.let { "Zarzut" to it },
+                    current?.jerk?.let { "Wybicie podrzutowe" to it },
+                    current?.powerSnatch?.let { "Rwanie siłowe" to it },
                 )
                 if (otherRecords.isNotEmpty()) {
                     SectionTitle("Pozostałe rekordy")

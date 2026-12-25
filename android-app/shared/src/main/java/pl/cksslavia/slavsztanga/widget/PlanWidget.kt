@@ -34,6 +34,16 @@ object WidgetText {
         val more = if (exercises.size > 3) " +${exercises.size - 3}" else ""
         return "$head\n$shown$more"
     }
+
+    /** Linia obecności widgetu: status dziś + seria treningów. */
+    fun attendanceSummary(presentToday: Boolean?, streak: Int): String {
+        val today = when (presentToday) {
+            true -> "Obecność dziś: obecny"
+            false -> "Obecność dziś: nieobecny"
+            null -> "Obecność dziś: brak oznaczenia"
+        }
+        return if (streak > 0) "$today · seria $streak" else today
+    }
 }
 
 /**
@@ -44,9 +54,30 @@ object WidgetCache {
     private const val PREFS = "slav_widget"
 
     /** Flaga widget: wyłączony widget pokazuje pusty komunikat. */
-    fun applyWidgetFlag(context: Context, enabled: Boolean) {
+    fun applyWidgetFlag(
+        context: Context,
+        enabled: Boolean,
+        attendanceEnabled: Boolean = true,
+    ) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("widget_enabled", enabled)
+            .putBoolean("widget_attendance_enabled", attendanceEnabled)
+            .apply()
+        refresh(context)
+    }
+
+    fun attendanceEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("widget_attendance_enabled", true)
+
+    fun saveAttendance(context: Context, presentToday: Boolean?, streak: Int) {
+        if (!widgetEnabled(context) || !attendanceEnabled(context)) return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(
+                "attendance",
+                WidgetText.attendanceSummary(presentToday, streak),
+            )
+            .putString("attendance_date", LocalDate.now().toString())
             .apply()
         refresh(context)
     }
@@ -81,6 +112,17 @@ object WidgetCache {
         }
     }
 
+    internal fun readAttendance(context: Context): String {
+        if (!attendanceEnabled(context)) return ""
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val date = prefs.getString("attendance_date", "") ?: ""
+        return if (date == LocalDate.now().toString()) {
+            prefs.getString("attendance", "") ?: ""
+        } else {
+            ""
+        }
+    }
+
     internal fun read(context: Context): Triple<String, String, String> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val planDate = prefs.getString("plan_date", "") ?: ""
@@ -109,6 +151,7 @@ class PlanWidgetProvider : AppWidgetProvider() {
                 val views = RemoteViews(context.packageName, R.layout.widget_plan)
                 views.setTextViewText(R.id.widget_plan_text, "Widget wyłączony")
                 views.setTextViewText(R.id.widget_event_text, "")
+                views.setTextViewText(R.id.widget_attendance_text, "")
                 appWidgetManager.updateAppWidget(id, views)
             }
             return
@@ -124,6 +167,10 @@ class PlanWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_plan)
             views.setTextViewText(R.id.widget_plan_text, plan)
             views.setTextViewText(R.id.widget_event_text, eventLine)
+            views.setTextViewText(
+                R.id.widget_attendance_text,
+                WidgetCache.readAttendance(context),
+            )
             val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
             if (launch != null) {
                 val pending = PendingIntent.getActivity(

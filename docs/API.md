@@ -26,8 +26,8 @@ Nagłówek: `Authorization: Bearer <access>`. Web wysyła ciasteczko (`credentia
 - dziennik: `/schedule`, `/logs`, `/sync` (od 1.9.0 listy przyjmują addytywnie `limit` i `cursor`; bez tych pól kształt odpowiedzi zostaje jak w 1.8.x)
 - powiadomienia: `/notifications` (addytywnie `limit`, `cursor`, pole `next_cursor`)
 - tryb offline pełny (1.4.0): `POST /sync` zwraca wynik per wpis (`status`, `code`: `assignment_gone` = przypisanie zniknęło, klient dosyła jako trening wolny; `validation`/`conflict`); zapis logu per ćwiczenie scala serie (web wysyła `replace_all_sets: true` dla całego treningu), `client_id` aktualizuje ten sam wpis zamiast dublować. Kolejka trenera: `POST /plans` i `POST /plans/{id}/assign` przyjmują `client_id` (idempotencja, migracja 015), `PATCH /plans/{id}` i `PUT /plans/{id}/items` przyjmują `base_updated_at` — nowsza wersja na serwerze = 409 `conflict` (serwer wygrywa, szkic zostaje na telefonie); plany zwracają `updated_at`
-- rekordy: `/records`, `/records/confirm`, `/body-weight`
-- ranking Sinclaira: `/ranking`
+- rekordy: `/records`, `/records/confirm`, `/body-weight`; zgłoszenia rekordów 2.0: `GET|POST /records/submissions`, `POST /records/submissions/{id}/decision` (9 oficjalnych bojów, dwubój pochodny; flaga `record_submissions`) — patrz `docs/SPEC-KLUBU-2.0.md`
+- ranking: `/ranking?sort=sinclair|total` (domyślnie Sinclair, współczynniki 2025–2028)
 - obecność: `/attendance`, `/attendance/me`
 - dashboard trenera: `/dashboard`
 - wykresy: `/progress`
@@ -36,7 +36,7 @@ Nagłówek: `Authorization: Bearer <access>`. Web wysyła ciasteczko (`credentia
 - komunikacja trener–zawodnik: `POST /messages/plan-request|presence|question` (zawodnik do trenera, limity dzienne), `POST /messages/reminder|announcement` (trener do zawodników/grupy); wszystko ląduje w skrzynce powiadomień i pushu FCM, wysyłki są audytowane
 - urządzenia: `/devices`
 - superadmin: `/admin/users`, `/admin/audit`, `/admin/stats`, `/admin/settings`, `/admin/achievements`, `/admin/export`, `/admin/devices`, `/admin/notifications/test`
-- zawody i wydarzenia: `/events`, `/events/mine`, `/events/{id}/entries`, `/events/{id}/confirm`
+- zawody i wydarzenia: `/events`, `/events/mine`, `/events/{id}/entries`, `/events/{id}/confirm`, wyjazd `PATCH /events/{id}/departure` (okno T-7..dzień zawodów) + przypomnienia tickiem T-7..T-1 (flaga `departure_reminders`), ważenia `/events/{id}/weigh-ins` (14/7/1)
 - plan startu (etap 2): `GET /events/{id}/start-plans` (trener: wszyscy zgłoszeni; zawodnik: tylko własny, z podpowiedziami prób z rekordów i formy), `PUT /events/{id}/entries/{athlete_id}/start-plan` (tylko trener; rozgrzewka + maks. 3 próby na bój, gryf 15/20 kg, zaciski; pierwsza próba aktualizuje deklarację, zawodnik dostaje powiadomienie personalne), `GET /plate-calculator?kg=&bar_kg=&collar_kg=` (talerze na stronę)
 - automatyczna progresja (etap 2): `POST /progression/generate` (trener; propozycje z zaliczonych/nieudanych serii dziennika z 14 dni, bez zmiany planu), `GET /progression/proposals?status=pending|accepted|rejected|all`, `POST /progression/proposals/{id}/accept` (stosuje ciężar w przypisaniach zawodnika na najbliższe 7 dni przez klonowanie planu), `POST /progression/proposals/{id}/reject`
 - raport miesięczny (pozycja 8): `GET /athletes/{id}/monthly-report/summary?month=RRRR-MM` (podgląd: frekwencja, rekordy, Sinclair, objętość tygodniowa, top ćwiczenia) i `GET /athletes/{id}/monthly-report?month=RRRR-MM` (PDF generowany na backendzie, `application/pdf` jako załącznik, pobranie audytowane); dostęp: zawodnik, jego trener albo superadmin, miesiąc przyszły odrzucany

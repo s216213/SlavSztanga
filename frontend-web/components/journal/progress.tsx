@@ -24,7 +24,7 @@ export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
       .then((data) => setRows(data.achievements))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, [athleteId]);
-  if (!athleteId) return <Empty text="Brak profilu zawodnika." />;
+  if (!athleteId) return <Empty icon="progress" title="Brak profilu zawodnika" text="Postępy pojawią się po przypisaniu profilu zawodnika." href="/today" action="Przejdź do dziś" />;
   if (error && !rows) return <Banner kind="error">{error}</Banner>;
   if (!rows) return <Pending />;
   const earned = rows.filter((row) => row.earned).length;

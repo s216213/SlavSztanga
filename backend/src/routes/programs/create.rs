@@ -66,9 +66,10 @@ pub(super) struct PatchProgramBody {
 }
 
 pub(super) fn validate_program_body(body: &ProgramBody) -> Result<(NaiveDate, String), AppError> {
-    if !(1..=52).contains(&body.weeks) {
-        return Err(AppError::validation("Program ma od 1 do 52 tygodni".into()));
-    }
+    // Bezpieczny zakres 2.0 to 1–12 tygodni; backend nadal przyjmuje
+    // legacy do 52, żeby istniejące programy i starsi klienci nie
+    // przestały działać (zakres bezpieczny raportuje API/dokumentacja).
+    crate::club_spec::validate_program_weeks(body.weeks, true)?;
     let start = validate::date(&body.start_date)?;
     if start.weekday() != Weekday::Mon {
         return Err(AppError::validation(

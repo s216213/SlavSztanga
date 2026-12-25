@@ -46,7 +46,40 @@ export function AnimatedNumber({
 }
 
 export function Skeleton({ className = "h-24" }: { className?: string }) {
-  return <div aria-hidden className={`skeleton rounded-2xl ${className}`} />;
+  return <div aria-hidden className={`skeleton ${className}`} />;
+}
+
+/** Szkielet listy grupowanej — ten sam kształt co docelowe wiersze. */
+export function SkeletonList({ rows = 4, label = "Wczytywanie" }: { rows?: number; label?: string }) {
+  return (
+    <div className="ss-group" aria-busy="true" aria-label={label}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="ss-skeleton-row" aria-hidden>
+          <div className="skeleton h-11 w-11 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1">
+            <div className="skeleton h-4 w-2/5" />
+            <div className="skeleton mt-2 h-3 w-3/5" />
+          </div>
+          <div className="skeleton h-6 w-14 shrink-0 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Szkielet kart statystyk (hero), nie zwykłych list. */
+export function SkeletonCards({ count = 3 }: { count?: number }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-3" aria-busy="true" aria-label="Wczytywanie">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="ss-group p-5" aria-hidden>
+          <div className="skeleton h-3 w-20" />
+          <div className="skeleton mt-3 h-9 w-24" />
+          <div className="skeleton mt-3 h-3 w-32" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** Mini-słupki obciążenia (np. tygodnia). */

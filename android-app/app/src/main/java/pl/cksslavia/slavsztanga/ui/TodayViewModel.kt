@@ -152,7 +152,15 @@ class TodayViewModel @Inject constructor(
                 offline.write("schedule", plan)
                 fromCache = false
                 val attendance = runCatching { api.attendance() }.getOrNull()
-                if (attendance != null) offline.write("attendance", attendance)
+                if (attendance != null) {
+                    offline.write("attendance", attendance)
+                    val todayIso = LocalDate.now(ZoneId.of("Europe/Warsaw")).toString()
+                    WidgetCache.saveAttendance(
+                        context,
+                        attendance.marks?.firstOrNull { it.date.take(10) == todayIso }?.present,
+                        attendance.streak,
+                    )
+                }
                 show(plan, attendance?.streak ?: streak)
                 loadShortcuts()
             } catch (_: Exception) {

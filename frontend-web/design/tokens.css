@@ -1,0 +1,144 @@
+/*
+ * SlavSztanga 2.0 — własne tokeny --ss-* (One UI x M3 Expressive).
+ * Jedno źródło prawdy dla weba: kolory, promienie, odstępy, typografia,
+ * ruch i ikony. Legacy zmienne (--bg, --card, …) są aliasami tokenów,
+ * więc istniejące ekrany dostają 2.0 bez przepisywania klas.
+ * Motyw: data-theme="light" | "dark" | "system" (system = prefers-color-scheme).
+ * Czcionka dynamiczna: data-font-scale="s" | "m" | "l" | "xl".
+ */
+
+:root {
+  /* Skala niezależna od motywu */
+  --ss-font-scale: 1;
+  --ss-icon-size: 24px;
+  --ss-icon-stroke: 1.8;
+  --ss-touch: 48px;
+  --ss-radius-xs: 10px;
+  --ss-radius-sm: 14px;
+  --ss-radius-md: 18px;
+  --ss-radius-lg: 22px; /* karty i listy grupowane */
+  --ss-radius-xl: 28px; /* hero / arkusze */
+  --ss-radius-pill: 999px;
+  --ss-space-1: 4px;
+  --ss-space-2: 8px;
+  --ss-space-3: 12px;
+  --ss-space-4: 16px;
+  --ss-space-5: 20px;
+  --ss-space-6: 24px;
+  --ss-space-8: 32px;
+  --ss-text-caption: calc(12px * var(--ss-font-scale));
+  --ss-text-body: calc(14px * var(--ss-font-scale));
+  --ss-text-body-lg: calc(16px * var(--ss-font-scale));
+  --ss-text-title: calc(20px * var(--ss-font-scale));
+  --ss-text-display: calc(30px * var(--ss-font-scale));
+  --ss-motion-fast: 150ms;
+  --ss-motion: 300ms;
+  --ss-motion-slow: 450ms;
+  --ss-ease: cubic-bezier(0.22, 1, 0.36, 1); /* M3 emphasized-decelerate */
+  --ss-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 16px 40px -28px rgba(0, 0, 0, 0.7);
+  --ss-shadow-raised: 0 24px 56px -32px rgba(0, 0, 0, 0.9);
+  --ss-accent: #d4f542; /* limonka — tylko web */
+  --ss-accent-hover: #e2ff5c;
+  --ss-on-accent: #0b0d10;
+}
+
+[data-font-scale="s"] { --ss-font-scale: 0.9; }
+[data-font-scale="m"] { --ss-font-scale: 1; }
+[data-font-scale="l"] { --ss-font-scale: 1.125; }
+[data-font-scale="xl"] { --ss-font-scale: 1.25; }
+
+/* Ciemny (domyślny marki) */
+:root,
+[data-theme="dark"] {
+  --ss-bg: #07090c;
+  --ss-surface: #10161d;
+  --ss-surface-raised: #171f29;
+  --ss-surface-grouped: #10161d;
+  --ss-line: #262c35;
+  --ss-text: #f2f4f6;
+  --ss-text-muted: #9aa7b4;
+  --ss-text-faint: #8b949e;
+  --ss-accent-text: #d4f542;
+  --ss-danger: #ff6b63;
+  --ss-good: #4ade80;
+  --ss-warn: #f5c451;
+  --ss-info: #7aa2ff;
+  --ss-field: #07090c;
+  color-scheme: dark;
+}
+
+/* Jasny */
+[data-theme="light"] {
+  --ss-bg: #f2f4f7;
+  --ss-surface: #ffffff;
+  --ss-surface-raised: #f7f8f6;
+  --ss-surface-grouped: #ffffff;
+  --ss-line: #e2e6ea;
+  --ss-text: #0b0d10;
+  --ss-text-muted: #3f4750;
+  --ss-text-faint: #5b6570;
+  --ss-accent-text: #3f6212;
+  --ss-danger: #b42318;
+  --ss-good: #15803d;
+  --ss-warn: #b45309;
+  --ss-info: #1d4ed8;
+  --ss-field: #eef1f4;
+  color-scheme: light;
+}
+
+/* Systemowy: podąża za systemem operacyjnym, bez JS */
+[data-theme="system"] {
+  --ss-bg: #f2f4f7;
+  --ss-surface: #ffffff;
+  --ss-surface-raised: #f7f8f6;
+  --ss-surface-grouped: #ffffff;
+  --ss-line: #e2e6ea;
+  --ss-text: #0b0d10;
+  --ss-text-muted: #3f4750;
+  --ss-text-faint: #5b6570;
+  --ss-accent-text: #3f6212;
+  --ss-danger: #b42318;
+  --ss-good: #15803d;
+  --ss-warn: #b45309;
+  --ss-info: #1d4ed8;
+  --ss-field: #eef1f4;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    --ss-bg: #07090c;
+    --ss-surface: #10161d;
+    --ss-surface-raised: #171f29;
+    --ss-surface-grouped: #10161d;
+    --ss-line: #262c35;
+    --ss-text: #f2f4f6;
+    --ss-text-muted: #9aa7b4;
+    --ss-text-faint: #8b949e;
+    --ss-accent-text: #d4f542;
+    --ss-danger: #ff6b63;
+    --ss-good: #4ade80;
+    --ss-warn: #f5c451;
+    --ss-info: #7aa2ff;
+    --ss-field: #07090c;
+    color-scheme: dark;
+  }
+}
+
+/* Aliasy legacy — istniejące klasy Tailwinda (bg-card, text-mute, …) */
+:root {
+  --bg: var(--ss-bg);
+  --card: var(--ss-surface);
+  --raised: var(--ss-surface-raised);
+  --line: var(--ss-line);
+  --text: var(--ss-text);
+  --mute: var(--ss-text-muted);
+  --faint: var(--ss-text-faint);
+  --accent: var(--ss-accent);
+  --accent-hover: var(--ss-accent-hover);
+  --accent-text: var(--ss-accent-text);
+  --danger: var(--ss-danger);
+  --good: var(--ss-good);
+  --warn: var(--ss-warn);
+  --info: var(--ss-info);
+  --field: var(--ss-field);
+}

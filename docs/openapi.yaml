@@ -352,6 +352,57 @@ paths:
       summary: Ręczny rekord
       responses:
         "200": { description: Czy zapisano }
+  /records/submissions:
+    get:
+      summary: Zgłoszenia rekordów (9 oficjalnych bojów, dwubój pochodny)
+      parameters:
+        - in: query
+          name: athlete_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, accepted, rejected] }
+      responses:
+        "200": { description: Lista zgłoszeń i katalog official_lifts }
+    post:
+      summary: Zgłoszenie rekordu do akceptacji trenera
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lift, weight_kg, achieved_on]
+              properties:
+                athlete_id: { type: string, format: uuid }
+                lift:
+                  type: string
+                  enum: [snatch, clean_and_jerk, back_squat, front_squat, deadlift, clean, jerk, power_snatch]
+                weight_kg: { type: number, exclusiveMinimum: 0, maximum: 500 }
+                achieved_on: { type: string, format: date }
+                note: { type: string }
+      responses:
+        "200": { description: Zgłoszenie pending }
+        "403": { description: Flaga record_submissions wyłączona (feature_disabled) }
+        "409": { description: Duplikat oczekującego zgłoszenia }
+  /records/submissions/{id}/decision:
+    post:
+      summary: Akceptacja albo odrzucenie zgłoszenia rekordu (personel)
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [accepted, rejected] }
+                note: { type: string }
+      responses:
+        "200": { description: Decyzja; akceptacja wpisuje rekord }
+        "409": { description: Zgłoszenie ma już decyzję }
   /records/confirm:
     post:
       summary: Potwierdzenie rekordu z serii
@@ -368,7 +419,11 @@ paths:
         "200": { description: OK }
   /ranking:
     get:
-      summary: Ranking grupy według Sinclaira
+      summary: Ranking dwubój/Sinclair (Sinclair 2025-2028)
+      parameters:
+        - in: query
+          name: sort
+          schema: { type: string, enum: [sinclair, total], default: sinclair }
       responses:
         "200": { description: Wiersze }
   /attendance:

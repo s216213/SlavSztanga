@@ -32,6 +32,7 @@ mod log_helpers;
 mod logs;
 mod notifications;
 mod ranking;
+mod record_submissions;
 mod records_weight;
 mod schedule;
 mod search;
@@ -43,6 +44,7 @@ use self::log_helpers::*;
 use self::logs::*;
 use self::notifications::*;
 use self::ranking::*;
+use self::record_submissions::*;
 use self::records_weight::*;
 use self::schedule::*;
 use self::search::*;
@@ -55,6 +57,14 @@ pub fn router() -> Router<AppState> {
         .route("/sync", post(sync_logs))
         .route("/records", get(list_records).post(manual_record))
         .route("/records/confirm", post(confirm_record))
+        .route(
+            "/records/submissions",
+            get(list_submissions).post(create_submission),
+        )
+        .route(
+            "/records/submissions/{id}/decision",
+            post(decide_submission),
+        )
         .route(
             "/records/{id}",
             axum::routing::patch(patch_record).delete(archive_record),

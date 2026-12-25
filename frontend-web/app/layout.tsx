@@ -40,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('slavsztanga.theme');document.documentElement.dataset.theme=t==='light'||t==='dark'?t:'dark';}catch(e){document.documentElement.dataset.theme='dark';}",
+              "try{var t=localStorage.getItem('slavsztanga.theme');document.documentElement.dataset.theme=t==='light'||t==='system'?t:'dark';var f=localStorage.getItem('slavsztanga.font-scale');document.documentElement.dataset.fontScale=f==='s'||f==='l'||f==='xl'?f:'m';}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.dataset.fontScale='m';}",
           }}
         />
         <ServiceWorkerRegister />

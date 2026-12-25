@@ -39,7 +39,10 @@ import pl.cksslavia.slavsztanga.ui.successColor
 import pl.cksslavia.slavsztanga.ui.warningColor
 import pl.cksslavia.slavsztanga.ui.LocalFeatureFlags
 import pl.cksslavia.slavsztanga.ui.MinimalEmptyState
-import pl.cksslavia.slavsztanga.ui.MinimalSearchField
+import pl.cksslavia.slavsztanga.ui.SsQuickAction
+import pl.cksslavia.slavsztanga.ui.SsQuickActionsBox
+import pl.cksslavia.slavsztanga.ui.SsSearchField
+import pl.cksslavia.slavsztanga.ui.ssMatchesSearch
 import pl.cksslavia.slavsztanga.ui.MinimalSheet
 import pl.cksslavia.slavsztanga.ui.StartsSection
 import pl.cksslavia.slavsztanga.ui.StatsSection
@@ -62,13 +65,11 @@ private fun AthletesContent(model: TrainerViewModel) {
         form = selected?.let { model.athleteForm(it.userId) }
     }
     val filtered = model.athletes.filter {
-        query.isBlank() ||
-            it.displayName.contains(query, ignoreCase = true) ||
-            it.login.contains(query, ignoreCase = true)
+        ssMatchesSearch(query, "${it.displayName} ${it.login}")
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Zawodnicy", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
-        MinimalSearchField(query, { query = it }, "Szukaj zawodnika")
+        SsSearchField(query, { query = it }, "Szukaj zawodnika")
         if (filtered.isEmpty()) {
             MinimalEmptyState(
                 Icons.Filled.People,
@@ -85,6 +86,15 @@ private fun AthletesContent(model: TrainerViewModel) {
         filtered.forEach { athlete ->
             val dash = model.dashboard?.athletes?.firstOrNull { it.athleteId == athlete.userId }
             val mark = model.attendance.firstOrNull { it.athleteId == athlete.userId }
+            SsQuickActionsBox(
+                actions = listOf(
+                    SsQuickAction("Otwórz profil") { selected = athlete },
+                    SsQuickAction("Oznacz: obecny") { model.mark(athlete.userId, present = true) },
+                    SsQuickAction("Oznacz: usprawiedliwiony") {
+                        model.mark(athlete.userId, present = false, excused = true)
+                    },
+                ),
+            ) {
             Card(onClick = { selected = if (selected?.userId == athlete.userId) null else athlete }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Avatar(athlete.displayName)
@@ -128,6 +138,7 @@ private fun AthletesContent(model: TrainerViewModel) {
                     }
                     Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
             }
             if (selected?.userId == athlete.userId) {
                 MinimalSheet(

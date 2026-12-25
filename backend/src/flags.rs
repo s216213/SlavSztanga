@@ -123,6 +123,31 @@ pub const FLAG_DEFS: &[FlagDef] = &[
     bool_flag("stats", "Statystyki zawodnika"),
     bool_flag("start_history", "Historia startów zawodnika"),
     bool_flag(
+        "design_2_0",
+        "Design system 2.0 (One UI x M3 Expressive, tokeny --ss) w aplikacjach",
+    ),
+    bool_flag(
+        "quick_actions",
+        "Długie przytrzymanie = szybkie akcje w aplikacjach (propozycja 14)",
+    ),
+    bool_flag(
+        "widget_attendance",
+        "Widget planu z obecnością w aplikacji zawodnika (propozycja 15)",
+    ),
+    bool_flag("onboarding", "Onboarding pierwszego uruchomienia aplikacji"),
+    bool_flag(
+        "competition_mode",
+        "Tryb zawodów bez talerzy (same próby) w planie startu",
+    ),
+    bool_flag(
+        "record_submissions",
+        "Zgłoszenia rekordów zawodnika do akceptacji trenera",
+    ),
+    bool_flag(
+        "departure_reminders",
+        "Codziennie przypomnienia o wyjeździe na zawody T-7..T-1",
+    ),
+    bool_flag(
         "rest_timer_background",
         "Timer przerwy zawodnika działa po zgaszeniu ekranu (powiadomienie, bez nowych uprawnień)",
     ),
@@ -357,7 +382,7 @@ mod tests {
 
     #[test]
     fn registry_matches_migration_defaults() {
-        assert_eq!(FLAG_DEFS.len(), 19);
+        assert_eq!(FLAG_DEFS.len(), 26);
         for def in FLAG_DEFS {
             assert!(value_valid(def, &default_value(def.key)), "{}", def.key);
         }

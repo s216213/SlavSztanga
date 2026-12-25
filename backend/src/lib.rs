@@ -4,6 +4,7 @@ pub mod access;
 pub mod accounts;
 pub mod athlete_groups;
 pub mod auth;
+pub mod club_spec;
 pub mod config;
 pub mod error;
 pub mod extract;

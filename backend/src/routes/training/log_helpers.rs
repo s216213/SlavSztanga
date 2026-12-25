@@ -60,12 +60,15 @@ pub(super) fn resolve_load(
     record_lift: Option<&str>,
     prs: &HashMap<String, f64>,
 ) -> Option<f64> {
-    if load_type == "kg" {
-        return Some(rules::round2(load_value));
+    // Procent bez rekordu bazowego = brak kg (klient pokazuje sam %),
+    // nigdy 0 kg — reguła w club_spec::resolve_plan_load.
+    let basis_record = percent_basis
+        .or(record_lift)
+        .and_then(|basis| prs.get(basis).copied());
+    match crate::club_spec::resolve_plan_load(load_type, load_value, basis_record) {
+        crate::club_spec::ResolvedLoad::Kg { kg } => Some(kg),
+        crate::club_spec::ResolvedLoad::PercentOnly { .. } => None,
     }
-    let basis = percent_basis.or(record_lift)?;
-    let record = prs.get(basis)?;
-    Some(rules::ceil_kg(record * load_value / 100.0))
 }
 
 pub(super) fn page_limit(requested: Option<i64>, default: i64, max: i64) -> i64 {

@@ -1,5 +1,9 @@
 # Changelog SlavSztanga
 
+## 2.0.0 — dev-test
+
+BREAKING CHANGES: projekt 2.0 tylko branch dev, stack dev-test i Play internal; produkcja 1.9.1 nietknięta. One UI x M3 Expressive, spec klubu, zgłoszenia rekordów, migracja 033.
+
 Zmiany w kolejnych wydaniach platformy. Sekcja bieżącej wersji trafia
 automatycznie do opisu GitHub Release (a stamtąd do aplikacji mobilnych),
 jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz

@@ -140,7 +140,7 @@ export function MonthlyReportScreen() {
       {error ? <Banner kind="error">{error}</Banner> : null}
       {loading && !report ? <Pending /> : null}
       {!loading && !report && !error ? (
-        <Empty title="Brak danych" text="Wybierz zawodnika i miesiąc, aby zobaczyć raport." />
+        <Empty icon="audit" title="Brak danych" text="Wybierz zawodnika i miesiąc powyżej, aby zobaczyć raport." href="/athletes" action="Zobacz zawodników" />
       ) : null}
 
       {report ? (

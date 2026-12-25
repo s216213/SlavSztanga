@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -43,6 +44,8 @@ import pl.cksslavia.slavsztanga.ui.defaultThemeMode
 import pl.cksslavia.slavsztanga.ui.LoginScreen
 import pl.cksslavia.slavsztanga.ui.PasswordScreen
 import pl.cksslavia.slavsztanga.ui.SlavTheme
+import pl.cksslavia.slavsztanga.ui.SsOnboardingSheet
+import pl.cksslavia.slavsztanga.ui.SsOnboardingStore
 import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
 import pl.cksslavia.slavsztanga.push.DeepLinkBus
 import pl.cksslavia.slavsztanga.ui.RequiredUpdateGate
@@ -142,7 +145,25 @@ class MainActivity : ComponentActivity() {
                             subtitle = "Aplikacja trenera",
                         )
                         1 -> PasswordScreen(mustChange = true)
-                        else -> TrainerHome()
+                        else -> {
+                            TrainerHome()
+                            // Onboarding 2.0: raz po pierwszym zalogowaniu,
+                            // za flagą; pominięcie też oznacza ukończenie.
+                            var onboardingDone by remember {
+                                mutableStateOf(
+                                    SsOnboardingStore.isDone(this@MainActivity, trainerApp = true),
+                                )
+                            }
+                            if (flags.onboarding && flags.design20 && !onboardingDone) {
+                                SsOnboardingSheet(trainerApp = true) {
+                                    SsOnboardingStore.markDone(
+                                        this@MainActivity,
+                                        trainerApp = true,
+                                    )
+                                    onboardingDone = true
+                                }
+                            }
+                        }
                     }
                 }
                 }

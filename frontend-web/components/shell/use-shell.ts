@@ -7,6 +7,7 @@ import { athleteHref } from "@/lib/athletes";
 import { homePath, useSession } from "@/lib/session";
 import { pathAllowed } from "@/lib/routes";
 import type { Note, NoteUnread } from "@/lib/types";
+import { APPEARANCE_EVENT, nextTheme, readAppearance, saveAppearance, type ThemePreference } from "@/lib/appearance";
 import { sections, bottomHrefs, isActive } from "./nav";
 import type { NavItem, PaletteResult, PaletteEntry } from "./nav";
 
@@ -15,9 +16,7 @@ export function useShell() {
   const pathname = usePathname();
   const router = useRouter();
   const [unread, setUnread] = useState(0);
-  const [theme, setTheme] = useState(() =>
-    typeof window === "undefined" ? "dark" : (localStorage.getItem("slavsztanga.theme") ?? "dark"),
-  );
+  const [theme, setTheme] = useState<ThemePreference>(() => readAppearance().theme);
   const [viewAs, setViewAs] = useState<string | null>(() => (typeof window === "undefined" ? null : readView()));
   // Arkusz/paleta otwarte tylko dla bieżącej ścieżki — nawigacja sama je zamyka.
   const [sheetPath, setSheetPath] = useState<string | null>(null);
@@ -102,14 +101,15 @@ export function useShell() {
     };
   }, [session.status, session.user]);
 
-  const themePainted = useRef(false);
+  // Ustawienia konta mogą zmienić motyw — shell podąża za zdarzeniem.
   useEffect(() => {
-    if (!themePainted.current) {
-      themePainted.current = true;
-      return;
-    }
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    const sync = (event: Event) => {
+      const detail = (event as CustomEvent<{ theme: ThemePreference }>).detail;
+      if (detail?.theme) setTheme(detail.theme);
+    };
+    window.addEventListener(APPEARANCE_EVENT, sync);
+    return () => window.removeEventListener(APPEARANCE_EVENT, sync);
+  }, []);
 
   // Nowy ekran zawsze od góry; nawigacja zamyka arkusz i paletę.
   useEffect(() => {
@@ -213,10 +213,9 @@ export function useShell() {
   }, [paletteOpen, paletteQuery]);
 
   function toggleTheme() {
-    const next = theme === "light" ? "dark" : "light";
+    const next = nextTheme(theme);
     setTheme(next);
-    localStorage.setItem("slavsztanga.theme", next);
-    document.documentElement.dataset.theme = next;
+    saveAppearance(next, readAppearance().fontScale);
   }
 
   function openPalette() {

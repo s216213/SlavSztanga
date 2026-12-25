@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatedNumber, Medal } from "@/components/premium";
-import { Banner, Card, Empty, Pending } from "@/components/ui";
+import { Banner, Card, Empty, Pending, Segmented } from "@/components/ui";
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
 import { athleteGroupNames, athleteGroupsLabel } from "@/lib/groups";
@@ -21,6 +21,7 @@ export function RankingScreen() {
   const [tab, setTab] = useState<PeriodTab>("sinclair");
   const [groupFilter, setGroupFilter] = useState("");
   const [compare, setCompare] = useState<string[]>([]);
+  const [metric, setMetric] = useState<"sinclair" | "total">("sinclair");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api<{ rows: RankRow[] }>("/ranking")
@@ -37,7 +38,10 @@ export function RankingScreen() {
   const myId = session.athlete?.user_id ?? session.user?.id;
   const groups = [...new Set(rows.flatMap((row) => athleteGroupNames(row)))];
   const visibleRows = groupFilter ? rows.filter((row) => athleteGroupNames(row).includes(groupFilter)) : rows;
-  const podium = visibleRows.filter((row) => row.sinclair != null).slice(0, 3);
+  const metricValue = (row: RankRow) => (metric === "sinclair" ? row.sinclair : row.total);
+  const metricRows = [...visibleRows].sort((a, b) => (metricValue(b) ?? -1) - (metricValue(a) ?? -1));
+  const podium = metricRows.filter((row) => metricValue(row) != null).slice(0, 3)
+    .map((row, index) => ({ row, place: index + 1 }));
   const classified = visibleRows.filter((row) => row.sinclair != null).length;
   const sortedPeriod = [...periodRows].sort((a, b) => {
     if (tab === "progress") return (b.progress_kg ?? -999) - (a.progress_kg ?? -999);
@@ -52,19 +56,19 @@ export function RankingScreen() {
       current.includes(id) ? current.filter((item) => item !== id) : [...current.slice(-2), id],
     );
   }
-  const place = (row: RankRow) =>
-    row.sinclair == null ? (
+  const place = (row: RankRow, index: number) =>
+    metricValue(row) == null ? (
       <span className="grid h-7 w-7 shrink-0 place-items-center text-faint" aria-label="bez miejsca">
         —
       </span>
-    ) : row.rank <= 3 ? (
-      <Medal place={row.rank} />
+    ) : index < 3 ? (
+      <Medal place={index + 1} />
     ) : (
-      <span className="grid h-7 w-7 shrink-0 place-items-center font-bold text-mute tabular-nums">{row.rank}</span>
+      <span className="grid h-7 w-7 shrink-0 place-items-center font-bold text-mute tabular-nums">{index + 1}</span>
     );
   const liftValue = (value: number | null) => (value == null ? "brak rekordu" : `${formatKg(value)} kg`);
   // Podium w kolejności wizualnej 2 – 1 – 3 (brakujące miejsca pomijamy).
-  const podiumOrder = [podium[1], podium[0], podium[2]].filter((row): row is RankRow => Boolean(row));
+  const podiumOrder = [podium[1], podium[0], podium[2]].filter(Boolean);
   const podiumHeight = (rank: number) => (rank === 1 ? "h-24 sm:h-32" : rank === 2 ? "h-16 sm:h-24" : "h-12 sm:h-[4.5rem]");
 
   return (
@@ -106,6 +110,17 @@ export function RankingScreen() {
               </div>
             ))}
           </dl>
+        </div>
+        <div className="relative mt-5 max-w-sm">
+          <Segmented
+            label="Miara rankingu"
+            value={metric}
+            onChange={setMetric}
+            options={[
+              { key: "sinclair", label: "Sinclair" },
+              { key: "total", label: "Dwubój (kg)" },
+            ]}
+          />
         </div>
         {groups.length > 1 ? (
           <div className="relative mt-5 flex flex-wrap gap-2" role="group" aria-label="Filtr grupy">
@@ -151,34 +166,34 @@ export function RankingScreen() {
             <section aria-label="Podium" className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(170deg,var(--raised),var(--card)_60%)] px-4 pt-6 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:px-8">
               <span aria-hidden className="pointer-events-none absolute -top-28 left-1/2 h-56 w-72 -translate-x-1/2 rounded-full bg-accent/15 blur-3xl" />
               <div className="relative mx-auto grid max-w-2xl grid-cols-3 items-end gap-2 sm:gap-4">
-                {podiumOrder.map((row) => (
+                {podiumOrder.map(({ row, place: podiumPlace }) => (
                   <div key={row.athlete_id} className="flex min-w-0 flex-col items-center text-center">
-                    <Medal place={row.rank} />
+                    <Medal place={podiumPlace} />
                     <Link
                       href={athleteHref(row.slug, row.athlete_id)}
                       className={`mt-2.5 flex min-h-11 w-full items-center justify-center px-1 leading-snug font-extrabold tracking-[-0.01em] break-words underline-offset-2 hover:underline ${
-                        row.rank === 1 ? "text-base sm:text-xl" : "text-sm sm:text-base"
+                        podiumPlace === 1 ? "text-base sm:text-xl" : "text-sm sm:text-base"
                       } ${row.athlete_id === myId ? "text-accent-text" : ""}`}
                     >
                       {row.display_name}
                     </Link>
-                    <p className={`font-black tabular-nums ${row.rank === 1 ? "text-2xl text-accent-text sm:text-4xl" : "text-lg sm:text-2xl"}`}>
-                      <AnimatedNumber value={row.sinclair} />
-                      <span className="ml-1 text-xs font-bold text-mute">pkt</span>
+                    <p className={`font-black tabular-nums ${podiumPlace === 1 ? "text-2xl text-accent-text sm:text-4xl" : "text-lg sm:text-2xl"}`}>
+                      <AnimatedNumber value={metricValue(row)} />
+                      <span className="ml-1 text-xs font-bold text-mute">{metric === "sinclair" ? "pkt" : "kg"}</span>
                     </p>
                     <p className="mt-0.5 text-xs text-mute tabular-nums sm:text-sm">
-                      dwubój {row.total == null ? "—" : `${formatKg(row.total)} kg`}
+                      {metric === "sinclair" ? `dwubój ${row.total == null ? "—" : `${formatKg(row.total)} kg`}` : `Sinclair ${row.sinclair == null ? "—" : `${formatKg(row.sinclair)} pkt`}`}
                     </p>
                     <div
                       aria-hidden
-                      className={`mt-3 w-full rounded-t-2xl border border-b-0 ${podiumHeight(row.rank)} ${
-                        row.rank === 1
+                      className={`mt-3 w-full rounded-t-2xl border border-b-0 ${podiumHeight(podiumPlace)} ${
+                        podiumPlace === 1
                           ? "border-accent/50 bg-[linear-gradient(180deg,rgba(212,245,66,0.28),rgba(212,245,66,0.05))] shadow-[0_-12px_36px_-18px_rgba(212,245,66,0.9)]"
                           : "border-line bg-[linear-gradient(180deg,var(--raised),transparent)]"
                       } grid place-items-start justify-items-center pt-2`}
                     >
-                      <span className={`text-xl font-black sm:text-2xl ${row.rank === 1 ? "text-accent-text" : "text-faint"}`}>
-                        {row.rank}
+                      <span className={`text-xl font-black sm:text-2xl ${podiumPlace === 1 ? "text-accent-text" : "text-faint"}`}>
+                        {podiumPlace}
                       </span>
                     </div>
                   </div>
@@ -189,13 +204,13 @@ export function RankingScreen() {
 
           {/* Mobile: karty — nic nie ucieka poza ekran. */}
           <div className="grid gap-3 sm:hidden">
-            {visibleRows.map((row) => (
+            {metricRows.map((row, index) => (
               <Card
                 key={row.athlete_id}
                 className={`rounded-[24px] p-4 ${row.athlete_id === myId ? "border-accent/60 shadow-[0_20px_44px_-24px_rgba(212,245,66,0.55)]" : ""}`}
               >
                 <div className="flex items-center gap-2">
-                  {place(row)}
+                  {place(row, index)}
                   <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-11 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
                     <span className="truncate">{row.display_name}</span>
                     {row.athlete_id === myId ? <span className="ml-2 shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">Ty</span> : null}
@@ -243,13 +258,13 @@ export function RankingScreen() {
               <span>{t.sinclair}</span>
             </div>
             <div className="divide-y divide-line/70">
-              {visibleRows.map((row) => (
+              {metricRows.map((row, index) => (
                 <div
                   key={row.athlete_id}
                   className={`grid grid-cols-[2.75rem_2.5rem_1.6fr_1fr_1fr_1fr_1fr] items-center gap-2 px-4 py-2.5 text-sm transition-colors ${
                     row.athlete_id === myId
                       ? "bg-[linear-gradient(120deg,rgba(212,245,66,0.1),transparent_55%)]"
-                      : row.rank <= 3 && row.sinclair != null
+                      : index < 3 && metricValue(row) != null
                         ? "bg-raised/40"
                         : "hover:bg-raised/40"
                   }`}
@@ -262,7 +277,7 @@ export function RankingScreen() {
                       className="h-5 w-5 accent-[#d4f542]"
                     />
                   </label>
-                  {place(row)}
+                  {place(row, index)}
                   <span className="min-w-0">
                     <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-11 items-center gap-2 font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
                       <span className="truncate">{row.display_name}</span>

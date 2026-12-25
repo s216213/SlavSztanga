@@ -332,6 +332,17 @@ export function PlansScreen() {
       />
       <Card className="rounded-[24px] p-4 sm:p-6">
         <h3 className="mb-3 text-xl font-bold tracking-[-0.01em]">{t.weekTemplate}</h3>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-mute">Szybki układ:</span>
+          {["Pn", "Śr", "Pt"].map((day) => (
+            <span key={day} className="rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-sm font-bold text-accent-text">{day} 15:00</span>
+          ))}
+          <Button tone="line" onClick={() => setTemplateRows(["1", "3", "5"].map((weekday) => ({
+            weekday, plan_id: "", fields: { ...defaultSessionFields, starts_at_time: "15:00" },
+          })))}>
+            Ustaw Pn / Śr / Pt
+          </Button>
+        </div>
         <form onSubmit={createTemplate} className="grid gap-3">
           <Field label={t.name}>
             <input className={fieldClass} value={templateName} onChange={(e) => setTemplateName(e.target.value)} />

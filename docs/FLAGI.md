@@ -58,6 +58,13 @@ awaryjne wydanie i czekanie na przegląd Google Play.
 | `stats` | bool | `true` | — | Statystyki zawodnika `GET /athletes/{id}/stats` (backend: 403 `feature_disabled`) |
 | `start_history` | bool | `true` | — | Historia startów `/athletes/{id}/starts` (backend: 403 `feature_disabled`) |
 | `rest_timer_background` | bool | `true` | — | Timer przerwy zawodnika po zgaszeniu ekranu (klient; powiadomienie, bez nowych uprawnień Play) |
+| `design_2_0` | bool | `true` | — | Design system 2.0 One UI x M3 Expressive, tokeny `--ss-*` (klient) |
+| `quick_actions` | bool | `true` | — | Długie przytrzymanie = szybkie akcje, propozycja 14 (klient) |
+| `widget_attendance` | bool | `true` | — | Widżet planu z obecnością, propozycja 15 (klient) |
+| `onboarding` | bool | `true` | — | Onboarding pierwszego uruchomienia (klient) |
+| `competition_mode` | bool | `true` | — | Tryb zawodów bez talerzy w planie startu (klient) |
+| `record_submissions` | bool | `true` | — | Zgłoszenia rekordów do akceptacji trenera (backend: 403 `feature_disabled`) |
+| `departure_reminders` | bool | `true` | — | Codzienne przypomnienia o wyjeździe T-7..T-1 (backend, tick) |
 
 ## Tryb konserwacji
 

@@ -215,7 +215,7 @@ export function EntryDetailModal({
           onChanged={onChanged}
         />
         {event.kind === "competition" && (manage || own) ? (
-          <StartPlanPanel eventId={event.id} athleteId={entry.athlete_id} canManage={manage} />
+          <StartPlanPanel eventId={event.id} athleteId={entry.athlete_id} canManage={manage} startsAt={event.starts_at} />
         ) : null}
       </div>
     </Modal>

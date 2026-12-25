@@ -177,6 +177,7 @@ fun StartPlanSection(
 ) {
     LaunchedEffect(eventId, athleteId) { model.load(eventId, athleteId) }
     var editing by remember(eventId, athleteId) { mutableStateOf(false) }
+    var competitionMode by remember(eventId, athleteId) { mutableStateOf(false) }
     val plan = model.plan
     var drafts by remember(plan?.saved, plan?.steps) {
         mutableStateOf(
@@ -213,14 +214,38 @@ fun StartPlanSection(
             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
         when {
-            model.loading && plan == null ->
-                Text("Wczytywanie planu startu…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            model.loading && plan == null -> SsSkeletonCard()
             plan == null -> Unit
             !editing -> {
                 if (plan.notes.isNotBlank()) {
                     Text(plan.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
-                StartPlanTimeline(plan)
+                if (LocalFeatureFlags.current.competitionMode) {
+                    FilterChip(
+                        selected = competitionMode,
+                        onClick = { competitionMode = !competitionMode },
+                        label = { Text("Tryb zawodów (bez talerzy)") },
+                    )
+                }
+                if (competitionMode && LocalFeatureFlags.current.competitionMode) {
+                    SsCompetitionMode(
+                        attempts = plan.steps
+                            .filter { it.kind == "attempt" }
+                            .groupBy { it.lift }
+                            .flatMap { (lift, steps) ->
+                                steps.mapIndexed { index, step ->
+                                    SsCompetitionAttempt(
+                                        liftLabel = if (lift == "snatch") "Rwanie" else "Podrzut",
+                                        attemptNo = index + 1,
+                                        weightKg = step.weightKg,
+                                        declared = index == 0,
+                                    )
+                                }
+                            },
+                    )
+                } else {
+                    StartPlanTimeline(plan)
+                }
             }
             else -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

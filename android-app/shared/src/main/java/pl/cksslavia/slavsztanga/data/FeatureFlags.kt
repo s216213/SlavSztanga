@@ -32,6 +32,13 @@ data class FeatureFlags(
     val stats: Boolean = true,
     val startHistory: Boolean = true,
     val restTimerBackground: Boolean = true,
+    val design20: Boolean = true,
+    val quickActions: Boolean = true,
+    val widgetAttendance: Boolean = true,
+    val onboarding: Boolean = true,
+    val competitionMode: Boolean = true,
+    val recordSubmissions: Boolean = true,
+    val departureReminders: Boolean = true,
     /** Pozostałe klucze z mapy (np. nowe flagi backendu) bez utraty. */
     val extra: Map<String, String> = emptyMap(),
 ) {
@@ -49,6 +56,13 @@ data class FeatureFlags(
         "stats", "statistics" -> stats
         "start_history", "starts" -> startHistory
         "rest_timer_background" -> restTimerBackground
+        "design_2_0" -> design20
+        "quick_actions" -> quickActions
+        "widget_attendance" -> widgetAttendance
+        "onboarding" -> onboarding
+        "competition_mode" -> competitionMode
+        "record_submissions" -> recordSubmissions
+        "departure_reminders" -> departureReminders
         else -> extra[key]?.let { parseFlagBool(it) } ?: true
     }
 }
@@ -60,7 +74,9 @@ object FeatureFlagParser {
         "club_record_notification", "weekly_summary", "offline", "widget",
         "maintenance_mode", "maintenance_message", "weigh_in_reminders",
         "weigh_in", "weighin", "stats", "statistics", "start_history", "starts",
-        "rest_timer_background",
+        "rest_timer_background", "design_2_0", "quick_actions",
+        "widget_attendance", "onboarding", "competition_mode",
+        "record_submissions", "departure_reminders",
     )
 
     /**
@@ -103,6 +119,13 @@ object FeatureFlagParser {
             stats = bool("stats", "statistics", fallback = base.stats),
             startHistory = bool("start_history", "starts", fallback = base.startHistory),
             restTimerBackground = bool("rest_timer_background", fallback = base.restTimerBackground),
+            design20 = bool("design_2_0", fallback = base.design20),
+            quickActions = bool("quick_actions", fallback = base.quickActions),
+            widgetAttendance = bool("widget_attendance", fallback = base.widgetAttendance),
+            onboarding = bool("onboarding", fallback = base.onboarding),
+            competitionMode = bool("competition_mode", fallback = base.competitionMode),
+            recordSubmissions = bool("record_submissions", fallback = base.recordSubmissions),
+            departureReminders = bool("departure_reminders", fallback = base.departureReminders),
             extra = extra,
         )
     }
@@ -173,7 +196,7 @@ class FlagStore @Inject constructor(
         val parsed = FeatureFlagParser.parse(json)
         prefs.edit().putString(KEY_JSON, gson.toJson(json)).apply()
         state.value = parsed
-        WidgetCache.applyWidgetFlag(context, parsed.widget)
+        WidgetCache.applyWidgetFlag(context, parsed.widget, parsed.widgetAttendance)
         return parsed
     }
 

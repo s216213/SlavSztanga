@@ -43,7 +43,7 @@ function draftsFromSuggestion(plan: StartPlan): StepDraft[] {
   return drafts;
 }
 
-function StepTimeline({ plan }: { plan: StartPlan }) {
+function StepTimeline({ plan, competitionDay = false }: { plan: StartPlan; competitionDay?: boolean }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {LIFTS.map(({ key, label }) => {
@@ -60,12 +60,16 @@ function StepTimeline({ plan }: { plan: StartPlan }) {
                   {attempts.map((step, index) => (
                     <li key={index} className="rounded-xl border border-line bg-card p-3">
                       <p className="text-sm">
-                        <span className="font-black text-accent-text">Próba {index + 1}: {kgText(step.weight_kg)} kg</span>
+                        <span className={`font-black text-accent-text ${competitionDay ? "text-2xl" : ""}`}>Próba {index + 1}: {kgText(step.weight_kg)} kg</span>
                         {index === 0 ? <span className="text-faint"> · deklarowana</span> : null}
                       </p>
-                      <div className="mt-2 overflow-x-auto pb-1">
-                        <BarbellPlates kg={step.weight_kg} barKg={plan.bar_kg} collarKg={plan.collar_kg} compact />
-                      </div>
+                      {competitionDay ? (
+                        <p className="mt-1 text-xs text-faint">Ciężar na pomoście ustawia obsługa — skup się na podejściu.</p>
+                      ) : (
+                        <div className="mt-2 overflow-x-auto pb-1">
+                          <BarbellPlates kg={step.weight_kg} barKg={plan.bar_kg} collarKg={plan.collar_kg} compact />
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -87,16 +91,20 @@ function StepTimeline({ plan }: { plan: StartPlan }) {
 
 /**
  * Plan startu jednego zawodnika na wydarzeniu. Trener edytuje (próby,
- * gryf, zaciski), zawodnik widzi własny plan z talerzami.
+ * gryf, zaciski), zawodnik widzi własny plan. W dniu startu tryb
+ * bez talerzy: tylko kolejność i ciężary podejść, dużym drukiem.
  */
 export function StartPlanPanel({
   eventId,
   athleteId,
   canManage,
+  startsAt,
 }: {
   eventId: string;
   athleteId: string;
   canManage: boolean;
+  /** Początek zawodów — w dniu startu tryb bez talerzy włącza się sam. */
+  startsAt?: string;
 }) {
   const feedback = useFeedback();
   const [plan, setPlan] = useState<StartPlan | null>(null);
@@ -107,6 +115,11 @@ export function StartPlanPanel({
   const [collars, setCollars] = useState(true);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const isStartDay = startsAt
+    ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date(startsAt)) ===
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date())
+    : false;
+  const [competitionDay, setCompetitionDay] = useState(isStartDay);
   const readOnly = readView() != null;
 
   const load = useCallback(() => {
@@ -186,7 +199,12 @@ export function StartPlanPanel({
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-bold">Plan startu</p>
         <Badge tone={plan.saved ? "good" : "warn"}>{plan.saved ? "Zapisany" : "Tylko podpowiedź"}</Badge>
-        <Badge>Gryf {plan.bar_kg} kg{plan.collar_kg > 0 ? " + zaciski 2,5 kg" : ""}</Badge>
+        {competitionDay ? <Badge tone="info">Dzień startu — bez talerzy</Badge> : (
+          <Badge>Gryf {plan.bar_kg} kg{plan.collar_kg > 0 ? " + zaciski 2,5 kg" : ""}</Badge>
+        )}
+        <Button tone="ghost" onClick={() => setCompetitionDay((value) => !value)}>
+          {competitionDay ? "Pokaż talerze" : "Tryb dnia startu"}
+        </Button>
         {canManage && !readOnly ? (
           <span className="ml-auto flex gap-2">
             <Button tone="line" onClick={() => setEditing((value) => !value)}>
@@ -198,7 +216,7 @@ export function StartPlanPanel({
       {plan.notes && !editing ? <p className="mt-2 text-sm text-mute">{plan.notes}</p> : null}
       {!editing ? (
         <div className="mt-3">
-          <StepTimeline plan={plan} />
+          <StepTimeline plan={plan} competitionDay={competitionDay} />
         </div>
       ) : (
         <div className="mt-3 grid gap-4">
@@ -255,7 +273,7 @@ export function StartPlanPanel({
                             value={draft.reps}
                             onChange={(event) => patchDraft(index, { reps: event.target.value })}
                           />
-                          {parseKg(draft.weight) ? (
+                          {parseKg(draft.weight) && !competitionDay ? (
                             <BarbellPlates
                               kg={parseKg(draft.weight) ?? 0}
                               barKg={bar}

@@ -305,7 +305,11 @@ export function EventDetailScreen({ id }: { id: string }) {
         {entries.length === 0 && externals.length === 0 ? (
           <Empty
             title="Nikt jeszcze nie jedzie"
+            icon="events"
             text={manage ? "Zgłoś zawodników powyżej albo dodaj osobę bez konta." : "Nikt jeszcze nie został zgłoszony na to wydarzenie."}
+            action={manage ? "Dodaj osobę bez konta" : "Wróć do zawodów"}
+            onAction={manage ? () => setExternalEditing("new") : undefined}
+            href={manage ? undefined : "/events"}
           />
         ) : (
           <section className="app-card overflow-hidden rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)]">

@@ -31,13 +31,20 @@ pub(super) async fn mark_attendance(
             }
             None => "club".to_string(),
         };
+        // Spec klubu: spóźnienie tylko przy obecności, usprawiedliwienie
+        // tylko przy nieobecności („wszyscy obecni” czyści oba).
+        let normalized = crate::club_spec::normalize_attendance(
+            mark.present,
+            mark.late.unwrap_or(false),
+            mark.excused.unwrap_or(false),
+        );
         prepared.push((
             mark.athlete_id,
             mark.assignment_id,
             location_type,
-            mark.present,
-            mark.late.unwrap_or(false),
-            mark.excused.unwrap_or(false),
+            normalized.present,
+            normalized.late,
+            normalized.excused,
             notes(mark.note.as_deref().unwrap_or(""))?,
         ));
     }

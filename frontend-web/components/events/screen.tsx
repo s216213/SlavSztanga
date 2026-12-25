@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Banner, Button, Card, Empty, PageTitle, Pending } from "@/components/ui";
+import { Banner, Button, Card, Empty, GroupedList, PageTitle, Pending, Segmented } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import type { SportEvent } from "@/lib/types";
@@ -17,6 +17,7 @@ export function EventsScreen() {
   const [showEditor, setShowEditor] = useState(false);
   const [editorDay, setEditorDay] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [tab, setTab] = useState<"upcoming" | "calendar" | "past">("upcoming");
   const [renderedAt] = useState(() => Date.now());
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -84,6 +85,16 @@ export function EventsScreen() {
           ) : undefined
         }
       />
+      <Segmented
+        label="Widok zawodów"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { key: "upcoming", label: `Nadchodzące (${upcoming.length})` },
+          { key: "calendar", label: "Kalendarz" },
+          { key: "past", label: `Minione (${past.length})` },
+        ]}
+      />
       {staff && showEditor ? (
         <Card>
           <h2 className="mb-3 text-lg font-semibold">
@@ -100,6 +111,7 @@ export function EventsScreen() {
         </Card>
       ) : null}
 
+      {tab === "calendar" ? (
       <Card>
         <div className="flex items-center justify-between gap-2">
           <Button
@@ -186,6 +198,7 @@ export function EventsScreen() {
           ))}
         </div>
       </Card>
+      ) : null}
 
       {selectedDay ? (
         <div
@@ -230,26 +243,29 @@ export function EventsScreen() {
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Nadchodzące</h2>
+      {tab === "upcoming" ? (
+      <section className="flex flex-col gap-3" aria-label="Nadchodzące wydarzenia">
         {upcoming.length === 0 ? (
           <Empty
+            icon="calendar"
             title="Brak nadchodzących wydarzeń"
             text={staff ? "Dodaj zawody, zgrupowanie albo badania i zgłoś zawodników." : "Gdy trener opublikuje zawody, pojawią się tutaj i dostaniesz powiadomienie."}
             action={staff ? "Dodaj wydarzenie" : undefined}
             onAction={staff ? () => setShowEditor(true) : undefined}
           />
         ) : (
-          upcoming.map((event) => <EventCard key={event.id} event={event} />)
+          <GroupedList>{upcoming.map((event) => <EventCard key={event.id} event={event} />)}</GroupedList>
         )}
       </section>
+      ) : null}
 
-      {past.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Minione i wyniki</h2>
-          {past.map((event) => (
-            <EventCard key={event.id} event={event} />
-          ))}
+      {tab === "past" ? (
+        <section className="flex flex-col gap-3" aria-label="Minione wydarzenia i wyniki">
+          {past.length === 0 ? (
+            <Empty icon="trophy" title="Brak minionych wydarzeń" text="Wyniki pojawią się tu po pierwszych zawodach." action="Zobacz nadchodzące" onAction={() => setTab("upcoming")} />
+          ) : (
+            <GroupedList>{past.map((event) => <EventCard key={event.id} event={event} />)}</GroupedList>
+          )}
         </section>
       ) : null}
     </div>

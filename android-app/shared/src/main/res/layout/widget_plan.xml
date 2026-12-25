@@ -37,4 +37,14 @@
         android:text="Brak zaplanowanych zawodów"
         android:textColor="#B9C0CC"
         android:textSize="13sp" />
+    <TextView
+        android:id="@+id/widget_attendance_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#2DD4BF"
+        android:textSize="13sp"
+        android:textStyle="bold" />
 </LinearLayout>

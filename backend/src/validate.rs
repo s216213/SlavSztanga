@@ -10,12 +10,17 @@ pub const CATEGORIES: &[&str] = &[
     "akcesoria",
 ];
 
+/// Osiem bojów przyjmujących rekord (dziewiąty oficjalny, dwubój,
+/// jest pochodny) — katalog: `crate::club_spec::OFFICIAL_LIFTS`.
 pub const RECORD_LIFTS: &[&str] = &[
     "snatch",
     "clean_and_jerk",
     "back_squat",
     "front_squat",
     "deadlift",
+    "clean",
+    "jerk",
+    "power_snatch",
 ];
 
 pub const ALL_LIFTS: &[&str] = &[
@@ -25,6 +30,9 @@ pub const ALL_LIFTS: &[&str] = &[
     "back_squat",
     "front_squat",
     "deadlift",
+    "clean",
+    "jerk",
+    "power_snatch",
 ];
 
 pub fn trimmed(value: &str, min: usize, max: usize, label: &str) -> Result<String, AppError> {

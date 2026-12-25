@@ -10,6 +10,8 @@ import { useFlags } from "@/lib/flags-context";
 import type { Mode } from "@/lib/types";
 import { ease, isActive, UnreadBadge, SidebarLink, RailLink } from "./nav";
 import { useShell } from "./use-shell";
+import { Onboarding } from "@/components/onboarding";
+import { themeLabel } from "@/lib/appearance";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { flags } = useFlags();
@@ -92,6 +94,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
+      <Onboarding />
       {/* ── Sidebar (desktop ≥1440 px) ─────────────────────────────── */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-line bg-card/70 backdrop-blur-xl min-[1440px]:flex">
         <div className="px-5 pt-6 pb-4">
@@ -133,7 +136,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 className="min-h-12 rounded-full px-3 text-xs font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper"
                 onClick={toggleTheme}
               >
-                {theme === "light" ? t.dark : t.light}
+                Motyw: {themeLabel(theme)}
               </button>
               <button
                 type="button"
@@ -214,7 +217,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 className="hidden min-h-12 rounded-full px-3 text-sm font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper md:max-[1439px]:block"
                 onClick={toggleTheme}
               >
-                {theme === "light" ? t.dark : t.light}
+                Motyw: {themeLabel(theme)}
               </button>
               <button
                 type="button"
@@ -388,7 +391,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 className="min-h-12 flex-1 rounded-2xl border border-line text-sm font-semibold transition-colors duration-300 hover:bg-raised"
                 onClick={toggleTheme}
               >
-                Motyw: {theme === "light" ? t.light : t.dark}
+                Motyw: {themeLabel(theme)}
               </button>
               <button
                 type="button"

@@ -8,7 +8,7 @@ import { APP_VERSION } from "@/lib/version";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`app-card rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-shadow hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_48px_-28px_rgba(0,0,0,0.85)] ${className}`}>
+    <section className={`app-card rounded-[var(--ss-radius-lg)] border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-4 sm:p-5 shadow-[var(--ss-shadow-card)] ${className}`}>
       {children}
     </section>
   );
@@ -21,6 +21,64 @@ export function CardHead({ kicker, title, hint }: { kicker?: string; title: stri
       <h2 className={`font-extrabold tracking-[-0.02em] ${kicker ? "mt-1 text-lg" : "text-lg"}`}>{title}</h2>
       {hint ? <p className="mt-1 text-sm text-mute">{hint}</p> : null}
     </header>
+  );
+}
+
+/** Lista grupowana One UI: jedna powierzchnia, wiersze rozdzielone linią.
+ * Karty zostają dla hero/statystyk; zwykłe listy nie są stosem kart. */
+export function GroupedList({ label, children, className = "" }: { label?: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={className}>
+      {label ? <h2 className="ss-section-label">{label}</h2> : null}
+      <div className="ss-group">{children}</div>
+    </section>
+  );
+}
+
+export function GroupRow({
+  icon, title, hint, value, href, onClick, children,
+}: {
+  icon?: string; title: string; hint?: string; value?: ReactNode;
+  href?: string; onClick?: () => void; children?: ReactNode;
+}) {
+  const body = (
+    <>
+      {icon ? <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised text-accent-text"><Icon name={icon} /></span> : null}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-semibold text-paper">{title}</span>
+        {hint ? <span className="mt-0.5 block text-sm text-mute">{hint}</span> : null}
+        {children}
+      </span>
+      {value ? <span className="shrink-0 text-sm font-semibold text-mute">{value}</span> : null}
+      {href || onClick ? <span aria-hidden className="shrink-0 text-faint"><Icon name="arrowRight" /></span> : null}
+    </>
+  );
+  if (href) return <Link href={href} className="ss-row">{body}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} className="ss-row">{body}</button>;
+  return <div className="ss-row">{body}</div>;
+}
+
+/** Segmentowany przełącznik M3: motyw, zakładki, metryka rankingu. */
+export function Segmented<T extends string>({
+  label, value, options, onChange,
+}: {
+  label: string; value: T;
+  options: { key: T; label: string; hint?: string }[];
+  onChange: (key: T) => void;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-1 rounded-full border border-line bg-ink p-1">
+      {options.map((option) => (
+        <button
+          key={option.key} type="button" role="tab" aria-selected={value === option.key}
+          title={option.hint} onClick={() => onChange(option.key)}
+          className={`min-h-11 flex-1 rounded-full px-3 text-sm font-bold whitespace-nowrap transition-colors duration-200 ${
+            value === option.key ? "bg-accent text-on-accent" : "text-mute hover:bg-raised hover:text-paper"}`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -181,45 +239,47 @@ export function Button({
 }
 
 export function Empty({
-  title = t.noData,
-  text,
-  href,
-  action,
-  onAction,
-  className = "",
+  title = t.noData, text, href, action, onAction, icon = "inbox", className = "",
 }: {
-  title?: string;
-  text?: string;
-  href?: string;
-  action?: string;
-  onAction?: () => void;
-  className?: string;
+  title?: string; text?: string; href?: string; action?: string;
+  onAction?: () => void; icon?: string; className?: string;
 }) {
   return (
-    <div className={`rounded-2xl border border-dashed border-line px-5 py-8 text-center ${className}`}>
-      <p className="text-lg font-semibold">{title}</p>
-      {text ? <p className="mt-1 text-sm text-mute">{text}</p> : null}
+    <div className={`ss-empty ${className}`} role="status">
+      <span className="ss-empty-icon" aria-hidden><Icon name={icon} /></span>
+      <p className="text-lg font-bold tracking-[-0.01em]">{title}</p>
+      {text ? <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-mute">{text}</p> : null}
       {href && action ? (
-        <Link href={href} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent">
-          {action}
+        <Link href={href} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-on-accent">
+          {action}<Icon name="arrowRight" />
         </Link>
-      ) : null}
-      {onAction && action ? (
-        <button type="button" onClick={onAction} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent">
-          {action}
+      ) : onAction && action ? (
+        <button type="button" onClick={onAction} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-on-accent">
+          {action}<Icon name="arrowRight" />
         </button>
       ) : null}
     </div>
   );
 }
 
-export function Pending() {
+/** Szkielet w kształcie docelowego ekranu: tytuł + lista grupowana. */
+export function Pending({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="grid gap-3" aria-busy="true" aria-label={t.loading}>
-      <div className="skeleton h-10 w-56 rounded-xl" />
-      <div className="skeleton h-24 rounded-2xl" />
-      <div className="skeleton h-24 rounded-2xl" />
-      <div className="skeleton h-24 rounded-2xl" />
+    <div aria-busy="true" aria-label={t.loading}>
+      <div className="skeleton h-9 w-56" />
+      <div className="skeleton mt-2 h-4 w-72 max-w-full" />
+      <div className="ss-group mt-5" aria-hidden>
+        {Array.from({ length: rows }, (_, index) => (
+          <div key={index} className="ss-skeleton-row">
+            <div className="skeleton h-11 w-11 shrink-0 rounded-full" />
+            <div className="min-w-0 flex-1">
+              <div className="skeleton h-4 w-2/5" />
+              <div className="skeleton mt-2 h-3 w-3/5" />
+            </div>
+            <div className="skeleton h-6 w-14 shrink-0 rounded-full" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -279,13 +339,21 @@ const paths: Record<string, string> = {
   edit: "M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17zM13.5 6.5l3 3",
   archive: "M4 5h16v4H4zM6 9v10h12V9M10 13h4",
   plus: "M12 5v14M5 12h14",
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19",
+  moon: "M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z",
+  system: "M4 5h16v11H4zM9 20h6M12 16v4",
+  textSize: "M4 18L9 6l5 12M5.8 14h6.4M16 18l2.5-6L21 18M16.9 15.8h3.2",
+  spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
+  trophy: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01",
   eyeOff: "M4 4l16 16M9.9 6.2A9.4 9.4 0 0 1 12 6c5.5 0 9 6 9 6a17.6 17.6 0 0 1-2.7 3.2M6 8.5A16.9 16.9 0 0 0 3 12s3.5 6 9 6c1.2 0 2.3-.3 3.3-.7",
 };
 
 export function Icon({ name }: { name: keyof typeof paths | string }) {
   const d = paths[name] ?? paths.today;
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+    <svg viewBox="0 0 24 24" className="ss-icon" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
       <path d={d} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );

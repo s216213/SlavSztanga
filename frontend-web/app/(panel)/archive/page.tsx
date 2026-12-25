@@ -183,7 +183,9 @@ export default function ArchivePage() {
         {empty ? (
           <Empty
             title="Archiwum jest puste"
+            icon="archive"
             text="Zarchiwizowane konta, plany, tagi i ćwiczenia pojawią się tutaj i znikną same po 30 dniach."
+            href="/plans" action="Przejdź do planów"
           />
         ) : null}
         {users.map((user) => (

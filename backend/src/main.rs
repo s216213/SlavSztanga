@@ -36,6 +36,11 @@ async fn main() -> anyhow::Result<()> {
             {
                 tracing::error!(error = %err, "tick przypomnień o ważeniu");
             }
+            if let Err(err) =
+                slavsztanga::routes::events::departure_reminder_tick(&background).await
+            {
+                tracing::error!(error = %err, "tick przypomnień o wyjeździe");
+            }
             slavsztanga::platform::tick(&background).await;
             tokio::time::sleep(Duration::from_secs(30)).await;
         }

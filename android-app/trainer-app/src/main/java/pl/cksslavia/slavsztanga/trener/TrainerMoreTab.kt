@@ -28,6 +28,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +46,7 @@ import pl.cksslavia.slavsztanga.ui.MonthlyReportCard
 import pl.cksslavia.slavsztanga.ui.PlateCalculatorCard
 import pl.cksslavia.slavsztanga.ui.warningColor
 import pl.cksslavia.slavsztanga.ui.LocalFeatureFlags
+import pl.cksslavia.slavsztanga.ui.RecordSubmissionsSheet
 
 internal fun androidx.compose.foundation.lazy.LazyListScope.moreTab(
     model: TrainerViewModel,
@@ -83,6 +88,12 @@ private fun MoreContent(
         "club" -> MorePage("Panel klubu", onPage) { ClubPage(model) }
         "groups" -> MorePage("Grupy", onPage) { GroupsContent(model) }
         "progression" -> MorePage("Progresja", onPage) { CoachStage2Section() }
+        "record-submissions" -> MorePage("Zgłoszenia rekordów", onPage) {
+            var open by remember { mutableStateOf(true) }
+            if (open) {
+                RecordSubmissionsSheet(trainerMode = true) { open = false; onPage(null) }
+            }
+        }
         "report" -> MorePage("Raport miesięczny", onPage) { MonthlyReportCard(coach = true) }
         "plates" -> MorePage("Kalkulator talerzy", onPage) { PlateCalculatorCard() }
         "weekly" -> MorePage("Podsumowanie tygodnia", onPage) { WeeklySummaryPage(model) }
@@ -109,6 +120,9 @@ private fun MoreContent(
                 MoreCategoryRow(Icons.Filled.Summarize, "Podsumowanie tygodnia", "Treningi, opuszczenia i rekordy z poprzedniego tygodnia") { onPage("weekly") }
             }
             MoreCategoryRow(Icons.Filled.TrendingUp, "Progresja", "Propozycje ciężarów do akceptacji") { onPage("progression") }
+            if (LocalFeatureFlags.current.recordSubmissions) {
+                MoreCategoryRow(Icons.Filled.EmojiEvents, "Zgłoszenia rekordów", "Akceptuj albo odrzucaj rekordy zawodników") { onPage("record-submissions") }
+            }
             MoreCategoryRow(Icons.Filled.Summarize, "Raport miesięczny", "Frekwencja, rekordy i Sinclair") { onPage("report") }
             MoreCategoryRow(Icons.Filled.FitnessCenter, "Kalkulator talerzy", "Talerze na jedną stronę sztangi") { onPage("plates") }
             MoreCategoryRow(Icons.Filled.Campaign, "Ogłoszenie do zawodników", "Wiadomość push i do skrzynki wszystkich zawodników") { onPage("announcement") }

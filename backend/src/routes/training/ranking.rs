@@ -7,6 +7,7 @@ pub(super) async fn ranking(
 ) -> Result<Json<serde_json::Value>, AppError> {
     // Podgląd jako zawodnik = ranking widziany oczami tego zawodnika
     // (jego grupa), nie zakres trenera.
+    let sort = crate::club_spec::RankingSort::parse(query.sort.as_deref())?;
     let athlete_mode = !actor.is_staff() || actor.preview_as.is_some();
     // Zawodnik widzi sumę wszystkich swoich grup; jawny filtr działa
     // tylko dla grupy, do której należy. Trener filtruje po dowolnej.
@@ -214,18 +215,31 @@ pub(super) async fn ranking(
         }));
     }
     ranked.sort_by(|a, b| {
-        let left = a.get("sinclair").and_then(|v| v.as_f64()).unwrap_or(-1.0);
-        let right = b.get("sinclair").and_then(|v| v.as_f64()).unwrap_or(-1.0);
-        right
-            .partial_cmp(&left)
+        let key = |row: &serde_json::Value| {
+            sort.key(
+                row.get("total").and_then(|v| v.as_f64()),
+                row.get("sinclair").and_then(|v| v.as_f64()),
+            )
+        };
+        key(b)
+            .partial_cmp(&key(a))
             .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| {
+                a.get("display_name")
+                    .and_then(|v| v.as_str())
+                    .cmp(&b.get("display_name").and_then(|v| v.as_str()))
+            })
     });
     for (index, row) in ranked.iter_mut().enumerate() {
         row.as_object_mut()
             .expect("obiekt")
             .insert("rank".into(), json!(index + 1));
     }
-    Ok(Json(json!({"rows": ranked})))
+    Ok(Json(json!({
+        "rows": ranked,
+        "sort": sort.as_str(),
+        "sinclair_cycle": [crate::club_spec::SINCLAIR_CYCLE.0, crate::club_spec::SINCLAIR_CYCLE.1],
+    })))
 }
 
 #[derive(Deserialize)]
@@ -235,6 +249,8 @@ pub(super) struct RankQuery {
     pub(super) category: Option<String>,
     pub(super) min_age: Option<i32>,
     pub(super) max_age: Option<i32>,
+    /// `sinclair` (domyślnie) albo `total` (dwubój).
+    pub(super) sort: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]

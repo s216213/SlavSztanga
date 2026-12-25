@@ -52,7 +52,9 @@ export function ClubsScreen() {
       {clubs.length === 0 ? (
         <Empty
           title="Brak klubu"
+          icon="athletes"
           text="Twoje konto nie należy jeszcze do żadnego klubu. Admin klubu albo superadmin może dopisać Cię do klubu."
+          href="/account" action="Zobacz konto"
         />
       ) : (
         <>

@@ -44,6 +44,7 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
       STAGING_DOMAIN: ${STAGING_DOMAIN:-staging.slav-sztanga.duckdns.org}
+      DEV_TEST_DOMAIN: ${DEV_TEST_DOMAIN:-dev-test.slav-sztanga.duckdns.org}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -117,8 +118,59 @@ services:
     mem_limit: 512m
     restart: unless-stopped
 
+  # Dev-test 2.0: osobny stack z brancha dev, produkcja nietknięta.
+  dev-test-db:
+    image: postgres:16
+    profiles: ["dev-test"]
+    environment:
+      POSTGRES_USER: slavsztanga_dev
+      POSTGRES_PASSWORD: ${DEV_TEST_POSTGRES_PASSWORD:-}
+      POSTGRES_DB: slavsztanga_dev
+    volumes: [dev_test_pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U slavsztanga_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 384m
+    cpus: 0.5
+    restart: unless-stopped
+  dev-test-redis:
+    image: redis:7
+    profiles: ["dev-test"]
+    mem_limit: 96m
+    cpus: 0.25
+    restart: unless-stopped
+  dev-test-backend:
+    build: {context: .., dockerfile: backend/Dockerfile}
+    profiles: ["dev-test"]
+    env_file: [{path: ../.env.dev-test, required: false}]
+    environment:
+      ENVIRONMENT: dev-test
+      SEED_TEST_DATA: "true"
+      DATABASE_URL: postgres://slavsztanga_dev:${DEV_TEST_POSTGRES_PASSWORD}@dev-test-db:5432/slavsztanga_dev
+      REDIS_URL: redis://dev-test-redis:6379
+      CORS_ORIGINS: https://${DEV_TEST_DOMAIN:-dev-test.slav-sztanga.duckdns.org}
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "true"
+    depends_on:
+      dev-test-db: {condition: service_healthy}
+      dev-test-redis: {condition: service_started}
+    mem_limit: 512m
+    cpus: 0.75
+    restart: unless-stopped
+  dev-test-web:
+    build: {context: .., dockerfile: frontend-web/Dockerfile}
+    profiles: ["dev-test"]
+    environment: {NEXT_PUBLIC_ENVIRONMENT: dev-test}
+    depends_on: [dev-test-backend]
+    mem_limit: 512m
+    cpus: 0.5
+    restart: unless-stopped
+
 volumes:
   pgdata:
   caddy_data:
   caddy_config:
   staging_pgdata:
+  dev_test_pgdata:

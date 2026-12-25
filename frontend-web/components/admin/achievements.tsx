@@ -232,7 +232,7 @@ export function AchievementAdmin() {
         </Button>
       </div>
       {rows.filter((row) => (tab === "archived" ? row.archived : !row.archived)).length === 0 ? (
-        <Empty title={tab === "archived" ? "Archiwum jest puste" : "Brak aktywnych osiągnięć"} text={tab === "archived" ? "Zarchiwizowane odznaki pojawią się tutaj." : "Dodaj nowe osiągnięcie albo przywróć z archiwum."} />
+        <Empty icon="achievements" title={tab === "archived" ? "Archiwum jest puste" : "Brak aktywnych osiągnięć"} text={tab === "archived" ? "Zarchiwizowane odznaki pojawią się tutaj." : "Dodaj nowe osiągnięcie albo przywróć z archiwum."} action="Nowe osiągnięcie" onAction={() => setFormOpen(true)} />
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
       {rows.filter((row) => (tab === "archived" ? row.archived : !row.archived)).map((row) => (
