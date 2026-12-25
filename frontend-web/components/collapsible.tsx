@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 /** Zwijana sekcja: mała strzałka zwija do paska z tytułem, stan w localStorage. */
 export function CollapsibleSection({
@@ -17,20 +17,25 @@ export function CollapsibleSection({
   defaultOpen?: boolean;
 }) {
   const key = `slav-collapsed:${id}`;
-  const [open, setOpen] = useState(defaultOpen);
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(key);
-      if (saved != null) setOpen(saved === "1");
-    } catch {}
-  }, [key]);
-  function toggle() {
-    setOpen((current) => {
+  const saved = useSyncExternalStore(
+    () => () => {},
+    () => {
       try {
-        window.localStorage.setItem(key, current ? "0" : "1");
-      } catch {}
-      return !current;
-    });
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+  const [override, setOverride] = useState<boolean | null>(null);
+  const open = override ?? (saved != null ? saved === "1" : defaultOpen);
+  function toggle() {
+    const next = !open;
+    setOverride(next);
+    try {
+      window.localStorage.setItem(key, next ? "1" : "0");
+    } catch {}
   }
   return (
     <section aria-label={title}>
