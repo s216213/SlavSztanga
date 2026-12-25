@@ -629,6 +629,9 @@ export type Program = {
   status: string;
   visibility: string;
   template_id: string | null;
+  target_event_id?: string | null;
+  target_event_name?: string | null;
+  target_event_date?: string | null;
   notes: string;
   blocks: ProgramBlock[];
   week_rows: ProgramWeek[];

@@ -166,7 +166,11 @@ pub(super) async fn delete_archived(
         }
     };
     match archived {
-        None => return Err(AppError::NotFound),
+        None => {
+            return Err(AppError::validation(
+                "Ta pozycja już nie istnieje w archiwum — odśwież listę".into(),
+            ));
+        }
         Some(false) => {
             return Err(AppError::validation(
                 "Najpierw zarchiwizuj pozycję, dopiero potem można ją usunąć na stałe".into(),
@@ -224,8 +228,10 @@ pub(super) async fn delete_archived_tx(
             dbq!(execute, tx tx, "delete from plan_assignments where id = $1", id)?;
         }
         "exercises" => {
-            dbq!(execute, tx tx, "delete from plan_items where exercise_id = $1", id)?;
+            dbq!(execute, tx tx, "delete from plan_items where exercise_id = $1 or percent_exercise_id = $1", id)?;
             dbq!(execute, tx tx, "delete from log_sets where exercise_id = $1", id)?;
+            dbq!(execute, tx tx, "delete from progression_proposals where exercise_id = $1", id)?;
+            dbq!(execute, tx tx, "delete from exercise_tags where exercise_id = $1", id)?;
             dbq!(execute, tx tx, "delete from exercises where id = $1", id)?;
         }
         "tags" => {

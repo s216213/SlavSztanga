@@ -245,6 +245,7 @@ private fun PlanHub(
                             Text(
                                 listOfNotNull(
                                     program.athleteName?.takeIf { it.isNotBlank() },
+                                    program.targetEventName?.takeIf { it.isNotBlank() }?.let { "cel: $it" },
                                     "${program.weeks} tyg.",
                                     program.startDate?.let { "od $it" },
                                     program.currentWeek?.let { "tydzień $it z ${program.weeks}" },

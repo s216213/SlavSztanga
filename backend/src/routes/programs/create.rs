@@ -42,6 +42,8 @@ pub(super) struct ProgramBody {
     #[serde(default)]
     pub(super) template_id: Option<Uuid>,
     #[serde(default)]
+    pub(super) target_event_id: Option<Uuid>,
+    #[serde(default)]
     pub(super) visibility: Option<String>,
     #[serde(default)]
     pub(super) notes: Option<String>,
@@ -240,6 +242,24 @@ pub(super) async fn create_program(
             _ => return Err(AppError::NotFound),
         }
     }
+    if let Some(event_id) = body.target_event_id {
+        let row: Option<(Uuid, String)> = dbq!(
+            fetch_optional,
+            pool & state.pool,
+            (Uuid, String),
+            "select coach_id, kind from events where id = $1 and archived_at is null",
+            event_id
+        )?;
+        match row {
+            Some((owner, kind)) if actor.can_manage_coach(owner) && kind == "competition" => {}
+            Some(_) => {
+                return Err(AppError::validation(
+                    "Zawody docelowe muszą być wydarzeniem typu zawody".into(),
+                ));
+            }
+            None => return Err(AppError::NotFound),
+        }
+    }
     let blocks = if body.blocks.is_empty() {
         default_blocks(body.weeks)
     } else {
@@ -252,8 +272,8 @@ pub(super) async fn create_program(
         tx tx,
         r#"insert into programs
            (coach_id, athlete_id, group_id, name, weeks, start_date,
-            visibility, template_id, notes, created_by)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            visibility, template_id, notes, created_by, target_event_id)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
            returning id"#,
         actor.id,
         body.athlete_id,
@@ -264,7 +284,8 @@ pub(super) async fn create_program(
         &visibility,
         body.template_id,
         &notes,
-        actor.id
+        actor.id,
+        body.target_event_id
     )?;
     let mut block_ids: Vec<(i32, i32, Uuid)> = Vec::new();
     for (index, block) in blocks.iter().enumerate() {

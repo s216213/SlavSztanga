@@ -1,5 +1,6 @@
 "use client";
 
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Modal } from "@/components/modal";
 import { Banner, Button, Empty, Field, Icon, Pending, fieldClass } from "@/components/ui";
 import { mondayOf } from "@/lib/calendar";
@@ -14,6 +15,9 @@ export function ProgramsScreen() {
     athletes,
     groups,
     templates,
+    events,
+    targetEventId,
+    selectTargetEvent,
     error,
     setError,
     name,
@@ -127,12 +131,7 @@ export function ProgramsScreen() {
             />
           </Field>
           <Field label="Poniedziałek startu">
-            <input
-              className={fieldClass}
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(mondayOf(e.target.value))}
-            />
+            <PremiumDatePicker value={startDate} onChange={(value) => setStartDate(mondayOf(value))} />
           </Field>
           <Field label="Zawodnik (opcjonalnie)">
             <select className={fieldClass} value={athleteId} onChange={(e) => setAthleteId(e.target.value)}>
@@ -150,6 +149,16 @@ export function ProgramsScreen() {
               {groups.map((group) => (
                 <option key={group.id} value={group.id}>
                   {group.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Zawody docelowe (opcjonalnie)">
+            <select className={fieldClass} value={targetEventId} onChange={(e) => selectTargetEvent(e.target.value)}>
+              <option value="">— bez zawodów docelowych —</option>
+              {events.map((event) => (
+                <option key={event.id} value={event.id}>
+                  {event.name} ({event.starts_at.slice(0, 10)})
                 </option>
               ))}
             </select>

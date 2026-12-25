@@ -80,6 +80,9 @@ export default function ArchivePage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
+      setConfirmDelete(null);
+      setTyped("");
+      await load().catch(() => undefined);
     }
   }
 

@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { mondayOf } from "@/lib/calendar";
 import { todayIso } from "@/lib/format";
 import { defaultBlocks, defaultWeeks, type ProgramBlockDraft, type ProgramWeekDraft } from "@/lib/programs";
-import type { Athlete, Group, Program, WeekTemplate } from "@/lib/types";
+import type { Athlete, Group, Program, SportEvent, WeekTemplate } from "@/lib/types";
 
 export function useProgramsScreen() {
   const feedback = useFeedback();
@@ -14,6 +14,8 @@ export function useProgramsScreen() {
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [templates, setTemplates] = useState<WeekTemplate[]>([]);
+  const [events, setEvents] = useState<SportEvent[]>([]);
+  const [targetEventId, setTargetEventId] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   // Kreator
@@ -43,13 +45,15 @@ export function useProgramsScreen() {
       api<Athlete[]>("/athletes"),
       api<Group[]>("/groups"),
       api<WeekTemplate[]>("/week-templates"),
+      api<{ events: SportEvent[] }>("/events").catch(() => ({ events: [] as SportEvent[] })),
     ])
-      .then(([programData, athleteData, groupData, templateData]) => {
+      .then(([programData, athleteData, groupData, templateData, eventData]) => {
         if (!live) return;
         setPrograms(programData.programs);
         setAthletes(athleteData);
         setGroups(groupData);
         setTemplates(templateData);
+        setEvents(eventData.events.filter((event) => event.kind === "competition"));
       })
       .catch((err: unknown) => {
         if (live) setError(err instanceof Error ? err.message : "Nie udało się wczytać programów.");
@@ -63,6 +67,18 @@ export function useProgramsScreen() {
     const nextBlocks = defaultBlocks(nextWeeks);
     setBlocks(nextBlocks);
     setWeekRows(defaultWeeks(nextWeeks, nextBlocks, nextStep));
+  }
+
+  function selectTargetEvent(id: string) {
+    setTargetEventId(id);
+    const event = events.find((row) => row.id === id);
+    if (!event) return;
+    const start = new Date(`${mondayOf(startDate)}T12:00:00`);
+    const target = new Date(event.starts_at);
+    const diffWeeks = Math.floor((target.getTime() - start.getTime()) / (7 * 24 * 3600 * 1000)) + 1;
+    const next = Math.min(52, Math.max(1, diffWeeks));
+    setWeeks(next);
+    regenerate(next, percentStep);
   }
 
   async function create(generate: boolean, publish: boolean) {
@@ -82,6 +98,7 @@ export function useProgramsScreen() {
           athlete_id: athleteId || null,
           group_id: groupId || null,
           template_id: templateId || null,
+          target_event_id: targetEventId || null,
           visibility,
           blocks,
           week_rows: weekRows,
@@ -115,6 +132,9 @@ export function useProgramsScreen() {
     athletes,
     groups,
     templates,
+    events,
+    targetEventId,
+    selectTargetEvent,
     error,
     setError,
     name,

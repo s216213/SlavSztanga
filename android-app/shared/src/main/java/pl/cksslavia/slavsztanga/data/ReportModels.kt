@@ -198,6 +198,7 @@ data class ProgramSummary(
     @SerializedName("start_date") val startDate: String? = null,
     @SerializedName("end_date") val endDate: String? = null,
     @SerializedName("current_week") val currentWeek: Int? = null,
+    @SerializedName("target_event_name") val targetEventName: String? = null,
 )
 
 data class ProgramList(val programs: List<ProgramSummary> = emptyList())

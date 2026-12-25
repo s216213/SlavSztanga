@@ -46,6 +46,14 @@ pub(super) async fn load_program(
         )?,
         None => None,
     };
+    let target: Option<(Uuid, String, chrono::DateTime<chrono::Utc>)> = dbq!(
+        fetch_optional,
+        pool & state.pool,
+        (Uuid, String, chrono::DateTime<chrono::Utc>),
+        r#"select e.id, e.name, e.starts_at from programs p
+           join events e on e.id = p.target_event_id where p.id = $1"#,
+        id
+    )?;
     let blocks = dbq!(
         fetch_all,
         pool & state.pool,
@@ -100,6 +108,9 @@ pub(super) async fn load_program(
         "status": status,
         "visibility": visibility,
         "template_id": template_id,
+        "target_event_id": target.as_ref().map(|row| row.0),
+        "target_event_name": target.as_ref().map(|row| row.1.clone()),
+        "target_event_date": target.as_ref().map(|row| row.2.date_naive()),
         "notes": notes,
         "blocks": blocks.into_iter().map(|(block_id, kind, block_name, start_week, end_week, goal, block_status)| json!({
             "id": block_id,

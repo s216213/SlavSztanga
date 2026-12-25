@@ -52,7 +52,7 @@ export function ProgramCard({
         <div className="min-w-0">
           <h3 className="text-xl font-extrabold tracking-[-0.01em] break-words">{program.name}</h3>
           <p className="text-sm text-mute">
-            {program.athlete_name ?? (program.group_id ? "Grupa" : "Bez przypisania")} · {program.weeks} tygodni · {program.start_date} –{" "}
+            {program.athlete_name ?? (program.group_id ? "Grupa" : "Bez przypisania")}{program.target_event_name ? ` · cel: ${program.target_event_name}` : ""} · {program.weeks} tygodni · {program.start_date} –{" "}
             {program.end_date} · widoczność:{" "}
             {program.visibility === "block" ? "cały blok" : "+14 dni"}
           </p>

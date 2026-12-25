@@ -16,6 +16,9 @@ pisana dla trenerów i zawodników, nie językiem commitów.
 - Powiadomienia w webie (też mobile) rozdzielone na zakładki Wysyłka / Skrzynka / Historia.
 - Zwijane sekcje małą strzałką do paska z tytułem (web i apki), stan zapamiętywany lokalnie.
 - Listy rozwijane web premium; słownik ćwiczeń grupowany po kategoriach z wyszukiwaniem (web i apka trenera).
+- Naprawione trwałe usuwanie ćwiczeń z Archiwum wraz z powiązaniami i czytelnym komunikatem.
+- Przy tworzeniu programu można wybrać zawody docelowe; długość i bloki układają się pod start, z możliwością dostosowania.
+- Własny premium mini-kalendarz wyboru daty w webie; w apkach Material date picker.
 
 ## 1.8.6 — 2026-12-25
 
