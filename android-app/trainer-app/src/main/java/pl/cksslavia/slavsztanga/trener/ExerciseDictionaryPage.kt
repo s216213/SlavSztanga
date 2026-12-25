@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.glassCardBorder
 import pl.cksslavia.slavsztanga.ui.glassCardElevation
@@ -212,16 +213,22 @@ internal fun ExerciseDictionaryPage(
                     "Nowe ćwiczenie",
                 ) { creating = true }
             }
-            visible.forEach { row ->
-                ExerciseDictionaryCard(
-                    row = row,
-                    busy = model.busy,
-                    onEdit = { editing = row },
-                    onArchiveToggle = {
-                        if (row.archived) model.restoreExercise(row) else model.archiveExercise(row)
-                    },
-                    onDelete = { deleting = row },
-                )
+            visible.groupBy { it.category }.forEach { (cat, rows) ->
+                CollapsibleHeader(id = "dictionary-$cat", title = categoryLabel(cat), count = rows.size) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rows.forEach { row ->
+                            ExerciseDictionaryCard(
+                                row = row,
+                                busy = model.busy,
+                                onEdit = { editing = row },
+                                onArchiveToggle = {
+                                    if (row.archived) model.restoreExercise(row) else model.archiveExercise(row)
+                                },
+                                onDelete = { deleting = row },
+                            )
+                        }
+                    }
+                }
             }
         } else {
             if (model.tags.isEmpty()) {

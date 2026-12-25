@@ -1,0 +1,52 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+
+/** Zwijana sekcja: mała strzałka zwija do paska z tytułem, stan w localStorage. */
+export function CollapsibleSection({
+  id,
+  title,
+  count,
+  children,
+  defaultOpen = true,
+}: {
+  id: string;
+  title: string;
+  count?: number;
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const key = `slav-collapsed:${id}`;
+  const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(key);
+      if (saved != null) setOpen(saved === "1");
+    } catch {}
+  }, [key]);
+  function toggle() {
+    setOpen((current) => {
+      try {
+        window.localStorage.setItem(key, current ? "0" : "1");
+      } catch {}
+      return !current;
+    });
+  }
+  return (
+    <section aria-label={title}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={toggle}
+        className="flex min-h-11 w-full items-center gap-2 rounded-2xl border border-line bg-card px-4 text-left transition hover:border-accent/40"
+      >
+        <span aria-hidden className={`text-xs text-mute transition-transform duration-200 ${open ? "rotate-90" : ""}`}>›</span>
+        <span className="text-sm font-extrabold tracking-[-0.01em]">{title}</span>
+        {count != null ? (
+          <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-black text-mute tabular-nums">{count}</span>
+        ) : null}
+      </button>
+      {open ? <div className="mt-3">{children}</div> : null}
+    </section>
+  );
+}

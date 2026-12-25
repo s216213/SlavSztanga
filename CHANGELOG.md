@@ -14,6 +14,8 @@ pisana dla trenerów i zawodników, nie językiem commitów.
 - Ciężar wyliczony z procentu rekordu zaokrąglany do pełnych kg, zawsze w górę.
 - Program długoterminowy można utworzyć jako szkic bez przypisania do zawodnika ani grupy.
 - Powiadomienia w webie (też mobile) rozdzielone na zakładki Wysyłka / Skrzynka / Historia.
+- Zwijane sekcje małą strzałką do paska z tytułem (web i apki), stan zapamiętywany lokalnie.
+- Listy rozwijane web premium; słownik ćwiczeń grupowany po kategoriach z wyszukiwaniem (web i apka trenera).
 
 ## 1.8.6 — 2026-12-25
 

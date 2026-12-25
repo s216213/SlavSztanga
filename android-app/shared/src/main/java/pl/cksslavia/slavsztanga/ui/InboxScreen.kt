@@ -1,5 +1,9 @@
 package pl.cksslavia.slavsztanga.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,6 +101,7 @@ fun InboxScreen(
     val snackbar = remember { SnackbarHostState() }
     var filter by remember { mutableStateOf("all") }
     var tab by remember { mutableStateOf("inbox") }
+    val groupOpen = listOf("Dziś", "Wczoraj", "Wcześniejsze").associateWith { rememberSectionOpen("inbox-$it") }
     var confirmClear by remember { mutableStateOf(false) }
     var replyTo by remember { mutableStateOf<NotificationRow?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -278,15 +283,25 @@ fun InboxScreen(
                         val rows = grouped[group].orEmpty()
                         if (rows.isNotEmpty()) {
                             item(key = "group-$group") {
-                                Text(
-                                    group,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 15.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 6.dp),
-                                )
+                                val (open, toggle) = groupOpen.getValue(group)
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                                        .clickable { toggle() }.padding(top = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = if (open) "Zwiń $group" else "Rozwiń $group",
+                                        modifier = Modifier.rotate(if (open) 90f else 0f),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(group, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("  ${rows.size}", fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
-                            items(rows, key = { it.id }) { item ->
+                            if (groupOpen.getValue(group).first) items(rows, key = { it.id }) { item ->
                                 NotificationCard(
                                     item = item,
                                     onOpen = {

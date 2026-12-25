@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CollapsibleSection } from "@/components/collapsible";
 import { Banner, Button, Icon, Pending } from "@/components/ui";
 import { AudienceBadge, CoachContactCard, CoachSendPanel, NoteActions, NoteKindBadge, NoteKindIcon, SentHistory, noteHref } from "@/components/messages";
 import { groupNotes, relativeTimePl } from "@/lib/notifications";
@@ -291,19 +292,9 @@ export function NotificationsScreen() {
       {groupNotes(visible).map((group) => {
         const groupUnread = group.notes.filter((row) => !row.read_at).length;
         return (
-          <section key={group.label} aria-label={`Powiadomienia: ${group.label}`}>
-            <div className="mb-3 flex items-center gap-3 px-1">
-              <h2 className="text-xs font-black tracking-[0.2em] text-mute uppercase">{group.label}</h2>
-              <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-black text-mute tabular-nums">
-                {group.notes.length}
-              </span>
-              {groupUnread > 0 ? (
-                <span className="text-xs font-bold text-accent-text">
-                  {groupUnread} {groupUnread === 1 ? "nowe" : "nowych"}
-                </span>
-              ) : null}
-              <span aria-hidden className="h-px flex-1 bg-[linear-gradient(90deg,var(--line),transparent)]" />
-            </div>
+          <CollapsibleSection key={group.label} id={`notifications-${group.label}`}
+            title={`${group.label}${groupUnread > 0 ? ` · ${groupUnread} ${groupUnread === 1 ? "nowe" : "nowych"}` : ""}`}
+            count={group.notes.length}>
             <div className="divide-y divide-line/70 overflow-hidden rounded-[24px] border border-line bg-card shadow-[0_20px_48px_-32px_rgba(0,0,0,0.85)]">
               {group.notes.map((row, index) => {
                 const isUnread = !row.read_at;
@@ -396,7 +387,7 @@ export function NotificationsScreen() {
                 );
               })}
             </div>
-          </section>
+          </CollapsibleSection>
         );
       })}
       </>) : null}

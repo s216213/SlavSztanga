@@ -1,5 +1,6 @@
 "use client";
 
+import { CollapsibleSection } from "@/components/collapsible";
 import { Modal } from "@/components/modal";
 import { Banner, Button, Card, Empty, Field, Icon, Pending, fieldClass } from "@/components/ui";
 import { categories, lifts, t } from "@/lib/i18n/pl";
@@ -299,20 +300,39 @@ export function DictionaryScreen() {
         />
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {visible?.map((exercise) => (
-          <ExerciseCard
-            key={exercise.id}
-            exercise={exercise}
-            busy={busyId === exercise.id}
-            isEditing={editing?.id === exercise.id}
-            onEdit={startEdit}
-            onRestore={restore}
-            onArchive={archive}
-            onRemove={removePermanently}
-          />
-        ))}
-      </div>
+      {Object.entries(categories).map(([key, label]) => {
+        const rows = (visible ?? []).filter((exercise) => exercise.category === key);
+        if (rows.length === 0) return null;
+        return (
+          <CollapsibleSection key={key} id={`dictionary-${key}`} title={label} count={rows.length}>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {rows.map((exercise) => (
+                <ExerciseCard
+                  key={exercise.id}
+                  exercise={exercise}
+                  busy={busyId === exercise.id}
+                  isEditing={editing?.id === exercise.id}
+                  onEdit={startEdit}
+                  onRestore={restore}
+                  onArchive={archive}
+                  onRemove={removePermanently}
+                />
+              ))}
+            </div>
+          </CollapsibleSection>
+        );
+      })}
+      {(visible ?? []).filter((exercise) => !(exercise.category in categories)).length > 0 ? (
+        <CollapsibleSection id="dictionary-other" title="Pozostałe" count={(visible ?? []).filter((exercise) => !(exercise.category in categories)).length}>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {(visible ?? []).filter((exercise) => !(exercise.category in categories)).map((exercise) => (
+              <ExerciseCard key={exercise.id} exercise={exercise} busy={busyId === exercise.id}
+                isEditing={editing?.id === exercise.id} onEdit={startEdit} onRestore={restore}
+                onArchive={archive} onRemove={removePermanently} />
+            ))}
+          </div>
+        </CollapsibleSection>
+      ) : null}
 
       <Modal
         open={exerciseModal}
