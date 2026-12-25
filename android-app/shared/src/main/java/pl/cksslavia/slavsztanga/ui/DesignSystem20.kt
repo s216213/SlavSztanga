@@ -265,6 +265,7 @@ fun SsQuickActionsBox(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
         ) {
             actions.forEach { action ->
+                val actionIcon = action.icon
                 DropdownMenuItem(
                     text = {
                         Text(
@@ -276,8 +277,10 @@ fun SsQuickActionsBox(
                             },
                         )
                     },
-                    leadingIcon = action.icon?.let { icon ->
-                        { Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                    leadingIcon = if (actionIcon != null) {
+                        { Icon(actionIcon, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                    } else {
+                        null
                     },
                     onClick = {
                         open = false

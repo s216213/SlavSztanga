@@ -125,8 +125,10 @@ private fun statusLabel(status: String): String = when (status) {
 @Composable
 fun RecordSubmissionsSheet(
     trainerMode: Boolean,
-    onDismiss: () -> Unit,
     model: RecordSubmissionsViewModel = hiltViewModel(),
+    // onDismiss na końcu: wywołania używają trailing lambda, a ta
+    // wiąże się tylko z ostatnim parametrem funkcyjnym.
+    onDismiss: () -> Unit,
 ) {
     LaunchedEffect(Unit) { model.load() }
     var lift by remember { mutableStateOf("snatch") }
