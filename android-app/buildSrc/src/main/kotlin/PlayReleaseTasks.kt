@@ -11,8 +11,11 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 
 abstract class VerifyPlayManifestTask : DefaultTask() {
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
+    // @Internal, nie @InputDirectory: intermediates zapisuje wiele zadań
+    // AGP, a deklaracja całego katalogu jako wejścia zgłasza implicit
+    // dependency i przerywa Release. Zadanie bez wejść/wyjść wykonuje
+    // się przy każdym wywołaniu, co tu jest zamierzone.
+    @get:Internal
     abstract val intermediatesDir: DirectoryProperty
 
     @TaskAction
