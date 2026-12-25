@@ -144,7 +144,7 @@ jobs:
           path = Path("distribution/whatsnew/whatsnew-pl-PL")
           text = path.read_text(encoding="utf-8").strip()
           if len(text) > 500:
-              text = text[:500]
+              text = text[:499]
           if text:
               path.write_text(text + "\n", encoding="utf-8")
               print(f"whatsnew_chars={len(text)}")
