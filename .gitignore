@@ -27,6 +27,8 @@ frontend-web/next-env.d.ts
 # Android
 android-app/.gradle/
 android-app/.kotlin/
+android-app/buildSrc/.gradle/
+android-app/buildSrc/build/
 android-app/.idea/
 android-app/.cxx/
 android-app/.externalNativeBuild/

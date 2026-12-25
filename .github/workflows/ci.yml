@@ -125,8 +125,13 @@ jobs:
           # Artifact z CI instalowany na telefonie — produkcyjne API, nie emulator.
           API_BASE_URL: https://slav-sztanga.duckdns.org
         run: |
-          gradle :app:testFcmDebugUnitTest -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
-          gradle :app:assembleFcmDebug :trainer-app:assembleFcmDebug -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
+          gradle \
+            :app:testFcmDebugUnitTest :app:testPlayDebugUnitTest \
+            :trainer-app:testFcmDebugUnitTest :trainer-app:testPlayDebugUnitTest \
+            :shared:testFcmDebugUnitTest :shared:testPlayDebugUnitTest \
+            :app:assembleFcmDebug :app:assemblePlayDebug \
+            :trainer-app:assembleFcmDebug :trainer-app:assemblePlayDebug \
+            -PUPDATE_REPO="$UPDATE_REPO" -PAPI_BASE_URL="$API_BASE_URL"
       - uses: actions/upload-artifact@v6
         with:
           name: slavsztanga-apk

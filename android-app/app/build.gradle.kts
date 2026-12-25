@@ -174,88 +174,41 @@ configurations.configureEach {
     resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
 }
 
-// CI wywołuje tylko testy :app (np. :app:testFcmDebugUnitTest), więc
-// testy aplikacji trenera i modułu :shared podpinamy jako zależności tego
-// zadania — dzięki temu jedno wywołanie CI testuje wszystkie moduły Androida
-// bez potrzeby dopisywania zadań w workflow.
-listOf("Fcm").forEach { flavor ->
-    listOf("Debug", "Release").forEach { buildType ->
-        tasks.matching { it.name == "test$flavor${buildType}UnitTest" }.configureEach {
-            dependsOn(
-                ":trainer-app:test$flavor${buildType}UnitTest",
-                ":shared:test$flavor${buildType}UnitTest",
-            )
-            if (flavor == "Fcm" && buildType == "Debug") {
-                // Wariant Play też ma być testowany w CI (oba warianty równolegle).
-                dependsOn(
-                    ":app:testPlayDebugUnitTest",
-                    ":trainer-app:testPlayDebugUnitTest",
-                    ":shared:testPlayDebugUnitTest",
-                )
-            }
-        }
-    }
-}
-
 // Google Play: AAB buduje się z wariantu play (bez uprawnienia instalacji
 // pakietów) razem z APK release wariantu GitHub (workflow Release wywołuje
 // tylko assembleFcmRelease), a gotowy plik ląduje w korzeniu repo jako
 // slavsztanga.aab — do wgrania w Play Console i dołączenia do release.
-// W CI (assembleFcmDebug) buduje się też wariant play, więc oba warianty
-// są budowane i testowane równolegle bez zmian w workflow.
+// Debug fcm nie dociąga już play — lokalny Run składa tylko wybrany wariant.
+// CI woła assemblePlayDebug i testy play osobno.
 // :shared ma własny flavor play, więc AGP deklaruje zależności zadań
 // wariantu play (assets/jni/res) od :shared sam — bez matchingFallbacks
 // na fcm Gradle zgłaszał implicit dependency i przerywał Release.
-val verifyPlayManifest = tasks.register("verifyPlayManifest") {
+val verifyPlayManifest = tasks.register<VerifyPlayManifestTask>("verifyPlayManifest") {
     dependsOn("processPlayReleaseMainManifest")
-    doLast {
-        val manifests = fileTree(layout.buildDirectory.dir("intermediates")) {
-            include("**/playRelease/AndroidManifest.xml", "**/playRelease/**/AndroidManifest.xml")
-        }.files
-        check(manifests.isNotEmpty()) { "Brak scalonego manifestu wariantu play" }
-        manifests.forEach { manifest ->
-            check(!manifest.readText().contains("REQUEST_INSTALL_PACKAGES")) {
-                "Wariant play nie może mieć REQUEST_INSTALL_PACKAGES: $manifest"
-            }
-        }
-    }
+    intermediatesDir.set(layout.buildDirectory.dir("intermediates"))
 }
 // Nie Copy: walidacja zadania Copy zgłaszała implicit dependency na
 // wyjściu bundlePlayRelease mimo dependsOn i przerywała Release.
-val copyPlayBundle = tasks.register("copyPlayReleaseBundleForPlay") {
+val copyPlayBundle = tasks.register<CopyPlayBundleTask>("copyPlayReleaseBundleForPlay") {
     dependsOn("bundlePlayRelease", verifyPlayManifest)
-    val bundleDir = layout.buildDirectory.dir("outputs/bundle/playRelease")
-    val target = rootProject.file("../slavsztanga.aab")
-    inputs.dir(bundleDir)
-    outputs.file(target)
-    doLast {
-        val aab = bundleDir.get().asFile.listFiles { f -> f.extension == "aab" }
-            ?.singleOrNull() ?: error("Brak pliku .aab w ${bundleDir.get().asFile}")
-        aab.copyTo(target, overwrite = true)
-    }
+    bundleDir.set(layout.buildDirectory.dir("outputs/bundle/playRelease"))
+    targetFile.set(rootProject.layout.projectDirectory.file("../slavsztanga.aab"))
 }
 tasks.matching { it.name == "assembleFcmRelease" }.configureEach {
     finalizedBy(copyPlayBundle)
-}
-tasks.matching { it.name == "assembleFcmDebug" }.configureEach {
-    finalizedBy("assemblePlayDebug")
 }
 
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
-// Bramka keystore: assemble/bundle *Release bez ANDROID_KEYSTORE_FILE pada
-// z czytelnym błędem zamiast produkować APK podpisany kluczem debug.
+// Bramka keystore: release bez ANDROID_KEYSTORE_FILE pada od razu,
+// zanim AGP zacznie składać niepodpisany albo debugowy APK.
+val requireReleaseKeystore = tasks.register<RequireReleaseKeystoreTask>("requireReleaseKeystore") {
+    keystoreReady.set(prop("ANDROID_KEYSTORE_FILE").isNotBlank())
+}
 tasks.matching {
-    (it.name.startsWith("assemble") || it.name.startsWith("bundle")) && it.name.endsWith("Release")
+    it.name.startsWith("pre") && it.name.endsWith("ReleaseBuild")
 }.configureEach {
-    doFirst {
-        if (prop("ANDROID_KEYSTORE_FILE").isBlank()) {
-            throw GradleException(
-                "Brak ANDROID_KEYSTORE_FILE — release wymaga stałego keystore. " +
-                    "Ustaw ANDROID_KEYSTORE_FILE/PASSWORD/ALIAS/KEY_PASSWORD albo buduj debug."
-            )
-        }
-    }
+    dependsOn(requireReleaseKeystore)
 }

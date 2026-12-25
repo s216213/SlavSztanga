@@ -15,8 +15,9 @@
   `lib/pwa.test.ts` — w istniejącym jobie web CI (`pnpm test`):
   powłoka PWA/service worker, zgodność wersji, osobne kody aplikacji.
 - **Android** — testy jednostkowe w istniejącym jobie CI
-  (`:app:testFcmDebugUnitTest`), w tym logika minimalnej wersji
-  i widgetu.
+  (`:app:testFcmDebugUnitTest`, `:trainer-app:testFcmDebugUnitTest`,
+  `:shared:testFcmDebugUnitTest` oraz warianty `play`), w tym logika
+  minimalnej wersji i widgetu.
 
 ## Do wklejenia przez właściciela (integracja nie edytuje workflowów)
 
