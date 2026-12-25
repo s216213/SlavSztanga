@@ -309,14 +309,14 @@ class TrainerViewModel @Inject constructor(
         }
     }
 
-    fun createAthlete(login: String, name: String, sex: String, birth: String, category: String) {
+    fun createAthlete(login: String, name: String, sex: String, birth: String, category: String, groupIds: List<String> = emptyList()) {
         if (busy) return
         createdPassword = null
         viewModelScope.launch {
             busy = true
             try {
                 val created = api.createAthlete(
-                    NewAthleteBody(login.trim(), name.trim(), sex, birth.ifBlank { null }, category.ifBlank { null }),
+                    NewAthleteBody(login.trim(), name.trim(), sex, birth.ifBlank { null }, category.ifBlank { null }, groupIds.firstOrNull(), groupIds),
                 )
                 createdPassword = created.temporaryPassword
                 toast("Zawodnik dodany. Hasło tymczasowe pokażemy raz.")

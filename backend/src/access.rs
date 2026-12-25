@@ -15,6 +15,12 @@ pub struct AthleteRow {
     pub login: String,
     pub sex: Option<String>,
     pub group_name: Option<String>,
+    /// Wszystkie grupy zawodnika (główna pierwsza); group_id/group_name
+    /// to grupa główna dla starszych aplikacji.
+    #[sqlx(skip)]
+    pub group_ids: Vec<Uuid>,
+    #[sqlx(skip)]
+    pub group_names: Vec<String>,
     pub birth_date: Option<chrono::NaiveDate>,
     pub training_days: String,
     pub club_id: Option<Uuid>,
@@ -203,6 +209,28 @@ pub async fn resolve_athlete_id(state: &AppState, raw: &str) -> Result<Uuid, App
     id.ok_or(AppError::NotFound)
 }
 
+/// Uzupełnia group_ids/group_names wierszy zawodników jednym
+/// zapytaniem zbiorczym (główna grupa pierwsza).
+pub async fn fill_athlete_groups(
+    state: &AppState,
+    rows: &mut [AthleteRow],
+) -> Result<(), AppError> {
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let map = crate::athlete_groups::load_map(&state.pool).await?;
+    for row in rows {
+        if let Some(groups) = map.get(&row.user_id) {
+            row.group_ids = groups.iter().map(|(id, _)| *id).collect();
+            row.group_names = groups.iter().map(|(_, name)| name.clone()).collect();
+        } else if let Some(primary) = row.group_id {
+            row.group_ids = vec![primary];
+            row.group_names = row.group_name.clone().into_iter().collect();
+        }
+    }
+    Ok(())
+}
+
 pub async fn load_athlete(
     state: &AppState,
     athlete_id: Uuid,
@@ -227,6 +255,7 @@ pub async fn load_athlete(
     if row.slug.is_none() {
         row.slug = ensure_athlete_slug(state, athlete_id).await?;
     }
+    fill_athlete_groups(state, std::slice::from_mut(&mut row)).await?;
     Ok(Some(row))
 }
 

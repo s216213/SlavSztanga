@@ -18,4 +18,5 @@ fn postgres_and_sqlite_migrations_have_the_same_files() {
     let sqlite = names("migrations_sqlite");
     assert_eq!(pg, sqlite, "dryf migracji: PG={pg:?} SQLite={sqlite:?}");
     assert!(pg.iter().any(|name| name.starts_with("031_")));
+    assert!(pg.iter().any(|name| name.starts_with("032_")));
 }

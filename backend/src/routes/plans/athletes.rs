@@ -46,7 +46,10 @@ pub(super) async fn create_athlete(
         },
         Some(crate::accounts::AthleteSetup {
             coach_id: Some(coach_id),
-            group_id: body.group_id,
+            group_id: body
+                .group_id
+                .or_else(|| body.group_ids.as_ref().and_then(|ids| ids.first().copied())),
+            group_ids: body.group_ids.clone().unwrap_or_default(),
             weight_category: body.weight_category,
             plan_visibility: body.plan_visibility,
             birth_date,
@@ -71,7 +74,11 @@ pub(super) async fn patch_athlete(
     let id = crate::access::resolve_athlete_id(&state, &id).await?;
     let current = crate::access::require_athlete(&state, &actor, id).await?;
     if actor.id == id && !actor.is_staff() {
-        if body.group_id.is_some() || body.plan_visibility.is_some() || body.coach_id.is_some() {
+        if body.group_id.is_some()
+            || body.group_ids.is_some()
+            || body.plan_visibility.is_some()
+            || body.coach_id.is_some()
+        {
             return Err(AppError::Forbidden);
         }
     } else {
@@ -142,16 +149,30 @@ pub(super) async fn patch_athlete(
         _ if profile_changed => None,
         _ => current.weight_category,
     };
+    // group_ids obecne = pełna lista członkostw (pusta czyści grupy,
+    // główna = group_id albo pierwsza z listy). Samo group_id ze
+    // starego klienta zmienia tylko główną i dopisuje członkostwo,
+    // pozostałe grupy zostają.
+    let primary = match &body.group_ids {
+        Some(ids) => body
+            .group_id
+            .filter(|group_id| ids.contains(group_id))
+            .or_else(|| ids.first().copied()),
+        None => body.group_id.or(current.group_id),
+    };
     crate::accounts::ensure_athlete_tx(
         &mut tx,
         id,
         coach_id,
-        body.group_id.or(current.group_id),
+        primary,
         weight_category,
         body.plan_visibility.or(Some(current.plan_visibility)),
         None,
     )
     .await?;
+    if let Some(ids) = &body.group_ids {
+        crate::athlete_groups::set_groups_tx(&mut tx, id, coach_id, ids, primary).await?;
+    }
     crate::access::audit_tx(
         &mut tx,
         actor.id,
@@ -299,7 +320,10 @@ pub(super) async fn resolve_athletes(
         let members: Vec<Uuid> = dbq!(
             scalar_all,
             pool & state.pool,
-            "select user_id from athletes where group_id = $1",
+            r#"select a.user_id from athletes a
+               where a.group_id = $1
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = $1)"#,
             group_id
         )?;
         ids.extend(members);

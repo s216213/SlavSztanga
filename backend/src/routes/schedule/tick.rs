@@ -86,7 +86,9 @@ async fn mark_auto_absences(
            from athletes a
            join users u on u.id = a.user_id
            where a.club_id = $1
-             and ($2::uuid is null or a.group_id = $2)
+             and ($2::uuid is null or a.group_id = $2
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = $2))
              and u.blocked = false and u.archived_at is null and u.hidden = false
              and not exists (
                  select 1 from attendance att
@@ -125,7 +127,9 @@ async fn mark_auto_absences(
            join athletes a on a.user_id = att.athlete_id
            join users u on u.id = a.user_id
            where a.club_id = $1
-             and ($2::uuid is null or a.group_id = $2)
+             and ($2::uuid is null or a.group_id = $2
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = $2))
              and att.session_date = $3 and att.auto and att.present = false
              and u.hidden = false
            order by u.display_name"#,
@@ -155,7 +159,9 @@ async fn mark_auto_absences(
                from attendance att
                join athletes a on a.user_id = att.athlete_id
                where a.club_id = $1
-                 and ($2::uuid is null or a.group_id = $2)
+                 and ($2::uuid is null or a.group_id = $2
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = $2))
                  and att.session_date = $3 and att.auto and att.present = false"#,
             schedule.club_id,
             schedule.group_id,

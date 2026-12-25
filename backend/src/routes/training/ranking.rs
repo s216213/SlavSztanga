@@ -8,9 +8,13 @@ pub(super) async fn ranking(
     // Podgląd jako zawodnik = ranking widziany oczami tego zawodnika
     // (jego grupa), nie zakres trenera.
     let athlete_mode = !actor.is_staff() || actor.preview_as.is_some();
+    // Zawodnik widzi sumę wszystkich swoich grup; jawny filtr działa
+    // tylko dla grupy, do której należy. Trener filtruje po dowolnej.
     let group_filter = if athlete_mode {
         let athlete = require_athlete(&state, &actor, actor.effective_id()).await?;
-        athlete.group_id
+        query
+            .group_id
+            .filter(|group_id| athlete.group_ids.contains(group_id))
     } else {
         query.group_id
     };
@@ -26,8 +30,23 @@ pub(super) async fn ranking(
            where u.blocked = false and u.archived_at is null
              and (u.hidden = false or a.user_id = $5)
              and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
-             and ($3::uuid is null or a.group_id = $3)
-             and (not $4::bool or $3::uuid is not null or a.user_id = $5)"#,
+             and ($3::uuid is null or a.group_id = $3
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = $3))
+             and (not $4::bool or $3::uuid is not null or a.user_id = $5
+                  or exists (select 1 from athlete_groups mine
+                             join athlete_groups theirs
+                               on theirs.group_id = mine.group_id
+                             where mine.athlete_id = $5
+                               and theirs.athlete_id = a.user_id)
+                  or (a.group_id is not null and a.group_id in
+                        (select group_id from athlete_groups where athlete_id = $5))
+                  or exists (select 1 from athletes me
+                             where me.user_id = $5 and me.group_id is not null
+                               and (me.group_id = a.group_id
+                                    or exists (select 1 from athlete_groups ag2
+                                               where ag2.athlete_id = a.user_id
+                                                 and ag2.group_id = me.group_id))))"#,
         actor.is_superadmin() || athlete_mode,
         actor.id,
         group_filter,
@@ -48,8 +67,23 @@ pub(super) async fn ranking(
            join users u on u.id = a.user_id
            where pr.archived_at is null and u.blocked = false and u.archived_at is null
              and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
-             and ($3::uuid is null or a.group_id = $3)
-             and (not $4::bool or $3::uuid is not null or a.user_id = $5)
+             and ($3::uuid is null or a.group_id = $3
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = $3))
+             and (not $4::bool or $3::uuid is not null or a.user_id = $5
+                  or exists (select 1 from athlete_groups mine
+                             join athlete_groups theirs
+                               on theirs.group_id = mine.group_id
+                             where mine.athlete_id = $5
+                               and theirs.athlete_id = a.user_id)
+                  or (a.group_id is not null and a.group_id in
+                        (select group_id from athlete_groups where athlete_id = $5))
+                  or exists (select 1 from athletes me
+                             where me.user_id = $5 and me.group_id is not null
+                               and (me.group_id = a.group_id
+                                    or exists (select 1 from athlete_groups ag2
+                                               where ag2.athlete_id = a.user_id
+                                                 and ag2.group_id = me.group_id))))
            group by pr.athlete_id, pr.lift"#,
         scope_all,
         actor.id,
@@ -76,8 +110,23 @@ pub(super) async fn ranking(
            join users u on u.id = a.user_id
            where u.blocked = false and u.archived_at is null
              and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
-             and ($3::uuid is null or a.group_id = $3)
-             and (not $4::bool or $3::uuid is not null or a.user_id = $5)
+             and ($3::uuid is null or a.group_id = $3
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = $3))
+             and (not $4::bool or $3::uuid is not null or a.user_id = $5
+                  or exists (select 1 from athlete_groups mine
+                             join athlete_groups theirs
+                               on theirs.group_id = mine.group_id
+                             where mine.athlete_id = $5
+                               and theirs.athlete_id = a.user_id)
+                  or (a.group_id is not null and a.group_id in
+                        (select group_id from athlete_groups where athlete_id = $5))
+                  or exists (select 1 from athletes me
+                             where me.user_id = $5 and me.group_id is not null
+                               and (me.group_id = a.group_id
+                                    or exists (select 1 from athlete_groups ag2
+                                               where ag2.athlete_id = a.user_id
+                                                 and ag2.group_id = me.group_id))))
            order by bw.athlete_id, bw.recorded_on desc"#,
         scope_all,
         actor.id,
@@ -90,6 +139,7 @@ pub(super) async fn ranking(
         // Pierwszy wpis per zawodnik = najnowszy (sortowanie malejące).
         body_by_athlete.entry(athlete_id).or_insert(weight);
     }
+    let group_map = crate::athlete_groups::load_map(&state.pool).await?;
     let empty_prs: HashMap<String, f64> = HashMap::new();
     let mut ranked = Vec::new();
     for mut row in rows {
@@ -152,6 +202,8 @@ pub(super) async fn ranking(
             "display_name": row.display_name,
             "group_id": row.group_id,
             "group_name": row.group_name,
+            "group_ids": group_map.get(&row.user_id).map(|groups| groups.iter().map(|(id, _)| *id).collect::<Vec<_>>()).unwrap_or_default(),
+            "group_names": group_map.get(&row.user_id).map(|groups| groups.iter().map(|(_, name)| name.clone()).collect::<Vec<_>>()).unwrap_or_default(),
             "body_weight_kg": body,
             "sex": row.sex,
             "weight_category": row.weight_category,

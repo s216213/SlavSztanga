@@ -76,7 +76,7 @@ internal fun AthleteAudiencePicker(
                     Text(athlete.displayName, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     val meta = listOfNotNull(
                         athlete.weightCategory?.let { "kat. $it" },
-                        athlete.groupName,
+                        pl.cksslavia.slavsztanga.util.AthleteGroups.label(athlete.groupNames, athlete.groupName),
                     ).joinToString(" · ")
                     if (meta.isNotBlank()) {
                         Text(

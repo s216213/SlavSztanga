@@ -15,7 +15,9 @@ import { ageGroupFor, ageGroupLabels, categoriesFor } from "@/lib/numbers";
 import { writeView } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useFlags } from "@/lib/flags-context";
-import type { Athlete, RecordsView } from "@/lib/types";
+import { GroupChips, GroupPicker } from "@/components/group-picker";
+import { athleteGroupIds, athleteGroupNames } from "@/lib/groups";
+import type { Athlete, Group, RecordsView } from "@/lib/types";
 import { AthleteOverview } from "./athlete-overview";
 
 function visibilityHint(value: string) {
@@ -135,6 +137,8 @@ export function AthleteScreen({ id }: { id: string }) {
   const [sex, setSex] = useState("male");
   const [birth, setBirth] = useState("");
   const [category, setCategory] = useState("");
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [groupIds, setGroupIds] = useState<string[]>([]);
 
   useEffect(() => {
     api<Athlete>(`/athletes/${id}`)
@@ -144,6 +148,7 @@ export function AthleteScreen({ id }: { id: string }) {
         setSex(row.sex === "female" ? "female" : "male");
         setBirth(row.birth_date ?? "");
         setCategory(row.weight_category ?? "");
+        setGroupIds(athleteGroupIds(row));
         // Stary link z UUID -> kanoniczny slug, z zachowaniem query.
         if (isUuid(id) && row.slug && row.slug !== id) {
           const query = typeof window !== "undefined" ? window.location.search : "";
@@ -152,6 +157,10 @@ export function AthleteScreen({ id }: { id: string }) {
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
   }, [id, router]);
+
+  useEffect(() => {
+    api<Group[]>("/groups").then(setGroups).catch(() => setGroups([]));
+  }, []);
 
   // Rekordy do nagłówka; API po UUID zawodnika (parametr trasy może być slugiem).
   const athleteId = athlete?.user_id;
@@ -171,9 +180,12 @@ export function AthleteScreen({ id }: { id: string }) {
           sex,
           birth_date: birth || null,
           weight_category: category || null,
+          group_id: groupIds[0] ?? null,
+          group_ids: groupIds,
         }),
       });
       setAthlete(row);
+      setGroupIds(athleteGroupIds(row));
       feedback.toast(t.saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
@@ -230,7 +242,7 @@ export function AthleteScreen({ id }: { id: string }) {
             </h1>
             <p className="mt-2 text-sm text-mute">@{athlete.login}</p>
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {athlete.group_name ? <Badge>{athlete.group_name}</Badge> : null}
+              <GroupChips names={athleteGroupNames(athlete)} />
               {athlete.weight_category ? (
                 <Badge tone="info">kat. {athlete.weight_category} kg</Badge>
               ) : null}
@@ -358,6 +370,11 @@ export function AthleteScreen({ id }: { id: string }) {
                   ))}
                 </select>
               </Field>
+              <div className="sm:col-span-2">
+                <Field label="Grupy">
+                  <GroupPicker groups={groups} selected={groupIds} onChange={setGroupIds} />
+                </Field>
+              </div>
               <Field label={t.visibility} hint={visibilityHint(visibility)}>
                 <select className={`${fieldClass} rounded-2xl px-3.5`} value={visibility} onChange={(e) => setVisibility(e.target.value)}>
                   {Object.entries(visibilities).map(([key, label]) => (

@@ -380,7 +380,7 @@ export function SessionsCalendarCard({ athletes }: { athletes?: Athlete[] }) {
   const visible = filterSessions(rows ?? [], locationFilter, typeFilter);
   const days = Array.from({ length: 7 }, (_, index) => shiftDate(weekStart, index));
   return (
-    <Card>
+    <Card className="min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">Kalendarz sesji — {weekLabel(weekStart)}</h2>
@@ -447,19 +447,19 @@ export function SessionsCalendarCard({ athletes }: { athletes?: Athlete[] }) {
           </select>
         </Field>
       </div>
-      <div className="mt-4 grid gap-2 md:grid-cols-7">
+      <div className="mt-4 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
         {days.map((date) => {
           const daySessions = visible.filter((row) => row.date.slice(0, 10) === date);
           const isToday = date === todayIso();
           return (
             <div
               key={date}
-              className={`min-h-28 rounded-2xl border p-2.5 ${isToday ? "border-accent bg-raised" : "border-line"}`}
+              className={`min-h-28 min-w-0 overflow-hidden rounded-2xl border p-2.5 ${isToday ? "border-accent bg-raised" : "border-line"}`}
             >
               <p className="text-xs font-semibold tracking-wide text-faint uppercase">
                 {weekdayPl(date)} {date.slice(8, 10)}.{date.slice(5, 7)}
               </p>
-              <div className="mt-2 grid gap-1.5">
+              <div className="mt-2 grid min-w-0 gap-1.5">
                 {daySessions.length === 0 ? (
                   <p className="text-xs text-faint">Brak zajęć</p>
                 ) : (
@@ -468,12 +468,12 @@ export function SessionsCalendarCard({ athletes }: { athletes?: Athlete[] }) {
                     return (
                       <div
                         key={row.assignment_id}
-                        className="rounded-xl border border-line bg-card p-2"
+                        className="min-w-0 overflow-hidden rounded-xl border border-line bg-card p-2"
                         style={{ borderLeft: `4px solid ${color.dot}` }}
                       >
-                        <p className="truncate text-xs font-semibold">{row.plan_name}</p>
-                        <p className="truncate text-[11px] text-mute">{row.display_name}</p>
-                        <p className="text-[11px] text-mute">
+                        <p className="truncate text-xs font-semibold" title={row.plan_name}>{row.plan_name}</p>
+                        <p className="truncate text-[11px] text-mute" title={row.display_name}>{row.display_name}</p>
+                        <p className="text-[11px] break-words text-mute">
                           {locationLabel(row.location_type)}
                           {row.starts_at_time ? ` · ${row.starts_at_time}` : ""}
                           {row.has_log ? " · wykonana" : ""}

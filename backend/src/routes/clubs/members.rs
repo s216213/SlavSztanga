@@ -7,6 +7,8 @@ pub(super) struct NewClubAthlete {
     pub(super) sex: String,
     pub(super) coach_id: Uuid,
     pub(super) group_id: Option<Uuid>,
+    #[serde(default)]
+    pub(super) group_ids: Option<Vec<Uuid>>,
     pub(super) weight_category: Option<String>,
     pub(super) password: Option<String>,
 }
@@ -37,7 +39,10 @@ pub(super) async fn create_club_athlete(
         },
         Some(AthleteSetup {
             coach_id: Some(body.coach_id),
-            group_id: body.group_id,
+            group_id: body
+                .group_id
+                .or_else(|| body.group_ids.as_ref().and_then(|ids| ids.first().copied())),
+            group_ids: body.group_ids.clone().unwrap_or_default(),
             weight_category: body.weight_category,
             plan_visibility: None,
             birth_date: None,

@@ -198,7 +198,12 @@ pub(super) async fn athlete_can_see(
     }
     Ok(match event.visibility.as_str() {
         "all" => athlete.coach_id == event.coach_id,
-        "group" => athlete.coach_id == event.coach_id && athlete.group_id == event.group_id,
+        "group" => {
+            athlete.coach_id == event.coach_id
+                && event
+                    .group_id
+                    .is_some_and(|group_id| athlete.group_ids.contains(&group_id))
+        }
         _ => false,
     })
 }
@@ -232,7 +237,10 @@ pub(super) async fn recipients(state: &AppState, event: &EventRow) -> Result<Vec
             pool & state.pool,
             (Uuid,),
             r#"select a.user_id from athletes a join users u on u.id = a.user_id
-               where a.coach_id = $1 and a.group_id = $2 and u.blocked = false"#,
+               where a.coach_id = $1 and u.blocked = false
+                 and (a.group_id = $2
+                      or exists (select 1 from athlete_groups ag
+                                 where ag.athlete_id = a.user_id and ag.group_id = $2))"#,
             event.coach_id,
             event.group_id
         )?

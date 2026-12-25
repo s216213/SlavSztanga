@@ -125,6 +125,9 @@ pub(super) struct NewAthlete {
     pub(super) sex: String,
     pub(super) weight_category: Option<String>,
     pub(super) group_id: Option<Uuid>,
+    /// Wszystkie grupy zawodnika (główna = group_id albo pierwsza).
+    #[serde(default)]
+    pub(super) group_ids: Option<Vec<Uuid>>,
     pub(super) plan_visibility: Option<String>,
     pub(super) coach_id: Option<Uuid>,
     #[serde(default)]
@@ -139,6 +142,10 @@ pub(super) struct PatchAthlete {
     pub(super) sex: Option<String>,
     pub(super) weight_category: Option<String>,
     pub(super) group_id: Option<Uuid>,
+    /// Pełna lista grup; obecna (też pusta) ustawia członkostwa
+    /// dokładnie, brak = członkostwa bez zmian (stary klient).
+    #[serde(default)]
+    pub(super) group_ids: Option<Vec<Uuid>>,
     pub(super) plan_visibility: Option<String>,
     pub(super) coach_id: Option<Uuid>,
     #[serde(default)]

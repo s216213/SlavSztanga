@@ -182,13 +182,12 @@ pub(super) async fn scoped_athletes(
     actor: &Actor,
 ) -> Result<Vec<ScopedAthlete>, AppError> {
     let athlete_mode = !actor.is_staff() || actor.preview_as.is_some();
-    let group_filter = if athlete_mode {
-        require_athlete(state, actor, actor.effective_id())
-            .await?
-            .group_id
-    } else {
-        None
-    };
+    // Zawodnik/podgląd: suma wszystkich grup oglądanego zawodnika
+    // (warunek wspólnej grupy w zapytaniu), bez filtra jednej grupy.
+    if athlete_mode {
+        require_athlete(state, actor, actor.effective_id()).await?;
+    }
+    let group_filter: Option<Uuid> = None;
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
@@ -199,8 +198,23 @@ pub(super) async fn scoped_athletes(
            where u.blocked = false and u.archived_at is null
              and (u.hidden = false or a.user_id = $5)
              and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
-             and ($3::uuid is null or a.group_id = $3)
-             and (not $4::bool or $3::uuid is not null or a.user_id = $5)
+             and ($3::uuid is null or a.group_id = $3
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = $3))
+             and (not $4::bool or $3::uuid is not null or a.user_id = $5
+                  or exists (select 1 from athlete_groups mine
+                             join athlete_groups theirs
+                               on theirs.group_id = mine.group_id
+                             where mine.athlete_id = $5
+                               and theirs.athlete_id = a.user_id)
+                  or (a.group_id is not null and a.group_id in
+                        (select group_id from athlete_groups where athlete_id = $5))
+                  or exists (select 1 from athletes me
+                             where me.user_id = $5 and me.group_id is not null
+                               and (me.group_id = a.group_id
+                                    or exists (select 1 from athlete_groups ag2
+                                               where ag2.athlete_id = a.user_id
+                                                 and ag2.group_id = me.group_id))))
            order by u.display_name"#,
         actor.is_superadmin() || athlete_mode,
         actor.id,

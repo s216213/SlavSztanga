@@ -37,6 +37,8 @@ data class AthleteRow(
     @SerializedName("weight_category") val weightCategory: String? = null,
     @SerializedName("group_name") val groupName: String? = null,
     @SerializedName("group_id") val groupId: String? = null,
+    @SerializedName("group_ids") val groupIds: List<String>? = null,
+    @SerializedName("group_names") val groupNames: List<String>? = null,
     /** Ukryte konto — backend zwraca flagę tylko superadminowi. */
     val hidden: Boolean = false,
 )
@@ -57,6 +59,8 @@ data class NewAthleteBody(
     val sex: String,
     @SerializedName("birth_date") val birthDate: String? = null,
     @SerializedName("weight_category") val weightCategory: String? = null,
+    @SerializedName("group_id") val groupId: String? = null,
+    @SerializedName("group_ids") val groupIds: List<String> = emptyList(),
 )
 
 data class CreatedAthleteOut(

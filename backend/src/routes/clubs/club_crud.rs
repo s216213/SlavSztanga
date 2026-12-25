@@ -215,7 +215,11 @@ pub(super) async fn club_detail(
         (Uuid, Uuid, String, String, i64),
         r#"select g.id, g.coach_id, g.name, u.display_name,
                   (select count(*) from athletes a join users au on au.id = a.user_id
-                   where a.group_id = g.id and au.hidden = false)
+                   where au.hidden = false
+                     and (a.group_id = g.id
+                          or exists (select 1 from athlete_groups ag
+                                     where ag.athlete_id = a.user_id
+                                       and ag.group_id = g.id)))
            from groups g
            join users u on u.id = g.coach_id
            where g.club_id = $1 and ($2::bool or g.coach_id = $3)
@@ -254,6 +258,7 @@ pub(super) async fn club_detail(
         actor.id
     )?;
 
+    let group_map = crate::athlete_groups::load_map(&state.pool).await?;
     Ok(Json(json!({
         "club": club_json(&club, actor.club_role(id)),
         "counts": club_counts(&state, id).await?,
@@ -267,12 +272,17 @@ pub(super) async fn club_detail(
             "id": group_id, "coach_id": coach_id, "name": name,
             "coach_name": coach_name, "athlete_count": athlete_count, "club_id": id,
         })).collect::<Vec<_>>(),
-        "athletes": athletes.into_iter().map(|(user_id, login, display_name, coach_id, coach_name, group_id, group_name, weight_category)| json!({
-            "user_id": user_id, "login": login, "display_name": display_name,
-            "coach_id": coach_id, "coach_name": coach_name,
-            "group_id": group_id, "group_name": group_name,
-            "weight_category": weight_category, "club_id": id,
-        })).collect::<Vec<_>>(),
+        "athletes": athletes.into_iter().map(|(user_id, login, display_name, coach_id, coach_name, group_id, group_name, weight_category)| {
+            let groups = group_map.get(&user_id).cloned().unwrap_or_default();
+            json!({
+                "user_id": user_id, "login": login, "display_name": display_name,
+                "coach_id": coach_id, "coach_name": coach_name,
+                "group_id": group_id, "group_name": group_name,
+                "group_ids": groups.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+                "group_names": groups.iter().map(|(_, name)| name.clone()).collect::<Vec<_>>(),
+                "weight_category": weight_category, "club_id": id,
+            })
+        }).collect::<Vec<_>>(),
     })))
 }
 
@@ -370,6 +380,7 @@ pub(super) async fn create_coach(
     let athlete = has_athlete.then_some(AthleteSetup {
         coach_id: None,
         group_id: None,
+        group_ids: Vec::new(),
         weight_category: None,
         plan_visibility: None,
         birth_date: None,

@@ -25,7 +25,10 @@ pub struct NewAccount {
 /// `coach_id: None` oznacza trenera = samo nowe konto.
 pub struct AthleteSetup {
     pub coach_id: Option<Uuid>,
+    /// Grupa główna (kompatybilność starszych aplikacji).
     pub group_id: Option<Uuid>,
+    /// Wszystkie grupy zawodnika; pusta lista = tylko grupa główna.
+    pub group_ids: Vec<Uuid>,
     pub weight_category: Option<String>,
     pub plan_visibility: Option<String>,
     pub birth_date: Option<NaiveDate>,
@@ -147,16 +150,27 @@ pub async fn create_account(
         ensure_member_tx(&mut tx, club_id, user.id, role).await?;
     }
     if let Some(setup) = athlete {
+        let coach_id = setup.coach_id.unwrap_or(user.id);
         ensure_athlete_tx(
             &mut tx,
             user.id,
-            setup.coach_id.unwrap_or(user.id),
+            coach_id,
             setup.group_id,
             setup.weight_category,
             setup.plan_visibility,
             setup.club_id.or(club_id),
         )
         .await?;
+        if !setup.group_ids.is_empty() {
+            crate::athlete_groups::set_groups_tx(
+                &mut tx,
+                user.id,
+                coach_id,
+                &setup.group_ids,
+                setup.group_id,
+            )
+            .await?;
+        }
         save_profile_tx(
             &mut tx,
             user.id,
@@ -356,6 +370,10 @@ pub async fn ensure_athlete_tx(
     if let Some(club_id) = club_id {
         ensure_member_tx(tx, club_id, user_id, "athlete").await?;
     }
+    // Członkostwa: grupa główna zawsze jest członkostwem, a grupy
+    // poprzedniego trenera znikają po przeniesieniu zawodnika.
+    crate::athlete_groups::prune_foreign_tx(tx, user_id, coach_id).await?;
+    crate::athlete_groups::ensure_primary_tx(tx, user_id, group_id).await?;
     crate::access::ensure_athlete_slug_tx(tx, user_id).await?;
     dbq!(
         execute,

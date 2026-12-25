@@ -258,7 +258,11 @@ async fn build_report(
         athlete_id,
         slug: athlete.slug,
         athlete_name: athlete.display_name,
-        group_name: athlete.group_name,
+        group_name: if athlete.group_names.is_empty() {
+            athlete.group_name
+        } else {
+            Some(athlete.group_names.join(", "))
+        },
         weight_category: athlete.weight_category,
         month: format!("{year:04}-{month:02}"),
         month_label: report::month_label(year, month),

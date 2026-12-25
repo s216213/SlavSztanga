@@ -123,6 +123,7 @@ private fun ProfileMetric(label: String, value: String, modifier: Modifier = Mod
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
     onBack: () -> Unit,
@@ -210,14 +211,17 @@ fun ProfileScreen(
                                     Text(roleLabel, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 athlete?.weightCategory?.takeIf { it.isNotBlank() }?.let { category ->
                                     InfoChip("Kategoria $category kg", emphasized = true)
                                 }
                                 model.records?.current?.bodyWeightKg?.let { body ->
                                     InfoChip("Masa ${kgText(body)}")
                                 }
-                                athlete?.groupName?.takeIf { it.isNotBlank() }?.let { group ->
+                                pl.cksslavia.slavsztanga.util.AthleteGroups.names(athlete?.groupNames, athlete?.groupName).forEach { group ->
                                     InfoChip(group)
                                 }
                             }

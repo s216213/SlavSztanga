@@ -78,7 +78,10 @@ pub(super) async fn generate_program(
         let members: Vec<Uuid> = dbq!(
             scalar_all,
             pool & state.pool,
-            "select user_id from athletes where group_id = $1",
+            r#"select a.user_id from athletes a
+               where a.group_id = $1
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = $1)"#,
             group_id
         )?;
         athletes.extend(members);
@@ -386,7 +389,10 @@ pub(super) async fn publish_program(
         let members: Vec<Uuid> = dbq!(
             scalar_all,
             pool & state.pool,
-            "select user_id from athletes where group_id = $1",
+            r#"select a.user_id from athletes a
+               where a.group_id = $1
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = $1)"#,
             group_id
         )?;
         athletes.extend(members);

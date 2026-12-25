@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Modal } from "@/components/modal";
 import { Badge, Button, Card, Empty, Field, Initials, Icon, Pending, fieldClass } from "@/components/ui";
 import { athleteHref } from "@/lib/athletes";
+import { athleteGroupsLabel } from "@/lib/groups";
 import { categoryGroupsFor } from "@/lib/numbers";
 import { ClubHeader, ClubSummary, ClubSwitcher } from "./cards";
 import { roleLabel } from "./shared";
@@ -151,7 +152,7 @@ export function ClubsScreen() {
                           <p className="truncate font-bold">{athlete.display_name}</p>
                           <p className="text-sm text-mute">
                             Trener: {athlete.coach_name}
-                            {athlete.group_name ? ` · ${athlete.group_name}` : " · bez grupy"}
+                            {athleteGroupsLabel(athlete) ? ` · ${athleteGroupsLabel(athlete)}` : " · bez grupy"}
                             {athlete.weight_category ? ` · kat. ${athlete.weight_category}` : ""}
                           </p>
                         </div>

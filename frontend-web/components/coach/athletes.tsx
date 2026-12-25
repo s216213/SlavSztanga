@@ -7,6 +7,8 @@ import { PremiumDatePicker } from "@/components/date-picker";
 import { Banner, Button, Empty, Field, Icon, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
+import { GroupPicker } from "@/components/group-picker";
+import { athleteGroupsLabel } from "@/lib/groups";
 import { useApi } from "@/lib/use-api";
 import { t, visibilities } from "@/lib/i18n/pl";
 import { ageGroupFor, ageGroupLabels, categoriesFor } from "@/lib/numbers";
@@ -21,7 +23,7 @@ export function AthletesScreen() {
   const needle = query.trim().toLowerCase();
   const visible = needle
     ? rows.filter((row) =>
-        [row.display_name, row.login, row.group_name ?? "", row.club_name ?? ""]
+        [row.display_name, row.login, athleteGroupsLabel(row), row.club_name ?? ""]
           .join(" ")
           .toLowerCase()
           .includes(needle),
@@ -63,7 +65,7 @@ export function AthletesScreen() {
                   <span className="truncate font-extrabold">{row.display_name}</span>
                 </span>
                 <span className="mt-0.5 block truncate text-sm text-mute">
-                  {[row.group_name, row.weight_category ? `kat. ${row.weight_category} kg` : null, row.club_name].filter(Boolean).join(" · ") || `@${row.login}`}
+                  {[athleteGroupsLabel(row) || null, row.weight_category ? `kat. ${row.weight_category} kg` : null, row.club_name].filter(Boolean).join(" · ") || `@${row.login}`}
                 </span>
               </span>
               <span aria-hidden className="shrink-0 text-faint group-hover:text-accent-text"><Icon name="arrowRight" /></span>
@@ -86,7 +88,7 @@ export function NewAthleteScreen() {
     sex: "male",
     weight_category: "",
     birth_date: "",
-    group_id: "",
+    group_ids: [] as string[],
     plan_visibility: "today_and_tomorrow_after_18",
   });
 
@@ -110,7 +112,8 @@ export function NewAthleteScreen() {
           ...form,
           weight_category: form.weight_category || null,
           birth_date: form.birth_date || null,
-          group_id: form.group_id || null,
+          group_id: form.group_ids[0] ?? null,
+          group_ids: form.group_ids,
         }),
       });
       setPassword({ login: form.login, value: created.temporary_password });
@@ -120,7 +123,7 @@ export function NewAthleteScreen() {
         sex: "male",
         weight_category: "",
         birth_date: "",
-        group_id: "",
+        group_ids: [],
         plan_visibility: "today_and_tomorrow_after_18",
       });
     } catch (err) {
@@ -173,15 +176,12 @@ export function NewAthleteScreen() {
           ))}
         </select>
       </Field>
-      <Field label={t.group}>
-        <select className={fieldClass} value={form.group_id} onChange={(e) => setForm({ ...form, group_id: e.target.value })}>
-          <option value="">—</option>
-          {groups.map((group) => (
-            <option key={group.id} value={group.id}>
-              {group.name}
-            </option>
-          ))}
-        </select>
+      <Field label="Grupy">
+        <GroupPicker
+          groups={groups}
+          selected={form.group_ids}
+          onChange={(group_ids) => setForm({ ...form, group_ids })}
+        />
       </Field>
       <Field label={t.visibility}>
         <select className={fieldClass} value={form.plan_visibility} onChange={(e) => setForm({ ...form, plan_visibility: e.target.value })}>

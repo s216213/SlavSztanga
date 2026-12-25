@@ -203,7 +203,9 @@ pub(super) async fn realization(
            where pa.source = 'athlete' and pa.archived_at is null
              and pa.assigned_date between $1 and $2
              and (($3::uuid is not null and pa.athlete_id = $3)
-                  or ($4::uuid is not null and a.group_id = $4))"#,
+                  or ($4::uuid is not null and (a.group_id = $4
+                      or exists (select 1 from athlete_groups ag
+                                 where ag.athlete_id = a.user_id and ag.group_id = $4))))"#,
         start_date,
         end_date,
         athlete_id,
@@ -282,7 +284,9 @@ pub(super) async fn my_current_program(
            from programs p
            join athletes a on a.user_id = $1
            where p.status = 'published'
-             and (p.athlete_id = $1 or (p.group_id is not null and p.group_id = a.group_id))
+             and (p.athlete_id = $1 or (p.group_id is not null and (p.group_id = a.group_id
+                  or exists (select 1 from athlete_groups ag
+                             where ag.athlete_id = a.user_id and ag.group_id = p.group_id))))
              and p.start_date <= $2
            order by p.start_date desc limit 10"#,
         athlete_id,

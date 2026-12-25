@@ -288,7 +288,7 @@ internal fun ClubPage(model: TrainerViewModel) {
                         Text(athlete.displayName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(
                             "Trener: ${athlete.coachName}" +
-                                (athlete.groupName?.let { " · $it" } ?: " · bez grupy") +
+                                (pl.cksslavia.slavsztanga.util.AthleteGroups.label(athlete.groupNames, athlete.groupName)?.let { " · $it" } ?: " · bez grupy") +
                                 (athlete.weightCategory?.let { " · kat. $it" } ?: ""),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,

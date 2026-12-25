@@ -165,6 +165,9 @@ data class AthleteLite(
     val hidden: Boolean = false,
     @SerializedName("weight_category") val weightCategory: String? = null,
     @SerializedName("group_name") val groupName: String? = null,
+    @SerializedName("group_id") val groupId: String? = null,
+    @SerializedName("group_ids") val groupIds: List<String>? = null,
+    @SerializedName("group_names") val groupNames: List<String>? = null,
 )
 
 // --- Etap 2: plan startu, progresja ---
