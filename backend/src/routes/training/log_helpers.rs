@@ -65,7 +65,7 @@ pub(super) fn resolve_load(
     }
     let basis = percent_basis.or(record_lift)?;
     let record = prs.get(basis)?;
-    Some(rules::round_plate(record * load_value / 100.0))
+    Some(rules::ceil_kg(record * load_value / 100.0))
 }
 
 pub(super) async fn load_log(state: &AppState, id: Uuid) -> Result<LogDto, AppError> {

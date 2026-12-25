@@ -151,7 +151,7 @@ export function TodayScreen() {
 
       {/* Szybkie logowanie serii — jeden arkusz na ćwiczenie. */}
       <Modal open={draft != null} onClose={() => setLogging(null)} title={draft?.item.exercise_name ?? "Serie"}
-        hint={draft ? `${draft.item.sets} × ${draft.item.reps}${draft.item.previous ? ` · poprzednio ${formatKg(draft.item.previous.weight_kg)} kg × ${draft.item.previous.reps} (${draft.item.previous.date})` : ""}` : undefined}
+        hint={draft ? `${draft.item.sets} × ${draft.item.reps}${draft.item.load_type === "percent" ? ` · ${draft.item.load_value}% ${draft.item.source_name ?? "rekordu"}${draft.item.resolved_kg != null ? ` = ${formatKg(draft.item.resolved_kg)} kg` : ""}` : ""}${draft.item.previous ? ` · poprzednio ${formatKg(draft.item.previous.weight_kg)} kg × ${draft.item.previous.reps} (${draft.item.previous.date})` : ""}` : undefined}
         icon="today" wide>
         {draft && logging != null ? (
           <div className="flex flex-col gap-4">

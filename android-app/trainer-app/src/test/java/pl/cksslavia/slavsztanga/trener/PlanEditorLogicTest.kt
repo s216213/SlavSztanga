@@ -32,9 +32,9 @@ class PlanEditorLogicTest {
     )
 
     @Test
-    fun percentOfOwnRecordRoundsToPlates() {
-        // 80% z 84 kg = 67,2 -> talerze 67,5 kg, jak backend round_plate.
-        assertEquals(67.5, PlanEditorLogic.resolvedKg(item(), mapOf("snatch" to 84.0))!!, 0.001)
+    fun percentOfOwnRecordCeilsToWholeKg() {
+        // 80% z 84 kg = 67,2 -> 68 kg, pełne kg zawsze w górę.
+        assertEquals(68.0, PlanEditorLogic.resolvedKg(item(), mapOf("snatch" to 84.0))!!, 0.001)
     }
 
     @Test
@@ -46,7 +46,7 @@ class PlanEditorLogicTest {
             percentExerciseId = "snatch-ex",
             percentExerciseRecordLift = "snatch",
         )
-        assertEquals(125.0, PlanEditorLogic.resolvedKg(pulls, mapOf("snatch" to 84.0))!!, 0.001)
+        assertEquals(126.0, PlanEditorLogic.resolvedKg(pulls, mapOf("snatch" to 84.0))!!, 0.001)
     }
 
     @Test

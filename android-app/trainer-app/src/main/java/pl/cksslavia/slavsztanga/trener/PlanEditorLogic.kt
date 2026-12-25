@@ -1,7 +1,7 @@
 package pl.cksslavia.slavsztanga.trener
 
 import pl.cksslavia.slavsztanga.util.parseKg
-import kotlin.math.round
+import kotlin.math.ceil
 
 /**
  * Czysta logika kreatora planów (bez Compose i sieci), żeby dało się ją
@@ -59,8 +59,8 @@ object PlanEditorLogic {
     fun percentMax(sameExercise: Boolean): Double =
         if (sameExercise) PERCENT_MAX_SAME else PERCENT_MAX_OTHER
 
-    /** Zaokrąglenie do talerzy 2,5 kg — tak samo jak backend (round_plate). */
-    fun roundPlate(value: Double): Double = round(value / 2.5) * 2.5
+    /** Pełne kg, zawsze w górę — tak samo jak backend (ceil_kg). */
+    fun ceilKg(value: Double): Double = ceil(value)
 
     /**
      * Przelicza obciążenie pozycji na kg dla zawodnika o podanych rekordach
@@ -75,7 +75,7 @@ object PlanEditorLogic {
             "percent" -> {
                 val basis = item.effectiveBasis ?: return null
                 val record = records[basis] ?: return null
-                roundPlate(record * value / 100.0)
+                ceilKg(record * value / 100.0)
             }
             else -> null
         }

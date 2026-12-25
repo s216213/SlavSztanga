@@ -420,7 +420,7 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{again}");
-    assert_eq!(again["sessions"][0]["items"][0]["resolved_kg"], 42.5);
+    assert_eq!(again["sessions"][0]["items"][0]["resolved_kg"], 42.0);
 
     let (status, weight) = call(
         &app,

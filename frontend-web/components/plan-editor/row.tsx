@@ -59,7 +59,7 @@ export function previewKg(draft: Draft, exercises: Exercise[], prs: Record<strin
   const source = exercises.find((exercise) => exercise.id === draft.percent_exercise_id);
   const lift = source?.record_lift;
   if (!lift || prs[lift] == null || !Number.isFinite(percent)) return "Brak rekordu tego boju u wybranego zawodnika";
-  const kg = Math.round(((prs[lift] * percent) / 100) / 2.5) * 2.5;
+  const kg = Math.ceil((prs[lift] * percent) / 100);
   return `= ${formatKg(kg)} kg`;
 }
 

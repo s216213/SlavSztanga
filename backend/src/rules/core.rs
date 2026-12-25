@@ -187,9 +187,9 @@ pub fn round2(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
 
-/// Najbliższa wielokrotność 2,5 kg — tak ładuje się sztangę.
-pub fn round_plate(value: f64) -> f64 {
-    round2((value / 2.5).round() * 2.5)
+/// Ciężar wyliczony z procentu rekordu: pełne kg, zawsze w górę.
+pub fn ceil_kg(value: f64) -> f64 {
+    value.ceil()
 }
 
 pub fn round3(value: f64) -> f64 {

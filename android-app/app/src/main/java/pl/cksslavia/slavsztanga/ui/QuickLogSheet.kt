@@ -61,8 +61,13 @@ internal fun QuickLogSheet(
     }
     MinimalSheet(title = item.exerciseName, onDismiss = onDismiss) {
         Text(
-            "Cel: ${item.sets} × ${item.reps}" +
-                (item.resolvedKg?.let { " · ${kgText(it)}" } ?: ""),
+            "Cel: ${item.sets} × ${item.reps}" + when {
+                    item.loadType == "percent" && item.resolvedKg != null ->
+                        " · ${item.loadValue.toInt()}% ${item.sourceName ?: "1RM"} = ${kgText(item.resolvedKg)}"
+                    item.loadType == "percent" ->
+                        " · ${item.loadValue.toInt()}% ${item.sourceName ?: "1RM"}"
+                    else -> item.resolvedKg?.let { " · ${kgText(it)}" } ?: ""
+                },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp,
         )

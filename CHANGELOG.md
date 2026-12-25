@@ -8,6 +8,11 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.8.7 — 2026-12-25
+
+- Bez rekordu zawodnik widzi w planie wartości procentowe zamiast wyliczanego ciężaru (web i apka).
+- Ciężar wyliczony z procentu rekordu zaokrąglany do pełnych kg, zawsze w górę.
+
 ## 1.8.6 — 2026-12-25
 
 - Glass UI: karta planów szklista w kolorze akcentu zamiast pełnej czerwieni.
