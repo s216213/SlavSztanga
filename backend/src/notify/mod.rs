@@ -19,5 +19,6 @@ mod weekly;
 pub use self::achievements::*;
 pub use self::club_record::*;
 pub use self::deliver::*;
+pub use self::push::fcm_message_payload;
 use self::push::*;
 pub use self::weekly::*;

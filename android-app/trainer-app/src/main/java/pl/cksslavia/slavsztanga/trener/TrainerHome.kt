@@ -21,7 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material3.Button
@@ -78,9 +78,10 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
     var tab by remember { mutableStateOf("day") }
     var morePage by remember { mutableStateOf<String?>(null) }
     var inbox by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val deepLink by DeepLinkBus.pending.collectAsState()
     LaunchedEffect(deepLink) {
-        when (DeepLinkBus.consume()) {
+        when (DeepLinkBus.consume(context)) {
             DeepLinkTarget.INBOX -> inbox = true
             DeepLinkTarget.TODAY -> { inbox = false; tab = "day" }
             DeepLinkTarget.PLANS -> { inbox = false; tab = "plans" }
@@ -115,7 +116,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
             BottomTab("athletes", "Zawodnicy", Icons.Filled.People),
             BottomTab("plans", "Plany", Icons.Filled.FitnessCenter),
             BottomTab("events", "Zawody", Icons.Filled.EmojiEvents),
-            BottomTab("more", "Więcej", Icons.Filled.Leaderboard),
+            BottomTab("more", "Więcej", Icons.Filled.MoreHoriz),
         )
         if (tab == "events") {
             Column(Modifier.fillMaxSize()) {

@@ -36,9 +36,11 @@ import pl.cksslavia.slavsztanga.push.athleteTabFor
 @Composable
 fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
     val nav = rememberNavController()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val deepLink by DeepLinkBus.pending.collectAsState()
     LaunchedEffect(deepLink) {
-        val target = DeepLinkBus.consume() ?: return@LaunchedEffect
+        val target = DeepLinkBus.consume(context) ?: return@LaunchedEffect
+        // Cel z pusha przed logowaniem zostaje w DeepLinkBus aż Home go odbierze.
         val route = athleteRouteFor(target)
         nav.navigate(route) {
             launchSingleTop = true
@@ -119,6 +121,7 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
                     onInbox = { openTab("inbox") },
                     onEvents = { openTab("events") },
                     onHistory = { nav.navigate("history") { launchSingleTop = true } },
+                    onPlates = { nav.navigate("plate-calculator") { launchSingleTop = true } },
                 )
             }
             composable("inbox") { InboxScreen(onBack = { openTab("today") }, showBack = false, audience = "athlete") }

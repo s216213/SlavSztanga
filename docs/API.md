@@ -1,6 +1,6 @@
 # API
 
-Kontrakt jest w [openapi.yaml](openapi.yaml). Prefiks: `/api/v1`. Błędy: `{ "error": "...", "code": "..." }`.
+Kontrakt jest w [openapi.yaml](openapi.yaml) (wersja 1.9.0). Prefiks: `/api/v1`. Błędy: `{ "error": "...", "code": "..." }`.
 
 `code` pojawia się przy blokadzie (`blocked`) i wymuszonej zmianie hasła (`password_change_required`).
 
@@ -23,7 +23,8 @@ Nagłówek: `Authorization: Bearer <access>`. Web wysyła ciasteczko (`credentia
 - szablony pon/śr/pt: `/week-templates`
 - grupy i zawodnicy: `/groups`, `/athletes`
 - panel klubu (1.3.0): `GET /clubs` (kluby konta; superadmin wszystkie), `POST /clubs` (tylko superadmin), `GET /clubs/{id}` (trenerzy, grupy, zawodnicy — trener tylko swoich, admin klubu cały klub), `PATCH /clubs/{id}` (admin klubu), `POST /clubs/{id}/coaches` (konto trenerskie z hasłem tymczasowym), `POST /clubs/{id}/athletes` (zawodnik pod trenera klubu), `POST /clubs/{id}/members` (zaproszenie istniejącego konta po loginie), `PATCH|DELETE /clubs/{id}/members/{user_id}` (rola klubowa / usunięcie z klubu; ostatniego admina i trenera z zawodnikami nie da się usunąć). Role klubowe: `club_admin` (widzi i zarządza całym klubem), `coach` (tylko swoi zawodnicy i grupy), `athlete` (bez panelu). `/me` zwraca też `clubs` z rolami — kontekst klubu przełącza klient. Istniejące konta migracja 014 przypisała do klubu CKS Slavia Ruda Śląska (superadmin = admin klubu)
-- dziennik: `/schedule`, `/logs`, `/sync`
+- dziennik: `/schedule`, `/logs`, `/sync` (od 1.9.0 listy przyjmują addytywnie `limit` i `cursor`; bez tych pól kształt odpowiedzi zostaje jak w 1.8.x)
+- powiadomienia: `/notifications` (addytywnie `limit`, `cursor`, pole `next_cursor`)
 - tryb offline pełny (1.4.0): `POST /sync` zwraca wynik per wpis (`status`, `code`: `assignment_gone` = przypisanie zniknęło, klient dosyła jako trening wolny; `validation`/`conflict`); zapis logu per ćwiczenie scala serie (web wysyła `replace_all_sets: true` dla całego treningu), `client_id` aktualizuje ten sam wpis zamiast dublować. Kolejka trenera: `POST /plans` i `POST /plans/{id}/assign` przyjmują `client_id` (idempotencja, migracja 015), `PATCH /plans/{id}` i `PUT /plans/{id}/items` przyjmują `base_updated_at` — nowsza wersja na serwerze = 409 `conflict` (serwer wygrywa, szkic zostaje na telefonie); plany zwracają `updated_at`
 - rekordy: `/records`, `/records/confirm`, `/body-weight`
 - ranking Sinclaira: `/ranking`

@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.ui.RankingPodium
 import pl.cksslavia.slavsztanga.ui.CoachStage2Section
+import pl.cksslavia.slavsztanga.ui.MonthlyReportCard
+import pl.cksslavia.slavsztanga.ui.PlateCalculatorCard
 import pl.cksslavia.slavsztanga.ui.warningColor
 import pl.cksslavia.slavsztanga.ui.LocalFeatureFlags
 
@@ -66,7 +68,7 @@ private fun MoreContent(
         "ranking" -> MorePage("Ranking Sinclair", onPage) { RankingPage(model) }
         "achievements" -> MorePage("Osiągnięcia zawodników", onPage) { AchievementsPage(model) }
         "dictionary" -> MorePage("Słownik ćwiczeń", onPage) { ExerciseDictionaryPage() }
-        "attendance" -> MorePage("Obecność dziś", onPage) { AttendancePage(model) }
+        "attendance" -> MorePage("Obecność", onPage) { AttendancePage(model) }
         // Flaga auto_absence=false ukrywa harmonogram automatycznych nieobecności.
         "schedule" -> if (LocalFeatureFlags.current.autoAbsence) {
             MorePage("Harmonogram treningów", onPage) { TrainingSchedulePage(model) }
@@ -81,6 +83,8 @@ private fun MoreContent(
         "club" -> MorePage("Panel klubu", onPage) { ClubPage(model) }
         "groups" -> MorePage("Grupy", onPage) { GroupsContent(model) }
         "progression" -> MorePage("Progresja", onPage) { CoachStage2Section() }
+        "report" -> MorePage("Raport miesięczny", onPage) { MonthlyReportCard(coach = true) }
+        "plates" -> MorePage("Kalkulator talerzy", onPage) { PlateCalculatorCard() }
         "weekly" -> MorePage("Podsumowanie tygodnia", onPage) { WeeklySummaryPage(model) }
         "announcement" -> MorePage("Ogłoszenie do zawodników", onPage) { AnnouncementPage(model) }
         "appearance" -> MorePage("Wygląd", onPage) { AppearancePage() }
@@ -95,16 +99,18 @@ private fun MoreContent(
             MoreCategoryRow(Icons.Filled.Leaderboard, "Ranking Sinclair", "Podium, suma drużyny, dwubój i punkty Sinclair") { onPage("ranking") }
             MoreCategoryRow(Icons.Filled.EmojiEvents, "Osiągnięcia zawodników", "Medale i postępy wybranego zawodnika") { onPage("achievements") }
             MoreCategoryRow(Icons.Filled.FitnessCenter, "Słownik ćwiczeń", "Dodawaj, edytuj i archiwizuj ćwiczenia oraz tagi") { onPage("dictionary") }
-            MoreCategoryRow(Icons.Filled.EventAvailable, "Obecność dziś", "Oznacz obecnych, nieobecnych i usprawiedliwionych") { onPage("attendance") }
+            MoreCategoryRow(Icons.Filled.EventAvailable, "Obecność", "Oznacz obecnych, nieobecnych i usprawiedliwionych") { onPage("attendance") }
             if (LocalFeatureFlags.current.autoAbsence) {
                 MoreCategoryRow(Icons.Filled.CalendarMonth, "Harmonogram treningów", "Terminy treningów i automatyczne nieobecności po ich zakończeniu") { onPage("schedule") }
             }
             MoreCategoryRow(Icons.Filled.Groups, "Panel klubu", "Trenerzy, grupy i zawodnicy klubu oraz role klubowe") { onPage("club") }
-            MoreCategoryRow(Icons.Filled.Groups, "Grupy", "Składy grup i przypisywanie zawodników") { onPage("groups") }
+            MoreCategoryRow(Icons.Filled.Person, "Grupy", "Składy grup i przypisywanie zawodników") { onPage("groups") }
             if (LocalFeatureFlags.current.weeklySummary) {
                 MoreCategoryRow(Icons.Filled.Summarize, "Podsumowanie tygodnia", "Treningi, opuszczenia i rekordy z poprzedniego tygodnia") { onPage("weekly") }
             }
             MoreCategoryRow(Icons.Filled.TrendingUp, "Progresja", "Propozycje ciężarów do akceptacji") { onPage("progression") }
+            MoreCategoryRow(Icons.Filled.Summarize, "Raport miesięczny", "Frekwencja, rekordy i Sinclair") { onPage("report") }
+            MoreCategoryRow(Icons.Filled.FitnessCenter, "Kalkulator talerzy", "Talerze na jedną stronę sztangi") { onPage("plates") }
             MoreCategoryRow(Icons.Filled.Campaign, "Ogłoszenie do zawodników", "Wiadomość push i do skrzynki wszystkich zawodników") { onPage("announcement") }
             MoreCategoryRow(Icons.Filled.Notifications, "Skrzynka powiadomień", "Zgłoszenia zawodników i powiadomienia") { openInbox() }
             MoreCategoryRow(Icons.Filled.Palette, "Wygląd", "Motyw i akcent aplikacji") { onPage("appearance") }

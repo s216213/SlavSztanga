@@ -122,6 +122,10 @@ pub const FLAG_DEFS: &[FlagDef] = &[
     ),
     bool_flag("stats", "Statystyki zawodnika"),
     bool_flag("start_history", "Historia startów zawodnika"),
+    bool_flag(
+        "rest_timer_background",
+        "Timer przerwy zawodnika działa po zgaszeniu ekranu (powiadomienie, bez nowych uprawnień)",
+    ),
 ];
 
 pub fn flag_def(key: &str) -> Option<&'static FlagDef> {
@@ -353,7 +357,7 @@ mod tests {
 
     #[test]
     fn registry_matches_migration_defaults() {
-        assert_eq!(FLAG_DEFS.len(), 18);
+        assert_eq!(FLAG_DEFS.len(), 19);
         for def in FLAG_DEFS {
             assert!(value_valid(def, &default_value(def.key)), "{}", def.key);
         }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
 import { Modal } from "@/components/modal";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Badge, Banner, Button, Card, Empty, Field, Pending, fieldClass } from "@/components/ui";
 import { api, apiDownload, saveBlob } from "@/lib/api";
 import { t } from "@/lib/i18n/pl";
@@ -95,7 +96,7 @@ export function TasksPanel() {
         <p className="mt-1 text-sm text-mute">Backend liczy „dziś” jak wskazaną datę (testy planów, nieobecności, checkpointów).</p>
         {simInfo ? <p className="mt-2 text-sm font-semibold text-accent-text">{simInfo}</p> : null}
         <div className="mt-4 flex flex-wrap items-end gap-3">
-          <div className="w-52"><Field label="Data symulacji"><input className={fieldClass} type="date" value={simDate} onChange={(e) => setSimDate(e.target.value)} /></Field></div>
+          <div className="w-52"><Field label="Data symulacji"><PremiumDatePicker value={simDate} onChange={setSimDate} /></Field></div>
           <Button disabled={!simDate} onClick={() => void simulate()}>Ustaw symulację</Button>
           <Button tone="line" onClick={() => void simulate(true)}>Wyłącz</Button>
         </div>

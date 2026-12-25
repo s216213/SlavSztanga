@@ -2,7 +2,7 @@
 mod tests {
     use super::super::{
         EntityRef, WeeklySummaryData, audience_for_kind, clean_env_value, club_record_check,
-        fcm_error_code, fcm_token_dead, format_weekly_summary, is_club_leader,
+        fcm_error_code, fcm_message_payload, fcm_token_dead, format_weekly_summary, is_club_leader,
         normalize_private_key, previous_week_start, sinclair_x100, weekly_summary_for_coach,
     };
     use crate::rules::at_warsaw;
@@ -346,5 +346,24 @@ mod tests {
         )
         .expect("powiadomienia tygodniowe");
         assert_eq!(weekly_notifications, 1);
+    }
+
+    #[test]
+    fn fcm_payload_keeps_kind_and_deep_link() {
+        let id = Uuid::nil();
+        let entity = EntityRef::workout_log(id);
+        let payload = fcm_message_payload(
+            "device-token",
+            "Zapisano trening",
+            "Rwanie 5×2",
+            "plan",
+            Some(&entity),
+        );
+        let message = &payload["message"];
+        assert_eq!(message["token"], "device-token");
+        assert_eq!(message["data"]["kind"], "plan");
+        assert_eq!(message["data"]["deep_link"], format!("/history/{id}"));
+        assert_eq!(message["android"]["notification"]["channel_id"], "alerts");
+        assert_eq!(message["android"]["priority"], "HIGH");
     }
 }

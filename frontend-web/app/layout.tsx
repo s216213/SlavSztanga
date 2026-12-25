@@ -32,12 +32,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pl" className={`${inter.variable} h-full antialiased`}>
+    <html lang="pl" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full">
+        <a href="#tresc" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent">
+          Przejdź do treści
+        </a>
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('slavsztanga.theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}",
+              "try{var t=localStorage.getItem('slavsztanga.theme');document.documentElement.dataset.theme=t==='light'||t==='dark'?t:'dark';}catch(e){document.documentElement.dataset.theme='dark';}",
           }}
         />
         <ServiceWorkerRegister />

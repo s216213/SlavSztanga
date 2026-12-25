@@ -8,9 +8,50 @@ import { APP_VERSION } from "@/lib/version";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`app-card rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-4 sm:p-5 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-shadow hover:shadow-[0_20px_48px_-28px_rgba(0,0,0,0.85)] ${className}`}>
+    <section className={`app-card rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-shadow hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_48px_-28px_rgba(0,0,0,0.85)] ${className}`}>
       {children}
     </section>
+  );
+}
+
+export function CardHead({ kicker, title, hint }: { kicker?: string; title: string; hint?: string }) {
+  return (
+    <header className="mb-4">
+      {kicker ? <p className="text-[11px] font-bold tracking-[0.14em] text-faint uppercase">{kicker}</p> : null}
+      <h2 className={`font-extrabold tracking-[-0.02em] ${kicker ? "mt-1 text-lg" : "text-lg"}`}>{title}</h2>
+      {hint ? <p className="mt-1 text-sm text-mute">{hint}</p> : null}
+    </header>
+  );
+}
+
+export function Switch({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-2xl border border-line bg-ink px-4 py-3 transition-colors hover:border-accent/40">
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-paper">{label}</span>
+        {hint ? <span className="mt-0.5 block text-xs text-mute">{hint}</span> : null}
+      </span>
+      <span className="relative h-7 w-12 shrink-0">
+        <input
+          type="checkbox"
+          className="switch-input peer absolute inset-0 z-10 cursor-pointer opacity-0"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span className="pointer-events-none absolute inset-0 rounded-full bg-line transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-[rgba(212,245,66,0.45)]" />
+        <span className="pointer-events-none absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-paper shadow-[0_4px_12px_-6px_rgba(0,0,0,0.8)] transition-transform peer-checked:translate-x-5 peer-checked:bg-on-accent" />
+      </span>
+    </label>
   );
 }
 
@@ -66,7 +107,7 @@ export function Field({
 }
 
 export const fieldClass =
-  "min-h-11 w-full min-w-0 rounded-xl border border-line bg-ink px-3 text-sm text-paper outline-none focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)]";
+  "min-h-11 w-full min-w-0 rounded-xl border border-line bg-ink px-3 text-sm text-paper outline-none transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)]";
 
 export function Banner({ kind, children }: { kind: "error" | "ok" | "warn"; children: ReactNode }) {
   const tone = {
@@ -75,7 +116,7 @@ export function Banner({ kind, children }: { kind: "error" | "ok" | "warn"; chil
     warn: "border-warn text-paper",
   }[kind];
   return (
-    <p role="status" className={`rounded-xl border bg-card px-4 py-3 text-sm ${tone}`}>
+    <p role={kind === "error" ? "alert" : "status"} className={`rounded-xl border bg-card px-4 py-3 text-sm ${tone}`}>
       {children}
     </p>
   );
@@ -110,6 +151,7 @@ export function Button({
   disabled,
   onClick,
   className = "",
+  form,
 }: {
   children: ReactNode;
   type?: "button" | "submit";
@@ -117,6 +159,7 @@ export function Button({
   disabled?: boolean;
   onClick?: () => void;
   className?: string;
+  form?: string;
 }) {
   const styles = {
     accent: "bg-accent text-on-accent hover:bg-[var(--accent-hover)]",
@@ -127,6 +170,7 @@ export function Button({
   return (
     <button
       type={type}
+      form={form}
       disabled={disabled}
       onClick={onClick}
       className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold outline-none transition-all duration-150 hover:-translate-y-px active:translate-y-0 focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)] disabled:opacity-50 ${styles} ${className}`}

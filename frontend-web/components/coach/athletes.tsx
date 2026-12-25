@@ -3,23 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Banner, Button, Empty, Field, Icon, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
+import { useApi } from "@/lib/use-api";
 import { t, visibilities } from "@/lib/i18n/pl";
 import { ageGroupFor, ageGroupLabels, categoriesFor } from "@/lib/numbers";
 import type { Athlete, Group } from "@/lib/types";
 
 export function AthletesScreen() {
-  const [rows, setRows] = useState<Athlete[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: rows, error, loading } = useApi<Athlete[]>("/athletes");
   const [query, setQuery] = useState("");
-  useEffect(() => {
-    api<Athlete[]>("/athletes")
-      .then(setRows)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
-  }, []);
   if (error) return <Banner kind="error">{error}</Banner>;
+  if (loading && !rows) return <Pending />;
   if (!rows) return <Pending />;
   const needle = query.trim().toLowerCase();
   const visible = needle
@@ -164,7 +161,7 @@ export function NewAthleteScreen() {
         </select>
       </Field>
       <Field label={t.birthDate}>
-        <input className={fieldClass} type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value, weight_category: categoriesFor(form.sex, e.target.value).includes(form.weight_category) ? form.weight_category : "" })} />
+        <PremiumDatePicker value={form.birth_date} onChange={(value) => setForm({ ...form, birth_date: value, weight_category: categoriesFor(form.sex, value).includes(form.weight_category) ? form.weight_category : "" })} />
       </Field>
       <Field label={t.weightClass} hint={ageGroupFor(form.birth_date) ? `PZPC 2026 · ${ageGroupLabels[ageGroupFor(form.birth_date)!]}` : "PZPC 2026 · podaj datę urodzenia, aby zawęzić do grupy wiekowej"}>
         <select className={fieldClass} value={form.weight_category} onChange={(e) => setForm({ ...form, weight_category: e.target.value })}>

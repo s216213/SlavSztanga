@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
 import { Modal } from "@/components/modal";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Badge, Banner, Button, Empty, Field, Pending, fieldClass } from "@/components/ui";
 import { api, readView } from "@/lib/api";
 import { formatKg } from "@/lib/format";
@@ -139,7 +140,7 @@ export function StartsSection({ athleteId, canEdit }: { athleteId: string; canEd
       <Modal open={editing != null} onClose={() => setEditing(null)} title={editing === "new" ? "Dodaj start historyczny" : "Edytuj start"} hint="Data, zawody, kategoria, próby, masa i miejsce." icon="events" wide>
         <div className="grid gap-4 sm:grid-cols-2">
           {error ? <div className="sm:col-span-2"><Banner kind="error">{error}</Banner></div> : null}
-          <Field label="Data"><input className={fieldClass} type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
+          <Field label="Data"><PremiumDatePicker value={form.date} onChange={(value) => setForm({ ...form, date: value })} /></Field>
           <Field label="Zawody"><input className={fieldClass} value={form.competition} onChange={(e) => setForm({ ...form, competition: e.target.value })} placeholder="Np. Mistrzostwa Śląska" /></Field>
           <Field label="Kategoria"><input className={fieldClass} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Np. 65" /></Field>
           <Field label="Masa ciała (kg)"><input className={fieldClass} inputMode="decimal" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} /></Field>

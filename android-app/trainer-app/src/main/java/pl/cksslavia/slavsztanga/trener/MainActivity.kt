@@ -60,7 +60,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        DeepLinkBus.publish(NotificationDeepLink.fromIntent(intent))
+        DeepLinkBus.attach(this)
+        DeepLinkBus.publish(NotificationDeepLink.fromIntent(intent), this)
         // Kanał musi istnieć przed pierwszym pushem w tle, inaczej system
         // potrafi schować powiadomienie mimo przyjętej wysyłki FCM.
         getSystemService(NotificationManager::class.java)?.createNotificationChannel(
@@ -153,6 +154,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        DeepLinkBus.publish(NotificationDeepLink.fromIntent(intent))
+        DeepLinkBus.publish(NotificationDeepLink.fromIntent(intent), this)
     }
 }

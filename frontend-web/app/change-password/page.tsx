@@ -54,10 +54,11 @@ export default function ChangePasswordPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <p className="mb-6 text-[30px] font-black tracking-[-0.02em]">
+      <p className="mb-2 text-[30px] font-black tracking-[-0.02em]">
         {t.app}
         <span className="text-accent">.</span>
       </p>
+      <p className="mb-6 text-xs font-semibold tracking-[0.14em] text-faint uppercase">CKS Slavia · Ruda Śląska</p>
       <Card>
         <h1 className="text-lg font-semibold">{t.changePassword}</h1>
         <p className="mt-1 text-sm text-mute">{forced ? t.firstLoginPassword : t.passwordHint}</p>

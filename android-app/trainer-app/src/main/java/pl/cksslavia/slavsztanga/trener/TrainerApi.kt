@@ -43,6 +43,9 @@ interface TrainerApi {
     @GET("api/v1/athletes")
     suspend fun athletes(): List<AthleteRow>
 
+    @POST("api/v1/athletes")
+    suspend fun createAthlete(@Body body: NewAthleteBody): CreatedAthleteOut
+
     @GET("api/v1/plans")
     suspend fun plans(@Query("include_archived") includeArchived: Boolean? = null): List<PlanRow>
 

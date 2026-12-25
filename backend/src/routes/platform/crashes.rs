@@ -24,7 +24,7 @@ pub(super) async fn create_crash_report(
 ) -> Result<Json<Value>, AppError> {
     if !state
         .limiter
-        .allow(&format!("crash:{ip}"), 30, Duration::from_secs(3600))
+        .allow(&format!("crash:{ip}"), 12, Duration::from_secs(3600))
     {
         return Err(AppError::too_many_requests(
             "Za dużo raportów błędów z tego adresu.".into(),
@@ -38,12 +38,7 @@ pub(super) async fn create_crash_report(
     if message.is_empty() {
         return Err(AppError::validation("Pusty komunikat błędu.".into()));
     }
-    let stack: String = body
-        .stack
-        .unwrap_or_default()
-        .chars()
-        .take(20_000)
-        .collect();
+    let stack: String = body.stack.unwrap_or_default().chars().take(8_000).collect();
     let app_version: String = body
         .app_version
         .unwrap_or_default()

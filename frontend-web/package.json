@@ -1,13 +1,13 @@
 {
   "name": "frontend-web",
-  "version": "1.8.8",
+  "version": "1.9.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test lib/format.test.ts lib/numbers.test.ts lib/notifications.test.ts lib/calendar.test.ts lib/transfer.test.ts lib/stage2.test.ts lib/report.test.ts lib/pwa.test.ts lib/platform-smoke.test.ts lib/sessions.test.ts lib/programs.test.ts lib/clubs.test.ts lib/offline.test.ts lib/weight-goal.test.ts lib/athletes.test.ts lib/flags.test.ts lib/performance.test.ts"
+    "test": "node --experimental-strip-types --test lib/format.test.ts lib/numbers.test.ts lib/notifications.test.ts lib/calendar.test.ts lib/transfer.test.ts lib/stage2.test.ts lib/report.test.ts lib/pwa.test.ts lib/platform-smoke.test.ts lib/sessions.test.ts lib/programs.test.ts lib/clubs.test.ts lib/offline.test.ts lib/weight-goal.test.ts lib/athletes.test.ts lib/flags.test.ts lib/performance.test.ts lib/routes.test.ts lib/use-api.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

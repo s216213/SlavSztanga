@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TrainingScheduleCard } from "@/components/training-schedule";
-import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { PremiumDatePicker } from "@/components/date-picker";
+import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending } from "@/components/ui";
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
 import { useFeedback } from "@/components/feedback";
-import { todayIso } from "@/lib/format";
+import { shiftDate, todayIso } from "@/lib/format";
 import { monthGrid } from "@/lib/calendar";
 import { t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
@@ -249,6 +250,7 @@ function CoachAttendanceScreen() {
   const feedback = useFeedback();
   const [date, setDate] = useState(todayIso());
   const [marks, setMarks] = useState<Mark[] | null>(null);
+  const [week, setWeek] = useState<{ present: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
@@ -260,6 +262,26 @@ function CoachAttendanceScreen() {
       })
       .catch((err: unknown) => {
         if (live) setError(err instanceof Error ? err.message : t.error);
+      });
+    return () => {
+      live = false;
+    };
+  }, [date]);
+
+  useEffect(() => {
+    let live = true;
+    const days = [0, -1, -2, -3, -4, -5, -6].map((offset) => shiftDate(todayIso(), offset));
+    Promise.all(days.map((day) => api<{ marks: Mark[] }>(`/attendance?date=${day}`)))
+      .then((rows) => {
+        if (!live) return;
+        const all = rows.flatMap((row) => row.marks).filter((mark) => mark.present != null);
+        setWeek({
+          present: all.filter((mark) => mark.present).length,
+          total: all.length,
+        });
+      })
+      .catch(() => {
+        if (live) setWeek(null);
       });
     return () => {
       live = false;
@@ -318,17 +340,33 @@ function CoachAttendanceScreen() {
       {error ? <Banner kind="error">{error}</Banner> : null}
       {info ? <Banner kind="ok">{info}</Banner> : null}
       <Field label={t.date}>
-        <input
-          className={fieldClass}
-          type="date"
+        <PremiumDatePicker
           value={date}
-          onChange={(e) => {
-            setDate(e.target.value);
+          onChange={(value) => {
+            setDate(value);
             setMarks(null);
             setInfo(null);
           }}
         />
       </Field>
+      {week && week.total > 0 ? (
+        <p className="text-sm text-mute">
+          Zespół, ostatnie 7 dni: {week.present}/{week.total} obecności
+          ({Math.round((week.present / week.total) * 100)}%).
+        </p>
+      ) : null}
+      {marks && marks.length > 0 ? (
+        <Button
+          tone="line"
+          onClick={() =>
+            setMarks((rows) =>
+              rows?.map((row) => ({ ...row, present: true, late: false, excused: false, auto: false })) ?? null,
+            )
+          }
+        >
+          Wszyscy obecni
+        </Button>
+      ) : null}
       {marks ? (
         <div className="flex flex-wrap gap-2">
           <Badge tone="good">{t.present}: {counts.present}</Badge>

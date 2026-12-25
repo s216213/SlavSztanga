@@ -359,6 +359,14 @@ class TodayViewModel @Inject constructor(
         }
     }
 
+    fun skipExercise(item: Int) {
+        drafts.getOrNull(item)?.let { markEdited(it.item.itemId) }
+        drafts = drafts.mapIndexed { index, draft ->
+            if (index != item) draft
+            else draft.copy(sets = draft.sets.map { it.copy(outcome = SetOutcome.SKIPPED) })
+        }
+    }
+
     fun patchSet(item: Int, set: Int, block: (SetDraft) -> SetDraft) {
         drafts.getOrNull(item)?.let { markEdited(it.item.itemId) }
         drafts = drafts.mapIndexed { index, draft ->

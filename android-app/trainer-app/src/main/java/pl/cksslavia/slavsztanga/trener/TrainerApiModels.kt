@@ -51,6 +51,25 @@ data class PlanRow(
     @SerializedName("updated_at") val updatedAt: String? = null,
 )
 
+data class NewAthleteBody(
+    val login: String,
+    @SerializedName("display_name") val displayName: String,
+    val sex: String,
+    @SerializedName("birth_date") val birthDate: String? = null,
+    @SerializedName("weight_category") val weightCategory: String? = null,
+)
+
+data class CreatedAthleteOut(
+    val user: CreatedAthleteUser? = null,
+    @SerializedName("temporary_password") val temporaryPassword: String = "",
+)
+
+data class CreatedAthleteUser(
+    val id: String = "",
+    val login: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+)
+
 data class AssignBody(
     val date: String,
     @SerializedName("athlete_ids") val athleteIds: List<String>,

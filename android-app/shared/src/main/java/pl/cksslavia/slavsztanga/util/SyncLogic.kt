@@ -30,6 +30,12 @@ enum class SyncDecision {
 }
 
 object SyncLogic {
+    fun athleteQueueLabel(pending: Int, conflicts: Int): String? = when {
+        conflicts > 0 -> "Serwer ma nowszą wersję — sprawdź konflikt"
+        pending > 0 -> "Wpis czeka na wysłanie ($pending)"
+        else -> null
+    }
+
     fun classifyHttp(code: Int): SyncDecision = when {
         code in 200..299 -> SyncDecision.DONE
         code == 409 -> SyncDecision.CONFLICT

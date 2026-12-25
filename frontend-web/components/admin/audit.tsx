@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Banner, Button, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
+import { Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n/pl";
 import { auditLabel, entityLabel } from "./shared";
@@ -38,7 +38,7 @@ export function AuditScreen() {
   return (
     <div>
       <PageTitle title={t.audit} />
-      <div className="mb-4 grid max-w-xl gap-3 sm:grid-cols-2">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <Field label="Zdarzenie">
           <select className={fieldClass} value={action} onChange={(e) => setAction(e.target.value)}>
             <option value="">Wszystkie</option>
@@ -67,12 +67,16 @@ export function AuditScreen() {
           }}
         />
       ) : null}
-      <div className="grid gap-2">
+      <div className="grid gap-2 lg:grid-cols-2">
         {visible.map((row) => (
-          <p key={row.id} className="text-mute">
-            {new Date(row.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })} · {row.actor_login ?? "system"} ·{" "}
-            {auditLabel(row.action)} · {entityLabel(row.entity)}
-          </p>
+          <Card key={row.id} className="p-4 sm:p-4">
+            <p className="text-sm font-semibold text-paper">
+              {auditLabel(row.action)} · {entityLabel(row.entity)}
+            </p>
+            <p className="mt-1 text-sm text-mute">
+              {new Date(row.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })} · {row.actor_login ?? "system"}
+            </p>
+          </Card>
         ))}
       </div>
       {more ? (

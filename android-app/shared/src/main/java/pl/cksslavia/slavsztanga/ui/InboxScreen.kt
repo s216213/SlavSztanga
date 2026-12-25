@@ -97,6 +97,7 @@ fun InboxScreen(
 ) {
     LaunchedEffect(audience) { model.load(audience = audience) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val haptics = LocalHapticFeedback.current
     val snackbar = remember { SnackbarHostState() }
     var filter by remember { mutableStateOf("all") }
@@ -308,7 +309,7 @@ fun InboxScreen(
                                         model.markRead(item)
                                         val target = NotificationDeepLink.target(item.kind, item.entityType, item.deepLink)
                                         if (target != DeepLinkTarget.INBOX) {
-                                            DeepLinkBus.publish(target)
+                                            DeepLinkBus.publish(target, context)
                                             onBack()
                                         }
                                     },
@@ -316,7 +317,7 @@ fun InboxScreen(
                                     onDelete = { deleteWithUndo(item) },
                                     onAssignPlan = {
                                         model.markRead(item)
-                                        DeepLinkBus.publish(DeepLinkTarget.PLANS)
+                                        DeepLinkBus.publish(DeepLinkTarget.PLANS, context)
                                         onBack()
                                     },
                                     onReply = { replyTo = item },

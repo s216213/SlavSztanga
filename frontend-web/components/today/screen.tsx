@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Banner, Button, Card, Empty, Icon, PageTitle, Pending } from "@/components/ui";
 import { Modal } from "@/components/modal";
@@ -44,6 +45,11 @@ export function TodayScreen() {
       <ConfettiBurst active={celebrate} />
       <PageTitle title={t.today} hint={session ? weekdayPl(session.date) : undefined}
         action={<Button tone="line" onClick={() => setMoreOpen(true)}><Icon name="more" /> Więcej</Button>} />
+      <div className="flex flex-wrap gap-2">
+        <Link href="/history" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-bold">Historia</Link>
+        <Link href="/attendance" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-bold">Obecność</Link>
+        <Link href="/records" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-bold">Rekordy</Link>
+      </div>
       {error ? <Banner kind="error">{error}</Banner> : null}
       {info ? <Banner kind="ok">{info}</Banner> : null}
       {earned.map((item) => <Banner key={item.id} kind="ok">{item.name}. {item.description}</Banner>)}

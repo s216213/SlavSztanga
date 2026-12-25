@@ -193,7 +193,5 @@ fun CoachStage2Section(model: CoachStage2ViewModel = hiltViewModel()) {
             }
         }
 
-        MonthlyReportCard(coach = true)
-        PlateCalculatorCard()
     }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Button, Field, fieldClass } from "@/components/ui";
 import { useFeedback } from "@/components/feedback";
 import { api } from "@/lib/api";
@@ -214,10 +215,10 @@ export function EventEditor({
       {form.kind === "competition" ? (
         <>
           <Field label="Data zawodów od" hint="Zawody całodniowe, mogą być kilkudniowe. Ważenie i wyjazd względem pierwszego dnia.">
-            <input className={fieldClass} type="date" value={form.starts_at.slice(0, 10)} onChange={set("starts_at")} required />
+            <PremiumDatePicker value={form.starts_at.slice(0, 10)} onChange={(value) => setForm((current) => ({ ...current, starts_at: value }))} />
           </Field>
           <Field label="Data zawodów do (opcjonalnie)">
-            <input className={fieldClass} type="date" value={form.ends_at.slice(0, 10)} min={form.starts_at.slice(0, 10)} onChange={set("ends_at")} />
+            <PremiumDatePicker value={form.ends_at.slice(0, 10)} min={form.starts_at.slice(0, 10)} onChange={(value) => setForm((current) => ({ ...current, ends_at: value }))} />
           </Field>
         </>
       ) : (

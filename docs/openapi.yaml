@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: SlavSztanga
-  version: 0.1.0
-  description: Dziennik treningowy dwuboju olimpijskiego.
+  version: 1.9.0
+  description: Dziennik treningowy dwuboju olimpijskiego CKS Slavia. Kontrakt 1.8.x/1.9.0; paginacja kursorowa jest addytywna.
 servers:
   - url: /api/v1
 paths:
@@ -521,6 +521,129 @@ paths:
       summary: Testowe powiadomienie push na Androida
       responses:
         "200": { description: Liczba telefonów, które przyjęły wiadomość }
+  /events:
+    get:
+      summary: Lista zawodów i wydarzeń
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Utworzenie wydarzenia
+      responses:
+        "200": { description: Wydarzenie }
+  /events/mine:
+    get:
+      summary: Zgłoszenia zalogowanego zawodnika
+      responses:
+        "200": { description: Lista }
+  /programs:
+    get:
+      summary: Programy długoterminowe
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Utworzenie programu
+      responses:
+        "200": { description: Program }
+  /programs/{id}/generate:
+    post:
+      summary: Wygenerowanie tygodni programu
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Program }
+  /programs/{id}/publish:
+    post:
+      summary: Publikacja programu
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Program }
+  /sessions:
+    get:
+      summary: Sesje i przypisania w zakresie dat
+      responses:
+        "200": { description: Lista }
+  /training-schedule/mine:
+    get:
+      summary: Harmonogram treningów zawodnika
+      responses:
+        "200": { description: Harmonogram }
+  /sync:
+    post:
+      summary: Kolejka offline treningów
+      responses:
+        "200": { description: Wynik per wpis }
+  /ws/ticket:
+    post:
+      summary: Bilet WebSocket
+      responses:
+        "200": { description: Ticket }
+  /flags:
+    get:
+      summary: Publiczne flagi funkcji
+      responses:
+        "200": { description: Mapa flag }
+  /alerts:
+    get:
+      summary: Alerty trenera
+      responses:
+        "200": { description: Lista alertów }
+  /ranking/period:
+    get:
+      summary: Analityka rankingu w okresie
+      responses:
+        "200": { description: Wiersze }
+  /progression/proposals:
+    get:
+      summary: Propozycje progresji
+      responses:
+        "200": { description: Lista }
+  /plate-calculator:
+    get:
+      summary: Talerze na stronę
+      responses:
+        "200": { description: Układ talerzy }
+  /athletes/{id}/monthly-report:
+    get:
+      summary: Raport miesięczny PDF
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: application/pdf }
+  /crash-reports:
+    post:
+      summary: Raport błędu klienta
+      responses:
+        "200": { description: Przyjęto }
+  /messages/question:
+    post:
+      summary: Pytanie zawodnika do trenera
+      responses:
+        "200": { description: Wysłano }
+  /logs:
+    get:
+      summary: Dziennik treningów
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer }
+        - in: query
+          name: cursor
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Tablica wpisów; bez limit/cursor jak w 1.8.x }
+  /notifications:
+    get:
+      summary: Skrzynka powiadomień
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer }
+        - in: query
+          name: cursor
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: notifications, unread, next_cursor }
 components:
   parameters:
     Id:

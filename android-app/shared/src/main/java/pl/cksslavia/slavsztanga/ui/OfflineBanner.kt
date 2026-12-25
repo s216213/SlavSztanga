@@ -43,6 +43,7 @@ fun OfflineBanner(
     pending: Int,
     conflicts: Int = 0,
     lastUpdatedAt: Long? = null,
+    athlete: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     // Flaga offline=false: brak bannera offline/kolejki.
@@ -53,7 +54,12 @@ fun OfflineBanner(
     val updatedLabel = lastUpdatedAt?.takeIf { it > 0 }?.let {
         SimpleDateFormat("HH:mm", Locale.forLanguageTag("pl")).format(Date(it))
     }
-    val label = SyncLogic.statusLabel(online, pending, conflicts, updatedLabel)
+    val label = if (athlete) {
+        SyncLogic.athleteQueueLabel(pending, conflicts)
+            ?: SyncLogic.statusLabel(online, pending, conflicts, updatedLabel)
+    } else {
+        SyncLogic.statusLabel(online, pending, conflicts, updatedLabel)
+    }
     AnimatedVisibility(
         visible = label != null,
         enter = fadeIn() + expandVertically(),

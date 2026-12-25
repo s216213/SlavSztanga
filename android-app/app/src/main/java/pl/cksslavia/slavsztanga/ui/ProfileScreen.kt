@@ -267,6 +267,8 @@ fun ProfileScreen(
                     }
                 }
 
+                CollapsibleHeader("profile-training", "Trening") {
+                Column {
                 SectionTitle("Trening", "Twoje wyniki, historia i rywalizacja")
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -305,7 +307,11 @@ fun ProfileScreen(
                         ProfileMenuRow(Icons.Filled.Calculate, "Kalkulator talerzy", "Talerze na jedną stronę sztangi na pomoście", onPlateCalculator)
                     }
                 }
+                }
+                }
 
+                CollapsibleHeader("profile-account", "Konto") {
+                Column {
                 SectionTitle("Konto", "Bezpieczeństwo i aplikacja")
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -330,6 +336,8 @@ fun ProfileScreen(
                             trailingText = BuildConfig.VERSION_NAME,
                         )
                     }
+                }
+                }
                 }
                 model.updateMessage?.let { message ->
                     Surface(

@@ -68,6 +68,185 @@ pub(super) fn resolve_load(
     Some(rules::ceil_kg(record * load_value / 100.0))
 }
 
+pub(super) fn page_limit(requested: Option<i64>, default: i64, max: i64) -> i64 {
+    requested.unwrap_or(default).clamp(1, max)
+}
+
+pub(super) async fn load_logs_page(
+    state: &AppState,
+    athlete_id: Uuid,
+    from: NaiveDate,
+    to: NaiveDate,
+    limit: i64,
+    cursor: Option<Uuid>,
+) -> Result<Vec<LogDto>, AppError> {
+    let heads = if let Some(cursor_id) = cursor {
+        dbq!(
+            fetch_all,
+            pool & state.pool,
+            LogHead,
+            r#"select id, athlete_id, session_date, assignment_id, wellbeing, notes,
+                      title, location_type, location_name, session_type, starts_at_time
+               from workout_logs
+               where athlete_id = $1 and session_date between $2 and $3
+                 and (session_date, created_at, id) < (
+                   select session_date, created_at, id from workout_logs where id = $4
+                 )
+               order by session_date desc, created_at desc, id desc
+               limit $5"#,
+            athlete_id,
+            from,
+            to,
+            cursor_id,
+            limit
+        )?
+    } else {
+        dbq!(
+            fetch_all,
+            pool & state.pool,
+            LogHead,
+            r#"select id, athlete_id, session_date, assignment_id, wellbeing, notes,
+                      title, location_type, location_name, session_type, starts_at_time
+               from workout_logs
+               where athlete_id = $1 and session_date between $2 and $3
+               order by session_date desc, created_at desc, id desc
+               limit $4"#,
+            athlete_id,
+            from,
+            to,
+            limit
+        )?
+    };
+    assemble_logs(state, heads).await
+}
+
+async fn assemble_logs(state: &AppState, heads: Vec<LogHead>) -> Result<Vec<LogDto>, AppError> {
+    if heads.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ids: Vec<Uuid> = heads.iter().map(|head| head.id).collect();
+    let mut sets_by_log: HashMap<Uuid, Vec<LogSetDto>> = HashMap::new();
+    let mut comments_by_log: HashMap<Uuid, Vec<CommentDto>> = HashMap::new();
+    for id in &ids {
+        sets_by_log.insert(*id, Vec::new());
+        comments_by_log.insert(*id, Vec::new());
+    }
+    // Jedno zapytanie na serie i komentarze zakresu zamiast N+1 per wpis.
+    // Lista id jest mała (limit strony), więc pętla IN jest zbędna —
+    // bierzemy serie po log_id z zakresu dat zawodnika i filtrujemy w pamięci.
+    let athlete_id = heads[0].athlete_id;
+    let from = heads
+        .iter()
+        .map(|head| head.session_date)
+        .min()
+        .unwrap_or(heads[0].session_date);
+    let to = heads
+        .iter()
+        .map(|head| head.session_date)
+        .max()
+        .unwrap_or(heads[0].session_date);
+    let set_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (
+            Uuid,
+            Uuid,
+            Uuid,
+            String,
+            i32,
+            i32,
+            f64,
+            Option<f64>,
+            bool,
+            bool,
+            String
+        ),
+        r#"select s.log_id, s.id, s.exercise_id, e.name as exercise_name, s.set_index, s.reps,
+                  s.weight_kg, s.rpe, s.skipped, s.success, s.notes
+           from log_sets s
+           join exercises e on e.id = s.exercise_id
+           join workout_logs wl on wl.id = s.log_id
+           where wl.athlete_id = $1 and wl.session_date between $2 and $3
+           order by s.log_id, s.set_index"#,
+        athlete_id,
+        from,
+        to
+    )?;
+    for (
+        log_id,
+        id,
+        exercise_id,
+        exercise_name,
+        set_index,
+        reps,
+        weight_kg,
+        rpe,
+        skipped,
+        success,
+        notes,
+    ) in set_rows
+    {
+        if let Some(bucket) = sets_by_log.get_mut(&log_id) {
+            bucket.push(LogSetDto {
+                id,
+                exercise_id,
+                exercise_name,
+                set_index,
+                reps,
+                weight_kg,
+                rpe,
+                skipped,
+                success,
+                notes,
+            });
+        }
+    }
+    let comment_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, Uuid, String, String, chrono::DateTime<chrono::Utc>),
+        r#"select c.log_id, c.id, u.display_name, c.body, c.created_at
+           from workout_comments c
+           join users u on u.id = c.author_id
+           join workout_logs wl on wl.id = c.log_id
+           where wl.athlete_id = $1 and wl.session_date between $2 and $3
+           order by c.created_at"#,
+        athlete_id,
+        from,
+        to
+    )?;
+    for (log_id, id, author_name, body, created_at) in comment_rows {
+        if let Some(bucket) = comments_by_log.get_mut(&log_id) {
+            bucket.push(CommentDto {
+                id,
+                author_name,
+                body,
+                created_at,
+            });
+        }
+    }
+    Ok(heads
+        .into_iter()
+        .map(|head| LogDto {
+            id: head.id,
+            athlete_id: head.athlete_id,
+            date: head.session_date,
+            assignment_id: head.assignment_id,
+            wellbeing: head.wellbeing,
+            notes: head.notes,
+            title: head.title,
+            location_label: sessions::location_label(&head.location_type),
+            location_type: head.location_type,
+            location_name: head.location_name,
+            session_type_label: sessions::session_type_label(&head.session_type),
+            session_type: head.session_type,
+            starts_at_time: head.starts_at_time,
+            sets: sets_by_log.remove(&head.id).unwrap_or_default(),
+            comments: comments_by_log.remove(&head.id).unwrap_or_default(),
+        })
+        .collect())
+}
+
 pub(super) async fn load_log(state: &AppState, id: Uuid) -> Result<LogDto, AppError> {
     let head = dbq!(
         fetch_optional,

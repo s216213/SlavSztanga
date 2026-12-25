@@ -8,6 +8,7 @@
  */
 
 import { FormEvent, useState } from "react";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Button, Field, fieldClass } from "@/components/ui";
 import { todayIso } from "@/lib/format";
 import { parseKg } from "@/lib/numbers";
@@ -50,12 +51,7 @@ export function BodyMassForm({
       <div className="flex flex-wrap items-end gap-3">
         {showDate ? (
           <Field label="Data">
-            <input
-              className={fieldClass}
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <PremiumDatePicker value={date} onChange={setDate} />
           </Field>
         ) : null}
         <Field label="Masa ciała (kg)" error={error}>

@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { MiniBars, athleteStatusMeta } from "@/components/premium";
 import { ProgressionPanel } from "@/components/stage2";
 import { TeamSinclairCard } from "@/components/ranking";
 import { LocationStatsCard, PendingSessionsCard } from "@/components/sessions";
+import { PremiumDatePicker } from "@/components/date-picker";
+import { Modal } from "@/components/modal";
 import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
+import type { PlanListItem } from "@/lib/types";
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
 import { useFeedback } from "@/components/feedback";
@@ -45,6 +48,13 @@ export function DashboardScreen() {
   const [alerts, setAlerts] = useState<CoachAlert[]>([]);
   const [weekly, setWeekly] = useState<WeeklySummary[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [plans, setPlans] = useState<PlanListItem[]>([]);
+  const [assignFor, setAssignFor] = useState<DashAthlete | null>(null);
+  const [assignPlanId, setAssignPlanId] = useState("");
+
+  const loadDay = useCallback(() => {
+    return api<DashboardData>(`/dashboard?date=${date}`).then(setData);
+  }, [date]);
 
   useEffect(() => {
     let live = true;
@@ -61,6 +71,10 @@ export function DashboardScreen() {
   }, [date]);
 
   useEffect(() => {
+    api<PlanListItem[]>("/plans").then(setPlans).catch(() => setPlans([]));
+  }, []);
+
+  useEffect(() => {
     api<{ summaries: WeeklySummary[] }>("/coach/weekly-summary")
       .then((next) => setWeekly(next.summaries))
       .catch(() => setWeekly([]));
@@ -71,6 +85,23 @@ export function DashboardScreen() {
       .then((next) => setAlerts(next.alerts))
       .catch(() => setAlerts([]));
   }, []);
+
+  useEffect(() => {
+    if (date !== todayIso() || !data) return;
+    const minutes = (hhmm: string) => {
+      const [h, m] = hhmm.split(":").map(Number);
+      return (h ?? 0) * 60 + (m ?? 0);
+    };
+    const now = minutes(data.now);
+    const start = minutes(data.training_start) - 30;
+    const end = minutes(data.training_end) + 30;
+    if (now < start || now > end) return;
+    const timer = window.setInterval(() => {
+      void loadDay().catch(() => undefined);
+      api<{ alerts: CoachAlert[] }>("/alerts").then((next) => setAlerts(next.alerts)).catch(() => undefined);
+    }, 25_000);
+    return () => window.clearInterval(timer);
+  }, [date, data, loadDay]);
 
   const rows = data?.athletes ?? null;
   const greeting = session.user?.display_name ? `Dzień dobry, ${session.user.display_name}` : t.dashboard;
@@ -103,7 +134,7 @@ export function DashboardScreen() {
       <PageTitle title={greeting} hint={`${when} · centrum dowodzenia`} />
       <div className="mb-5 w-full sm:max-w-xs">
         <Field label={t.date}>
-          <input className={fieldClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <PremiumDatePicker value={date} onChange={setDate} />
         </Field>
       </div>
       {error ? <Banner kind="error">{error}</Banner> : null}
@@ -226,12 +257,16 @@ export function DashboardScreen() {
               ) : null}
               <div className="mt-3 flex flex-wrap gap-2">
                 {row.has_plan ? null : (
-                  <Link
-                    href="/plans"
+                  <button
+                    type="button"
                     className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent"
+                    onClick={() => {
+                      setAssignFor(row);
+                      setAssignPlanId(plans.find((plan) => plan.kind === "day")?.id ?? "");
+                    }}
                   >
                     Przypisz plan
-                  </Link>
+                  </button>
                 )}
               </div>
             </div>
@@ -241,6 +276,36 @@ export function DashboardScreen() {
       <div className="mt-5">
         <LocationStatsCard />
       </div>
+      <Modal open={Boolean(assignFor)} onClose={() => setAssignFor(null)} title="Przypisz plan" hint={assignFor?.display_name}>
+        <div className="grid gap-3">
+          <Field label="Plan dnia">
+            <select className={fieldClass} value={assignPlanId} onChange={(e) => setAssignPlanId(e.target.value)}>
+              <option value="">Wybierz plan</option>
+              {plans.filter((plan) => plan.kind === "day").map((plan) => (
+                <option key={plan.id} value={plan.id}>{plan.name}</option>
+              ))}
+            </select>
+          </Field>
+          <Button
+            disabled={!assignPlanId || !assignFor}
+            onClick={() => {
+              if (!assignFor || !assignPlanId) return;
+              void api(`/plans/${assignPlanId}/assign`, {
+                method: "POST",
+                body: JSON.stringify({ date, athlete_ids: [assignFor.athlete_id] }),
+              })
+                .then(() => {
+                  feedback.toast("Plan przypisany");
+                  setAssignFor(null);
+                  return loadDay();
+                })
+                .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
+            }}
+          >
+            Przypisz na {date}
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

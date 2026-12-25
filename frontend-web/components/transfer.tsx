@@ -8,6 +8,7 @@
 
 import { ChangeEvent, useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Badge, Banner, Button, Card, Field, Icon, fieldClass } from "@/components/ui";
 import { Modal } from "@/components/modal";
 import { api } from "@/lib/api";
@@ -358,20 +359,10 @@ export function TransferScreen() {
             </select>
           </Field>
           <Field label="Od (opcjonalnie)">
-            <input
-              type="date"
-              className={fieldClass}
-              value={from}
-              onChange={(event) => setFrom(event.target.value)}
-            />
+            <PremiumDatePicker value={from} onChange={setFrom} />
           </Field>
           <Field label="Do">
-            <input
-              type="date"
-              className={fieldClass}
-              value={to}
-              onChange={(event) => setTo(event.target.value)}
-            />
+            <PremiumDatePicker value={to} onChange={setTo} />
           </Field>
         </div>
           {error ? <Banner kind="error">{error}</Banner> : null}

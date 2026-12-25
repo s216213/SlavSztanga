@@ -233,6 +233,7 @@ fun TodayScreen(
     onInbox: () -> Unit = onProfile,
     onEvents: () -> Unit = onProfile,
     onHistory: () -> Unit = onProfile,
+    onPlates: () -> Unit = onProfile,
     model: TodayViewModel = hiltViewModel(),
     inboxModel: InboxViewModel = hiltViewModel(),
 ) {
@@ -297,7 +298,7 @@ fun TodayScreen(
                 )
             } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
+            OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt, athlete = true)
             // Nagłówek dnia + status synchronizacji
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(dateLabel, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
@@ -323,6 +324,17 @@ fun TodayScreen(
                 Text(message, color = if (failed) MaterialTheme.colorScheme.error else successColor(), fontWeight = FontWeight.Medium)
             }
             // Plan zawsze pierwszy — program dopiero po planie.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onHistory, shape = Pill, modifier = Modifier.weight(1f).height(44.dp)) {
+                    Text("Historia", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                OutlinedButton(onClick = onAttendance, shape = Pill, modifier = Modifier.weight(1f).height(44.dp)) {
+                    Text("Obecność", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                OutlinedButton(onClick = onPlates, shape = Pill, modifier = Modifier.weight(1f).height(44.dp)) {
+                    Text("Talerze", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
             SectionTitle("Trening jednodniowy · dziś", "Plan na dziś jest pierwszy — loguj serie prosto z listy")
             TodayPlanSection(model, inboxModel, warsawNow) { openExercise = it }
             model.myProgram?.let { program -> MyProgramCard(program) }

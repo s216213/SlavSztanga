@@ -38,6 +38,7 @@ export function PlansScreen() {
   const [error, setError] = useState<string | null>(null);
   const [planModal, setPlanModal] = useState(false);
   const [creatingPlan, setCreatingPlan] = useState(false);
+  const [hubTab, setHubTab] = useState<"day" | "library" | "templates" | "copy">("day");
   const dateStrip = useRef<HTMLDivElement>(null);
 
   function reload() {
@@ -145,6 +146,27 @@ export function PlansScreen() {
   return (
     <div className="flex flex-col gap-6">
       {error ? <Banner kind="error">{error}</Banner> : null}
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Hub planów">
+        {([
+          ["day", "Dzień"],
+          ["library", "Biblioteka"],
+          ["templates", "Szablony"],
+          ["copy", "Kopiowanie"],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={hubTab === id}
+            onClick={() => setHubTab(id)}
+            className={`min-h-11 rounded-full px-4 text-sm font-bold ${hubTab === id ? "bg-accent text-on-accent" : "border border-line text-mute"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {hubTab === "day" ? (
+      <>
       <SectionHeading
         eyebrow="Treningi jednodniowe"
         title="Przypisania na dzień"
@@ -223,6 +245,12 @@ export function PlansScreen() {
             </Card>
           ))}
       </div>
+      <SessionsCalendarCard athletes={athletes} />
+      <LocationStatsCard athletes={athletes} />
+      </>
+      ) : null}
+      {hubTab === "library" ? (
+      <>
       <SectionHeading
         eyebrow="Kreator"
         title="Plany dnia"
@@ -293,6 +321,10 @@ export function PlansScreen() {
           </div>
         ))}
       </div>
+      </>
+      ) : null}
+      {hubTab === "templates" ? (
+      <>
       <SectionHeading
         eyebrow="Tydzień"
         title="Szablony tygodnia"
@@ -393,7 +425,6 @@ export function PlansScreen() {
           </div>
         </form>
       </Card>
-      <CopyWeekCard athletes={athletes} onCopied={reload} />
       {templates.length === 0 ? (
         <Empty
           title="Brak szablonów tygodnia"
@@ -413,13 +444,9 @@ export function PlansScreen() {
           onChanged={reload}
         />
       ))}
-      <SectionHeading
-        eyebrow="Przegląd"
-        title="Kalendarz i miejsca sesji"
-        hint="Zaplanowane sesje w kalendarzu oraz statystyki miejsc treningu."
-      />
-      <SessionsCalendarCard athletes={athletes} />
-      <LocationStatsCard athletes={athletes} />
+      </>
+      ) : null}
+      {hubTab === "copy" ? <CopyWeekCard athletes={athletes} onCopied={reload} /> : null}
     </div>
   );
 }

@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import pl.cksslavia.slavsztanga.ui.LocalFeatureFlags
 import pl.cksslavia.slavsztanga.util.formatKgInput
 import pl.cksslavia.slavsztanga.util.parseKg
 
@@ -75,15 +76,33 @@ internal fun ExerciseLog(
     var currentSet by remember(item.itemId) { mutableIntStateOf(0) }
     var restFinished by remember(item.itemId) { mutableStateOf(false) }
     val saveState = model.saveStates[item.itemId] ?: ItemSaveState.IDLE
+    val restBackground = LocalFeatureFlags.current.isEnabled("rest_timer_background")
+    LaunchedEffect(item.itemId) {
+        if (!restBackground) return@LaunchedEffect
+        val restored = RestTimerStore.remainingSeconds(context, item.itemId)
+        if (restored > 0) {
+            restLeft = restored
+            restRunning = true
+            restFinished = false
+        }
+    }
+    LaunchedEffect(restRunning) {
+        if (restRunning && restBackground && restLeft > 0) {
+            RestTimerStore.start(context, item.itemId, restLeft)
+        }
+    }
     LaunchedEffect(restRunning, restLeft) {
         if (!restRunning || restLeft <= 0) return@LaunchedEffect
         delay(1000)
-        val next = restLeft - 1
+        val next = if (restBackground) RestTimerStore.remainingSeconds(context, item.itemId) else restLeft - 1
         restLeft = next
         if (next == 0) {
             restRunning = false
             restFinished = true
+            if (restBackground) RestTimerStore.clear(context)
             signalRest(context)
+        } else if (restBackground) {
+            RestTimerStore.notify(context, next)
         }
     }
     // Po zapisaniu ćwiczenia automatycznie proponujemy/startujemy przerwę.
@@ -147,6 +166,16 @@ internal fun ExerciseLog(
                 Text("Następne ćwiczenie", fontWeight = FontWeight.Medium)
                 Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
             }
+        }
+        if (item.notes.isNotBlank()) {
+            Text(item.notes, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+        }
+        OutlinedButton(
+            onClick = { model.skipExercise(index) },
+            shape = Pill,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Text("Pomiń całe ćwiczenie", fontWeight = FontWeight.Bold)
         }
         item.previous?.let { previous ->
             Text(

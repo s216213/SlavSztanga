@@ -57,6 +57,7 @@ awaryjne wydanie i czekanie na przegląd Google Play.
 | `weigh_in_reminders` | bool | `true` | — | Przypomnienia o ważeniu 14/7/1 dzień przed zawodami (backend, tick) |
 | `stats` | bool | `true` | — | Statystyki zawodnika `GET /athletes/{id}/stats` (backend: 403 `feature_disabled`) |
 | `start_history` | bool | `true` | — | Historia startów `/athletes/{id}/starts` (backend: 403 `feature_disabled`) |
+| `rest_timer_background` | bool | `true` | — | Timer przerwy zawodnika po zgaszeniu ekranu (klient; powiadomienie, bez nowych uprawnień Play) |
 
 ## Tryb konserwacji
 

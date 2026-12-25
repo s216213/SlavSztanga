@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Banner, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
@@ -53,8 +54,8 @@ function SearchBody() {
       <details className="max-w-xl">
         <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-mute">Zakres dat (dziennik)</summary>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Od"><input className={fieldClass} type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-          <Field label="Do"><input className={fieldClass} type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+          <Field label="Od"><PremiumDatePicker value={from} onChange={setFrom} /></Field>
+          <Field label="Do"><PremiumDatePicker value={to} onChange={setTo} /></Field>
         </div>
       </details>
       {!data ? <Pending /> : groups.length === 0 ? (

@@ -16,6 +16,7 @@ export type Flags = Record<string, FlagValue> & {
   weigh_in_reminders: boolean;
   stats: boolean;
   start_history: boolean;
+  rest_timer_background: boolean;
 };
 
 export const DEFAULT_FLAGS: Flags = {
@@ -37,12 +38,13 @@ export const DEFAULT_FLAGS: Flags = {
   weigh_in_reminders: true,
   stats: true,
   start_history: true,
+  rest_timer_background: true,
 };
 
 const BOOL_KEYS = [
   "glass_default", "new_look", "modals", "auto_absence", "club_record_notification",
   "weekly_summary", "offline", "widget", "maintenance_mode", "weigh_in_reminders",
-  "stats", "start_history",
+  "stats", "start_history", "rest_timer_background",
 ] as const;
 const NUMBER_KEYS = ["auto_absence_delay_hours", "plan_tomorrow_hour"] as const;
 

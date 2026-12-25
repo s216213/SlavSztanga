@@ -24,6 +24,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,13 +50,31 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
 ) {
     val dash = model.dashboard
     item {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        var newAthlete by remember { mutableStateOf(false) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Dzień trenera", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
-            Text(
-                polishDate(LocalDate.now(ZoneId.of("Europe/Warsaw"))),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { model.shiftDay(-1) }, shape = Pill, modifier = Modifier.height(42.dp)) { Text("←") }
+                Text(polishDate(LocalDate.parse(model.dayDate)), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { model.shiftDay(1) }, shape = Pill, modifier = Modifier.height(42.dp)) { Text("→") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { model.salaMode = !model.salaMode }, shape = Pill, modifier = Modifier.height(42.dp)) {
+                    Text(if (model.salaMode) "Szczegóły dnia" else "Tryb Sala", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(onClick = { model.markAllPresent() }, shape = Pill, modifier = Modifier.height(42.dp)) {
+                    Text("Wszyscy obecni", fontWeight = FontWeight.Bold)
+                }
+            }
+            OutlinedButton(onClick = { model.createdPassword = null; newAthlete = true }, shape = Pill, modifier = Modifier.fillMaxWidth().height(42.dp)) {
+                Text("Nowy zawodnik", fontWeight = FontWeight.Bold)
+            }
+            if (newAthlete) {
+                NewAthleteSheet(model) { newAthlete = false }
+            }
+            model.assignAthleteId?.let { athleteId ->
+                AssignPlanSheet(model, athleteId) { model.assignAthleteId = null }
+            }
         }
     }
     if (dash == null) {
@@ -75,7 +97,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
         }
     }
     val unreadRequests = model.requests.filter { it.readAt == null }
-    if (unreadRequests.isNotEmpty()) {
+    if (!model.salaMode && unreadRequests.isNotEmpty()) {
         item { SectionTitle("Prośby i zgłoszenia (${unreadRequests.size})") }
         items(unreadRequests.take(5)) { request ->
             Card(onClick = openInbox) {
@@ -96,7 +118,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
             }
         }
     }
-    if (model.pendingSessions.isNotEmpty()) {
+    if (!model.salaMode && model.pendingSessions.isNotEmpty()) {
         item { SectionTitle("Sesje pozaklubowe do potwierdzenia (${model.pendingSessions.size})") }
         items(model.pendingSessions) { row ->
             Card {
@@ -136,7 +158,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     val activeStats = model.locationStats.filter {
         it.plannedSessions > 0 || it.volumeKg > 0 || it.attendanceMarked > 0
     }
-    if (activeStats.isNotEmpty()) {
+    if (!model.salaMode && activeStats.isNotEmpty()) {
         item { SectionTitle("Frekwencja i objętość wg miejsca") }
         items(activeStats) { stat ->
             Card {
@@ -155,7 +177,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
             }
         }
     }
-    if (model.programRealizations.isNotEmpty()) {
+    if (!model.salaMode && model.programRealizations.isNotEmpty()) {
         item { SectionTitle("Realizacja programów") }
         items(model.programRealizations) { realization ->
             Card {
@@ -186,7 +208,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
             }
         }
     }
-    if (model.alerts.isNotEmpty()) {
+    if (!model.salaMode && model.alerts.isNotEmpty()) {
         item { SectionTitle("Alerty") }
         items(model.alerts) { alert ->
             Card {
@@ -206,7 +228,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
             EmptyState(
                 Icons.Filled.People,
                 "Brak zawodników",
-                "Dodaj zawodników w wersji webowej, a pojawią się tutaj ze statusami dnia.",
+                "Dodaj zawodnika przyciskiem powyżej — konto powstanie od razu na telefonie.",
             )
         }
     }
@@ -233,10 +255,68 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
                 }
                 Badge(statusLabel(athlete.status), statusColor(athlete.status))
             }
+            AttendanceActions(model, athlete.athleteId)
             if (!athlete.hasPlan) {
-                OutlinedButton(onClick = openPlans, shape = Pill, modifier = Modifier.fillMaxWidth().height(42.dp)) {
+                OutlinedButton(onClick = { model.assignAthleteId = athlete.athleteId }, shape = Pill, modifier = Modifier.fillMaxWidth().height(42.dp)) {
                     Text("Przypisz plan", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewAthleteSheet(model: TrainerViewModel, onDismiss: () -> Unit) {
+    var login by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var sex by remember { mutableStateOf("male") }
+    var birth by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("") }
+    pl.cksslavia.slavsztanga.ui.MinimalSheet(title = "Nowy zawodnik", onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.OutlinedTextField(name, { name = it }, label = { Text("Imię i nazwisko") }, modifier = Modifier.fillMaxWidth())
+            androidx.compose.material3.OutlinedTextField(login, { login = it }, label = { Text("Login") }, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { sex = "male" }, shape = Pill) { Text(if (sex == "male") "Mężczyzna ✓" else "Mężczyzna") }
+                OutlinedButton(onClick = { sex = "female" }, shape = Pill) { Text(if (sex == "female") "Kobieta ✓" else "Kobieta") }
+            }
+            androidx.compose.material3.OutlinedTextField(birth, { birth = it }, label = { Text("Data urodzenia RRRR-MM-DD") }, modifier = Modifier.fillMaxWidth())
+            androidx.compose.material3.OutlinedTextField(category, { category = it }, label = { Text("Kategoria wagowa") }, modifier = Modifier.fillMaxWidth())
+            Button(
+                onClick = { model.createAthlete(login, name, sex, birth, category) },
+                enabled = login.isNotBlank() && name.isNotBlank() && !model.busy && model.createdPassword == null,
+                shape = Pill,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text("Utwórz konto", fontWeight = FontWeight.Bold) }
+            model.createdPassword?.let { password ->
+                Text("Hasło tymczasowe (pokazujemy raz): $password", fontWeight = FontWeight.Bold)
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                OutlinedButton(
+                    onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(password)) },
+                    shape = Pill,
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                ) { Text("Kopiuj hasło", fontWeight = FontWeight.Bold) }
+                Button(onClick = onDismiss, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    Text("Gotowe", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssignPlanSheet(model: TrainerViewModel, athleteId: String, onDismiss: () -> Unit) {
+    pl.cksslavia.slavsztanga.ui.MinimalSheet(title = "Przypisz plan", onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            model.plans.take(8).forEach { plan ->
+                OutlinedButton(
+                    onClick = {
+                        model.assignPlan(plan.id, listOf(athleteId), model.dayDate)
+                        onDismiss()
+                    },
+                    shape = Pill,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                ) { Text(plan.name, fontWeight = FontWeight.Bold) }
             }
         }
     }

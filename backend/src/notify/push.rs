@@ -71,24 +71,7 @@ pub(super) async fn push_user_fcm(
     let mut last_error: Option<String> = None;
     for device in devices {
         let url = format!("https://fcm.googleapis.com/v1/projects/{project}/messages:send");
-        let payload = json!({
-            "message": {
-                "token": device,
-                "notification": { "title": title, "body": body },
-                "data": {
-                    "kind": kind,
-                    "title": title,
-                    "body": body,
-                    "entity_type": entity.map(|e| e.entity_type).unwrap_or_default(),
-                    "entity_id": entity.and_then(|e| e.entity_id).map(|id| id.to_string()).unwrap_or_default(),
-                    "deep_link": entity.map(|e| e.deep_link.clone()).unwrap_or_default(),
-                },
-                "android": {
-                    "priority": "HIGH",
-                    "notification": { "channel_id": "alerts" }
-                }
-            }
-        });
+        let payload = fcm_message_payload(&device, title, body, kind, entity);
         let response = match state
             .http
             .post(url)
@@ -184,6 +167,34 @@ pub(super) async fn fcm_access_token(state: &AppState) -> Result<Option<String>,
     let exp = now + parsed.expires_in;
     *state.fcm_cache.lock().await = Some((parsed.access_token.clone(), exp));
     Ok(Some(parsed.access_token))
+}
+
+/// Payload FCM v1 — wydzielony, żeby test bez Firebase złapał regresję deep linków.
+pub fn fcm_message_payload(
+    device: &str,
+    title: &str,
+    body: &str,
+    kind: &str,
+    entity: Option<&crate::notify::EntityRef>,
+) -> serde_json::Value {
+    json!({
+        "message": {
+            "token": device,
+            "notification": { "title": title, "body": body },
+            "data": {
+                "kind": kind,
+                "title": title,
+                "body": body,
+                "entity_type": entity.map(|e| e.entity_type).unwrap_or_default(),
+                "entity_id": entity.and_then(|e| e.entity_id).map(|id| id.to_string()).unwrap_or_default(),
+                "deep_link": entity.map(|e| e.deep_link.clone()).unwrap_or_default(),
+            },
+            "android": {
+                "priority": "HIGH",
+                "notification": { "channel_id": "alerts" }
+            }
+        }
+    })
 }
 
 /// Wartości z panelu/env bywają wklejane z cudzysłowami i spacjami.

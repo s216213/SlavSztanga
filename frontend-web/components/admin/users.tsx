@@ -192,7 +192,7 @@ export function UsersScreen() {
           </button>
         </Banner>
       ) : null}
-      <form onSubmit={create} className="grid max-w-xl gap-3 rounded-2xl border border-line bg-card p-5">
+      <form onSubmit={create} className="app-card grid gap-3 rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_16px_40px_-28px_rgba(0,0,0,0.7)] sm:grid-cols-2">
         <Field label={t.login} error={fieldError && (!form.login.trim() || fieldError.toLowerCase().includes("login")) ? fieldError : null}>
           <input className={fieldClass} value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} />
         </Field>
@@ -226,8 +226,14 @@ export function UsersScreen() {
             </select>
           </Field>
         ) : null}
-        {fieldError ? <Banner kind="error">{fieldError}</Banner> : null}
-        <Button type="submit">{t.add}</Button>
+        {fieldError ? (
+          <div className="sm:col-span-2">
+            <Banner kind="error">{fieldError}</Banner>
+          </div>
+        ) : null}
+        <div className="sm:col-span-2">
+          <Button type="submit">{t.add}</Button>
+        </div>
       </form>
       <Field label={t.search}>
         <input

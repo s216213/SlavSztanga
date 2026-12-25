@@ -282,13 +282,15 @@ pub(super) fn build_plans(
         });
         return (Vec::new(), errors, 0);
     }
-    let (plan_col, exercise_col, sets_col, reps_col, load_col) = (
-        plan_col.unwrap(),
-        exercise_col.unwrap(),
-        sets_col.unwrap(),
-        reps_col.unwrap(),
-        load_col.unwrap(),
-    );
+    let (Some(plan_col), Some(exercise_col), Some(sets_col), Some(reps_col), Some(load_col)) =
+        (plan_col, exercise_col, sets_col, reps_col, load_col)
+    else {
+        errors.push(RowError {
+            row: 1,
+            message: "Nie udało się odczytać wymaganych kolumn pliku.".into(),
+        });
+        return (Vec::new(), errors, 0);
+    };
     let cell = |row: &[String], col: Option<usize>| -> String {
         col.and_then(|index| row.get(index))
             .map(|value| value.trim().to_string())

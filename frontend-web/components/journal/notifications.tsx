@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CollapsibleSection } from "@/components/collapsible";
 import { Banner, Button, Icon, Pending } from "@/components/ui";
 import { AudienceBadge, CoachContactCard, CoachSendPanel, NoteActions, NoteKindBadge, NoteKindIcon, SentHistory, noteHref } from "@/components/messages";
-import { groupNotes, relativeTimePl } from "@/lib/notifications";
+import { collapseAchievements, groupNotes, relativeTimePl } from "@/lib/notifications";
 import { t } from "@/lib/i18n/pl";
 import type { NoteUnread } from "@/lib/types";
 import { SwipeToDelete, AUDIENCE_LABELS } from "./shared";
@@ -289,7 +289,7 @@ export function NotificationsScreen() {
         </div>
       ) : null}
 
-      {groupNotes(visible).map((group) => {
+      {groupNotes(collapseAchievements(visible)).map((group) => {
         const groupUnread = group.notes.filter((row) => !row.read_at).length;
         return (
           <CollapsibleSection key={group.label} id={`notifications-${group.label}`}

@@ -323,21 +323,8 @@ pub(super) async fn list_logs(
         .map(validate::date)
         .transpose()?
         .unwrap_or_else(|| NaiveDate::from_ymd_opt(2999, 1, 1).expect("data"));
-    let ids = dbq!(
-        scalar_all,
-        pool & state.pool,
-        r#"select id from workout_logs
-           where athlete_id = $1 and session_date between $2 and $3
-           order by session_date desc, created_at desc
-           limit 200"#,
-        athlete_id,
-        from,
-        to
-    )?;
-    let mut logs = Vec::new();
-    for id in ids {
-        logs.push(load_log(&state, id).await?);
-    }
+    let limit = page_limit(query.limit, 200, 200);
+    let logs = load_logs_page(&state, athlete_id, from, to, limit, query.cursor).await?;
     Ok(Json(logs))
 }
 

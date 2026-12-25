@@ -100,7 +100,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span className="text-accent">.</span>
           </Link>
           <p className="mt-1 text-xs font-semibold tracking-wide text-mute">CKS Slavia · Ruda Śląska</p>
-          <p className="mt-0.5 text-[11px] font-semibold tracking-[0.14em] text-faint uppercase">Web trenera</p>
+          <p className="mt-0.5 text-[11px] font-semibold tracking-[0.14em] text-faint uppercase">
+            {session.mode === "admin" ? "Panel platformy" : session.mode === "athlete" ? "Dziennik zawodnika" : "Panel trenera"}
+          </p>
         </div>
         <nav aria-label="Główne" className="scrollbar-none flex-1 overflow-y-auto px-3 pb-4">
           {navSections.map((section) => (
@@ -174,7 +176,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ── Treść ──────────────────────────────────────────────────── */}
-      <div className="md:pl-[84px] min-[1440px]:pl-[232px]">
+      <div className="md:max-[1439px]:pl-[84px] min-[1440px]:pl-[232px]">
         <header className="sticky top-0 z-30 border-b border-line bg-ink/80 pt-[env(safe-area-inset-top)] shadow-[0_12px_32px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
           <div className="mx-auto flex min-h-16 w-full max-w-[1200px] items-center gap-2 px-4 sm:px-6 lg:px-10">
             {/* Telefon: marka + rola; tablet/desktop: wyszukiwarka ⌘K. */}
@@ -183,7 +185,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 {t.app}
                 <span className="text-accent">.</span>
               </Link>
-              <p className="truncate text-[11px] font-semibold tracking-wide text-mute uppercase">Web trenera · {role}</p>
+              <p className="truncate text-[11px] font-semibold tracking-wide text-mute uppercase">
+                {session.mode === "admin" ? "Platforma" : session.mode === "athlete" ? "Zawodnik" : "Trener"} · {role}
+              </p>
             </div>
             <button
               type="button"
@@ -225,6 +229,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main
+          id="tresc"
           key={pathname}
           className="page-in mx-auto w-full max-w-[1200px] px-4 pt-5 pb-[calc(104px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-8 lg:px-10"
         >

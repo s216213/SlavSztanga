@@ -323,10 +323,36 @@ fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
             }
             visibleLogs.forEachIndexed { index, log ->
                 StaggeredItem(index) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(log.date, fontWeight = FontWeight.Bold)
+                var open by androidx.compose.runtime.remember(log.id) { mutableStateOf(false) }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { open = !open },
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(log.title?.takeIf { it.isNotBlank() } ?: log.date, fontWeight = FontWeight.Bold)
+                        Text(
+                            "${log.date} · ${log.sets.count { !it.skipped }} serii",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
                         if (log.notes.isNotBlank()) Text(log.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                        if (open) {
+                            log.sets.groupBy { it.exerciseName.ifBlank { "Ćwiczenie" } }.forEach { (name, sets) ->
+                                Text(name, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                                sets.forEach { set ->
+                                    Text(
+                                        if (set.skipped) "${set.setIndex}. pominięta"
+                                        else "${set.setIndex}. ${set.weightKg} kg × ${set.reps}" +
+                                            (set.rpe?.let { " · RPE $it" } ?: "") +
+                                            if (set.success) "" else " · nieudana",
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
                         log.comments.orEmpty().forEach { comment ->
                             Text(
                                 "Komentarz trenera (${comment.authorName}): ${comment.body}",

@@ -22,7 +22,8 @@ class InsightsFlagsTest {
                 """{"glass_default":true,"offline":false,"widget":false,
                    "maintenance_mode":true,"maintenance_message":"Wracamy o 18:00",
                    "stats":false,"start_history":false,"weigh_in_reminders":false,
-                   "auto_absence":false,"new_look":false,"modals":false}""",
+                   "auto_absence":false,"new_look":false,"modals":false,
+                   "rest_timer_background":false}""",
             ),
         )
         assertTrue(flags.glassDefault)
@@ -36,9 +37,12 @@ class InsightsFlagsTest {
         assertFalse(flags.autoAbsence)
         assertFalse(flags.newLook)
         assertFalse(flags.modals)
+        assertFalse(flags.restTimerBackground)
+        assertFalse(flags.isEnabled("rest_timer_background"))
         // Brak klucza = dotychczasowe zachowanie.
         assertTrue(flags.clubRecordNotification)
         assertTrue(flags.weeklySummary)
+        assertTrue(FeatureFlagParser.parse(json("{}")).restTimerBackground)
     }
 
     @Test

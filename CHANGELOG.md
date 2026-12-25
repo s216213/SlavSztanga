@@ -8,6 +8,15 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.9.0 — 2026-12-25
+
+- Historia w apce zawodnika pokazuje serie: kg, powtórzenia, RPE i pominięcia.
+- Trener oznacza obecność na Dniu, zmienia datę i ustawia wszystkich obecnych.
+- Nowy zawodnik z apki trenera; szybkie przypisanie planu z Dnia i pulpitu.
+- Web: konto, strażnik tras, kalendarz, hub planów, pulpit na żywo w oknie treningu.
+- Timer przerwy po zgaszeniu ekranu (powiadomienie, bez nowych uprawnień). Pominięcie całego ćwiczenia.
+- Paginacja addytywna — starsze apki 108005 działają bez zmian.
+
 ## 1.8.8 — 2026-12-25
 
 - Naprawione ładowanie panelu klubu i innych stron po aktualizacji platformy: otwarta karta sama pobiera świeżą wersję zamiast pokazywać błąd ładowania.

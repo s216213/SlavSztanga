@@ -66,6 +66,7 @@ export const sections: Record<Mode, NavSection[]> = {
         archive,
       ],
     },
+    { title: "Konto", items: [{ href: "/account", label: "Konto", short: "Konto", icon: "settings" }] },
   ],
   athlete: [
     {
@@ -88,6 +89,7 @@ export const sections: Record<Mode, NavSection[]> = {
         { href: "/ranking", label: t.ranking, short: "Ranking", icon: "ranking" },
       ],
     },
+    { title: "Konto", items: [{ href: "/account", label: "Konto", short: "Konto", icon: "settings" }] },
   ],
   admin: [
     {
@@ -105,6 +107,7 @@ export const sections: Record<Mode, NavSection[]> = {
       items: [club, dayPlans, programs, events, progression, report, groups, transfer, dictionary, { href: "/admin/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" }, archive],
     },
     { title: "Komunikacja", items: [inbox] },
+    { title: "Konto", items: [{ href: "/account", label: "Konto", short: "Konto", icon: "settings" }] },
   ],
 };
 

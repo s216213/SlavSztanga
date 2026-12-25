@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useFeedback } from "@/components/feedback";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Button, Card, Field, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { todayIso } from "@/lib/format";
@@ -268,12 +269,7 @@ export function TemplateCard({
       ) : null}
       <div className="mt-4 grid items-end gap-3 sm:grid-cols-4">
         <Field label={`Poniedziałek tygodnia (${weekLabel(weekStart)})`}>
-          <input
-            className={fieldClass}
-            type="date"
-            value={weekStart}
-            onChange={(e) => setWeekStart(mondayOfWeek(e.target.value))}
-          />
+          <PremiumDatePicker value={weekStart} onChange={(value) => setWeekStart(mondayOfWeek(value))} />
         </Field>
         <Field label={t.athlete}>
           <select className={fieldClass} value={athleteId} onChange={(e) => setAthleteId(e.target.value)}>

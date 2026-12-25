@@ -82,7 +82,8 @@ async fn flags_maintenance_and_dev_tools() {
     assert_eq!(flags["flags"]["maintenance_mode"], false);
     assert_eq!(flags["flags"]["maintenance_message"], "");
     assert_eq!(flags["flags"]["antispam_question"], 5);
-    assert_eq!(flags["flags"].as_object().expect("mapa").len(), 18);
+    assert_eq!(flags["flags"].as_object().expect("mapa").len(), 19);
+    assert_eq!(flags["flags"]["rest_timer_background"], true);
 
     // PATCH tylko superadmin; walidacja kluczy/typów/zakresów.
     let (status, _) = call(
@@ -125,7 +126,7 @@ async fn flags_maintenance_and_dev_tools() {
     assert_eq!(status, StatusCode::OK, "{admin_flags}");
     assert_eq!(
         admin_flags["definitions"].as_array().expect("defs").len(),
-        18
+        19
     );
     // Audyt zmiany flag.
     let (status, audit) = call(&app, "GET", "/api/v1/admin/audit", Some(&admin), None).await;

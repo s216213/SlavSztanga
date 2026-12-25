@@ -67,6 +67,10 @@ class TrainerViewModel @Inject constructor(
     var athletes by mutableStateOf<List<AthleteRow>>(emptyList())
     var plans by mutableStateOf<List<PlanRow>>(emptyList())
     var attendance by mutableStateOf<List<AttendanceRow>>(emptyList())
+    var dayDate by mutableStateOf(LocalDate.now(ZoneId.of("Europe/Warsaw")).toString())
+    var createdPassword by mutableStateOf<String?>(null)
+    var salaMode by mutableStateOf(true)
+    var assignAthleteId by mutableStateOf<String?>(null)
     var ranking by mutableStateOf<List<RankRow>>(emptyList())
     var requests by mutableStateOf<List<NotificationRow>>(emptyList())
     var me by mutableStateOf<MeView?>(null)
@@ -141,7 +145,7 @@ class TrainerViewModel @Inject constructor(
             flagStore.refresh(shared) // flagi przy odświeżaniu
             refreshing = true
             try {
-                dashboard = api.dashboard()
+                dashboard = api.dashboard(dayDate)
                 alerts = runCatching { api.alerts().alerts }.getOrDefault(emptyList())
                 weeklySummaries = runCatching { api.weeklySummary().summaries }.getOrDefault(emptyList())
                 runCatching { api.mutedAthletes().athleteIds }.getOrNull()?.let {
@@ -151,7 +155,7 @@ class TrainerViewModel @Inject constructor(
                 runCatching { api.teamSinclair() }.getOrNull()?.let { teamSinclair = it }
                 athletes = runCatching { api.athletes() }.getOrDefault(emptyList())
                 plans = runCatching { api.plans().filter { !it.archived } }.getOrDefault(emptyList())
-                attendance = runCatching { api.attendance().marks }.getOrDefault(emptyList())
+                attendance = runCatching { api.attendance(dayDate).marks }.getOrDefault(emptyList())
                 ranking = runCatching { shared.ranking().rows }.getOrDefault(emptyList())
                 requests = runCatching {
                     shared.notifications(audience = "coach").notifications.filter {
@@ -265,8 +269,68 @@ class TrainerViewModel @Inject constructor(
         }
     }
 
+    fun shiftDay(days: Long) {
+        dayDate = LocalDate.parse(dayDate).plusDays(days).toString()
+        refresh()
+    }
+
+    fun markAllPresent() {
+        if (busy || attendance.isEmpty()) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                api.markAttendance(
+                    AttendanceMarkBody(
+                        dayDate,
+                        attendance.map { AttendanceMark(it.athleteId, present = true) },
+                    ),
+                )
+                toast("Wszyscy obecni.")
+                refresh()
+            } catch (_: java.io.IOException) {
+                attendance.forEach { row ->
+                    val clientId = "attendance-$dayDate-${row.athleteId}"
+                    offline.enqueue(
+                        OutboxEntity.KIND_ATTENDANCE,
+                        clientId,
+                        AttendanceSaveBody(
+                            dayDate,
+                            listOf(AttendanceSaveMark(row.athleteId, present = true)),
+                        ),
+                    )
+                }
+                SyncWorker.enqueue(context)
+                toast("Zapisano offline — obecność dojdzie po odzyskaniu sieci.")
+            } catch (e: Exception) {
+                toast(ApiErrors.message(e))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun createAthlete(login: String, name: String, sex: String, birth: String, category: String) {
+        if (busy) return
+        createdPassword = null
+        viewModelScope.launch {
+            busy = true
+            try {
+                val created = api.createAthlete(
+                    NewAthleteBody(login.trim(), name.trim(), sex, birth.ifBlank { null }, category.ifBlank { null }),
+                )
+                createdPassword = created.temporaryPassword
+                toast("Zawodnik dodany. Hasło tymczasowe pokażemy raz.")
+                refresh()
+            } catch (e: Exception) {
+                toast(ApiErrors.message(e))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     fun mark(athleteId: String, present: Boolean, excused: Boolean = false) {
-        val today = LocalDate.now(ZoneId.of("Europe/Warsaw")).toString()
+        val today = dayDate
         if (busy) return
         viewModelScope.launch {
             busy = true

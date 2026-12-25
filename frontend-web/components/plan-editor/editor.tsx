@@ -5,6 +5,7 @@ import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-ki
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { SessionFieldsPicker, defaultSessionFields, sessionFieldsBody, type SessionFieldsValue } from "@/components/sessions";
 import { api } from "@/lib/api";
@@ -34,6 +35,8 @@ export function PlanEditor({ id }: { id: string }) {
   const feedback = useFeedback();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const [barKg, setBarKg] = useState(20);
+  const [undo, setUndo] = useState<Draft[] | null>(null);
+  const [athletePreview, setAthletePreview] = useState(false);
   const previewId = selected.length === 1 ? selected[0] : null;
   const prs = loadedPrs?.id === previewId ? loadedPrs.values : null;
 
@@ -228,6 +231,7 @@ export function PlanEditor({ id }: { id: string }) {
             onClick={() => {
               const exercise = exercises.find((item) => item.id === picked);
               if (!exercise) return;
+              setUndo(items);
               setItems((current) => [
                 ...current,
                 {
@@ -281,13 +285,65 @@ export function PlanEditor({ id }: { id: string }) {
                 onChange={(patch) =>
                   setItems((current) => current.map((item) => (item.key === draft.key ? { ...item, ...patch } : item)))
                 }
-                onRemove={() => setItems((current) => current.filter((item) => item.key !== draft.key))}
+                onRemove={() => {
+                  setUndo(items);
+                  setItems((current) => current.filter((item) => item.key !== draft.key));
+                }}
               />
             ))}
           </div>
         </SortableContext>
       </DndContext>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          tone="line"
+          onClick={() => {
+            const snatch = exercises.find((item) => /rwanie|snatch/i.test(item.name));
+            const squat = exercises.find((item) => /przysiad tylny|back squat/i.test(item.name));
+            if (!snatch) return;
+            setUndo(items);
+            const block = [snatch, squat].filter(Boolean).map((exercise) => ({
+              key: crypto.randomUUID(),
+              exercise_id: exercise!.id,
+              exercise_name: exercise!.name,
+              sets: exercise === snatch ? "5" : "4",
+              reps: "2",
+              load_type: "percent" as const,
+              load_value: "70",
+              percent_exercise_id: exercise!.id,
+              rest_seconds: "120",
+              notes: "",
+              tempo: "",
+              complex_key: "",
+              section: "main" as const,
+            }));
+            setItems((current) => [...current, ...block]);
+          }}
+        >
+          Blok: rwanie + przysiad
+        </Button>
+        <Button tone="line" disabled={!undo} onClick={() => { if (undo) { setItems(undo); setUndo(null); } }}>
+          Cofnij
+        </Button>
+        <Button tone="line" onClick={() => setAthletePreview((value) => !value)}>
+          {athletePreview ? "Ukryj podgląd zawodnika" : "Podgląd jak u zawodnika"}
+        </Button>
+      </div>
+      {athletePreview ? (
+        <Card>
+          <h2 className="mb-3 text-lg font-bold">Tak zobaczy zawodnik</h2>
+          <ol className="grid gap-2">
+            {items.map((item, index) => (
+              <li key={item.key} className="rounded-xl border border-line px-3 py-2 text-sm">
+                {index + 1}. {item.exercise_name} · {item.sets}×{item.reps}
+                {item.load_type === "percent" ? ` · ${item.load_value}%` : ` · ${item.load_value} kg`}
+                {item.rest_seconds ? ` · przerwa ${item.rest_seconds}s` : ""}
+              </li>
+            ))}
+          </ol>
+        </Card>
+      ) : null}
+      <div className="sticky bottom-20 z-10 flex gap-3 bg-[var(--bg)]/90 py-2 backdrop-blur md:bottom-4">
         <Button onClick={() => void save()}>{t.save}</Button>
         <Button tone="line" onClick={() => void copy()}>
           {t.copy}
@@ -297,7 +353,7 @@ export function PlanEditor({ id }: { id: string }) {
         <h2 className="mb-3 text-xl font-semibold">{t.assign}</h2>
         <div className="flex flex-col gap-3">
           <Field label={t.date}>
-            <input className={fieldClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <PremiumDatePicker value={date} onChange={setDate} />
           </Field>
           <SessionFieldsPicker value={sessionFields} onChange={setSessionFields} />
           <Field label={t.group}>

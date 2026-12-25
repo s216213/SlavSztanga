@@ -60,6 +60,19 @@ data class LogComment(
     @SerializedName("created_at") val createdAt: String = "",
 )
 
+data class LogSet(
+    val id: String = "",
+    @SerializedName("exercise_id") val exerciseId: String = "",
+    @SerializedName("exercise_name") val exerciseName: String = "",
+    @SerializedName("set_index") val setIndex: Int = 0,
+    val reps: Int = 0,
+    @SerializedName("weight_kg") val weightKg: Double = 0.0,
+    val rpe: Double? = null,
+    val skipped: Boolean = false,
+    val success: Boolean = true,
+    val notes: String = "",
+)
+
 data class WorkoutLog(
     val id: String,
     val date: String,
@@ -70,6 +83,7 @@ data class WorkoutLog(
     @SerializedName("location_name") val locationName: String? = null,
     @SerializedName("session_type") val sessionType: String? = null,
     @SerializedName("starts_at_time") val startsAtTime: String? = null,
+    val sets: List<LogSet> = emptyList(),
 )
 
 data class Medal(

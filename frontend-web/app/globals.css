@@ -95,6 +95,57 @@ textarea {
   color: var(--text);
 }
 
+input:hover:not(:disabled):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+textarea:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+}
+
+input[type="checkbox"]:not(.switch-input) {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  margin: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--field);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+input[type="checkbox"]:not(.switch-input):hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+input[type="checkbox"]:not(.switch-input):checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type="checkbox"]:not(.switch-input):checked::after {
+  content: "";
+  width: 0.32rem;
+  height: 0.58rem;
+  border: solid #0b0d10;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-0.5px, -1px);
+}
+input[type="checkbox"]:not(.switch-input):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.85;
+  filter: invert(84%) sepia(62%) saturate(620%) hue-rotate(21deg) brightness(104%);
+}
+[data-theme="light"] input[type="time"]::-webkit-calendar-picker-indicator,
+[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(28%) sepia(48%) saturate(720%) hue-rotate(48deg) brightness(88%);
+}
+
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {

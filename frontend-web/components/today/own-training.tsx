@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Button, Card, Field, fieldClass } from "@/components/ui";
 import { SessionFieldsPicker, defaultSessionFields, sessionFieldsBody, type SessionFieldsValue } from "@/components/sessions";
 import { api } from "@/lib/api";
@@ -96,12 +97,7 @@ export function OwnTrainingCard({ onAdded }: { onAdded: () => void }) {
         <div className="mt-4 grid gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Data">
-              <input
-                className={fieldClass}
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
+              <PremiumDatePicker value={date} onChange={setDate} />
             </Field>
             <Field label="Tytuł (opcjonalnie)">
               <input

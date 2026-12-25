@@ -57,11 +57,19 @@ impl Config {
         if sex != "male" && sex != "female" {
             return Err(anyhow!("SUPERADMIN_SEX musi być male albo female"));
         }
+        let database_url = std::env::var("DATABASE_URL")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| "sqlite:../.local/slavsztanga.sqlite?mode=rwc".into());
+        let environment = match std::env::var("ENVIRONMENT") {
+            Ok(value) if !value.trim().is_empty() => value.trim().to_lowercase(),
+            // Lokalna baza plikowa bez jawnego ENVIRONMENT to development,
+            // żeby /health nie kłamał „production” przy pracy na SQLite.
+            _ if database_url.starts_with("sqlite:") => "development".into(),
+            _ => "production".into(),
+        };
         Ok(Self {
-            database_url: std::env::var("DATABASE_URL")
-                .ok()
-                .filter(|value| !value.trim().is_empty())
-                .unwrap_or_else(|| "sqlite:../.local/slavsztanga.sqlite?mode=rwc".into()),
+            database_url,
             redis_url: optional("REDIS_URL"),
             bind: std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8080".into()),
             jwt_secret,
@@ -83,10 +91,7 @@ impl Config {
             fcm_project_id: optional("FCM_PROJECT_ID"),
             fcm_client_email: optional("FCM_CLIENT_EMAIL"),
             fcm_private_key: optional("FCM_PRIVATE_KEY"),
-            environment: std::env::var("ENVIRONMENT")
-                .unwrap_or_else(|_| "production".into())
-                .trim()
-                .to_lowercase(),
+            environment,
             seed_test_data: flag("SEED_TEST_DATA"),
             seed_test_password: optional("SEED_TEST_PASSWORD"),
             backup_report_token: optional("BACKUP_REPORT_TOKEN"),

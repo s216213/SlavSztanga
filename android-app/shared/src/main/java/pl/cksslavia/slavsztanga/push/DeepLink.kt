@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.push
 
+import android.content.Context
 import android.content.Intent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -95,14 +96,28 @@ fun athleteTabFor(route: String?): String = when (route) {
 object DeepLinkBus {
     private val _pending = MutableStateFlow<DeepLinkTarget?>(null)
     val pending: StateFlow<DeepLinkTarget?> = _pending
+    private const val PREFS = "slav-deeplink"
+    private const val KEY = "target"
 
-    fun publish(target: DeepLinkTarget?) {
+    fun attach(context: Context) {
+        if (_pending.value != null) return
+        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        val target = stored?.let { runCatching { DeepLinkTarget.valueOf(it) }.getOrNull() }
         if (target != null) _pending.value = target
     }
 
-    fun consume(): DeepLinkTarget? {
+    fun publish(target: DeepLinkTarget?, context: Context? = null) {
+        if (target != null) {
+            _pending.value = target
+            context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                ?.edit()?.putString(KEY, target.name)?.apply()
+        }
+    }
+
+    fun consume(context: Context? = null): DeepLinkTarget? {
         val target = _pending.value
         _pending.value = null
+        context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.remove(KEY)?.apply()
         return target
     }
 }

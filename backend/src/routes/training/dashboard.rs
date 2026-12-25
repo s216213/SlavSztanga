@@ -372,6 +372,9 @@ pub(super) struct AudienceQuery {
     pub(super) audience: Option<String>,
     pub(super) role: Option<String>,
     pub(super) app: Option<String>,
+    /// Addytywnie od 1.9.0; stare klienty ignorują `next_cursor` w odpowiedzi.
+    pub(super) limit: Option<i64>,
+    pub(super) cursor: Option<Uuid>,
 }
 
 impl AudienceQuery {

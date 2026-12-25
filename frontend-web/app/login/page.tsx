@@ -43,10 +43,11 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <p className="mb-6 text-[30px] font-black tracking-[-0.02em]">
+      <p className="mb-2 text-[30px] font-black tracking-[-0.02em]">
         {t.app}
         <span className="text-accent">.</span>
       </p>
+      <p className="mb-6 text-xs font-semibold tracking-[0.14em] text-faint uppercase">CKS Slavia · Ruda Śląska</p>
       <Card>
         <h1 className="text-lg font-semibold">{t.loginTitle}</h1>
         {flags.maintenance_mode ? <div className="mt-4"><Banner kind="warn">Tryb konserwacji{flags.maintenance_message ? `: ${flags.maintenance_message}` : "."} Zalogować może się tylko superadmin.</Banner></div> : null}

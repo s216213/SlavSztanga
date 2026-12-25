@@ -18,25 +18,53 @@ pub(super) async fn compute_alerts(
 ) -> Result<Vec<AlertOut>, AppError> {
     let athletes = scoped_athletes(state, actor).await?;
     let today = rules::warsaw_now().date_naive();
+    let scoped: std::collections::HashSet<Uuid> = athletes.iter().map(|row| row.user_id).collect();
+    // Jedno zapytanie na plany i rekordy zamiast N+1 per zawodnik.
+    let planned_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, NaiveDate, bool),
+        r#"select pa.athlete_id, pa.assigned_date,
+                  exists(select 1 from workout_logs wl
+                          where wl.athlete_id = pa.athlete_id
+                            and wl.session_date = pa.assigned_date) as logged
+           from plan_assignments pa
+           join plans p on p.id = pa.plan_id and p.archived_at is null
+           where pa.archived_at is null and pa.assigned_date < $1
+           order by pa.athlete_id, pa.assigned_date desc"#,
+        today
+    )?;
+    let mut planned_by: HashMap<Uuid, Vec<(NaiveDate, bool)>> = HashMap::new();
+    for (athlete_id, date, logged) in planned_rows {
+        if !scoped.contains(&athlete_id) {
+            continue;
+        }
+        let bucket = planned_by.entry(athlete_id).or_default();
+        if bucket.len() < 6 {
+            bucket.push((date, logged));
+        }
+    }
+    let record_rows = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String, f64, NaiveDate),
+        r#"select athlete_id, lift, weight_kg, achieved_on from personal_records
+           where archived_at is null
+           order by athlete_id, achieved_on desc"#,
+    )?;
+    let mut records_by: HashMap<Uuid, Vec<(String, f64, NaiveDate)>> = HashMap::new();
+    for (athlete_id, lift, kg, date) in record_rows {
+        if scoped.contains(&athlete_id) {
+            records_by
+                .entry(athlete_id)
+                .or_default()
+                .push((lift, kg, date));
+        }
+    }
     let mut out = Vec::new();
     for athlete in athletes {
         // 1) Brak dziennika z 2 ostatnich zaplanowanych treningów z rzędu.
-        let planned = dbq!(
-            fetch_all,
-            pool & state.pool,
-            (NaiveDate, bool),
-            r#"select pa.assigned_date,
-                      exists(select 1 from workout_logs wl
-                              where wl.athlete_id = pa.athlete_id
-                                and wl.session_date = pa.assigned_date) as logged
-               from plan_assignments pa
-               join plans p on p.id = pa.plan_id and p.archived_at is null
-               where pa.athlete_id = $1 and pa.archived_at is null
-                 and pa.assigned_date < $2
-               order by pa.assigned_date desc limit 6"#,
-            athlete.user_id,
-            today
-        )?;
+        let planned = planned_by.remove(&athlete.user_id).unwrap_or_default();
         let missed = planned.iter().take_while(|(_, logged)| !logged).count();
         if missed >= 2 {
             out.push(AlertOut {
@@ -54,15 +82,7 @@ pub(super) async fn compute_alerts(
             });
         }
         // 2) Nowy PR w ostatnich 7 dniach + 3) spadek formy.
-        let records = dbq!(
-            fetch_all,
-            pool & state.pool,
-            (String, f64, NaiveDate),
-            r#"select lift, weight_kg, achieved_on from personal_records
-               where athlete_id = $1 and archived_at is null
-               order by achieved_on desc"#,
-            athlete.user_id
-        )?;
+        let records = records_by.remove(&athlete.user_id).unwrap_or_default();
         let mut seen_lifts = std::collections::HashSet::new();
         for (lift, kg, date) in &records {
             if !seen_lifts.insert(lift.clone()) {

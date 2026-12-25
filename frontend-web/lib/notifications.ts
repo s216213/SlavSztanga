@@ -26,6 +26,31 @@ function shiftDayKey(key: string, days: number): string {
 
 export type NoteGroup<T> = { label: "Dziś" | "Wczoraj" | "Wcześniejsze"; notes: T[] };
 
+export type CollapsedNote<T> = T & { group_count?: number; group_ids?: string[] };
+
+/** Zwija kolejne osiągnięcia z tego samego dnia w jedną kartę. */
+export function collapseAchievements<T extends { id: string; kind?: string; created_at: string; title?: string }>(
+  notes: T[],
+): CollapsedNote<T>[] {
+  const out: CollapsedNote<T>[] = [];
+  for (const note of notes) {
+    const last = out[out.length - 1];
+    if (
+      note.kind === "achievement" &&
+      last?.kind === "achievement" &&
+      warsawDayKey(new Date(last.created_at)) === warsawDayKey(new Date(note.created_at))
+    ) {
+      const ids = last.group_ids ?? [last.id];
+      last.group_ids = [...ids, note.id];
+      last.group_count = last.group_ids.length;
+      last.title = `${last.group_count} nowych osiągnięć`;
+      continue;
+    }
+    out.push({ ...note });
+  }
+  return out;
+}
+
 /** Grupuje powiadomienia: Dziś / Wczoraj / Wcześniejsze (kolejność wejściowa zachowana). */
 export function groupNotes<T extends { created_at: string }>(
   notes: T[],

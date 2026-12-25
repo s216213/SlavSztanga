@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -183,13 +184,11 @@ internal fun AchievementsPage(model: TrainerViewModel) {
             }
             // Lista ma własny scroll — ograniczona wysokość, bo strona
             // siedzi w LazyColumn zakładki Więcej.
-            Box(Modifier.fillMaxWidth().height(680.dp)) {
-                AchievementsList(
-                    medals = model.athleteMedals,
-                    loading = model.athleteMedalsLoading,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            AchievementsList(
+                medals = model.athleteMedals,
+                loading = model.athleteMedalsLoading,
+                modifier = Modifier.fillMaxWidth().height(520.dp),
+            )
         }
     }
 }
@@ -245,6 +244,14 @@ Card {
 @Composable
 internal fun AttendancePage(model: TrainerViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { model.shiftDay(-1) }, shape = Pill, modifier = Modifier.height(42.dp)) { Text("←") }
+            Text(model.dayDate, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = { model.shiftDay(1) }, shape = Pill, modifier = Modifier.height(42.dp)) { Text("→") }
+        }
+        OutlinedButton(onClick = { model.markAllPresent() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(42.dp)) {
+            Text("Wszyscy obecni", fontWeight = FontWeight.Bold)
+        }
         if (model.attendance.isEmpty()) {
             EmptyState(
                 Icons.Filled.EventAvailable,

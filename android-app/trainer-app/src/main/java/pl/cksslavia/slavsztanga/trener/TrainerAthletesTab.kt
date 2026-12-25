@@ -74,7 +74,7 @@ private fun AthletesContent(model: TrainerViewModel) {
                 Icons.Filled.People,
                 if (model.athletes.isEmpty()) "Brak zawodników" else "Nic tu nie ma",
                 if (model.athletes.isEmpty()) {
-                    "Dodaj zawodników w wersji webowej."
+                    "Dodaj zawodnika z zakładki Dzień — przycisk Nowy zawodnik."
                 } else {
                     "Żaden zawodnik nie pasuje do wyszukiwania."
                 },

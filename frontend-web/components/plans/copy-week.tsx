@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useFeedback } from "@/components/feedback";
-import { Badge, Button, Card, Field, fieldClass } from "@/components/ui";
+import { PremiumDatePicker } from "@/components/date-picker";
+import { Badge, Button, Card, Field } from "@/components/ui";
 import { api } from "@/lib/api";
 import { shiftDate, todayIso } from "@/lib/format";
 import { mondayOf as mondayOfWeek, weekLabel } from "@/lib/calendar";
@@ -69,20 +70,10 @@ export function CopyWeekCard({
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Field label={`Tydzień źródłowy (${weekLabel(from)})`}>
-          <input
-            className={fieldClass}
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(mondayOfWeek(e.target.value))}
-          />
+          <PremiumDatePicker value={from} onChange={(value) => setFrom(mondayOfWeek(value))} />
         </Field>
         <Field label={`Tydzień docelowy (${weekLabel(to)})`}>
-          <input
-            className={fieldClass}
-            type="date"
-            value={to}
-            onChange={(e) => setTo(mondayOfWeek(e.target.value))}
-          />
+          <PremiumDatePicker value={to} onChange={(value) => setTo(mondayOfWeek(value))} />
         </Field>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">

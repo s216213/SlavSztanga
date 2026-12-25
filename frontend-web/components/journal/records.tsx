@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { LineChart } from "@/components/charts";
 import { BodyMassForm } from "@/components/body-mass-form";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
@@ -249,7 +250,7 @@ export function RecordsScreen() {
             </select>
           </Field>
           <Field label={t.date}>
-            <input className={fieldClass} type="date" value={achievedOn} onChange={(e) => setAchievedOn(e.target.value)} />
+            <PremiumDatePicker value={achievedOn} onChange={setAchievedOn} />
           </Field>
           <Field label={t.kg} error={kgError}>
             <input className={fieldClass} inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} />
@@ -312,7 +313,7 @@ export function RecordsScreen() {
                     .catch((err: unknown) => setKgError(err instanceof Error ? err.message : t.error));
                 }}
               >
-                <input className={fieldClass} type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} />
+                <PremiumDatePicker value={editDate} onChange={setEditDate} />
                 <input className={fieldClass} inputMode="decimal" value={editKg} onChange={(e) => setEditKg(e.target.value)} />
                 <Button type="submit">{t.save}</Button>
               </form>

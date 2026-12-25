@@ -4,7 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api, readAccess, readView, wsUrl } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
-import { useSession } from "@/lib/session";
+import { homePath, useSession } from "@/lib/session";
+import { pathAllowed } from "@/lib/routes";
 import type { Note, NoteUnread } from "@/lib/types";
 import { sections, bottomHrefs, isActive } from "./nav";
 import type { NavItem, PaletteResult, PaletteEntry } from "./nav";
@@ -58,8 +59,10 @@ export function useShell() {
     if (session.status === "anon") router.replace("/login");
     if (session.status === "ready" && session.user?.must_change_password) {
       router.replace("/change-password");
+    } else if (session.status === "ready" && pathname && !pathAllowed(session.mode, pathname)) {
+      router.replace(homePath(session.mode));
     }
-  }, [session.status, session.user, router]);
+  }, [session.status, session.user, session.mode, pathname, router]);
 
   useEffect(() => {
     if (session.status !== "ready" || session.user?.must_change_password) return;
@@ -99,7 +102,12 @@ export function useShell() {
     };
   }, [session.status, session.user]);
 
+  const themePainted = useRef(false);
   useEffect(() => {
+    if (!themePainted.current) {
+      themePainted.current = true;
+      return;
+    }
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
@@ -110,6 +118,7 @@ export function useShell() {
 
   useEffect(() => {
     const sync = () => setViewAs(readView());
+    sync();
     window.addEventListener("slavsztanga-view", sync);
     return () => window.removeEventListener("slavsztanga-view", sync);
   }, []);

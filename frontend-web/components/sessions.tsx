@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Badge, Button, Card, Field, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { shiftDate, todayIso, weekdayPl } from "@/lib/format";
@@ -284,10 +285,10 @@ export function LocationStatsCard({ athletes }: { athletes?: Athlete[] }) {
           </Field>
         ) : null}
         <Field label="Od">
-          <input className={fieldClass} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <PremiumDatePicker value={from} onChange={setFrom} />
         </Field>
         <Field label="Do">
-          <input className={fieldClass} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          <PremiumDatePicker value={to} onChange={setTo} />
         </Field>
       </div>
       {rows == null ? (

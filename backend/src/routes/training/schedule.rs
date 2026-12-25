@@ -9,6 +9,9 @@ pub(super) struct ScheduleQuery {
     pub(super) as_athlete: Option<bool>,
     pub(super) archived: Option<bool>,
     pub(super) include_archived: Option<bool>,
+    /// Addytywnie od 1.9.0: stare klienty bez tych pól dostają jak dotąd do 200 wpisów.
+    pub(super) limit: Option<i64>,
+    pub(super) cursor: Option<Uuid>,
 }
 
 #[derive(Serialize)]

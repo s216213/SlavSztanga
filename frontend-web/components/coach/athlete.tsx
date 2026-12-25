@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AchievementsScreen } from "@/components/journal";
+import { PremiumDatePicker } from "@/components/date-picker";
 import { Badge, Banner, Button, Card, Field, Icon, Initials, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { isUuid } from "@/lib/athletes";
@@ -344,7 +345,7 @@ export function AthleteScreen({ id }: { id: string }) {
                 </select>
               </Field>
               <Field label={t.birthDate}>
-                <input className={`${fieldClass} rounded-2xl px-3.5`} type="date" value={birth} onChange={(e) => { setBirth(e.target.value); if (!categoriesFor(sex, e.target.value).includes(category)) setCategory(""); }} />
+                <PremiumDatePicker value={birth} onChange={(value) => { setBirth(value); if (!categoriesFor(sex, value).includes(category)) setCategory(""); }} />
               </Field>
               <Field label={t.weightClass} hint={ageGroupFor(birth) ? `PZPC 2026 · ${ageGroupLabels[ageGroupFor(birth)!]}` : "PZPC 2026"}>
                 <select className={`${fieldClass} rounded-2xl px-3.5`} value={category} onChange={(e) => setCategory(e.target.value)}>

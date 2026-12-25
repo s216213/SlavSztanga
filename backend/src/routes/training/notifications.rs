@@ -6,18 +6,45 @@ pub(super) async fn list_notifications(
     Query(query): Query<AudienceQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let audience = query.resolve()?;
-    let rows = dbq!(
-        fetch_all,
-        pool & state.pool,
-        NoteRow,
-        r#"select id, kind, audience, title, body, entity_type, entity_id, deep_link, read_at, created_at
-           from notifications
-           where user_id = $1 and deleted_at is null
-             and ($2::text is null or audience = $2)
-           order by created_at desc limit 100"#,
-        actor.effective_id(),
-        audience
-    )?;
+    let limit = page_limit(query.limit, 100, 100);
+    let rows = if let Some(cursor) = query.cursor {
+        dbq!(
+            fetch_all,
+            pool & state.pool,
+            NoteRow,
+            r#"select id, kind, audience, title, body, entity_type, entity_id, deep_link, read_at, created_at
+               from notifications
+               where user_id = $1 and deleted_at is null
+                 and ($2::text is null or audience = $2)
+                 and (created_at, id) < (select created_at, id from notifications where id = $3)
+               order by created_at desc, id desc
+               limit $4"#,
+            actor.effective_id(),
+            audience,
+            cursor,
+            limit
+        )?
+    } else {
+        dbq!(
+            fetch_all,
+            pool & state.pool,
+            NoteRow,
+            r#"select id, kind, audience, title, body, entity_type, entity_id, deep_link, read_at, created_at
+               from notifications
+               where user_id = $1 and deleted_at is null
+                 and ($2::text is null or audience = $2)
+               order by created_at desc, id desc
+               limit $3"#,
+            actor.effective_id(),
+            audience,
+            limit
+        )?
+    };
+    let next_cursor = if i64::try_from(rows.len()).unwrap_or(0) == limit {
+        rows.last().map(|row| row.id)
+    } else {
+        None
+    };
     // Nieprzeczytane per rola zawsze dla obu skrzynek (badge aplikacji
     // zawodnika i trenera), niezależnie od filtra listy.
     let unread_rows = dbq!(
@@ -39,6 +66,7 @@ pub(super) async fn list_notifications(
     }
     Ok(Json(json!({
         "notifications": rows,
+        "next_cursor": next_cursor,
         "unread": {
             "athlete": unread_athlete,
             "coach": unread_coach,

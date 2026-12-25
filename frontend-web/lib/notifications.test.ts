@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupNotes, relativeTimePl, warsawDayKey } from "./notifications.ts";
+import { collapseAchievements, groupNotes, relativeTimePl, warsawDayKey } from "./notifications.ts";
 
 // Środa 16 grudnia 2026, 17:00 czasu warszawskiego (UTC+1).
 const now = new Date("2026-12-16T16:00:00Z");
@@ -26,6 +26,17 @@ test("grupowanie Dziś / Wczoraj / Wcześniejsze", () => {
       ["Wcześniejsze", ["c"]],
     ],
   );
+});
+
+test("zwija kolejne osiągnięcia z tego samego dnia", () => {
+  const collapsed = collapseAchievements([
+    { id: "1", kind: "achievement", created_at: "2026-12-16T10:00:00Z", title: "A" },
+    { id: "2", kind: "achievement", created_at: "2026-12-16T11:00:00Z", title: "B" },
+    { id: "3", kind: "plan", created_at: "2026-12-16T12:00:00Z", title: "Plan" },
+  ]);
+  assert.equal(collapsed.length, 2);
+  assert.equal(collapsed[0].group_count, 2);
+  assert.equal(collapsed[0].title, "2 nowych osiągnięć");
 });
 
 test("względny czas po polsku", () => {

@@ -160,12 +160,88 @@ pub async fn tick(state: &AppState) {
     )
     .await;
     backup_freshness_check(state, now).await;
+    redis_check(state, now).await;
     // Logi trzymamy 30 dni; kasowanie raz na tick jest tanie (indeks daty).
     let cutoff = chrono::Utc::now() - chrono::Duration::days(30);
     let _ = dbq!(
         execute,
         pool & state.pool,
         "delete from app_logs where created_at < $1",
+        cutoff
+    );
+    purge_refresh_tokens(state, now).await;
+    purge_old_crashes(state).await;
+}
+
+async fn redis_check(state: &AppState, now: i64) {
+    let Some(client) = &state.redis else {
+        if state.config.environment == "production" && state.config.redis_url.is_some() {
+            let last = state_get(state, "redis_alert_at")
+                .await
+                .and_then(|value| value.get("at").and_then(Value::as_i64))
+                .unwrap_or(0);
+            if now - last > 3600 {
+                state_set(state, "redis_alert_at", json!({ "at": now })).await;
+                app_log(
+                    state,
+                    "warn",
+                    "redis",
+                    "Redis jest skonfigurowany, ale połączenie nie działa",
+                    json!({}),
+                )
+                .await;
+            }
+        }
+        return;
+    };
+    let mut conn = client.clone();
+    let pong: Result<String, _> = redis::cmd("PING").query_async(&mut conn).await;
+    if pong.ok().as_deref() != Some("PONG") {
+        tracing::warn!("Redis nie odpowiada na PING");
+        app_log(
+            state,
+            "warn",
+            "redis",
+            "Redis nie odpowiada na PING",
+            json!({}),
+        )
+        .await;
+    }
+}
+
+async fn purge_refresh_tokens(state: &AppState, now: i64) {
+    let last = state_get(state, "refresh_purge_at")
+        .await
+        .and_then(|value| value.get("at").and_then(Value::as_i64))
+        .unwrap_or(0);
+    if now - last < 24 * 3600 {
+        return;
+    }
+    let cutoff = chrono::Utc::now() - chrono::Duration::days(7);
+    let deleted = dbq!(
+        execute,
+        pool & state.pool,
+        r#"delete from refresh_tokens
+           where expires_at < $1
+              or (revoked_at is not null and revoked_at < $1)"#,
+        cutoff
+    );
+    let count = deleted.map(|result| result.rows_affected()).unwrap_or(0);
+    state_set(
+        state,
+        "refresh_purge_at",
+        json!({ "at": now, "deleted": count }),
+    )
+    .await;
+    record_tick(state, "refresh_purge", json!({ "deleted": count })).await;
+}
+
+async fn purge_old_crashes(state: &AppState) {
+    let cutoff = chrono::Utc::now() - chrono::Duration::days(90);
+    let _ = dbq!(
+        execute,
+        pool & state.pool,
+        "delete from crash_reports where resolved = true and last_seen_at < $1",
         cutoff
     );
 }
