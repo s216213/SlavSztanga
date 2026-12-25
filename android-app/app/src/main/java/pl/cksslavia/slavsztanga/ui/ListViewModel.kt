@@ -1,6 +1,8 @@
 package pl.cksslavia.slavsztanga.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -248,7 +250,7 @@ fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
             }
             if (model.logs.isNotEmpty() && visibleLogs.isEmpty()) {
                 MinimalEmptyState(
-                    androidx.compose.material.icons.Icons.Filled.History,
+                    Icons.Filled.History,
                     "Nic tu nie ma",
                     "Żaden trening nie pasuje do wyszukiwania.",
                     "Wyczyść wyszukiwanie",

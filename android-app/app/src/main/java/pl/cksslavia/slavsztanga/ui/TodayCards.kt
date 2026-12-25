@@ -169,7 +169,6 @@ internal fun MyProgramCard(program: MyProgram) {
 }
 
 /** Zawodnik: „Dodaj własny trening" — miejsce, godzina i ćwiczenia ze słownika. */
-@Composable
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun OwnTrainingCard(model: TodayViewModel) {
