@@ -3,7 +3,7 @@
    cache aplikacji w lib/offline.ts, czyszczony przy wylogowaniu);
    cache'ujemy statyczną powłokę i HTML odwiedzonych nawigacji, żeby
    PWA otwierała się offline na ostatnim ekranie zamiast martwej strony. */
-const CACHE = "slavsztanga-shell-v3";
+const CACHE = "slavsztanga-shell-v4";
 const SHELL = ["/offline.html", "/manifest.webmanifest", "/brand/icon.svg", "/brand/icon.png"];
 
 self.addEventListener("install", (event) => {
@@ -32,6 +32,15 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || url.pathname === "/health") return;
+  // RSC nawigacji klienckiej nigdy z cache: po deployu stary payload
+  // wskazuje usunięte chunki i strona kończy się błędem ładowania.
+  if (
+    url.searchParams.has("_rsc") ||
+    request.headers.get("RSC") === "1" ||
+    request.headers.has("Next-Router-State-Tree")
+  ) {
+    return;
+  }
 
   if (request.mode === "navigate") {
     // Nawigacja: najpierw sieć (świeży plan) i zapis kopii ekranu;

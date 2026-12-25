@@ -72,16 +72,30 @@ export function useClubs() {
     api<ClubDetail>(`/clubs/${activeClubId}`)
       .then((data) => {
         if (!live) return;
-        setDetail(data);
+        // Normalizacja: brakujące pola API nie mogą wywrócić całego panelu.
+        const detail: ClubDetail = {
+          ...data,
+          club: {
+            ...data.club,
+            city: data.club?.city ?? "",
+            address: data.club?.address ?? "",
+            description: data.club?.description ?? "",
+          },
+          counts: data.counts ?? { coaches: 0, athletes: 0, groups: 0 },
+          coaches: data.coaches ?? [],
+          groups: data.groups ?? [],
+          athletes: data.athletes ?? [],
+        };
+        setDetail(detail);
         setClubForm({
-          name: data.club.name,
-          city: data.club.city,
-          address: data.club.address,
-          description: data.club.description,
+          name: detail.club.name ?? "",
+          city: detail.club.city,
+          address: detail.club.address,
+          description: detail.club.description,
         });
         setAthleteForm((current) => ({
           ...current,
-          coach_id: current.coach_id || (data.coaches[0]?.user_id ?? ""),
+          coach_id: current.coach_id || (detail.coaches[0]?.user_id ?? ""),
         }));
       })
       .catch((err: unknown) => {
