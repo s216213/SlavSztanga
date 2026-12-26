@@ -102,10 +102,27 @@ object PlanEditorLogic {
                 "Wybierz ćwiczenie źródłowe z rekordem albo bazę procentu"
             else -> null
         }
+        val setLoadError = when {
+            item.setLoads.isEmpty() -> null
+            sets == null || item.setLoads.size != sets ->
+                "Osobny ciężar: ustaw wartość dla każdej serii"
+            item.setLoads.any { value ->
+                if (item.loadType == "percent") {
+                    value < PERCENT_MIN || value > percentMax(item.sameExercisePercent)
+                } else {
+                    value <= 0.0 || value > KG_MAX
+                }
+            } -> if (item.loadType == "percent") {
+                "Ciężar serii: ${PERCENT_MIN.toInt()}–${percentMax(item.sameExercisePercent).toInt()}%"
+            } else {
+                "Ciężar serii: od 0 do ${KG_MAX.toInt()} kg"
+            }
+            else -> null
+        }
         return ItemErrors(
             sets = if (sets == null || sets !in 1..50) "Serie: 1–50" else null,
             reps = if (reps == null || reps !in 1..100) "Powtórzenia: 1–100" else null,
-            load = loadError,
+            load = loadError ?: setLoadError,
             rest = if (rest == null || rest !in 0..3600) "Przerwa: 0–3600 s" else null,
         )
     }
@@ -140,7 +157,34 @@ object PlanEditorLogic {
         else -> null
     }
 
+    /** Włącza osobny ciężar każdej serii, startując od wspólnego obciążenia. */
+    fun enableSetLoads(item: DraftItem): DraftItem {
+        val sets = item.sets.trim().toIntOrNull()?.coerceIn(1, 50) ?: 1
+        val base = parseKg(item.loadValue) ?: if (item.loadType == "percent") 70.0 else 20.0
+        val current = item.setLoads
+        return item.copy(
+            setLoads = List(sets) { index -> current.getOrNull(index) ?: base },
+        )
+    }
+
+    /** Dopasowuje listę ciężarów serii do nowej liczby serii. */
+    fun resizeSetLoads(item: DraftItem, sets: Int): DraftItem {
+        if (item.setLoads.isEmpty()) return item
+        val base = item.setLoads.lastOrNull() ?: parseKg(item.loadValue) ?: 70.0
+        return item.copy(setLoads = List(sets.coerceIn(1, 50)) { item.setLoads.getOrNull(it) ?: base })
+    }
+
     fun loadLabel(item: DraftItem): String {
+        if (item.setLoads.isNotEmpty()) {
+            val unit = if (item.loadType == "percent") "%" else " kg"
+            val values = item.setLoads.joinToString("/") { formatNumber(it) }
+            val source = item.percentExerciseName
+            return if (item.loadType == "percent" && source != null && !item.sameExercisePercent) {
+                "$values$unit · $source"
+            } else {
+                "$values$unit"
+            }
+        }
         val value = parseKg(item.loadValue)
         return when (item.loadType) {
             "percent" -> {

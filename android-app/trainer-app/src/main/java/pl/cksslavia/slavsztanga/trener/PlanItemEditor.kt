@@ -235,7 +235,15 @@ internal fun PlanItemEditorSheet(
                         label = "Serie",
                         error = errors.sets,
                         modifier = Modifier.weight(1f),
-                    ) { value -> onUpdate { it.copy(sets = value.filter { ch -> ch.isDigit() }.take(2)) } }
+                    ) { value ->
+                        val clean = value.filter { ch -> ch.isDigit() }.take(2)
+                        onUpdate {
+                            val updated = it.copy(sets = clean)
+                            clean.toIntOrNull()?.let { count ->
+                                PlanEditorLogic.resizeSetLoads(updated, count)
+                            } ?: updated
+                        }
+                    }
                     NumberField(
                         value = item.reps,
                         label = "Powtórzenia",
@@ -269,7 +277,7 @@ internal fun PlanItemEditorSheet(
                     selected = item.loadType,
                     onSelect = { type ->
                         onUpdate {
-                            it.copy(
+                            val switched = it.copy(
                                 loadType = type,
                                 loadValue = if (type == "percent") {
                                     it.loadValue.takeIf { value ->
@@ -279,6 +287,11 @@ internal fun PlanItemEditorSheet(
                                     resolved?.let { kg -> formatKgInput(kg) } ?: it.loadValue
                                 },
                             )
+                            if (switched.setLoads.isEmpty()) {
+                                switched
+                            } else {
+                                PlanEditorLogic.enableSetLoads(switched.copy(setLoads = emptyList()))
+                            }
                         }
                     },
                 )
@@ -371,6 +384,7 @@ internal fun PlanItemEditorSheet(
                         AnimatedKgText(kg = resolved, fallback = "— kg")
                     }
                 }
+                SetLoadsSection(item = item, errors = errors, onUpdate = onUpdate)
                 if (item.loadType == "percent" && resolved == null) {
                     Text(
                         when {

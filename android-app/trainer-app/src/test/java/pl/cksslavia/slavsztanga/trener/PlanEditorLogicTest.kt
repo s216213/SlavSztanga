@@ -117,4 +117,25 @@ class PlanEditorLogicTest {
         assertTrue(PlanEditorLogic.validateWeekTemplate("T", mapOf(1 to "p1")) != null)
         assertTrue(PlanEditorLogic.validateWeekTemplate("Tydzień A", mapOf(8 to "p1")) != null)
     }
+    @Test
+    fun perSetLoadsEnableResizeAndValidate() {
+        val enabled = PlanEditorLogic.enableSetLoads(item(sets = "3", loadValue = "70"))
+        assertEquals(listOf(70.0, 70.0, 70.0), enabled.setLoads)
+        val custom = enabled.copy(setLoads = listOf(65.0, 70.0, 75.0))
+        assertNull(PlanEditorLogic.validateItem(custom).load)
+        assertEquals("65/70/75%", PlanEditorLogic.loadLabel(custom))
+        assertEquals(
+            listOf(65.0, 70.0, 75.0, 75.0),
+            PlanEditorLogic.resizeSetLoads(custom, 4).setLoads,
+        )
+        assertTrue(
+            PlanEditorLogic.validateItem(custom.copy(setLoads = listOf(65.0, 70.0))).load != null,
+        )
+        assertTrue(
+            PlanEditorLogic.validateItem(custom.copy(setLoads = listOf(65.0, 70.0, 111.0))).load != null,
+        )
+        val kg = item(loadType = "kg", loadValue = "60").copy(setLoads = listOf(50.0, 55.0, 60.0))
+        assertNull(PlanEditorLogic.validateItem(kg).load)
+        assertEquals("50/55/60 kg", PlanEditorLogic.loadLabel(kg))
+    }
 }

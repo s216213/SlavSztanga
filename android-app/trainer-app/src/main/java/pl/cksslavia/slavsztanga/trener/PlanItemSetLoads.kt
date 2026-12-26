@@ -1,0 +1,96 @@
+package pl.cksslavia.slavsztanga.trener
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import pl.cksslavia.slavsztanga.util.formatKgInput
+import pl.cksslavia.slavsztanga.util.parseKg
+import pl.cksslavia.slavsztanga.util.sanitizeDecimalInput
+
+/** Osobny ciężar każdej serii: przełącznik i pola per seria (kg albo % rekordu). */
+@Composable
+internal fun SetLoadsSection(
+    item: DraftItem,
+    errors: ItemErrors,
+    onUpdate: ((DraftItem) -> DraftItem) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Osobny ciężar każdej serii", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(
+                if (item.loadType == "percent") {
+                    "Każda seria ma własny procent rekordu."
+                } else {
+                    "Każda seria ma własną wartość w kg."
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
+        }
+        Switch(
+            checked = item.setLoads.isNotEmpty(),
+            onCheckedChange = { enabled ->
+                onUpdate {
+                    if (enabled) {
+                        PlanEditorLogic.enableSetLoads(it)
+                    } else {
+                        it.copy(setLoads = emptyList())
+                    }
+                }
+            },
+        )
+    }
+    if (item.setLoads.isNotEmpty()) {
+        item.setLoads.forEachIndexed { index, value ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    "Seria ${index + 1}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    modifier = Modifier.width(72.dp),
+                )
+                NumberField(
+                    value = formatKgInput(value),
+                    label = if (item.loadType == "percent") "Procent (%)" else "Ciężar (kg)",
+                    error = null,
+                    decimal = true,
+                    modifier = Modifier.weight(1f),
+                ) { raw ->
+                    parseKg(sanitizeDecimalInput(raw))?.let { parsed ->
+                        onUpdate {
+                            it.copy(
+                                setLoads = it.setLoads.mapIndexed { i, old ->
+                                    if (i == index) parsed else old
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (errors.load != null) {
+            Text(
+                errors.load,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
