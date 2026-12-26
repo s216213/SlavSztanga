@@ -12,7 +12,7 @@ pisana dla trenerów i zawodników, nie językiem commitów.
 
 - Nowy wygląd Figma 2026: krem, czerń i czerwień, duże promienie, pigułkowa nawigacja, web desktop i mobile, Android mobile.
 - Onboarding 3 kroki i zgłoszenia rekordów do akceptacji trenera.
-- Superadmin tylko w webie.
+- Superadmin tylko w webie. Ukryte konto całkowicie niewidoczne dla innych.
 
 ## 1.9.1 — 2026-12-25
 

@@ -28,6 +28,7 @@ pub struct AthleteRow {
     /// Czytelny identyfikator do adresów /athletes/<slug> (migracja 021).
     /// Generowany raz z display_name; zmiana nazwy go nie zmienia.
     pub slug: Option<String>,
+    pub hidden: bool,
 }
 
 /// Slug z imienia i nazwiska: małe litery, polskie znaki bez ogonków,
@@ -241,7 +242,7 @@ pub async fn load_athlete(
         AthleteRow,
         r#"select a.user_id, a.coach_id, a.group_id, a.weight_category, a.plan_visibility,
                   u.display_name, u.login, u.sex, g.name as group_name,
-                  a.birth_date, a.training_days, a.club_id, c.name as club_name, a.slug
+                  a.birth_date, a.training_days, a.club_id, c.name as club_name, a.slug, u.hidden
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id
@@ -282,6 +283,9 @@ pub fn can_see_athlete(actor: &Actor, row: &AthleteRow) -> bool {
     }
     if actor.is_superadmin() {
         return true;
+    }
+    if row.hidden {
+        return actor.id == row.user_id;
     }
     if actor.role == "coach" && row.coach_id == actor.id {
         return true;

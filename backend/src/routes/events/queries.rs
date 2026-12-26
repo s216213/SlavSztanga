@@ -36,6 +36,7 @@ pub(super) struct EventRow {
     pub(super) confirmed_count: i64,
     pub(super) created_at: DateTime<Utc>,
     pub(super) updated_at: DateTime<Utc>,
+    pub(super) hidden: bool,
 }
 
 pub(super) const EVENT_SELECT: &str = r#"select e.id, e.coach_id, e.name, e.kind, e.starts_at, e.ends_at,
@@ -84,7 +85,7 @@ pub(super) const ENTRY_SELECT: &str = r#"select ee.event_id, ee.athlete_id, u.di
        ee.status, ee.weight_category, ee.declared_snatch_kg,
        ee.declared_clean_and_jerk_kg, ee.body_weight_kg, ee.snatch_kg,
        ee.clean_and_jerk_kg, ee.place, ee.note, ee.withdrawal_requested_at,
-       ee.updated_at
+       ee.updated_at, u.hidden
    from event_entries ee
    join users u on u.id = ee.athlete_id
    left join athletes a on a.user_id = ee.athlete_id
@@ -451,14 +452,15 @@ pub(super) async fn event_detail(
     let visible_entries: Vec<serde_json::Value> = entries
         .iter()
         .filter(|entry| {
-            manage
-                || entry.athlete_id == me
-                || entry.snatch_kg.is_some()
-                || (i_am_going
-                    && matches!(
-                        entry.status.as_str(),
-                        "invited" | "confirmed" | "registered"
-                    ))
+            (!entry.hidden || actor.is_superadmin() || entry.athlete_id == me)
+                && (manage
+                    || entry.athlete_id == me
+                    || entry.snatch_kg.is_some()
+                    || (i_am_going
+                        && matches!(
+                            entry.status.as_str(),
+                            "invited" | "confirmed" | "registered"
+                        )))
         })
         .map(|entry| {
             let mut value = entry_json(entry);

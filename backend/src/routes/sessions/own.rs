@@ -342,7 +342,7 @@ pub(super) async fn pending_sessions(
            join athletes a on a.user_id = pa.athlete_id
            join users u on u.id = pa.athlete_id
            join plans p on p.id = pa.plan_id
-           where pa.confirmation_status = 'pending' and pa.archived_at is null
+           where pa.confirmation_status = 'pending' and pa.archived_at is null and (u.hidden = false or $1::bool)
              and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
            order by pa.assigned_date, pa.starts_at_time
            limit 200"#,

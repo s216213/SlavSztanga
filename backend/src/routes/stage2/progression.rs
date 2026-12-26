@@ -51,7 +51,7 @@ pub(super) async fn scoped_athlete_ids(
         (Uuid, Uuid),
         r#"select a.user_id, a.coach_id from athletes a
            join users u on u.id = a.user_id
-           where u.blocked = false and u.archived_at is null
+           where u.blocked = false and u.archived_at is null and (u.hidden = false or $1::bool)
              and ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
            order by u.display_name"#,
         actor.is_superadmin(),

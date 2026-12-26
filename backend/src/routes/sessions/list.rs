@@ -109,6 +109,7 @@ pub(super) async fn list_sessions(
              and ($7::text is null or pa.session_type = $7)
              and (not $8::bool or pa.source = 'athlete' or pa.program_id is not null
                   or pa.assigned_date between $9 and $10)
+             and (u.hidden = false or pa.athlete_id = $5 or $11::bool)
            order by pa.assigned_date, pa.starts_at_time, pa.created_at
            limit 1000"#,
         from,
@@ -120,7 +121,8 @@ pub(super) async fn list_sessions(
         &query.session_type,
         restrict_visibility,
         vis_from,
-        vis_to
+        vis_to,
+        actor.is_superadmin()
     )?;
     let rows: Vec<SessionListRow> = if restrict_visibility {
         rows.into_iter()
