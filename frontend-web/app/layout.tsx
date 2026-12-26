@@ -27,20 +27,20 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0d10",
+  themeColor: "#f6f1e7",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pl" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full">
-        <a href="#tresc" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent">
+        <a href="#tresc" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent">
           Przejdź do treści
         </a>
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('slavsztanga.theme');document.documentElement.dataset.theme=t==='light'||t==='dark'?t:'dark';}catch(e){document.documentElement.dataset.theme='dark';}",
+              "try{var t=localStorage.getItem('slavsztanga.theme');document.documentElement.dataset.theme=t==='light'||t==='dark'?t:'light';}catch(e){document.documentElement.dataset.theme='light';}",
           }}
         />
         <ServiceWorkerRegister />

@@ -160,8 +160,8 @@ export function EventsScreen() {
                 {dayEvents.slice(0, 2).map((event) => (
                   <span
                     key={event.id}
-                    className="mt-0.5 block truncate rounded-md px-1 py-0.5 text-[11px] font-semibold text-black"
-                    style={{ backgroundColor: EVENT_KIND_COLORS[event.kind] ?? EVENT_KIND_COLORS.other }}
+                    className="mt-0.5 block truncate rounded-full px-2 py-0.5 text-[11px] font-bold"
+                    style={{ backgroundColor: EVENT_KIND_COLORS[event.kind] ?? EVENT_KIND_COLORS.other, color: event.kind === "competition" ? "#fff7ed" : "#171310" }}
                     title={event.name}
                   >
                     {event.name}

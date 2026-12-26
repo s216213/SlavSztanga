@@ -75,7 +75,7 @@ export function SentHistory() {
 }
 
 const actionPrimary =
-  "inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-on-accent shadow-[0_10px_24px_-12px_rgba(212,245,66,0.9)] transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0";
+  "inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)] transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0";
 
 const actionLine =
   "inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-raised/50 px-4 text-[13px] font-bold text-paper transition-all duration-200 hover:border-accent/50 hover:text-accent-text";

@@ -85,10 +85,10 @@ export function LineChart({
             </text>
           </g>
         ) : null}
-        <polygon fill="rgba(212,245,66,0.12)" points={area} />
-        <polyline fill="none" stroke="#d4f542" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={line} />
+        <polygon fill="rgba(217,35,35,0.12)" points={area} />
+        <polyline fill="none" stroke="#d92323" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={line} />
         {coords.map((c, index) => (
-          <circle key={index} cx={c.x} cy={c.y} r="4" fill="#0b0d10" stroke="#d4f542" strokeWidth="2">
+          <circle key={index} cx={c.x} cy={c.y} r="4" fill="#0b0d10" stroke="#d92323" strokeWidth="2">
             <title>
               {c.point.x}: {fmt(c.point.y)}{unit ? ` ${unit}` : ""}
             </title>

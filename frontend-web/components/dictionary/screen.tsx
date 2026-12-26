@@ -66,7 +66,7 @@ export function DictionaryScreen() {
     <div className="flex flex-col gap-5">
       <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
         <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(212,245,66,0.55),transparent)]" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
@@ -96,7 +96,7 @@ export function DictionaryScreen() {
                   onClick={() => setView(key)}
                   className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold whitespace-nowrap transition-all duration-200 sm:px-4 ${
                     active
-                      ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(212,245,66,0.9)]"
+                      ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
                       : "text-mute hover:bg-raised hover:text-paper"
                   }`}
                 >
@@ -198,7 +198,7 @@ export function DictionaryScreen() {
                       aria-pressed={on}
                       className={`min-h-11 rounded-full px-3.5 text-sm transition-all duration-200 ${
                         on
-                          ? "bg-accent font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(212,245,66,0.9)]"
+                          ? "bg-accent font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]"
                           : "border border-line text-mute hover:border-accent/40 hover:text-paper"
                       }`}
                       onClick={() =>
@@ -424,7 +424,7 @@ export function DictionaryScreen() {
                       aria-pressed={on}
                       className={`min-h-11 rounded-full px-3.5 text-sm transition-all duration-200 ${
                         on
-                          ? "bg-accent font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(212,245,66,0.9)]"
+                          ? "bg-accent font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]"
                           : "border border-line text-mute hover:border-accent/40 hover:text-paper"
                       }`}
                       onClick={() =>

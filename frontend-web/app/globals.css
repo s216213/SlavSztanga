@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/*
+ * SlavSztanga — Figma Redesign 2026 (One UI × Material 3 Expressive, własne tokeny).
+ * Paleta: krem / czerń / czerwień. Duże promienie, pigułkowa nawigacja,
+ * dużo oddechu — premium i czytelnie na desktopie i telefonie, bez upychania.
+ * Jasny = kremowy (domyślny), ciemny = czerń z kremowym tekstem; akcent zawsze czerwień.
+ */
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --color-ink: var(--bg);
@@ -11,50 +17,66 @@
   --color-faint: var(--faint);
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
-  --color-on-accent: #0b0d10;
+  --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-info: var(--info);
+  /* Duże promienie M3 Expressive: karty 28-36 px, kontrolki pigułkowe. */
+  --radius-lg: 1rem;
+  --radius-xl: 1.375rem;
+  --radius-2xl: 1.75rem;
+  --radius-3xl: 2.25rem;
+  --radius-4xl: 2.75rem;
 }
 
 :root,
+[data-theme="light"] {
+  --cream: #f6f1e7;
+  --black: #171310;
+  --red: #d92323;
+  --bg: var(--cream);
+  --card: #fffdf7;
+  --raised: #efe5d3;
+  --line: #e2d5bf;
+  --text: var(--black);
+  --mute: #5c5142;
+  --faint: #7d6f5c;
+  --accent: var(--red);
+  --accent-hover: #b91c1c;
+  --accent-text: #b91c1c;
+  --on-accent: #fff7ed;
+  --danger: #b42318;
+  --good: #177245;
+  --warn: #b45309;
+  --info: #1d4ed8;
+  --field: #fffdf7;
+  --shadow-card: 0 24px 48px -32px rgba(23, 19, 16, 0.35);
+  color-scheme: light;
+}
+
 [data-theme="dark"] {
-  --bg: #07090c;
-  --card: #10161d;
-  --raised: #171f29;
-  --line: #262c35;
-  --text: #f2f4f6;
-  --mute: #9aa7b4;
-  --faint: #71717a;
-  --accent: #d4f542;
-  --accent-hover: #e2ff5c;
-  --accent-text: #d4f542;
+  --cream: #f6efe3;
+  --black: #0d0b09;
+  --red: #ff3b30;
+  --bg: var(--black);
+  --card: #1a1511;
+  --raised: #261d16;
+  --line: #3a2d20;
+  --text: var(--cream);
+  --mute: #cdbfa9;
+  --faint: #a08d72;
+  --accent: #e5322d;
+  --accent-hover: #ff3b30;
+  --accent-text: #ff7a6e;
+  --on-accent: #fff7ed;
   --danger: #ff6b63;
   --good: #4ade80;
   --warn: #f5c451;
-  --info: #7aa2ff;
-  --field: #07090c;
+  --info: #8fb0ff;
+  --field: #120e0b;
+  --shadow-card: 0 24px 48px -32px rgba(0, 0, 0, 0.9);
   color-scheme: dark;
-}
-
-[data-theme="light"] {
-  --bg: #f3f4f6;
-  --card: #ffffff;
-  --raised: #f7f8f6;
-  --line: #e4e4e7;
-  --text: #0b0d10;
-  --mute: #3f3f46;
-  --faint: #52525b;
-  --accent: #d4f542;
-  --accent-hover: #e2ff5c;
-  --accent-text: #3f6212;
-  --danger: #b42318;
-  --good: #15803d;
-  --warn: #b45309;
-  --info: #1d4ed8;
-  --field: #f3f4f6;
-  color-scheme: light;
 }
 
 html,
@@ -67,9 +89,11 @@ body {
 body {
   overflow-x: clip;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 15px;
+  line-height: 1.55;
+  letter-spacing: -0.005em;
   background:
-    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%),
+    radial-gradient(56rem 28rem at 88% -12%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%), radial-gradient(44rem 24rem at -10% 0%, color-mix(in srgb, var(--raised) 70%, transparent), transparent 60%),
     var(--bg);
   background-attachment: fixed;
 }
@@ -108,7 +132,7 @@ input[type="checkbox"]:not(.switch-input) {
   flex-shrink: 0;
   margin: 0;
   border: 1.5px solid var(--line);
-  border-radius: 0.35rem;
+  border-radius: 0.45rem;
   background: var(--field);
   display: inline-grid;
   place-content: center;
@@ -126,7 +150,7 @@ input[type="checkbox"]:not(.switch-input):checked::after {
   content: "";
   width: 0.32rem;
   height: 0.58rem;
-  border: solid #0b0d10;
+  border: solid var(--on-accent);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg) translate(-0.5px, -1px);
 }
@@ -139,11 +163,11 @@ input[type="time"]::-webkit-calendar-picker-indicator,
 input[type="date"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
   opacity: 0.85;
-  filter: invert(84%) sepia(62%) saturate(620%) hue-rotate(21deg) brightness(104%);
+  filter: invert(32%) sepia(88%) saturate(3200%) hue-rotate(348deg) brightness(88%);
 }
 [data-theme="light"] input[type="time"]::-webkit-calendar-picker-indicator,
 [data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(28%) sepia(48%) saturate(720%) hue-rotate(48deg) brightness(88%);
+  filter: invert(18%) sepia(92%) saturate(3400%) hue-rotate(350deg) brightness(82%);
 }
 
 input:focus-visible,
@@ -163,7 +187,7 @@ select {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 2.5rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23d4f542' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23d92323' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.85rem center;
   cursor: pointer;
@@ -263,8 +287,14 @@ select option:checked {
 [data-glass="on"] .app-card {
   background: linear-gradient(160deg, color-mix(in srgb, var(--raised) 93%, transparent), color-mix(in srgb, var(--card) 95%, transparent) 55%);
   backdrop-filter: blur(6px) saturate(1.1);
-  border-color: color-mix(in srgb, var(--line) 70%, rgba(212,245,66,0.25));
+  border-color: color-mix(in srgb, var(--line) 70%, rgba(217,35,35,0.28));
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 16px 40px -28px rgba(0,0,0,0.7);
 }
-[data-look="classic"] .app-card { border-radius: 12px; }
+[data-look="classic"] .app-card { border-radius: 28px; }
+.app-card { border-radius: 28px; box-shadow: var(--shadow-card); }
 .status-dot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent); }
+
+/* Redesign 2026: ekspresyjne nagłówki, spokojny rytm sekcji. */
+h1, h2, h3 { letter-spacing: -0.025em; text-wrap: balance; }
+p { text-wrap: pretty; }
+::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }

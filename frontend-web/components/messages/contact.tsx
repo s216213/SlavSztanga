@@ -94,7 +94,7 @@ export function CoachContactCard() {
               onClick={() => setDay(key)}
               className={`min-h-11 rounded-xl text-sm font-bold transition-all duration-200 disabled:opacity-50 ${
                 day === key
-                  ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(212,245,66,0.9)]"
+                  ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
                   : "text-mute hover:bg-raised hover:text-paper"
               }`}
             >

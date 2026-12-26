@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { LineChart } from "@/components/charts";
 import { BodyMassForm } from "@/components/body-mass-form";
+import { RecordSubmissions } from "@/components/record-submissions";
 import { PremiumDatePicker } from "@/components/date-picker";
 import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -139,7 +140,7 @@ export function RecordsScreen() {
       <PageTitle title={t.records} />
       {error ? <Banner kind="error">{error}</Banner> : null}
       {info ? <Banner kind="ok">{info}</Banner> : null}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((key) => (
           <Card key={key}>
             <p className="text-xs font-semibold tracking-wide text-faint uppercase">{lifts[key]}</p>
@@ -236,6 +237,7 @@ export function RecordsScreen() {
         />
         {bodyError ? <p className="mt-2 text-sm text-danger">{bodyError}</p> : null}
       </Card>
+      <RecordSubmissions variant="athlete" />
       <Card>
         <form onSubmit={addRecord} className="flex flex-wrap items-end gap-3">
           <Field label={t.records}>

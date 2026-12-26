@@ -25,7 +25,7 @@ export function ExerciseCard({
     <Card
       className={`flex flex-col rounded-[24px] p-4 sm:p-5 ${
         exercise.archived ? "border-dashed opacity-80" : ""
-      } ${isEditing ? "border-accent/60 shadow-[0_20px_44px_-24px_rgba(212,245,66,0.55)]" : ""}`}
+      } ${isEditing ? "border-accent/60 shadow-[0_20px_44px_-24px_rgba(217,35,35,0.55)]" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge tone="info">{categories[exercise.category] ?? exercise.category}</Badge>
@@ -84,7 +84,7 @@ export function ExerciseCard({
             type="button"
             disabled={busy}
             onClick={() => void onRestore(exercise)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(212,245,66,0.9)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
           >
             <Icon name="refresh" />
             Przywróć

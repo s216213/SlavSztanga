@@ -321,7 +321,7 @@ export function UsersScreen() {
               aria-label={`Ukryte konto: ${user.display_name} (${user.login})`}
               disabled={hiddenBusy === user.id}
               onClick={() => setHiddenConfirm(user)}
-              className="inline-flex min-h-11 shrink-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)] disabled:opacity-50"
+              className="inline-flex min-h-11 shrink-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[rgba(217,35,35,0.45)] disabled:opacity-50"
             >
               <span
                 className={`relative h-8 w-14 shrink-0 rounded-full border transition-colors duration-200 ${

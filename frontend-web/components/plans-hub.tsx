@@ -52,7 +52,7 @@ export function PlansHub({ tab }: { tab: PlansTab }) {
         />
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(212,245,66,0.55),transparent)]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]"
         />
         <div className="relative">
           <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
@@ -77,7 +77,7 @@ export function PlansHub({ tab }: { tab: PlansTab }) {
                   aria-current={active ? "page" : undefined}
                   className={`group relative overflow-hidden rounded-[24px] border p-4 transition-all duration-300 ease-[cubic-bezier(.22,1,.36,1)] sm:p-5 ${
                     active
-                      ? "border-accent/60 bg-[linear-gradient(140deg,rgba(212,245,66,0.16),rgba(212,245,66,0.04)_60%)] shadow-[0_20px_44px_-24px_rgba(212,245,66,0.55)]"
+                      ? "border-accent/60 bg-[linear-gradient(140deg,rgba(217,35,35,0.16),rgba(217,35,35,0.04)_60%)] shadow-[0_20px_44px_-24px_rgba(217,35,35,0.55)]"
                       : "border-line bg-ink/50 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-raised/70"
                   }`}
                 >
@@ -92,7 +92,7 @@ export function PlansHub({ tab }: { tab: PlansTab }) {
                       aria-hidden
                       className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl border transition ${
                         active
-                          ? "border-accent bg-accent text-on-accent shadow-[0_12px_28px_-12px_rgba(212,245,66,0.95)]"
+                          ? "border-accent bg-accent text-on-accent shadow-[0_12px_28px_-12px_rgba(217,35,35,0.95)]"
                           : "border-line bg-raised text-mute group-hover:border-accent/40 group-hover:text-accent-text"
                       }`}
                     >

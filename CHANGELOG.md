@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.9.3 — 2026-12-26
+
+- Nowy wygląd Figma 2026: krem, czerń i czerwień, duże promienie, pigułkowa nawigacja, web desktop i mobile, Android mobile.
+- Onboarding 3 kroki i zgłoszenia rekordów do akceptacji trenera.
+- Superadmin tylko w webie.
+
 ## 1.9.1 — 2026-12-25
 
 - Zawodnik może być w kilku grupach naraz (cały klub, kategoria wagowa, grupa wiekowa): wybór chipsami w webie i apce trenera, chipsy w profilu i rankingu.

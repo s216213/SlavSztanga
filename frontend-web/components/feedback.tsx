@@ -93,7 +93,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               <button
                 ref={cancelRef}
                 type="button"
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-line px-4 text-sm font-semibold"
+                className="inline-flex min-h-12 items-center justify-center rounded-full border border-line px-4 text-sm font-semibold"
                 onClick={() => {
                   confirmState.resolve(false);
                   setConfirmState(null);

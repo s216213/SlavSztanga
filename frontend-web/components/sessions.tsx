@@ -385,7 +385,7 @@ export function SessionsCalendarCard({ athletes }: { athletes?: Athlete[] }) {
         <div>
           <h2 className="text-xl font-semibold">Kalendarz sesji — {weekLabel(weekStart)}</h2>
           <p className="mt-1 text-sm text-mute">
-            Kolor oznacza miejsce treningu: limonka klub, błękit siłownia publiczna, bursztyn dom,
+            Kolor oznacza miejsce treningu: czerwień klub, błękit siłownia publiczna, bursztyn dom,
             fiolet inne miejsce.
           </p>
         </div>

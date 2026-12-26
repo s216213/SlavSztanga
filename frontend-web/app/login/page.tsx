@@ -42,14 +42,15 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <p className="mb-2 text-[30px] font-black tracking-[-0.02em]">
+    <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-5 py-10 sm:px-6">
+      <p className="mb-2 text-[44px] leading-none font-black tracking-[-0.04em] sm:text-[56px]">
         {t.app}
         <span className="text-accent">.</span>
       </p>
-      <p className="mb-6 text-xs font-semibold tracking-[0.14em] text-faint uppercase">CKS Slavia · Ruda Śląska</p>
+      <p className="mb-8 text-xs font-black tracking-[0.18em] text-mute uppercase">CKS Slavia · Ruda Śląska</p>
       <Card>
-        <h1 className="text-lg font-semibold">{t.loginTitle}</h1>
+        <h1 className="text-[22px] font-black tracking-[-0.02em]">{t.loginTitle}</h1>
+        <p className="mt-1 text-[15px] leading-relaxed text-mute">Plan, rekordy i zawody — w jednym, spokojnym miejscu.</p>
         {flags.maintenance_mode ? <div className="mt-4"><Banner kind="warn">Tryb konserwacji{flags.maintenance_message ? `: ${flags.maintenance_message}` : "."} Zalogować może się tylko superadmin.</Banner></div> : null}
         <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-4">
           {error ? <Banner kind="error">{error}</Banner> : null}

@@ -71,7 +71,7 @@ export function RankingScreen() {
     <div className="flex flex-col gap-5">
       <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
         <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(212,245,66,0.55),transparent)]" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
@@ -95,7 +95,7 @@ export function RankingScreen() {
                 key={label}
                 className={`min-w-[76px] rounded-2xl border px-3.5 py-3 text-center backdrop-blur ${
                   hero
-                    ? "border-accent/40 bg-accent/10 shadow-[0_14px_32px_-18px_rgba(212,245,66,0.9)]"
+                    ? "border-accent/40 bg-accent/10 shadow-[0_14px_32px_-18px_rgba(217,35,35,0.9)]"
                     : "border-line bg-ink/50"
                 }`}
               >
@@ -119,7 +119,7 @@ export function RankingScreen() {
                   onClick={() => setGroupFilter(group)}
                   className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
                     active
-                      ? "border-accent/60 bg-accent/15 text-accent-text shadow-[0_10px_24px_-16px_rgba(212,245,66,0.9)]"
+                      ? "border-accent/60 bg-accent/15 text-accent-text shadow-[0_10px_24px_-16px_rgba(217,35,35,0.9)]"
                       : "border-line text-mute hover:border-accent/40 hover:text-paper"
                   }`}
                 >
@@ -173,7 +173,7 @@ export function RankingScreen() {
                       aria-hidden
                       className={`mt-3 w-full rounded-t-2xl border border-b-0 ${podiumHeight(row.rank)} ${
                         row.rank === 1
-                          ? "border-accent/50 bg-[linear-gradient(180deg,rgba(212,245,66,0.28),rgba(212,245,66,0.05))] shadow-[0_-12px_36px_-18px_rgba(212,245,66,0.9)]"
+                          ? "border-accent/50 bg-[linear-gradient(180deg,rgba(217,35,35,0.28),rgba(217,35,35,0.05))] shadow-[0_-12px_36px_-18px_rgba(217,35,35,0.9)]"
                           : "border-line bg-[linear-gradient(180deg,var(--raised),transparent)]"
                       } grid place-items-start justify-items-center pt-2`}
                     >
@@ -192,7 +192,7 @@ export function RankingScreen() {
             {visibleRows.map((row) => (
               <Card
                 key={row.athlete_id}
-                className={`rounded-[24px] p-4 ${row.athlete_id === myId ? "border-accent/60 shadow-[0_20px_44px_-24px_rgba(212,245,66,0.55)]" : ""}`}
+                className={`rounded-[24px] p-4 ${row.athlete_id === myId ? "border-accent/60 shadow-[0_20px_44px_-24px_rgba(217,35,35,0.55)]" : ""}`}
               >
                 <div className="flex items-center gap-2">
                   {place(row)}
@@ -206,7 +206,7 @@ export function RankingScreen() {
                       aria-label={`Porównaj: ${row.display_name}`}
                       checked={compare.includes(row.athlete_id)}
                       onChange={() => toggleCompare(row.athlete_id)}
-                      className="h-5 w-5 accent-[#d4f542]"
+                      className="h-5 w-5 accent-[#d92323]"
                     />
                     Porównaj
                   </label>
@@ -248,7 +248,7 @@ export function RankingScreen() {
                   key={row.athlete_id}
                   className={`grid grid-cols-[2.75rem_2.5rem_1.6fr_1fr_1fr_1fr_1fr] items-center gap-2 px-4 py-2.5 text-sm transition-colors ${
                     row.athlete_id === myId
-                      ? "bg-[linear-gradient(120deg,rgba(212,245,66,0.1),transparent_55%)]"
+                      ? "bg-[linear-gradient(120deg,rgba(217,35,35,0.1),transparent_55%)]"
                       : row.rank <= 3 && row.sinclair != null
                         ? "bg-raised/40"
                         : "hover:bg-raised/40"
@@ -259,7 +259,7 @@ export function RankingScreen() {
                       type="checkbox"
                       checked={compare.includes(row.athlete_id)}
                       onChange={() => toggleCompare(row.athlete_id)}
-                      className="h-5 w-5 accent-[#d4f542]"
+                      className="h-5 w-5 accent-[#d92323]"
                     />
                   </label>
                   {place(row)}
@@ -355,7 +355,7 @@ export function RankingScreen() {
               onClick={() => setTab(item.key)}
               className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
                 tab === item.key
-                  ? "border-accent/60 bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(212,245,66,0.9)]"
+                  ? "border-accent/60 bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
                   : "border-line text-mute hover:border-accent/40 hover:text-paper"
               }`}
             >
@@ -381,7 +381,7 @@ export function RankingScreen() {
             {rankedPeriod.map((row, index) => (
               <Card
                 key={row.athlete_id}
-                className={`rounded-[24px] p-4 sm:p-5 ${index === 0 ? "border-accent/50 shadow-[0_20px_44px_-24px_rgba(212,245,66,0.55)]" : ""}`}
+                className={`rounded-[24px] p-4 sm:p-5 ${index === 0 ? "border-accent/50 shadow-[0_20px_44px_-24px_rgba(217,35,35,0.55)]" : ""}`}
               >
                 <div className="flex items-center gap-3">
                   {index < 3 ? (

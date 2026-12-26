@@ -77,13 +77,13 @@ export function NotificationsScreen() {
   ] as const;
   return (
     <div className="flex flex-col gap-5">
-      {/* Nagłówek skrzynki: ciemny panel, limonkowa poświata, liczniki ról. */}
+      {/* Nagłówek skrzynki: kremowy panel, czerwona poświata, liczniki ról. */}
       <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
         <span
           aria-hidden
           className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl"
         />
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(212,245,66,0.55),transparent)]" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
@@ -111,7 +111,7 @@ export function NotificationsScreen() {
                 key={label}
                 className={`min-w-[76px] rounded-2xl border px-3.5 py-3 text-center backdrop-blur ${
                   hero
-                    ? "border-accent/40 bg-accent/10 shadow-[0_14px_32px_-18px_rgba(212,245,66,0.9)]"
+                    ? "border-accent/40 bg-accent/10 shadow-[0_14px_32px_-18px_rgba(217,35,35,0.9)]"
                     : "border-line bg-ink/50"
                 }`}
               >
@@ -175,7 +175,7 @@ export function NotificationsScreen() {
                   }}
                   className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold whitespace-nowrap transition-all duration-200 sm:px-4 ${
                     active
-                      ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(212,245,66,0.9)]"
+                      ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
                       : "text-mute hover:bg-raised hover:text-paper"
                   }`}
                 >
@@ -240,7 +240,7 @@ export function NotificationsScreen() {
                 onClick={() => setFilter(key)}
                 className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold transition-all duration-200 ${
                   active
-                    ? "border-accent/60 bg-accent/15 text-accent-text shadow-[0_10px_24px_-16px_rgba(212,245,66,0.9)]"
+                    ? "border-accent/60 bg-accent/15 text-accent-text shadow-[0_10px_24px_-16px_rgba(217,35,35,0.9)]"
                     : "border-line text-mute hover:border-accent/40 hover:text-paper"
                 }`}
               >
@@ -263,7 +263,7 @@ export function NotificationsScreen() {
         <div className="rounded-[28px] border border-dashed border-line bg-card/60 px-6 py-12 text-center sm:py-16">
           <span
             aria-hidden
-            className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] border border-accent/40 bg-accent/10 text-accent-text shadow-[0_16px_36px_-18px_rgba(212,245,66,0.9)]"
+            className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] border border-accent/40 bg-accent/10 text-accent-text shadow-[0_16px_36px_-18px_rgba(217,35,35,0.9)]"
           >
             <Icon name={filter === "unread" && rows.length > 0 ? "checkCheck" : "notifications"} />
           </span>
@@ -281,7 +281,7 @@ export function NotificationsScreen() {
           </p>
           <Link
             href={mode === "athlete" ? "/today" : "/plans"}
-            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent shadow-[0_12px_28px_-12px_rgba(212,245,66,0.9)] transition hover:bg-[var(--accent-hover)]"
+            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent shadow-[0_12px_28px_-12px_rgba(217,35,35,0.9)] transition hover:bg-[var(--accent-hover)]"
           >
             {mode === "athlete" ? "Przejdź do treningu" : "Przejdź do planów"}
             <Icon name="arrowRight" />
@@ -303,7 +303,7 @@ export function NotificationsScreen() {
                     <article
                       className={`note-in relative flex gap-3.5 p-4 transition-colors duration-200 sm:gap-4 sm:p-5 ${
                         isUnread
-                          ? "bg-[linear-gradient(120deg,rgba(212,245,66,0.07),transparent_55%)]"
+                          ? "bg-[linear-gradient(120deg,rgba(217,35,35,0.07),transparent_55%)]"
                           : "hover:bg-raised/40"
                       }`}
                       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
@@ -311,7 +311,7 @@ export function NotificationsScreen() {
                       {isUnread ? (
                         <span
                           aria-hidden
-                          className="absolute inset-y-0 left-0 w-[3px] bg-[linear-gradient(180deg,var(--accent),rgba(212,245,66,0.25))]"
+                          className="absolute inset-y-0 left-0 w-[3px] bg-[linear-gradient(180deg,var(--accent),rgba(217,35,35,0.25))]"
                         />
                       ) : null}
                       <NoteKindIcon kind={row.kind} unread={isUnread} />
@@ -352,7 +352,7 @@ export function NotificationsScreen() {
                           <Link
                             href={noteHref(row)}
                             onClick={() => void readOne(row)}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(212,245,66,0.9)] transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0"
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)] transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0"
                           >
                             Otwórz
                             <Icon name="arrowRight" />

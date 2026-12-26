@@ -183,7 +183,7 @@ export function PlansScreen() {
               key={iso}
               type="button"
               onClick={() => setDay(iso)}
-              className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-bold transition-all duration-200 ${active ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(212,245,66,0.9)]" : "border border-line text-mute hover:border-accent/40 hover:text-paper"}`}
+              className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-bold transition-all duration-200 ${active ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]" : "border border-line text-mute hover:border-accent/40 hover:text-paper"}`}
             >
               {weekdayPl(iso)}
             </button>

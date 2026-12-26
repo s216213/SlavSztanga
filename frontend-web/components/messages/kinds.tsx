@@ -59,7 +59,7 @@ export const KIND_LABELS: Record<string, string> = {
 type KindVisual = { icon: string; tile: string; chip: string };
 
 const ACCENT: Omit<KindVisual, "icon"> = {
-  tile: "border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(212,245,66,0.9)]",
+  tile: "border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]",
   chip: "border-accent/40 bg-accent/10 text-accent-text",
 };
 
@@ -133,7 +133,7 @@ export function noteHref(note: Note): string {
   return "/notifications";
 }
 
-/** Kafelek z ikoną typu powiadomienia; nieprzeczytane mają limonkową kropkę. */
+/** Kafelek z ikoną typu powiadomienia; nieprzeczytane mają czerwoną kropkę. */
 export function NoteKindIcon({ kind, unread = false }: { kind: string; unread?: boolean }) {
   const visual = kindVisual(kind);
   return (
@@ -161,7 +161,7 @@ export function NoteKindBadge({ kind }: { kind: string }) {
   );
 }
 
-/** Badge roli odbiorcy: Trener = limonka, Zawodnik = neutralny z kropką. */
+/** Badge roli odbiorcy: Trener = czerwień, Zawodnik = neutralny z kropką. */
 export function AudienceBadge({ audience }: { audience: NoteAudience }) {
   const coach = audience === "coach";
   return (
@@ -191,7 +191,7 @@ export function CardHeading({
     <div className="flex items-start gap-3">
       <span
         aria-hidden
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(212,245,66,0.9)]"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]"
       >
         <Icon name={icon} />
       </span>

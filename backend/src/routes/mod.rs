@@ -18,6 +18,7 @@ mod plans;
 mod platform;
 #[path = "programs/mod.rs"]
 mod programs;
+mod record_submissions;
 mod report;
 pub mod schedule;
 #[path = "sessions/mod.rs"]
@@ -81,6 +82,7 @@ fn v1() -> axum::Router<AppState> {
         .merge(transfer::router())
         .merge(stage2::router())
         .merge(report::router())
+        .merge(record_submissions::router())
         .merge(schedule::router())
         .merge(sessions::router())
         .merge(platform::router())

@@ -16,7 +16,7 @@ export function useShell() {
   const router = useRouter();
   const [unread, setUnread] = useState(0);
   const [theme, setTheme] = useState(() =>
-    typeof window === "undefined" ? "dark" : (localStorage.getItem("slavsztanga.theme") ?? "dark"),
+    typeof window === "undefined" ? "light" : (localStorage.getItem("slavsztanga.theme") ?? "light"),
   );
   const [viewAs, setViewAs] = useState<string | null>(() => (typeof window === "undefined" ? null : readView()));
   // Arkusz/paleta otwarte tylko dla bieżącej ścieżki — nawigacja sama je zamyka.

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Wspólny modal premium (ciemny panel + limonka): formularze i potwierdzenia
+ * Wspólny modal premium (kremowy panel + czerwień): formularze i potwierdzenia
  * zamiast osadzonych kart na stronie. Telefon: arkusz od dołu, desktop:
  * wyśrodkowany panel. Zamykanie Esc i klikiem tła, fokus na pierwszym polu,
  * pułapka fokusu (Tab) i zwrot fokusu do elementu otwierającego.
@@ -89,9 +89,9 @@ export function Modal({
   // Flaga modals=off: ten sam formularz inline na stronie, bez overlayu.
   if (!flags.modals) {
     return (
-      <section aria-label={title} className="app-card rounded-[24px] border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-5">
+      <section aria-label={title} className="app-card rounded-[32px] border border-line bg-card p-6">
         <div className="mb-4 flex items-start gap-3">
-          {icon ? <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text"><Icon name={icon} /></span> : null}
+          {icon ? <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-accent/40 bg-accent/15 text-accent-text"><Icon name={icon} /></span> : null}
           <div className="min-w-0 flex-1"><h2 className="text-lg font-extrabold">{title}</h2>{hint ? <p className="mt-1 text-sm text-mute">{hint}</p> : null}</div>
           <button type="button" onClick={onClose} aria-label="Zamknij" className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line text-mute"><Icon name="close" /></button>
         </div>
@@ -114,13 +114,13 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`sheet-up relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] shadow-[0_32px_80px_-24px_rgba(0,0,0,0.95)] outline-none sm:rounded-[28px] ${
+        className={`sheet-up relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[36px] border border-line bg-card shadow-[0_32px_80px_-24px_rgba(0,0,0,0.95)] outline-none sm:rounded-[36px] ${
           wide ? "sm:max-w-2xl" : "sm:max-w-lg"
         }`}
       >
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(212,245,66,0.55),transparent)]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]"
         />
         <span
           aria-hidden
@@ -130,7 +130,7 @@ export function Modal({
           {icon ? (
             <span
               aria-hidden
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(212,245,66,0.9)]"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]"
             >
               <Icon name={icon} />
             </span>

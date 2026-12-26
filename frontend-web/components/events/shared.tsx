@@ -84,7 +84,7 @@ export function eventCountdown(event: SportEvent): string | null {
 }
 
 export const EVENT_KIND_COLORS: Record<string, string> = {
-  competition: "#d4f542",
+  competition: "#d92323",
   camp: "#2dd4bf",
   medical: "#60a5fa",
   other: "#fbbf24",

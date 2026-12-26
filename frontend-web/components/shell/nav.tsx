@@ -143,9 +143,9 @@ export function SidebarLink({ item, pathname, unread }: { item: NavItem; pathnam
       href={item.href}
       aria-current={active ? "page" : undefined}
       aria-label={item.badge && unread > 0 ? `${item.label}: ${unread} nieprzeczytanych` : item.label}
-      className={`flex min-h-12 items-center gap-3 rounded-2xl px-3 text-sm font-semibold transition-all duration-300 ${ease} ${
+      className={`flex min-h-12 items-center gap-3 rounded-full px-4 text-[15px] font-bold transition-all duration-300 ${ease} ${
         active
-          ? "bg-accent text-on-accent shadow-[0_10px_28px_-12px_rgba(212,245,66,0.85)]"
+          ? "bg-accent text-on-accent shadow-[0_10px_28px_-12px_rgba(217,35,35,0.85)]"
           : "text-mute hover:bg-raised hover:text-paper"
       }`}
     >
@@ -165,13 +165,13 @@ export function RailLink({ item, pathname, unread }: { item: NavItem; pathname: 
       href={item.href}
       aria-current={active ? "page" : undefined}
       aria-label={item.badge && unread > 0 ? `${item.label}: ${unread} nieprzeczytanych` : item.label}
-      className={`flex min-h-14 w-16 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 text-[11px] leading-tight font-semibold transition-all duration-300 ${ease} ${
+      className={`flex min-h-14 w-[68px] flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 text-[11px] leading-tight font-semibold transition-all duration-300 ${ease} ${
         active ? "text-accent-text" : "text-mute hover:text-paper"
       }`}
     >
       <span
-        className={`relative grid h-8 w-12 place-items-center rounded-full transition-all duration-300 ${ease} ${
-          active ? "bg-accent text-on-accent shadow-[0_8px_24px_-10px_rgba(212,245,66,0.85)]" : ""
+        className={`relative grid h-9 w-14 place-items-center rounded-full transition-all duration-300 ${ease} ${
+          active ? "bg-accent text-on-accent shadow-[0_8px_24px_-10px_rgba(217,35,35,0.85)]" : ""
         }`}
       >
         <Icon name={item.icon} />

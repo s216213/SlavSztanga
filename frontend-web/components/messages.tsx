@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Komunikacja i powiadomienia weba (premium 2.0: ciemny panel, limonka, Inter).
+ * Komunikacja i powiadomienia weba (Redesign 2026: krem, czerń, czerwień, Inter).
  * Karty kontaktu/wysyłki, historia wysyłek oraz wspólne elementy wiersza
  * skrzynki: ikona i kolor per typ powiadomienia, badge roli, akcje kontekstowe.
  */

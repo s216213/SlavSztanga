@@ -7,6 +7,7 @@ import { ProgressionPanel } from "@/components/stage2";
 import { TeamSinclairCard } from "@/components/ranking";
 import { LocationStatsCard, PendingSessionsCard } from "@/components/sessions";
 import { PremiumDatePicker } from "@/components/date-picker";
+import { RecordSubmissions } from "@/components/record-submissions";
 import { Modal } from "@/components/modal";
 import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
 import type { PlanListItem } from "@/lib/types";
@@ -206,6 +207,9 @@ export function DashboardScreen() {
           ) : null}
         </>
       ) : null}
+      <div className="mb-5 empty:mb-0">
+        <RecordSubmissions variant="review" />
+      </div>
       <div className="mb-5">
         <TeamSinclairCard />
       </div>

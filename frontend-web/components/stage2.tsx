@@ -3,7 +3,7 @@
 /**
  * Etap 2 weba: plan startu na zawodach (próby deklarowane, talerze na
  * pomoście) i propozycje progresji do akceptacji trenera.
- * Ciemny motyw + limonka, jak reszta weba.
+ * Redesign 2026: krem, czerń i czerwień, jak reszta weba.
  */
 
 export { BarbellPlates, PlateCalculator } from "./stage2/plates";

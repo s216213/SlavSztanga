@@ -36,7 +36,7 @@ export function GroupPicker({
               onClick={() => onChange(toggleGroupId(selected, group.id))}
               className={`inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-4 text-sm font-bold break-words transition-all duration-200 ${
                 active
-                  ? "border-accent bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(212,245,66,0.9)]"
+                  ? "border-accent bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
                   : "border-line text-mute hover:border-accent/40 hover:text-paper"
               }`}
             >

@@ -411,7 +411,7 @@ export function TrainingScheduleCard() {
                   onClick={() => setForm({ ...form, weekday: key })}
                   className={`min-h-11 rounded-xl text-sm font-bold transition ${
                     form.weekday === key
-                      ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(212,245,66,0.9)]"
+                      ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
                       : "text-mute hover:bg-raised hover:text-paper"
                   }`}
                 >
@@ -449,7 +449,7 @@ export function TrainingScheduleCard() {
               type="checkbox"
               checked={form.active}
               onChange={(e) => setForm({ ...form, active: e.target.checked })}
-              className="h-5 w-5 shrink-0 accent-[#d4f542]"
+              className="h-5 w-5 shrink-0 accent-[#d92323]"
             />
           </label>
           {formError ? (

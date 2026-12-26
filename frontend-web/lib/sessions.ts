@@ -21,10 +21,10 @@ export const SESSION_TYPE_LABELS: Record<SessionType, string> = {
   recovery: "Regeneracja",
 };
 
-// Kolory miejsca w kalendarzu (web: ciemny motyw + limonka; pozostałe
+// Kolory miejsca w kalendarzu (web: krem + czerwień; pozostałe
 // miejsca mają własne, rozróżnialne akcenty).
 export const LOCATION_COLORS: Record<LocationType, { dot: string; chip: string }> = {
-  club: { dot: "#a3e635", chip: "border-lime-400/50 bg-lime-400/10 text-lime-200" },
+  club: { dot: "#d92323", chip: "border-red-600/40 bg-red-600/10 text-red-700" },
   public_gym: { dot: "#38bdf8", chip: "border-sky-400/50 bg-sky-400/10 text-sky-200" },
   home: { dot: "#fbbf24", chip: "border-amber-400/50 bg-amber-400/10 text-amber-200" },
   other: { dot: "#c084fc", chip: "border-purple-400/50 bg-purple-400/10 text-purple-200" },

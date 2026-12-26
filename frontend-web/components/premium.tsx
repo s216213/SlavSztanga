@@ -224,7 +224,7 @@ export function ConfettiBurst({ active }: { active: boolean }) {
       Array.from({ length: 36 }, (_, index) => ({
         left: (index * 37) % 100,
         delay: (index % 9) * 60,
-        color: ["#d4f542", "#f5c451", "#7aa2ff", "#ff6b63", "#4ade80"][index % 5],
+        color: ["#d92323", "#f5c451", "#7aa2ff", "#ff6b63", "#4ade80"][index % 5],
         rotate: (index * 53) % 360,
       })),
     [],

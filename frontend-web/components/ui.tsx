@@ -8,7 +8,7 @@ import { APP_VERSION } from "@/lib/version";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`app-card rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-shadow hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_48px_-28px_rgba(0,0,0,0.85)] ${className}`}>
+    <section className={`app-card rounded-[28px] border border-line bg-card p-5 sm:p-6 shadow-[var(--shadow-card)] ${className}`}>
       {children}
     </section>
   );
@@ -36,7 +36,7 @@ export function Switch({
   hint?: string;
 }) {
   return (
-    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-2xl border border-line bg-ink px-4 py-3 transition-colors hover:border-accent/40">
+    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-[24px] border border-line bg-ink px-4 py-3 transition-colors hover:border-accent/40">
       <span className="min-w-0">
         <span className="block text-sm font-semibold text-paper">{label}</span>
         {hint ? <span className="mt-0.5 block text-xs text-mute">{hint}</span> : null}
@@ -48,7 +48,7 @@ export function Switch({
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
         />
-        <span className="pointer-events-none absolute inset-0 rounded-full bg-line transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-[rgba(212,245,66,0.45)]" />
+        <span className="pointer-events-none absolute inset-0 rounded-full bg-line transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-[rgba(217,35,35,0.45)]" />
         <span className="pointer-events-none absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-paper shadow-[0_4px_12px_-6px_rgba(0,0,0,0.8)] transition-transform peer-checked:translate-x-5 peer-checked:bg-on-accent" />
       </span>
     </label>
@@ -57,10 +57,10 @@ export function Switch({
 
 export function PageTitle({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl leading-tight sm:text-[30px] font-extrabold tracking-[-0.02em]">{title}</h1>
-        {hint ? <p className="mt-1 text-sm text-mute">{hint}</p> : null}
+        <h1 className="text-[28px] leading-[1.08] sm:text-[36px] font-black tracking-[-0.02em]">{title}</h1>
+        {hint ? <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-mute">{hint}</p> : null}
       </div>
       {action}
     </header>
@@ -107,7 +107,7 @@ export function Field({
 }
 
 export const fieldClass =
-  "min-h-11 w-full min-w-0 rounded-xl border border-line bg-ink px-3 text-sm text-paper outline-none transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)]";
+  "min-h-12 w-full min-w-0 rounded-[22px] border border-line bg-ink px-4 py-2 text-[15px] text-paper outline-none transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:ring-[rgba(217,35,35,0.45)]";
 
 export function Banner({ kind, children }: { kind: "error" | "ok" | "warn"; children: ReactNode }) {
   const tone = {
@@ -116,7 +116,7 @@ export function Banner({ kind, children }: { kind: "error" | "ok" | "warn"; chil
     warn: "border-warn text-paper",
   }[kind];
   return (
-    <p role={kind === "error" ? "alert" : "status"} className={`rounded-xl border bg-card px-4 py-3 text-sm ${tone}`}>
+    <p role={kind === "error" ? "alert" : "status"} className={`rounded-[24px] border bg-card px-5 py-4 text-[15px] leading-relaxed ${tone}`}>
       {children}
     </p>
   );
@@ -138,7 +138,7 @@ export function Badge({
   children: ReactNode;
 }) {
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeTone[tone]}`}>
+    <span className={`inline-flex min-h-7 items-center rounded-full border px-3 py-1 text-xs font-bold ${badgeTone[tone]}`}>
       {children}
     </span>
   );
@@ -173,7 +173,7 @@ export function Button({
       form={form}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold outline-none transition-all duration-150 hover:-translate-y-px active:translate-y-0 focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)] disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold outline-none transition-all duration-150 hover:-translate-y-px active:translate-y-0 focus-visible:ring-2 focus-visible:ring-[rgba(217,35,35,0.45)] disabled:opacity-50 ${styles} ${className}`}
     >
       {children}
     </button>
@@ -196,16 +196,16 @@ export function Empty({
   className?: string;
 }) {
   return (
-    <div className={`rounded-2xl border border-dashed border-line px-5 py-8 text-center ${className}`}>
+    <div className={`rounded-[32px] border border-dashed border-line bg-card/60 px-6 py-10 text-center ${className}`}>
       <p className="text-lg font-semibold">{title}</p>
       {text ? <p className="mt-1 text-sm text-mute">{text}</p> : null}
       {href && action ? (
-        <Link href={href} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent">
+        <Link href={href} className="mt-5 inline-flex min-h-12 items-center rounded-full bg-accent px-5 text-sm font-bold text-on-accent">
           {action}
         </Link>
       ) : null}
       {onAction && action ? (
-        <button type="button" onClick={onAction} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent">
+        <button type="button" onClick={onAction} className="mt-5 inline-flex min-h-12 items-center rounded-full bg-accent px-5 text-sm font-bold text-on-accent">
           {action}
         </button>
       ) : null}
@@ -216,10 +216,10 @@ export function Empty({
 export function Pending() {
   return (
     <div className="grid gap-3" aria-busy="true" aria-label={t.loading}>
-      <div className="skeleton h-10 w-56 rounded-xl" />
-      <div className="skeleton h-24 rounded-2xl" />
-      <div className="skeleton h-24 rounded-2xl" />
-      <div className="skeleton h-24 rounded-2xl" />
+      <div className="skeleton h-12 w-56 rounded-full" />
+      <div className="skeleton h-28 rounded-[28px]" />
+      <div className="skeleton h-28 rounded-[28px]" />
+      <div className="skeleton h-28 rounded-[28px]" />
     </div>
   );
 }
@@ -232,7 +232,7 @@ export function Initials({ name }: { name: string }) {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
   return (
-    <span aria-hidden className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full bg-raised text-sm font-semibold text-paper">
+    <span aria-hidden className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--text)] text-sm font-black text-[var(--bg)]">
       {letters || "?"}
     </span>
   );

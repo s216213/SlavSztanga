@@ -30,10 +30,10 @@ import javax.inject.Singleton
 
 /** Tokeny wyglądu 2.0: kolory marki/statusów, promienie i ruch. */
 object SlavTokens {
-    val BrandRed = Color(0xFFD32F2F)
+    val BrandRed = Color(0xFFD92323)
     val BrandRedBright = Color(0xFFFF4B3E)
     val BrandRedDeep = Color(0xFF9E1B1B)
-    val DarkBackground = Color(0xFF0B0F14)
+    val DarkBackground = Color(0xFF171310)
     val DarkSecondaryText = Color(0xFF9AA7B4)
     val Warning = Color(0xFFFFB224)
     val Success = Color(0xFF2DD4BF)
@@ -41,11 +41,11 @@ object SlavTokens {
     val EventCamp = Color(0xFFA78BFA)
     val EventMedical = Color(0xFF4DA3FF)
 
-    val CardRadius = 20.dp
-    val CardRadiusLarge = 26.dp
-    val SheetRadius = 30.dp
-    val ScreenPadding = 16.dp
-    val CardPadding = 16.dp
+    val CardRadius = 28.dp
+    val CardRadiusLarge = 36.dp
+    val SheetRadius = 36.dp
+    val ScreenPadding = 20.dp
+    val CardPadding = 20.dp
     val SectionSpacing = 14.dp
 }
 
@@ -110,8 +110,8 @@ enum class AccentColor(
     val darkInversePrimary: Color,
 ) {
     RED(
-        "czerwien", "Czerwień", Color(0xFFD32F2F),
-        Color(0xFFD32F2F), Color(0xFFFFFFFF), Color(0xFFFFDAD6), Color(0xFF5F1410), Color(0xFFFF8A7A),
+        "czerwien", "Czerwień", Color(0xFFD92323),
+        Color(0xFFD92323), Color(0xFFFFFFFF), Color(0xFFFFDAD6), Color(0xFF5F1410), Color(0xFFFF8A7A),
         Color(0xFFFF4B3E), Color(0xFFFFFFFF), Color(0xFF5A1A12), Color(0xFFFFD9D2), Color(0xFFC62828),
     ),
     LIME(

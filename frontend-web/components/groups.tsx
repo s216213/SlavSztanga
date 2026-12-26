@@ -235,7 +235,7 @@ export function GroupsScreen() {
                             <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-raised">
                               <input
                                 type="checkbox"
-                                className="h-5 w-5 accent-[#d4f542]"
+                                className="h-5 w-5 accent-[#d92323]"
                                 checked={checked}
                                 onChange={(event) => {
                                   setSelected((current) => {

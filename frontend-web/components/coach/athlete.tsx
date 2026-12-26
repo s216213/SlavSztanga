@@ -97,7 +97,7 @@ function MutedNotificationsCard({ id, displayName }: { id: string; displayName: 
           aria-label={`Wycisz powiadomienia zawodnika ${displayName}`}
           disabled={muted == null || busy}
           onClick={() => void toggle()}
-          className="inline-flex min-h-11 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[rgba(212,245,66,0.45)] disabled:opacity-50"
+          className="inline-flex min-h-11 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[rgba(217,35,35,0.45)] disabled:opacity-50"
         >
           <span
             className={`relative h-8 w-14 shrink-0 rounded-full border transition-colors duration-200 ${
@@ -227,7 +227,7 @@ export function AthleteScreen({ id }: { id: string }) {
       {/* Nagłówek zawodnika: tożsamość, rekordy, Sinclair, akcje trenera. */}
       <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
         <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(212,245,66,0.55),transparent)]" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
         <div className="relative flex flex-wrap items-start gap-4 sm:gap-5">
           <span className="scale-125 pt-1 pl-1">
             <Initials name={athlete.display_name} />
@@ -264,7 +264,7 @@ export function AthleteScreen({ id }: { id: string }) {
                 key={label}
                 className={`rounded-2xl border px-4 py-3.5 backdrop-blur ${
                   hero
-                    ? "border-accent/40 bg-accent/10 shadow-[0_14px_32px_-18px_rgba(212,245,66,0.9)]"
+                    ? "border-accent/40 bg-accent/10 shadow-[0_14px_32px_-18px_rgba(217,35,35,0.9)]"
                     : "border-line bg-ink/50"
                 }`}
               >
@@ -288,7 +288,7 @@ export function AthleteScreen({ id }: { id: string }) {
           <div className="relative mt-5 flex flex-wrap gap-2">
             <Link
               href="/plans"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-on-accent shadow-[0_12px_28px_-12px_rgba(212,245,66,0.9)] transition hover:bg-[var(--accent-hover)]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-on-accent shadow-[0_12px_28px_-12px_rgba(217,35,35,0.9)] transition hover:bg-[var(--accent-hover)]"
             >
               <Icon name="plans" />
               Przypisz plan
