@@ -28,7 +28,7 @@ pub(super) async fn list_groups(
            join users u on u.id = a.user_id
            where ($1::bool or g.coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = g.coach_id))
              and u.blocked = false and u.archived_at is null
-             and (u.hidden = false or a.user_id = $2)
+             and (u.hidden = false or a.user_id = $2 or $1::bool)
            order by u.display_name"#,
         actor.is_superadmin(),
         actor.id
@@ -297,13 +297,13 @@ pub(super) async fn list_athletes(
         crate::access::AthleteRow,
         r#"select a.user_id, a.coach_id, a.group_id, a.weight_category, a.plan_visibility,
                   u.display_name, u.login, u.sex, g.name as group_name,
-                  a.birth_date, a.training_days, a.club_id, c.name as club_name, a.slug
+                  a.birth_date, a.training_days, a.club_id, c.name as club_name, a.slug, u.hidden
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id
            left join clubs c on c.id = a.club_id
            where ($1::bool or a.coach_id = $2 or exists (select 1 from club_members cm where cm.user_id = $2 and cm.club_role = 'club_admin' and cm.club_id = a.club_id)) and u.blocked = false and u.archived_at is null
-             and (u.hidden = false or a.user_id = $2)
+             and (u.hidden = false or a.user_id = $2 or $1::bool)
            order by u.display_name"#,
         actor.is_superadmin(),
         actor.id
