@@ -63,15 +63,21 @@ pub(super) async fn resolve_recipients(
         }
     }
     if let Some(athlete_id) = athlete_id {
-        // Cudzy albo nieistniejący zawodnik wygląda jak brak zasobu.
-        access::require_athlete(state, actor, athlete_id).await?;
+        // Bezpośrednia wiadomość DO ukrytego konta działa, choć konto
+        // nie widnieje na listach ani w historii dla innych.
+        let athlete = access::load_athlete(state, athlete_id)
+            .await?
+            .ok_or(AppError::NotFound)?;
+        if !actor.can_manage_coach(athlete.coach_id) && !actor.is_club_admin(athlete.club_id) {
+            return Err(AppError::NotFound);
+        }
     }
     let recipients: Vec<Uuid> = dbq!(
         scalar_all,
         pool & state.pool,
         r#"select a.user_id from athletes a
            join users u on u.id = a.user_id
-           where u.blocked = false and u.archived_at is null
+           where u.blocked = false and u.archived_at is null and (u.hidden = false or a.user_id = $4)
              and a.user_id <> $1
              and ($2::bool or a.coach_id = $1 or exists (select 1 from club_members cm where cm.user_id = $1 and cm.club_role = 'club_admin' and cm.club_id = a.club_id))
              and (($4::uuid is not null and a.user_id = $4)
