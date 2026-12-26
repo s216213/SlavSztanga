@@ -33,7 +33,7 @@ export type Draft = {
   tempo: string;
   complex_key: string;
   section: "warmup" | "main";
-  set_loads: { type: "kg" | "percent"; value: string }[];
+  set_loads: { type: "kg" | "percent"; value: string; reps: string }[];
 };
 
 export function fromPlan(plan: Plan): Draft[] {
@@ -54,6 +54,7 @@ export function fromPlan(plan: Plan): Draft[] {
     set_loads: (item.set_loads ?? []).map((value, index) => ({
       type: item.set_load_types?.[index] === "percent" ? "percent" as const : item.set_load_types?.[index] === "kg" ? "kg" as const : item.load_type === "percent" ? "percent" as const : "kg" as const,
       value: String(value),
+      reps: String(item.set_reps?.[index] ?? item.reps),
     })),
   }));
 }
@@ -156,12 +157,12 @@ export function SortableRow({
         <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
           <input type="checkbox" checked={draft.set_loads.length > 0} onChange={(e) => {
             const count = Math.max(1, Math.min(50, Number(draft.sets) || 1));
-            onChange({ set_loads: e.target.checked ? Array.from({ length: count }, () => ({ type: draft.load_type, value: draft.load_value })) : [] });
+            onChange({ set_loads: e.target.checked ? Array.from({ length: count }, () => ({ type: draft.load_type, value: draft.load_value, reps: draft.reps })) : [] });
           }} />
-          Osobny ciężar każdej serii (mieszane kg i % rekordu)
+          Osobny ciężar i powtórzenia każdej serii (mieszane kg i % rekordu)
         </label>
         {draft.set_loads.map((set, index) => (
-          <div key={index} className="mt-2 grid grid-cols-[72px_1fr_1fr] items-center gap-2">
+          <div key={index} className="mt-2 grid grid-cols-[64px_1fr_1fr_72px] items-center gap-2">
             <span className="text-sm font-bold">Seria {index + 1}</span>
             <select aria-label={`Typ obciążenia serii ${index + 1}`} className={fieldClass} value={set.type}
               onChange={(e) => onChange({ set_loads: draft.set_loads.map((row, i) => i === index ? { ...row, type: e.target.value as "kg" | "percent" } : row) })}>
@@ -169,6 +170,8 @@ export function SortableRow({
             </select>
             <input aria-label={`Ciężar serii ${index + 1}`} className={fieldClass} inputMode="decimal" value={set.value}
               onChange={(e) => onChange({ set_loads: draft.set_loads.map((row, i) => i === index ? { ...row, value: e.target.value } : row) })} />
+            <input aria-label={`Powtórzenia serii ${index + 1}`} className={fieldClass} inputMode="numeric" value={set.reps}
+              onChange={(e) => onChange({ set_loads: draft.set_loads.map((row, i) => i === index ? { ...row, reps: e.target.value } : row) })} />
           </div>
         ))}
       </div>

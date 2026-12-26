@@ -18,7 +18,7 @@ import pl.cksslavia.slavsztanga.util.formatKgInput
 import pl.cksslavia.slavsztanga.util.parseKg
 import pl.cksslavia.slavsztanga.util.sanitizeDecimalInput
 
-/** Osobny ciężar każdej serii: przełącznik i pola per seria (kg albo % rekordu). */
+/** Osobny ciężar i powtórzenia każdej serii: przełącznik i pola per seria (kg albo % rekordu). */
 @Composable
 internal fun SetLoadsSection(
     item: DraftItem,
@@ -30,7 +30,7 @@ internal fun SetLoadsSection(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Osobny ciężar każdej serii", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("Osobny ciężar i powtórzenia każdej serii", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text(
                 if (item.loadType == "percent") {
                     "Serie mogą mieszać % rekordu i kg."
@@ -48,7 +48,7 @@ internal fun SetLoadsSection(
                     if (enabled) {
                         PlanEditorLogic.enableSetLoads(it)
                     } else {
-                        it.copy(setLoads = emptyList(), setLoadTypes = emptyList())
+                        it.copy(setLoads = emptyList(), setLoadTypes = emptyList(), setReps = emptyList())
                     }
                 }
             },
@@ -92,6 +92,20 @@ internal fun SetLoadsSection(
                                     if (i == index) parsed else old
                                 },
                             )
+                        }
+                    }
+                }
+                NumberField(
+                    value = (item.setReps.getOrNull(index) ?: item.reps.toIntOrNull() ?: 1).toString(),
+                    label = "Powt.",
+                    error = null,
+                    decimal = false,
+                    modifier = Modifier.width(76.dp),
+                ) { raw ->
+                    raw.filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, 100)?.let { parsed ->
+                        onUpdate {
+                            val reps = List(it.setLoads.size) { i -> it.setReps.getOrNull(i) ?: it.reps.toIntOrNull() ?: 1 }
+                            it.copy(setReps = reps.mapIndexed { i, old -> if (i == index) parsed else old })
                         }
                     }
                 }

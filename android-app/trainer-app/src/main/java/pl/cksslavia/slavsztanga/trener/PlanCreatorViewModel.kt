@@ -212,6 +212,7 @@ class PlanCreatorViewModel @Inject constructor(
                 complexKey = item.complexKey.trim(),
                 setLoads = item.setLoads.takeIf { it.isNotEmpty() },
                 setLoadTypes = item.setLoadTypes.takeIf { item.setLoads.isNotEmpty() },
+                setReps = item.setReps.takeIf { item.setLoads.isNotEmpty() },
                 section = item.section,
             )
         }
@@ -254,6 +255,7 @@ class PlanCreatorViewModel @Inject constructor(
                         complexKey = item.complexKey,
                         setLoads = item.setLoads,
                         setLoadTypes = item.setLoadTypes,
+                        setReps = item.setReps,
                         section = item.section,
                     )
                 },

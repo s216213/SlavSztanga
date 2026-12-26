@@ -350,6 +350,13 @@ pub(super) fn validate_item(item: &ItemIn) -> Result<(), AppError> {
     if let Some(basis) = &item.percent_basis {
         validate::record_lift(basis)?;
     }
+    if let Some(reps) = &item.set_reps {
+        if reps.len() > 50 || reps.iter().any(|value| !(1..=100).contains(value)) {
+            return Err(AppError::validation(
+                "Powtórzenia serii: 1–100 dla każdej serii".into(),
+            ));
+        }
+    }
     if let Some(loads) = &item.set_loads {
         if loads.len() > 50 {
             return Err(AppError::validation(
@@ -409,6 +416,18 @@ pub(super) fn encode_load_types(item: &ItemIn) -> Result<String, AppError> {
             .map_err(|_| AppError::validation("Niepoprawne typy obciążeń serii".into())),
         _ => Ok(String::new()),
     }
+}
+
+pub(super) fn encode_set_reps(item: &ItemIn) -> Result<String, AppError> {
+    match &item.set_reps {
+        Some(reps) if !reps.is_empty() => serde_json::to_string(reps)
+            .map_err(|_| AppError::validation("Niepoprawne powtórzenia serii".into())),
+        _ => Ok(String::new()),
+    }
+}
+
+pub(super) fn decode_set_reps(raw: &str) -> Vec<i32> {
+    serde_json::from_str(raw).unwrap_or_default()
 }
 
 pub(super) fn decode_load_types(raw: &str, fallback: &str, count: usize) -> Vec<String> {

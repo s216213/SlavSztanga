@@ -118,6 +118,7 @@ export function PlanEditor({ id }: { id: string }) {
         set.type === "percent" ? parsePercent(set.value, same) : parseKg(set.value, "Ciężar serii", 0.5, 500));
       if (item.set_loads.length && !("error" in sets) && item.set_loads.length !== sets.value) errors.load = "Ustaw ciężar dla każdej serii.";
       if (setLoads.some((row) => "error" in row)) errors.load = "Popraw ciężary poszczególnych serii.";
+      if (item.set_loads.some((set) => !/^\d+$/.test(set.reps) || Number(set.reps) < 1 || Number(set.reps) > 100)) errors.load = "Powtórzenia serii: 1–100.";
       if (Object.keys(errors).length) nextErrors[item.key] = errors;
       else if (!("error" in sets) && !("error" in reps) && !("error" in rest) && !("error" in load)) {
         payload.push({ item, sets: sets.value, reps: reps.value, rest: rest.value, load: load.value, same, setLoads: setLoads.map((row) => "value" in row ? row.value : 0) });
@@ -149,6 +150,7 @@ export function PlanEditor({ id }: { id: string }) {
             percent_exercise_id: row.item.load_type === "percent" || row.item.set_loads.some((set) => set.type === "percent") ? row.item.percent_exercise_id : null,
             set_loads: row.item.set_loads.length ? row.setLoads : null,
             set_load_types: row.item.set_loads.length ? row.item.set_loads.map((set) => set.type) : null,
+            set_reps: row.item.set_loads.length ? row.item.set_loads.map((set) => Number(set.reps)) : null,
             rest_seconds: row.rest,
             notes: row.item.notes,
             tempo: row.item.tempo,
@@ -344,7 +346,7 @@ export function PlanEditor({ id }: { id: string }) {
             {items.map((item, index) => (
               <li key={item.key} className="rounded-xl border border-line px-3 py-2 text-sm">
                 {index + 1}. {item.exercise_name} · {item.sets}×{item.reps}
-                {item.set_loads.length ? ` · ${item.set_loads.map((set) => set.type === "percent" ? `${set.value}%` : `${set.value} kg`).join(" / ")}` : item.load_type === "percent" ? ` · ${item.load_value}%` : ` · ${item.load_value} kg`}
+                {item.set_loads.length ? ` · ${item.set_loads.map((set) => set.type === "percent" ? `${set.reps}×${set.value}%` : `${set.reps}×${set.value} kg`).join(" / ")}` : item.load_type === "percent" ? ` · ${item.load_value}%` : ` · ${item.load_value} kg`}
                 {item.rest_seconds ? ` · przerwa ${item.rest_seconds}s` : ""}
               </li>
             ))}

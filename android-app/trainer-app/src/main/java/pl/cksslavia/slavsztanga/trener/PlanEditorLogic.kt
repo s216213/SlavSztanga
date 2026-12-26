@@ -29,6 +29,7 @@ data class DraftItem(
     val complexKey: String = "",
     val setLoads: List<Double> = emptyList(),
     val setLoadTypes: List<String> = emptyList(),
+    val setReps: List<Int> = emptyList(),
     /** Sekcja planu dnia: "warmup" albo "main". */
     val section: String = "main",
 ) {
@@ -162,6 +163,7 @@ object PlanEditorLogic {
         return item.copy(
             setLoads = List(sets) { index -> current.getOrNull(index) ?: base },
             setLoadTypes = List(sets) { index -> item.setLoadTypes.getOrNull(index) ?: item.loadType },
+            setReps = List(sets) { index -> item.setReps.getOrNull(index) ?: item.reps.trim().toIntOrNull() ?: 1 },
         )
     }
 
@@ -169,7 +171,7 @@ object PlanEditorLogic {
     fun resizeSetLoads(item: DraftItem, sets: Int): DraftItem {
         if (item.setLoads.isEmpty()) return item
         val base = item.setLoads.lastOrNull() ?: parseKg(item.loadValue) ?: 70.0
-        return item.copy(setLoads = List(sets.coerceIn(1, 50)) { item.setLoads.getOrNull(it) ?: base }, setLoadTypes = List(sets.coerceIn(1, 50)) { item.setLoadTypes.getOrNull(it) ?: item.loadType })
+        return item.copy(setLoads = List(sets.coerceIn(1, 50)) { item.setLoads.getOrNull(it) ?: base }, setLoadTypes = List(sets.coerceIn(1, 50)) { item.setLoadTypes.getOrNull(it) ?: item.loadType }, setReps = List(sets.coerceIn(1, 50)) { item.setReps.getOrNull(it) ?: item.reps.trim().toIntOrNull() ?: 1 })
     }
 
     fun loadLabel(item: DraftItem): String {

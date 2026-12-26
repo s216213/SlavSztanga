@@ -53,10 +53,10 @@ pub(super) async fn accept_proposal(
                 r#"insert into plan_items
                        (plan_id, exercise_id, sort_order, sets, reps, load_type,
                         load_value, percent_basis, rest_seconds, notes,
-                        percent_exercise_id, tempo, complex_key, set_loads, set_load_types, section)
+                        percent_exercise_id, tempo, complex_key, set_loads, set_load_types, set_reps, section)
                    select $2, exercise_id, sort_order, sets, reps,
                           load_type, load_value, percent_basis, rest_seconds, notes,
-                          percent_exercise_id, tempo, complex_key, set_loads, set_load_types, section
+                          percent_exercise_id, tempo, complex_key, set_loads, set_load_types, set_reps, section
                    from plan_items where plan_id = $1"#,
                 plan_id,
                 new_plan_id
@@ -65,7 +65,7 @@ pub(super) async fn accept_proposal(
                 execute,
                 tx tx,
                 r#"update plan_items set load_type = 'kg', load_value = $3,
-                       percent_basis = null, percent_exercise_id = null, set_loads = '', set_load_types = ''
+                       percent_basis = null, percent_exercise_id = null, set_loads = '', set_load_types = '', set_reps = ''
                    where plan_id = $1 and exercise_id = $2"#,
                 new_plan_id,
                 proposal.exercise_id,

@@ -37,6 +37,7 @@ data class ScheduleItem(
     @SerializedName("resolved_kg") val resolvedKg: Double?,
     @SerializedName("set_loads") val setLoads: List<Double> = emptyList(),
     @SerializedName("set_load_types") val setLoadTypes: List<String> = emptyList(),
+    @SerializedName("set_reps") val setReps: List<Int> = emptyList(),
     @SerializedName("set_resolved_kg") val setResolvedKg: List<Double?> = emptyList(),
     @SerializedName("rest_seconds") val restSeconds: Int = 0,
     @SerializedName("source_name") val sourceName: String? = null,
@@ -147,6 +148,7 @@ data class PlanItemSaveBody(
     @SerializedName("complex_key") val complexKey: String = "",
     @SerializedName("set_loads") val setLoads: List<Double>? = null,
     @SerializedName("set_load_types") val setLoadTypes: List<String>? = null,
+    @SerializedName("set_reps") val setReps: List<Int>? = null,
     val section: String = "main",
 )
 

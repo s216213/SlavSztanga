@@ -180,11 +180,12 @@ pub(super) async fn generate_program(
                         String,
                         String,
                         String,
+                        String,
                         String
                     ),
                     r#"select exercise_id, sort_order, sets, reps, load_type, load_value,
                               percent_basis, rest_seconds, notes, percent_exercise_id,
-                              tempo, complex_key, set_loads, set_load_types, section
+                              tempo, complex_key, set_loads, set_load_types, set_reps, section
                        from plan_items where plan_id = $1 order by sort_order"#,
                     base_plan_id
                 )?;
@@ -203,6 +204,7 @@ pub(super) async fn generate_program(
                     complex_key,
                     set_loads,
                     set_load_types,
+                    set_reps,
                     section,
                 ) in items
                 {
@@ -212,8 +214,8 @@ pub(super) async fn generate_program(
                         r#"insert into plan_items
                            (plan_id, exercise_id, sort_order, sets, reps, load_type,
                             load_value, percent_basis, rest_seconds, notes,
-                            percent_exercise_id, tempo, complex_key, set_loads, set_load_types, section)
-                           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)"#,
+                            percent_exercise_id, tempo, complex_key, set_loads, set_load_types, set_reps, section)
+                           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)"#,
                         plan_id,
                         exercise_id,
                         sort_order,
@@ -229,6 +231,7 @@ pub(super) async fn generate_program(
                         &complex_key,
                         &set_loads,
                         &set_load_types,
+                        &set_reps,
                         &section
                     )?;
                 }

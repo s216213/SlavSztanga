@@ -11,7 +11,7 @@ export function draftsFrom(items: ScheduleItem[]): ItemDraft[] {
     item,
     skipped: false,
     sets: Array.from({ length: item.sets }, (_, index) => ({
-      reps: String(item.reps),
+      reps: String(item.set_reps?.[index] ?? item.reps),
       weight: String(item.set_resolved_kg?.[index] ?? item.resolved_kg ?? (item.load_type === "kg" ? item.load_value : "")).replace(".", ","),
       rpe: "",
       rir: "",

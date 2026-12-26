@@ -260,7 +260,7 @@ class TodayViewModel @Inject constructor(
                 }
                 ItemDraft(item, List(item.sets) { index ->
                     val perSet = item.setResolvedKg.getOrNull(index)
-                    SetDraft(item.reps.toString(), perSet?.let { formatKgInput(it) } ?: weightText)
+                    SetDraft((item.setReps.getOrNull(index) ?: item.reps).toString(), perSet?.let { formatKgInput(it) } ?: weightText)
                 })
             }
         }
@@ -283,7 +283,7 @@ class TodayViewModel @Inject constructor(
             }
             ItemDraft(item, List(item.sets) { index ->
                 val perSet = item.setResolvedKg.getOrNull(index)
-                SetDraft(item.reps.toString(), perSet?.let { formatKgInput(it) } ?: weightText)
+                SetDraft((item.setReps.getOrNull(index) ?: item.reps).toString(), perSet?.let { formatKgInput(it) } ?: weightText)
             })
         }
     }
