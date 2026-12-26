@@ -264,7 +264,7 @@ pub(super) struct MarkIn {
     /// jak dotychczas (wsteczna zgodność).
     #[serde(default)]
     pub(super) assignment_id: Option<Uuid>,
-    pub(super) present: bool,
+    pub(super) present: Option<bool>,
     #[serde(default)]
     pub(super) late: Option<bool>,
     #[serde(default)]
@@ -397,6 +397,7 @@ pub(super) async fn list_attendance(
                 "auto": auto.unwrap_or(false),
                 "note": note.unwrap_or_default(),
                 "training_day": training_day || has_plan,
+                "status": if present.is_none() { if training_day || has_plan { "unmarked" } else { "no_training" } } else if present == Some(true) && late.unwrap_or(false) { "late" } else if present == Some(true) { "present" } else if excused.unwrap_or(false) { "excused" } else { "absent" },
                 "has_plan": has_plan,
                 "summary": summary,
                 "stats": summary,

@@ -32,7 +32,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -161,6 +163,7 @@ private fun PlanHub(
     var copyWeekOpen by remember { mutableStateOf(false) }
     // Wyraźny podział jak w webie: treningi jednodniowe vs plany długoterminowe.
     var section by remember { mutableStateOf("day") }
+    var confirmDeleteProgram by remember { mutableStateOf<pl.cksslavia.slavsztanga.data.ProgramSummary?>(null) }
     val visiblePlans = model.plans.filter { plan ->
         val matchesQuery = query.isBlank() ||
             plan.name.contains(query, ignoreCase = true) ||
@@ -297,6 +300,18 @@ private fun PlanHub(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,
                         )
+                    }
+                    if (program.status == "draft") {
+                        OutlinedButton(
+                            onClick = { confirmDeleteProgram = program },
+                            shape = Pill,
+                        ) {
+                            Text(
+                                "Usuń szkic",
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
             }
@@ -435,5 +450,34 @@ private fun PlanHub(
     }
     if (copyWeekOpen) {
         CopyWeekSheet(model = model, onDismiss = { copyWeekOpen = false })
+    }
+    confirmDeleteProgram?.let { program ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteProgram = null },
+            title = { Text("Usunąć szkic programu?") },
+            text = {
+                Text(
+                    "Szkic „${program.name}” zostanie usunięty na stałe. " +
+                        "Wygenerowane sesje szkicu też znikną.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        model.deleteProgramDraft(program)
+                        confirmDeleteProgram = null
+                    },
+                ) {
+                    Text(
+                        "Usuń szkic",
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteProgram = null }) { Text("Anuluj") }
+            },
+        )
     }
 }

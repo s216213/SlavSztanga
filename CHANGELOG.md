@@ -8,6 +8,11 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.9.4 — 2026-12-26
+
+- Naprawiony przycisk Utwórz plan na /plans.
+- Frekwencja: edycja wstecz i status Nieoznaczona, także gdy nie było treningu.
+
 ## 1.9.3 — 2026-12-26
 
 - Nowy wygląd Figma 2026: krem, czerń i czerwień, duże promienie, pigułkowa nawigacja, web desktop i mobile, Android mobile.

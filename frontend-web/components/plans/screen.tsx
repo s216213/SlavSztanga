@@ -265,34 +265,6 @@ export function PlansScreen() {
           Nazwij plan, a ćwiczenia, serie i obciążenia rozpiszesz w kreatorze planu.
         </p>
       </div>
-      <Modal
-        open={planModal}
-        onClose={() => { if (!creatingPlan) setPlanModal(false); }}
-        icon="plans"
-        title="Nowy plan dnia"
-        hint="Po utworzeniu otworzy się kreator planu — tam dodasz ćwiczenia, serie i obciążenia."
-      >
-        <form onSubmit={create} className="grid gap-4">
-          <Field label="Nazwa nowego planu dnia">
-            <input
-              className={`${fieldClass} rounded-2xl px-3.5`}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Np. Rwanie + przysiad"
-            />
-          </Field>
-          {error ? <Banner kind="error">{error}</Banner> : null}
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={creatingPlan}>
-              <Icon name="plans" />
-              {creatingPlan ? "Tworzenie…" : "Utwórz plan dnia"}
-            </Button>
-            <Button tone="line" disabled={creatingPlan} onClick={() => setPlanModal(false)}>
-              Anuluj
-            </Button>
-          </div>
-        </form>
-      </Modal>
       <div className="grid gap-3">
         {dayPlans.map((plan) => (
           <div key={plan.id} className="group flex items-center justify-between gap-3 rounded-[24px] border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-4 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-all duration-200 hover:border-accent/40 sm:p-5">
@@ -447,6 +419,34 @@ export function PlansScreen() {
       </>
       ) : null}
       {hubTab === "copy" ? <CopyWeekCard athletes={athletes} onCopied={reload} /> : null}
+      <Modal
+        open={planModal}
+        onClose={() => { if (!creatingPlan) setPlanModal(false); }}
+        icon="plans"
+        title="Nowy plan dnia"
+        hint="Po utworzeniu otworzy się kreator planu — tam dodasz ćwiczenia, serie i obciążenia."
+      >
+        <form onSubmit={create} className="grid gap-4">
+          <Field label="Nazwa nowego planu dnia">
+            <input
+              className={`${fieldClass} rounded-2xl px-3.5`}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Np. Rwanie + przysiad"
+            />
+          </Field>
+          {error ? <Banner kind="error">{error}</Banner> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={creatingPlan}>
+              <Icon name="plans" />
+              {creatingPlan ? "Tworzenie…" : "Utwórz plan dnia"}
+            </Button>
+            <Button tone="line" disabled={creatingPlan} onClick={() => setPlanModal(false)}>
+              Anuluj
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

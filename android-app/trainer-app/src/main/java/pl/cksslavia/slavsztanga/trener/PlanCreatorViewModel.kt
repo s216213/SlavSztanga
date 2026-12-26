@@ -111,6 +111,19 @@ class PlanCreatorViewModel @Inject constructor(
         }
     }
 
+    fun deleteProgramDraft(program: pl.cksslavia.slavsztanga.data.ProgramSummary) {
+        viewModelScope.launch {
+            try {
+                shared.deleteProgram(program.id)
+                programs = programs.filterNot { it.id == program.id }
+                programRealizations = programRealizations - program.id
+                toast("Szkic programu „${program.name}” usunięty.")
+            } catch (e: Exception) {
+                toast(ApiErrors.message(e, "Nie udało się usunąć szkicu programu."))
+            }
+        }
+    }
+
     fun refresh() {
         viewModelScope.launch {
             if (plans.isEmpty()) loading = true

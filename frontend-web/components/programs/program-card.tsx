@@ -181,6 +181,27 @@ export function ProgramCard({
         >
           Realizacja
         </Button>
+        {program.status === "draft" ? (
+          <Button
+            tone="danger"
+            disabled={busy != null}
+            onClick={() =>
+              void feedback
+                .confirm(
+                  `Usunąć szkic programu „${program.name}” na stałe? Wygenerowane sesje szkicu też znikną.`,
+                )
+                .then((ok) => {
+                  if (!ok) return;
+                  void act("delete-draft", async () => {
+                    await api(`/programs/${program.id}`, { method: "DELETE" });
+                    return `Szkic programu „${program.name}” usunięty.`;
+                  });
+                })
+            }
+          >
+            Usuń szkic
+          </Button>
+        ) : null}
         <Button
           tone="ghost"
           disabled={busy != null}

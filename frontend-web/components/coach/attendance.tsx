@@ -28,7 +28,7 @@ type Mark = {
   has_plan?: boolean;
 };
 
-type AttendanceStatus = "present" | "late" | "absent" | "excused";
+type AttendanceStatus = "present" | "late" | "absent" | "excused" | "unmarked";
 
 function statusOf(mark: Mark): AttendanceStatus | null {
   if (mark.present == null) return null;
@@ -293,6 +293,7 @@ function CoachAttendanceScreen() {
       (rows) =>
         rows?.map((row) => {
           if (row.athlete_id !== id) return row;
+          if (status === "unmarked") return { ...row, present: null, late: false, excused: false, auto: false };
           if (status === "present") return { ...row, present: true, late: false, excused: false, auto: false };
           if (status === "late") return { ...row, present: true, late: true, excused: false, auto: false };
           if (status === "excused") return { ...row, present: false, late: false, excused: true, auto: false };
@@ -310,7 +311,6 @@ function CoachAttendanceScreen() {
         body: JSON.stringify({
           date,
           marks: marks
-            .filter((mark) => mark.present != null)
             .map((mark) => ({
               athlete_id: mark.athlete_id,
               present: mark.present,
@@ -332,6 +332,7 @@ function CoachAttendanceScreen() {
     late: marks?.filter((mark) => statusOf(mark) === "late").length ?? 0,
     absent: marks?.filter((mark) => statusOf(mark) === "absent").length ?? 0,
     excused: marks?.filter((mark) => statusOf(mark) === "excused").length ?? 0,
+    unmarked: marks?.filter((mark) => statusOf(mark) === null).length ?? 0,
   };
 
   return (
@@ -373,6 +374,7 @@ function CoachAttendanceScreen() {
           <Badge tone="warn">{t.late}: {counts.late}</Badge>
           <Badge tone="danger">{t.absent}: {counts.absent}</Badge>
           <Badge tone="info">{t.excused}: {counts.excused}</Badge>
+          <Badge>Nieoznaczona: {counts.unmarked}</Badge>
           {marks.some((mark) => mark.auto && statusOf(mark) === "absent") ? (
             <Badge tone="warn">
               auto: {marks.filter((mark) => mark.auto && statusOf(mark) === "absent").length}
@@ -401,8 +403,8 @@ function CoachAttendanceScreen() {
                   <p className="text-sm text-mute">
                     Nieobecność automatyczna z harmonogramu — zmień status poniżej, jeśli zawodnik był.
                   </p>
-                ) : mark.training_day === false && mark.has_plan !== true ? (
-                  <p className="text-sm text-mute">Poza dniem treningowym</p>
+                ) : mark.present == null ? (
+                  <p className="text-sm text-mute">{mark.training_day === false && mark.has_plan !== true ? "Nieoznaczona — nie było treningu" : "Nieoznaczona"}</p>
                 ) : null}
               </div>
             </div>
@@ -418,6 +420,9 @@ function CoachAttendanceScreen() {
               </Button>
               <Button tone={status === "excused" ? "accent" : "line"} onClick={() => setStatus(mark.athlete_id, "excused")}>
                 {t.excused}
+              </Button>
+              <Button tone={status === null ? "accent" : "line"} onClick={() => setStatus(mark.athlete_id, "unmarked")}>
+                Nieoznaczona
               </Button>
             </div>
           </Card>

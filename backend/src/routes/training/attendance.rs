@@ -43,6 +43,15 @@ pub(super) async fn mark_attendance(
     }
     let mut tx = state.pool.begin().await?;
     for (athlete_id, assignment_id, location_type, present, late, excused, note) in &prepared {
+        let Some(present) = present else {
+            // Nieoznaczona: kasujemy oznaczenie tego dnia/sesji (edycja wstecz).
+            if let Some(assignment_id) = assignment_id {
+                dbq!(execute, tx tx, "delete from attendance where athlete_id = $1 and assignment_id = $2", athlete_id, assignment_id)?;
+            } else {
+                dbq!(execute, tx tx, "delete from attendance where athlete_id = $1 and session_date = $2 and assignment_id is null", athlete_id, date)?;
+            }
+            continue;
+        };
         // Dwa tryby upsertu: per sesja (assignment_id) albo dzienny (null).
         // Indeksy częściowe attendance_assignment_idx / attendance_day_idx.
         if assignment_id.is_some() {

@@ -355,6 +355,10 @@ interface SlavApi {
     @GET("api/v1/programs")
     suspend fun programs(): ProgramList
 
+    /** Szkic programu usuwany na stałe, opublikowany archiwizowany. */
+    @DELETE("api/v1/programs/{id}")
+    suspend fun deleteProgram(@Path("id") id: String)
+
     @GET("api/v1/programs/{id}/realization")
     suspend fun programRealization(@Path("id") id: String): ProgramRealization
 

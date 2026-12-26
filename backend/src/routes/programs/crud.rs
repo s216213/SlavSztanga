@@ -245,7 +245,35 @@ pub(super) async fn archive_program(
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
     own_program(&state, &actor, id).await?;
+    // Szkic usuwamy na stałe (z wygenerowanymi sesjami), opublikowany
+    // program tylko archiwizujemy, żeby historia została.
+    let status: Option<String> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        "select status from programs where id = $1",
+        id
+    )?;
     let mut tx = state.pool.begin().await?;
+    if status.as_deref() == Some("draft") {
+        dbq!(
+            execute,
+            tx tx,
+            "delete from plan_assignments where program_id = $1",
+            id
+        )?;
+        dbq!(execute, tx tx, "delete from programs where id = $1", id)?;
+        crate::access::audit_tx(
+            &mut tx,
+            actor.id,
+            "delete_draft",
+            "program",
+            Some(id),
+            json!({}),
+        )
+        .await?;
+        tx.commit().await?;
+        return Ok(Json(json!({"ok": true, "deleted": true})));
+    }
     dbq!(
         execute,
         tx tx,
@@ -254,7 +282,7 @@ pub(super) async fn archive_program(
     )?;
     crate::access::audit_tx(&mut tx, actor.id, "archive", "program", Some(id), json!({})).await?;
     tx.commit().await?;
-    Ok(Json(json!({"ok": true})))
+    Ok(Json(json!({"ok": true, "deleted": false})))
 }
 
 #[derive(Deserialize)]
