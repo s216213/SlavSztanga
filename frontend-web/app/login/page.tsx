@@ -52,12 +52,12 @@ export default function LoginPage() {
         <h1 className="text-[22px] font-black tracking-[-0.02em]">{t.loginTitle}</h1>
         <p className="mt-1 text-[15px] leading-relaxed text-mute">Plan, rekordy i zawody — w jednym, spokojnym miejscu.</p>
         {flags.maintenance_mode ? <div className="mt-4"><Banner kind="warn">Tryb konserwacji{flags.maintenance_message ? `: ${flags.maintenance_message}` : "."} Zalogować może się tylko superadmin.</Banner></div> : null}
-        <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-4">
+        <form method="post" onSubmit={onSubmit} className="mt-5 flex flex-col gap-4">
           {error ? <Banner kind="error">{error}</Banner> : null}
           <Field label={t.login}>
             <input
               className={fieldClass}
-              autoComplete="username"
+              name="username" id="username" autoComplete="username" required
               value={login}
               onChange={(event) => setLogin(event.target.value)}
             />

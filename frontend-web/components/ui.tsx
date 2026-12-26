@@ -307,7 +307,7 @@ export function PasswordInput({
       <input
         className={`${fieldClass} pr-12`}
         type={shown ? "text" : "password"}
-        autoComplete={autoComplete}
+        name={autoComplete === "new-password" ? "new-password" : "password"} autoComplete={autoComplete} required
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

@@ -36,7 +36,6 @@ pub(super) struct EventRow {
     pub(super) confirmed_count: i64,
     pub(super) created_at: DateTime<Utc>,
     pub(super) updated_at: DateTime<Utc>,
-    pub(super) hidden: bool,
 }
 
 pub(super) const EVENT_SELECT: &str = r#"select e.id, e.coach_id, e.name, e.kind, e.starts_at, e.ends_at,
@@ -78,6 +77,7 @@ pub(super) struct EntryRow {
     pub(super) note: String,
     pub(super) withdrawal_requested_at: Option<DateTime<Utc>>,
     pub(super) updated_at: DateTime<Utc>,
+    pub(super) hidden: bool,
 }
 
 pub(super) const ENTRY_SELECT: &str = r#"select ee.event_id, ee.athlete_id, u.display_name, u.login, u.sex,
