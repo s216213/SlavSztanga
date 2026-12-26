@@ -57,9 +57,7 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * Raport miesięczny i kalkulator talerzy jako osobne ekrany podrzędne
- * Profilu. Wcześniej karty żyły tylko na usuniętym ekranie gotowości,
- * więc zawodnik stracił do nich dostęp; same karty (:shared) bez zmian.
+ * Raport miesięczny jako osobny ekran podrzędny Profilu.
  */
 @Composable
 fun MonthlyReportScreen(onBack: () -> Unit) {
@@ -69,18 +67,6 @@ fun MonthlyReportScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             MonthlyReportCard(coach = false)
-        }
-    }
-}
-
-@Composable
-fun PlateCalculatorScreen(onBack: () -> Unit) {
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Kalkulator talerzy", onBack) }) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            PlateCalculatorCard()
         }
     }
 }

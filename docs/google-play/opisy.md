@@ -20,7 +20,7 @@ z klubu CKS Slavia Ruda Śląska.
   godziną i typem sesji; plan na jutro od godziny 18:00.
 - Logowanie serii: ciężary w kilogramach albo procentach rekordu
   (też innego ćwiczenia, np. ciągi na 150% rwania), z przeliczeniem na
-  talerze na sztandze.
+  kilogramy.
 - Rekordy życiowe w rwaniu i podrzucie, dwubój i punkty Sinclair,
   wykresy formy i historia treningów.
 - Kalendarz zawodów z odliczaniem, potwierdzanie startu i wyniki.
@@ -49,13 +49,13 @@ CKS Slavia Ruda Śląska — cała praca z zawodnikami w jednej aplikacji.
   i zgłoszenia zawodników.
 - Premium kreator planów: kompaktowa lista ćwiczeń z przeciąganiem,
   edycja w arkuszu, obciążenia w procentach rekordu z przeliczeniem
-  na kilogramy i wizualizacją talerzy.
+  na kilogramy.
 - Planowanie długoterminowe: szablony tygodnia na 1–16 tygodni oraz
   programy z blokami, progresją procentów, deloadem i sprawdzianem.
 - Karty zawodników: forma, rekordy, ranking Sinclair, heatmapa
   obecności i raport miesięczny.
 - Zawody i wydarzenia: kalendarz, zgłoszenia, plan rozgrzewki
-  i podejść, kalkulator talerzy, wyniki.
+  i podejść oraz wyniki.
 - Komunikacja: przypomnienia i ogłoszenia do zawodników i grup,
   skrzynka zgłoszeń z powiadomieniami push.
 - Panel klubu: wielu trenerów, grupy i role — każdy trener widzi

@@ -1,6 +1,5 @@
 package pl.cksslavia.slavsztanga.trener
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -389,7 +388,7 @@ internal fun PlanItemEditorSheet(
                     Text(
                         when {
                             athleteName == null ->
-                                "Wybierz zawodnika powyżej, aby zobaczyć przeliczenie na kg i talerze."
+                                "Wybierz zawodnika powyżej, aby zobaczyć przeliczenie na kg."
                             item.effectiveBasis == null ->
                                 "To ćwiczenie nie ma rekordu — wybierz ćwiczenie źródłowe z rekordem."
                             else ->
@@ -398,9 +397,6 @@ internal fun PlanItemEditorSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp,
                     )
-                }
-                AnimatedVisibility(visible = resolved != null) {
-                    BarbellPlates(targetKg = resolved)
                 }
 
                 Text(

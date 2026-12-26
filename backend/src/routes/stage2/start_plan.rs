@@ -239,7 +239,7 @@ pub(super) async fn save_start_plan(
             "start_plan",
             &format!("Plan startu: {}", event.name),
             &format!(
-                "Trener zapisał Twój plan startu{}. Kolejność podejść i talerze zobaczysz w szczegółach zawodów.",
+                "Trener zapisał Twój plan startu{}. Kolejność podejść zobaczysz w szczegółach zawodów.",
                 if summary.is_empty() {
                     String::new()
                 } else {

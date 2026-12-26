@@ -147,7 +147,6 @@ private fun StartPlanTimeline(plan: StartPlan) {
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.primary,
                             )
-                            PlateBarbell(step.weightKg, plan.barKg, plan.collarKg)
                         }
                     }
                 }
@@ -166,7 +165,7 @@ private fun StartPlanTimeline(plan: StartPlan) {
 }
 
 /**
- * Sekcja planu startu w szczegółach zawodów. Trener edytuje próby; zawodnik widzi własny plan z talerzami na pomoście.
+ * Sekcja planu startu w szczegółach zawodów. Trener edytuje próby; zawodnik widzi własny plan.
  */
 @Composable
 fun StartPlanSection(
@@ -288,12 +287,6 @@ fun StartPlanSection(
                                                 tint = MaterialTheme.colorScheme.error,
                                             )
                                         }
-                                    }
-                                    if (kind == "attempt") {
-                                        draft.weight.replace(",", ".").toDoubleOrNull()
-                                            ?.takeIf { it > 0 }?.let { kg ->
-                                                PlateBarbell(kg, bar, if (collars) 2.5 else 0.0)
-                                            }
                                     }
                                 }
                             }

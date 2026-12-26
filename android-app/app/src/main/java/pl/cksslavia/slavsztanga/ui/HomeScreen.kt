@@ -121,7 +121,6 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
                     onInbox = { openTab("inbox") },
                     onEvents = { openTab("events") },
                     onHistory = { nav.navigate("history") { launchSingleTop = true } },
-                    onPlates = { nav.navigate("plate-calculator") { launchSingleTop = true } },
                 )
             }
             composable("inbox") { InboxScreen(onBack = { openTab("today") }, showBack = false, audience = "athlete") }
@@ -141,7 +140,6 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
                     onStats = { nav.navigate("stats") { launchSingleTop = true } },
                     onStarts = { nav.navigate("starts") { launchSingleTop = true } },
                     onWeighIn = { nav.navigate("weigh-in") { launchSingleTop = true } },
-                    onPlateCalculator = { nav.navigate("plate-calculator") { launchSingleTop = true } },
                     onEvents = { openTab("events") },
                 )
             }
@@ -156,7 +154,6 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
             composable("progress") { ProgressScreen(onBack = { nav.popBackStack() }) }
             composable("attendance") { AttendanceScreen(onBack = { nav.popBackStack() }) }
             composable("monthly-report") { MonthlyReportScreen(onBack = { nav.popBackStack() }) }
-            composable("plate-calculator") { PlateCalculatorScreen(onBack = { nav.popBackStack() }) }
             composable("stats") { AthleteStatsScreen(onBack = { nav.popBackStack() }) }
             composable("starts") { AthleteStartsScreen(onBack = { nav.popBackStack() }) }
             composable("weigh-in") {

@@ -506,12 +506,6 @@ export type StartStep = {
   reps: number;
   minutes_before: number | null;
   note: string;
-  plates?: {
-    plates_per_side: number[];
-    loaded_kg: number;
-    remainder_kg: number;
-    exact: boolean;
-  };
 };
 
 export type AttemptSuggestion = {

@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -48,13 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -102,84 +97,6 @@ internal fun AnimatedKgText(kg: Double?, fallback: String) {
         fontWeight = FontWeight.ExtraBold,
         fontSize = 20.sp,
     )
-}
-
-private data class CreatorPlate(val kg: Double, val color: Color, val heightFraction: Float)
-
-private fun creatorPlatesPerSide(targetKg: Double, barKg: Double = 20.0): List<CreatorPlate> {
-    var remaining = ((targetKg - barKg) / 2.0).coerceAtLeast(0.0)
-    val catalog = listOf(
-        CreatorPlate(25.0, Color(0xFFD32F2F), 1.0f),
-        CreatorPlate(20.0, Color(0xFF1565C0), 0.95f),
-        CreatorPlate(15.0, Color(0xFFF9A825), 0.88f),
-        CreatorPlate(10.0, Color(0xFF2E7D32), 0.78f),
-        CreatorPlate(5.0, Color(0xFFECEFF1), 0.62f),
-        CreatorPlate(2.5, Color(0xFFD32F2F), 0.5f),
-        CreatorPlate(1.25, Color(0xFF90A4AE), 0.42f),
-        CreatorPlate(0.5, Color(0xFFB0BEC5), 0.36f),
-    )
-    val result = mutableListOf<CreatorPlate>()
-    for (plate in catalog) {
-        while (remaining + 0.001 >= plate.kg && result.size < 8) {
-            result += plate
-            remaining -= plate.kg
-        }
-    }
-    return result
-}
-
-@Composable
-internal fun BarbellPlates(targetKg: Double?) {
-    if (targetKg == null || targetKg <= 0.0) return
-    val reducedMotion = rememberReducedMotion()
-    val animatedKg by animateFloatAsState(
-        targetValue = targetKg.toFloat(),
-        animationSpec = if (reducedMotion) tween(0) else spring(stiffness = Spring.StiffnessLow),
-        label = "barbellKg",
-    )
-    val plates = remember(animatedKg) { creatorPlatesPerSide(animatedKg.toDouble()) }
-    val barColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(68.dp)) {
-            val centerY = size.height / 2f
-            val barHeight = 7f
-            drawRect(
-                barColor,
-                topLeft = Offset(0f, centerY - barHeight / 2f),
-                size = Size(size.width, barHeight),
-            )
-            val plateWidth = 13f
-            val gap = 3f
-            val totalWidth = plates.size * (plateWidth + gap)
-            var leftX = size.width / 2f - 34f - totalWidth
-            var rightX = size.width / 2f + 34f
-            plates.forEach { plate ->
-                val height = size.height * plate.heightFraction
-                drawRect(plate.color, topLeft = Offset(leftX, centerY - height / 2f), size = Size(plateWidth, height))
-                drawRect(plate.color, topLeft = Offset(rightX, centerY - height / 2f), size = Size(plateWidth, height))
-                leftX += plateWidth + gap
-                rightX += plateWidth + gap
-            }
-            drawRect(
-                barColor.copy(alpha = 0.55f),
-                topLeft = Offset(size.width / 2f - 34f, centerY - 11f),
-                size = Size(68f, 22f),
-            )
-        }
-        Text(
-            if (plates.isEmpty()) {
-                "Sam gryf 20 kg · cel ${PlanEditorLogic.formatNumber(targetKg)} kg"
-            } else {
-                "Gryf 20 kg + na stronę: " +
-                    plates.joinToString(" + ") { PlanEditorLogic.formatNumber(it.kg) } +
-                    " kg · razem ${PlanEditorLogic.formatNumber(targetKg)} kg"
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

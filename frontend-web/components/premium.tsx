@@ -148,61 +148,6 @@ export function AttendanceHeatmap({
   );
 }
 
-const PLATES: { kg: number; color: string; height: number }[] = [
-  { kg: 25, color: "#e11d48", height: 64 },
-  { kg: 20, color: "#2563eb", height: 60 },
-  { kg: 15, color: "#eab308", height: 54 },
-  { kg: 10, color: "#16a34a", height: 46 },
-  { kg: 5, color: "#f8fafc", height: 38 },
-  { kg: 2.5, color: "#dc2626", height: 30 },
-  { kg: 1.25, color: "#c0c0c0", height: 24 },
-  { kg: 0.5, color: "#9ca3af", height: 18 },
-];
-
-export function platesFor(totalKg: number, barKg: number): { kg: number; color: string; height: number }[] {
-  let side = Math.max(0, (totalKg - barKg) / 2);
-  const out: typeof PLATES = [];
-  for (const plate of PLATES) {
-    while (side >= plate.kg - 0.001) {
-      out.push(plate);
-      side = Math.round((side - plate.kg) * 100) / 100;
-    }
-  }
-  return out;
-}
-
-/** Wizualizacja sztangi z talerzami olimpijskimi po obu stronach. */
-export function Barbell({ totalKg, barKg = 20 }: { totalKg: number; barKg?: number }) {
-  const plates = platesFor(totalKg, barKg);
-  const side = (mirror: boolean) => (
-    <div className={`flex items-center gap-[2px] ${mirror ? "flex-row-reverse" : ""}`}>
-      {plates.map((plate, index) => (
-        <span
-          key={index}
-          title={`${plate.kg} kg`}
-          className="w-2.5 rounded-sm border border-black/30"
-          style={{ background: plate.color, height: plate.height }}
-        />
-      ))}
-    </div>
-  );
-  return (
-    <figure aria-label={`Sztanga ${totalKg} kg, gryf ${barKg} kg`} className="py-1">
-      <div className="flex items-center justify-center">
-        {side(true)}
-        <span className="h-2 w-24 bg-zinc-400 sm:w-36" />
-        {side(false)}
-      </div>
-      <figcaption className="mt-1 text-center text-xs text-mute">
-        {totalKg.toFixed(1).replace(".", ",")} kg · gryf {barKg} kg
-        {plates.length
-          ? ` · na stronę: ${plates.map((plate) => plate.kg).join(" + ")}`
-          : " · sam gryf"}
-      </figcaption>
-    </figure>
-  );
-}
-
 export function Medal({ place }: { place: number }) {
   const colors = ["#f5c451", "#c0c0c0", "#cd7f32"];
   const color = colors[place - 1] ?? "#71717a";

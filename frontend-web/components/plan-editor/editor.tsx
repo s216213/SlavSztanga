@@ -34,7 +34,6 @@ export function PlanEditor({ id }: { id: string }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, Record<string, string>>>({});
   const feedback = useFeedback();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-  const [barKg, setBarKg] = useState(20);
   const [undo, setUndo] = useState<Draft[] | null>(null);
   const [athletePreview, setAthletePreview] = useState(false);
   const previewId = selected.length === 1 ? selected[0] : null;
@@ -265,21 +264,7 @@ export function PlanEditor({ id }: { id: string }) {
           </Button>
         </div>
       </Card>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-mute">Podgląd talerzy · gryf:</span>
-        {[20, 15].map((bar) => (
-          <button
-            key={bar}
-            type="button"
-            aria-pressed={barKg === bar}
-            onClick={() => setBarKg(bar)}
-            className={`min-h-11 rounded-full px-4 font-semibold ${barKg === bar ? "bg-accent text-on-accent" : "border border-line"}`}
-          >
-            {bar} kg{bar === 20 ? " (męski)" : " (damski)"}
-          </button>
-        ))}
-        <span className="text-faint">Przeciągnij ⋮⋮, aby zmienić kolejność ćwiczeń.</span>
-      </div>
+      <p className="text-sm text-faint">Przeciągnij ⋮⋮, aby zmienić kolejność ćwiczeń.</p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={items.map((item) => item.key)} strategy={verticalListSortingStrategy}>
           <div className="flex flex-col gap-3">
@@ -289,7 +274,6 @@ export function PlanEditor({ id }: { id: string }) {
                 draft={draft}
                 exercises={exercises}
                 preview={previewKg(draft, exercises, prs)}
-                barKg={barKg}
                 errors={fieldErrors[draft.key] ?? {}}
                 onChange={(patch) =>
                   setItems((current) => current.map((item) => (item.key === draft.key ? { ...item, ...patch } : item)))

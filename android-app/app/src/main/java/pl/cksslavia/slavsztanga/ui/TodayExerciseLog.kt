@@ -200,7 +200,7 @@ internal fun ExerciseLog(
             color = successColor(),
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
         )
-        // Cel i talerze
+        // Cel
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -227,7 +227,6 @@ internal fun ExerciseLog(
                     )
                     if (item.restSeconds > 0) InfoChip("przerwa ${item.restSeconds}s")
                 }
-                BarbellPlates(targetKg)
                 if (item.notes.isNotBlank()) {
                     Text(item.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
                 }

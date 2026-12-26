@@ -263,7 +263,7 @@ pub(super) async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, App
                 record_lift: item.record_lift,
                 sets: item.sets,
                 reps: item.reps,
-                load_type: item.load_type,
+                load_type: item.load_type.clone(),
                 load_value: item.load_value,
                 percent_basis: item.percent_basis,
                 percent_exercise_id: item.percent_exercise_id,

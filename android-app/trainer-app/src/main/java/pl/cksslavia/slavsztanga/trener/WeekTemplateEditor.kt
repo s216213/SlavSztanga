@@ -112,7 +112,6 @@ internal fun PlanAthletePreview(
                     }
                     AnimatedKgText(kg = resolved, fallback = "— kg")
                 }
-                if (resolved != null) BarbellPlates(targetKg = resolved)
             }
         }
         item { Spacer(Modifier.height(20.dp)) }

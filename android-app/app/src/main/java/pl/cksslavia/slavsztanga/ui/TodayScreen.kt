@@ -233,7 +233,6 @@ fun TodayScreen(
     onInbox: () -> Unit = onProfile,
     onEvents: () -> Unit = onProfile,
     onHistory: () -> Unit = onProfile,
-    onPlates: () -> Unit = onProfile,
     model: TodayViewModel = hiltViewModel(),
     inboxModel: InboxViewModel = hiltViewModel(),
 ) {
@@ -330,9 +329,6 @@ fun TodayScreen(
                 }
                 OutlinedButton(onClick = onAttendance, shape = Pill, modifier = Modifier.weight(1f).height(44.dp)) {
                     Text("Obecność", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-                OutlinedButton(onClick = onPlates, shape = Pill, modifier = Modifier.weight(1f).height(44.dp)) {
-                    Text("Talerze", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
             SectionTitle("Trening jednodniowy · dziś", "Plan na dziś jest pierwszy — loguj serie prosto z listy")

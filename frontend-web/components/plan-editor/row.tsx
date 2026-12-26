@@ -3,7 +3,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Field, fieldClass } from "@/components/ui";
-import { Barbell } from "@/components/premium";
 import { formatKg, shiftDate, todayIso } from "@/lib/format";
 import { t } from "@/lib/i18n/pl";
 import type { Exercise, Plan } from "@/lib/types";
@@ -74,7 +73,6 @@ export function SortableRow({
   exercises,
   errors,
   preview,
-  barKg,
   onChange,
   onRemove,
 }: {
@@ -82,7 +80,6 @@ export function SortableRow({
   exercises: Exercise[];
   errors: Record<string, string>;
   preview: string | null;
-  barKg: number;
   onChange: (patch: Partial<Draft>) => void;
   onRemove: () => void;
 }) {
@@ -175,19 +172,6 @@ export function SortableRow({
           </div>
         ))}
       </div>
-      {(() => {
-        const kg =
-          draft.load_type === "kg"
-            ? Number(draft.load_value.replace(",", "."))
-            : preview?.startsWith("=")
-              ? Number(preview.replace("=", "").replace("kg", "").trim().replace(",", "."))
-              : NaN;
-        return Number.isFinite(kg) && kg >= barKg ? (
-          <div className="mt-2 border-t border-line pt-2">
-            <Barbell totalKg={kg} barKg={barKg} />
-          </div>
-        ) : null;
-      })()}
     </div>
   );
 }

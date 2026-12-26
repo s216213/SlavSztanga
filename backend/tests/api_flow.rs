@@ -1204,17 +1204,7 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         "{mine}"
     );
 
-    // --- Etap 2 (6): plan startu, podpowiedzi prób i kalkulator talerzy.
-    let (status, plates) = call(
-        &app,
-        "GET",
-        "/api/v1/plate-calculator?kg=84&bar_kg=20&collar_kg=2.5",
-        Some(&athlete),
-        None,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "{plates}");
-    assert_eq!(plates["exact"], true, "{plates}");
+    // --- Etap 2 (6): plan startu i podpowiedzi prób.
     let (status, start_plans) = call(
         &app,
         "GET",
@@ -1264,6 +1254,16 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
     .await;
     assert_eq!(status, StatusCode::OK, "{my_plan}");
     assert_eq!(my_plan["plans"][0]["steps"].as_array().unwrap().len(), 3);
+    assert_eq!(my_plan["plans"][0]["bar_kg"], 20.0, "{my_plan}");
+    assert_eq!(my_plan["plans"][0]["collar_kg"], 2.5, "{my_plan}");
+    assert!(
+        my_plan["plans"][0]["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|step| step.get("plates").is_none()),
+        "{my_plan}"
+    );
     let (status, denied) = call(
         &app,
         "PUT",

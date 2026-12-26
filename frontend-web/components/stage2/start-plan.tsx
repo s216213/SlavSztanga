@@ -5,7 +5,7 @@ import { Badge, Banner, Button, Field, fieldClass } from "@/components/ui";
 import { useFeedback } from "@/components/feedback";
 import { api, readView } from "@/lib/api";
 import type { StartPlan } from "@/lib/types";
-import { kgText, parseKg, BarbellPlates } from "./plates";
+import { kgText, parseKg } from "./kg";
 
 const LIFTS = [
   { key: "snatch", label: "Rwanie" },
@@ -63,9 +63,6 @@ function StepTimeline({ plan }: { plan: StartPlan }) {
                         <span className="font-black text-accent-text">Próba {index + 1}: {kgText(step.weight_kg)} kg</span>
                         {index === 0 ? <span className="text-faint"> · deklarowana</span> : null}
                       </p>
-                      <div className="mt-2 overflow-x-auto pb-1">
-                        <BarbellPlates kg={step.weight_kg} barKg={plan.bar_kg} collarKg={plan.collar_kg} compact />
-                      </div>
                     </li>
                   ))}
                 </ol>
@@ -87,7 +84,7 @@ function StepTimeline({ plan }: { plan: StartPlan }) {
 
 /**
  * Plan startu jednego zawodnika na wydarzeniu. Trener edytuje (próby,
- * gryf, zaciski), zawodnik widzi własny plan z talerzami.
+ * gryf, zaciski), zawodnik widzi własny plan.
  */
 export function StartPlanPanel({
   eventId,
@@ -255,14 +252,6 @@ export function StartPlanPanel({
                             value={draft.reps}
                             onChange={(event) => patchDraft(index, { reps: event.target.value })}
                           />
-                          {parseKg(draft.weight) ? (
-                            <BarbellPlates
-                              kg={parseKg(draft.weight) ?? 0}
-                              barKg={bar}
-                              collarKg={collars ? 2.5 : 0}
-                              compact
-                            />
-                          ) : null}
                           <Button
                             tone="ghost"
                             onClick={() => setDrafts((current) => current.filter((_, i) => i !== index))}

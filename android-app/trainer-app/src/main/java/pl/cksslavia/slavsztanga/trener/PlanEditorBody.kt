@@ -299,7 +299,7 @@ internal fun AthleteKgSelector(
                 Text("Przeliczanie % na kg", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
                     selected?.let { "Rekordy: ${it.displayName}" }
-                        ?: "Wybierz zawodnika, aby widzieć kilogramy i talerze.",
+                        ?: "Wybierz zawodnika, aby widzieć kilogramy.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                 )

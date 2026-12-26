@@ -11,7 +11,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,22 +33,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.data.ScheduleItem
-import java.util.Locale
 
 internal fun loadLine(item: ScheduleItem): String {
     val load = if (item.loadType == "percent") {
@@ -109,71 +102,6 @@ internal fun SkeletonList() {
         SkeletonBlock(72.dp)
         SkeletonBlock(88.dp)
         SkeletonBlock(64.dp)
-    }
-}
-
-private data class Plate(val kg: Double, val color: Color, val heightFraction: Float)
-
-private fun platesPerSide(targetKg: Double, barKg: Double = 20.0): List<Plate> {
-    var remaining = ((targetKg - barKg) / 2.0).coerceAtLeast(0.0)
-    val catalog = listOf(
-        Plate(25.0, Color(0xFFD32F2F), 1.0f),
-        Plate(20.0, Color(0xFF1565C0), 0.95f),
-        Plate(15.0, Color(0xFFF9A825), 0.88f),
-        Plate(10.0, Color(0xFF2E7D32), 0.78f),
-        Plate(5.0, Color(0xFFECEFF1), 0.62f),
-        Plate(2.5, Color(0xFFD32F2F), 0.5f),
-        Plate(1.25, Color(0xFF90A4AE), 0.42f),
-        Plate(0.5, Color(0xFFB0BEC5), 0.36f),
-    )
-    val result = mutableListOf<Plate>()
-    for (plate in catalog) {
-        while (remaining + 0.001 >= plate.kg && result.size < 8) {
-            result += plate
-            remaining -= plate.kg
-        }
-    }
-    return result
-}
-
-@Composable
-internal fun BarbellPlates(targetKg: Double?) {
-    if (targetKg == null || targetKg <= 0.0) return
-    val plates = remember(targetKg) { platesPerSide(targetKg) }
-    val barColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(72.dp).clearAndSetSemantics {}) {
-            val centerY = size.height / 2f
-            val barHeight = 7f
-            drawRect(barColor, topLeft = Offset(0f, centerY - barHeight / 2f), size = Size(size.width, barHeight))
-            val plateWidth = 13f
-            val gap = 3f
-            val totalPlatesWidth = plates.size * (plateWidth + gap)
-            var leftX = size.width / 2f - 34f - totalPlatesWidth
-            var rightX = size.width / 2f + 34f
-            plates.forEach { plate ->
-                val h = size.height * plate.heightFraction
-                drawRect(plate.color, topLeft = Offset(leftX, centerY - h / 2f), size = Size(plateWidth, h))
-                drawRect(plate.color, topLeft = Offset(rightX, centerY - h / 2f), size = Size(plateWidth, h))
-                leftX += plateWidth + gap
-                rightX += plateWidth + gap
-            }
-            // Gryf w środku
-            drawRect(barColor.copy(alpha = 0.55f), topLeft = Offset(size.width / 2f - 34f, centerY - 11f), size = Size(68f, 22f))
-        }
-        Text(
-            if (plates.isEmpty()) {
-                "Sam gryf 20 kg · cel ${kgText(targetKg)}"
-            } else {
-                "Gryf 20 kg + na stronę: " + plates.joinToString(" + ") {
-                    if (it.kg % 1.0 == 0.0) it.kg.toInt().toString() else String.format(Locale("pl"), "%.2f", it.kg).trimEnd('0').trimEnd(',')
-                } + " kg · razem ${kgText(targetKg)}"
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 

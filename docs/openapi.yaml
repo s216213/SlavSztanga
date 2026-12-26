@@ -598,11 +598,6 @@ paths:
       summary: Propozycje progresji
       responses:
         "200": { description: Lista }
-  /plate-calculator:
-    get:
-      summary: Talerze na stronę
-      responses:
-        "200": { description: Układ talerzy }
   /athletes/{id}/monthly-report:
     get:
       summary: Raport miesięczny PDF

@@ -1,50 +1,8 @@
-//! Czysta logika etapu 2: kalkulator talerzy, podpowiedzi prób startowych,
+//! Czysta logika etapu 2: podpowiedzi prób startowych,
 //! algorytm propozycji progresji. Bez bazy — testowalna
 //! jednostkowo, te same reguły odzwierciedlają web i Android.
 
 use serde::Serialize;
-
-pub const PLATE_SIZES: [f64; 10] = [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 2.0, 1.5, 1.0, 0.5];
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct PlateLoad {
-    pub target_kg: f64,
-    pub bar_kg: f64,
-    pub collar_kg: f64,
-    /// Talerze na jedną stronę, od największego.
-    pub plates_per_side: Vec<f64>,
-    pub loaded_kg: f64,
-    /// Ile kg brakuje do celu przy dostępnych talerzach (0 = dokładnie).
-    pub remainder_kg: f64,
-    pub exact: bool,
-}
-
-/// Rozkłada ciężar na talerze olimpijskie na stronę. `collar_kg` to masa
-/// jednego zacisku (zawodniczo 2,5 kg); 0 = bez zacisków.
-pub fn plates_per_side(target_kg: f64, bar_kg: f64, collar_kg: f64) -> PlateLoad {
-    let target = crate::rules::round2(target_kg.max(0.0));
-    let bar = if bar_kg == 15.0 { 15.0 } else { 20.0 };
-    let collar = crate::rules::round2(collar_kg.clamp(0.0, 5.0));
-    let mut per_side = ((target - bar) / 2.0 - collar).max(0.0);
-    let mut plates = Vec::new();
-    for size in PLATE_SIZES {
-        while per_side + 1e-9 >= size {
-            plates.push(size);
-            per_side = crate::rules::round2(per_side - size);
-        }
-    }
-    let loaded = crate::rules::round2(bar + 2.0 * collar + 2.0 * plates.iter().sum::<f64>());
-    let remainder = crate::rules::round2((target - loaded).max(0.0));
-    PlateLoad {
-        target_kg: target,
-        bar_kg: bar,
-        collar_kg: collar,
-        plates_per_side: plates,
-        loaded_kg: loaded,
-        remainder_kg: remainder,
-        exact: remainder < 0.01 && target >= bar,
-    }
-}
 
 fn round_kg(value: f64) -> f64 {
     value.round().max(1.0)
@@ -289,28 +247,6 @@ pub fn progression_decision(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn plates_exact_with_and_without_collars() {
-        let load = plates_per_side(100.0, 20.0, 0.0);
-        assert_eq!(load.plates_per_side, vec![25.0, 15.0]);
-        assert!(load.exact);
-        let load = plates_per_side(84.0, 20.0, 2.5);
-        assert_eq!(load.plates_per_side, vec![25.0, 2.5, 2.0]);
-        assert!(load.exact);
-        let load = plates_per_side(84.5, 20.0, 2.5);
-        assert_eq!(load.loaded_kg, 84.0);
-        assert_eq!(load.remainder_kg, 0.5);
-        assert!(!load.exact);
-        let load = plates_per_side(85.0, 20.0, 2.5);
-        assert!(load.exact);
-        let load = plates_per_side(15.0, 15.0, 0.0);
-        assert!(load.plates_per_side.is_empty());
-        assert!(load.exact);
-        let load = plates_per_side(61.0, 20.0, 0.0);
-        assert_eq!(load.plates_per_side, vec![20.0, 0.5]);
-        assert!(load.exact);
-    }
 
     #[test]
     fn attempts_from_record_and_form() {

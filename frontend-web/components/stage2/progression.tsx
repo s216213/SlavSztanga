@@ -5,7 +5,7 @@ import { Badge, Banner, Button, Card, Empty, PageTitle } from "@/components/ui";
 import { useFeedback } from "@/components/feedback";
 import { api } from "@/lib/api";
 import type { ProgressionProposal } from "@/lib/types";
-import { kgText, PlateCalculator } from "./plates";
+import { kgText } from "./kg";
 
 // ---------------------------------------------------------------------------
 // Automatyczna progresja
@@ -167,7 +167,6 @@ export function ProgressionScreen() {
         hint="Propozycje ciężarów na następny tydzień z dziennika zawodników — akceptujesz albo odrzucasz, plan zmienia się tylko po Twojej zgodzie."
       />
       <ProgressionPanel />
-      <PlateCalculator />
     </div>
   );
 }

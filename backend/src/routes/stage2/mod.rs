@@ -1,4 +1,4 @@
-//! Etap 2: plan startu na zawodach (próby deklarowane, talerze) oraz
+//! Etap 2: plan startu na zawodach (próby deklarowane) oraz
 //! propozycje automatycznej progresji (akceptacja trenera, bez cichej
 //! zmiany planu).
 //! Powiadomienia wyłącznie personalne przez `crate::notify::deliver`.
@@ -23,19 +23,18 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
-mod plates;
 mod progression;
 mod proposals;
 mod start_plan;
+mod start_plans;
 
-use self::plates::*;
 use self::progression::*;
 use self::proposals::*;
 use self::start_plan::*;
+use self::start_plans::*;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/plate-calculator", get(plate_calculator))
         .route("/events/{id}/start-plans", get(start_plans))
         .route(
             "/events/{id}/entries/{athlete_id}/start-plan",

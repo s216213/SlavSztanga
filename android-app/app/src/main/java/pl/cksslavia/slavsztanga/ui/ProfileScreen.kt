@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Lock
@@ -133,7 +132,6 @@ fun ProfileScreen(
     onAchievements: () -> Unit,
     onProgress: () -> Unit,
     onMonthlyReport: () -> Unit,
-    onPlateCalculator: () -> Unit,
     onEvents: () -> Unit = onRanking,
     onStats: () -> Unit = onProgress,
     onStarts: () -> Unit = onEvents,
@@ -307,8 +305,6 @@ fun ProfileScreen(
                         ProfileMenuRow(Icons.Filled.EmojiEvents, "Zawody", "Kalendarz, zgłoszenia, wyniki i odliczanie", onEvents)
                         HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                         ProfileMenuRow(Icons.Filled.PictureAsPdf, "Raport miesięczny", "Frekwencja, rekordy i Sinclair — podgląd i PDF", onMonthlyReport)
-                        HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                        ProfileMenuRow(Icons.Filled.Calculate, "Kalkulator talerzy", "Talerze na jedną stronę sztangi na pomoście", onPlateCalculator)
                     }
                 }
                 }

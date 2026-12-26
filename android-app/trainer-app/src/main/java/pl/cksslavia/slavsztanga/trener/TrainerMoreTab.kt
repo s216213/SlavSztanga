@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.ui.RankingPodium
 import pl.cksslavia.slavsztanga.ui.CoachStage2Section
 import pl.cksslavia.slavsztanga.ui.MonthlyReportCard
-import pl.cksslavia.slavsztanga.ui.PlateCalculatorCard
 import pl.cksslavia.slavsztanga.ui.warningColor
 import pl.cksslavia.slavsztanga.ui.LocalFeatureFlags
 
@@ -85,7 +84,6 @@ private fun MoreContent(
         "groups" -> MorePage("Grupy", onPage) { GroupsContent(model) }
         "progression" -> MorePage("Progresja", onPage) { CoachStage2Section() }
         "report" -> MorePage("Raport miesięczny", onPage) { MonthlyReportCard(coach = true) }
-        "plates" -> MorePage("Kalkulator talerzy", onPage) { PlateCalculatorCard() }
         "weekly" -> MorePage("Podsumowanie tygodnia", onPage) { WeeklySummaryPage(model) }
         "announcement" -> MorePage("Ogłoszenie do zawodników", onPage) { AnnouncementPage(model) }
         "appearance" -> MorePage("Wygląd", onPage) { AppearancePage() }
@@ -112,7 +110,6 @@ private fun MoreContent(
             }
             MoreCategoryRow(Icons.Filled.TrendingUp, "Progresja", "Propozycje ciężarów do akceptacji") { onPage("progression") }
             MoreCategoryRow(Icons.Filled.Summarize, "Raport miesięczny", "Frekwencja, rekordy i Sinclair") { onPage("report") }
-            MoreCategoryRow(Icons.Filled.FitnessCenter, "Kalkulator talerzy", "Talerze na jedną stronę sztangi") { onPage("plates") }
             MoreCategoryRow(Icons.Filled.Campaign, "Ogłoszenie do zawodników", "Wiadomość push i do skrzynki wszystkich zawodników") { onPage("announcement") }
             MoreCategoryRow(Icons.Filled.Notifications, "Skrzynka powiadomień", "Zgłoszenia zawodników i powiadomienia") { openInbox() }
             MoreCategoryRow(Icons.Filled.Palette, "Wygląd", "Motyw i akcent aplikacji") { onPage("appearance") }
