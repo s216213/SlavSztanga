@@ -238,7 +238,7 @@ pub(super) async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, App
         r#"select i.id, i.exercise_id, e.name as exercise_name, e.category, e.record_lift,
                   i.sets, i.reps, i.load_type, i.load_value, i.percent_basis,
                   i.percent_exercise_id, src.name as percent_exercise_name,
-                  i.rest_seconds, i.notes, i.tempo, i.complex_key, i.set_loads, i.section
+                  i.rest_seconds, i.notes, i.tempo, i.complex_key, i.set_loads, i.set_load_types, i.section
            from plan_items i
            join exercises e on e.id = i.exercise_id
            left join exercises src on src.id = i.percent_exercise_id
@@ -272,6 +272,11 @@ pub(super) async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, App
                 notes: item.notes,
                 tempo: item.tempo,
                 complex_key: item.complex_key,
+                set_load_types: decode_load_types(
+                    &item.set_load_types,
+                    &item.load_type,
+                    decode_loads(&item.set_loads).len(),
+                ),
                 set_loads: decode_loads(&item.set_loads),
                 section: item.section,
             })
@@ -290,9 +295,9 @@ pub(super) async fn duplicate_plan_tx(
            values ($1, $2, $3, $4) returning id"#, coach_id, name, kind, &source.notes)?;
     dbq!(execute, tx tx, r#"insert into plan_items
            (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
-            percent_exercise_id, tempo, complex_key, set_loads, section)
+            percent_exercise_id, tempo, complex_key, set_loads, set_load_types, section)
            select $2, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
-                  percent_exercise_id, tempo, complex_key, set_loads, section
+                  percent_exercise_id, tempo, complex_key, set_loads, set_load_types, section
            from plan_items where plan_id = $1"#, source.id, id)?;
     Ok(id)
 }

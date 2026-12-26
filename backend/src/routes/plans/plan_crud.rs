@@ -50,6 +50,7 @@ pub(super) async fn list_plans(
            from plans p
            where ($1::bool or p.coach_id = $2 or exists (select 1 from club_members cm join club_members mine on mine.club_id = cm.club_id and mine.user_id = $2 and mine.club_role = 'club_admin' where cm.user_id = p.coach_id))
              and (($3::bool and p.archived_at is null) or ($4::bool and p.archived_at is not null))
+             and not exists (select 1 from plan_assignments pa where pa.plan_id = p.id and pa.source = 'athlete')
            order by p.updated_at desc"#,
         actor.is_superadmin(),
         actor.id,
@@ -245,6 +246,7 @@ pub(super) async fn replace_items(
         }
         let basis = resolve_basis(&mut tx, item).await?;
         let loads = encode_loads(item)?;
+        let load_types = encode_load_types(item)?;
         let tempo = notes(item.tempo.as_deref().unwrap_or(""))?;
         if tempo.chars().count() > 20 {
             return Err(AppError::validation("Tempo może mieć do 20 znaków".into()));
@@ -266,8 +268,8 @@ pub(super) async fn replace_items(
         }
         dbq!(execute, tx tx, r#"insert into plan_items
                (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis,
-                rest_seconds, notes, percent_exercise_id, tempo, complex_key, set_loads, section)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)"#, id, item.exercise_id, i32::try_from(index).unwrap_or(0), item.sets, item.reps, &item.load_type, crate::rules::round2(item.load_value), basis.as_deref(), item.rest_seconds.unwrap_or(0), notes(item.notes.as_deref().unwrap_or(""))?, item.percent_exercise_id, tempo, complex, loads, section)?;
+                rest_seconds, notes, percent_exercise_id, tempo, complex_key, set_loads, set_load_types, section)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)"#, id, item.exercise_id, i32::try_from(index).unwrap_or(0), item.sets, item.reps, &item.load_type, crate::rules::round2(item.load_value), basis.as_deref(), item.rest_seconds.unwrap_or(0), notes(item.notes.as_deref().unwrap_or(""))?, item.percent_exercise_id, tempo, complex, loads, load_types, section)?;
     }
     dbq!(execute, tx tx, "update plans set updated_at = now() where id = $1", id)?;
     crate::access::audit_tx(

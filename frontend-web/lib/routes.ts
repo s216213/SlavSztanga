@@ -23,6 +23,7 @@ const COACH = [
   "/dashboard",
   "/athletes",
   "/plans",
+  "/extra-sessions",
   "/programs",
   "/progression",
   "/ranking",
@@ -37,6 +38,7 @@ const COACH = [
 const ADMIN = [
   "/admin",
   "/plans",
+  "/extra-sessions",
   "/programs",
   "/progression",
   "/groups",

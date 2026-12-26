@@ -143,3 +143,30 @@ data class AttendanceMark(
 )
 
 data class AttendanceMarkBody(val date: String, val marks: List<AttendanceMark>)
+
+data class ExtraExerciseRow(
+    @SerializedName("exercise_name") val exerciseName: String = "",
+    val sets: Int = 0, val reps: Int = 0,
+    @SerializedName("load_type") val loadType: String = "kg",
+    @SerializedName("load_value") val loadValue: Double = 0.0,
+)
+data class ExtraPerformedRow(
+    @SerializedName("exercise_name") val exerciseName: String = "",
+    @SerializedName("set_index") val setIndex: Int = 0,
+    val reps: Int = 0,
+    @SerializedName("weight_kg") val weightKg: Double = 0.0,
+    val skipped: Boolean = false, val success: Boolean = true,
+)
+data class ExtraSessionRow(
+    @SerializedName("display_name") val displayName: String = "",
+    val date: String = "",
+    @SerializedName("plan_name") val planName: String = "",
+    @SerializedName("location_label") val locationLabel: String = "",
+    @SerializedName("location_name") val locationName: String = "",
+    @SerializedName("session_type_label") val sessionTypeLabel: String = "",
+    @SerializedName("starts_at_time") val startsAtTime: String? = null,
+    @SerializedName("confirmation_status") val confirmationStatus: String = "",
+    val exercises: List<ExtraExerciseRow> = emptyList(),
+    @SerializedName("performed_sets") val performedSets: List<ExtraPerformedRow> = emptyList(),
+)
+data class ExtraSessionsOut(val sessions: List<ExtraSessionRow> = emptyList())

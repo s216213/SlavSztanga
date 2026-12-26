@@ -59,6 +59,7 @@ pub(super) async fn list_assignments(
              and (($3::bool and pa.archived_at is null) or ($4::bool and pa.archived_at is not null))
              and ($5::uuid is null or pa.athlete_id = $5)
              and ($6::uuid is null or pa.plan_id = $6)
+             and pa.source <> 'athlete'
            order by pa.assigned_date desc
            limit 400"#,
         actor.is_superadmin(),
@@ -355,8 +356,21 @@ pub(super) fn validate_item(item: &ItemIn) -> Result<(), AppError> {
                 "Za dużo obciążeń poszczególnych serii".into(),
             ));
         }
-        for load in loads {
-            if item.load_type == "percent" {
+        if let Some(types) = &item.set_load_types {
+            if types.len() != loads.len() || types.iter().any(|t| t != "kg" && t != "percent") {
+                return Err(AppError::validation(
+                    "Typy obciążeń serii: kg albo percent dla każdej serii".into(),
+                ));
+            }
+        }
+        for (index, load) in loads.iter().enumerate() {
+            let load_type = item
+                .set_load_types
+                .as_ref()
+                .and_then(|types| types.get(index))
+                .map(String::as_str)
+                .unwrap_or(&item.load_type);
+            if load_type == "percent" {
                 let same = item
                     .percent_exercise_id
                     .is_none_or(|source| source == item.exercise_id);
@@ -389,6 +403,23 @@ pub(super) fn decode_loads(raw: &str) -> Vec<f64> {
     serde_json::from_str(raw).unwrap_or_default()
 }
 
+pub(super) fn encode_load_types(item: &ItemIn) -> Result<String, AppError> {
+    match &item.set_load_types {
+        Some(types) if !types.is_empty() => serde_json::to_string(types)
+            .map_err(|_| AppError::validation("Niepoprawne typy obciążeń serii".into())),
+        _ => Ok(String::new()),
+    }
+}
+
+pub(super) fn decode_load_types(raw: &str, fallback: &str, count: usize) -> Vec<String> {
+    let parsed: Vec<String> = serde_json::from_str(raw).unwrap_or_default();
+    if parsed.len() == count && parsed.iter().all(|t| t == "kg" || t == "percent") {
+        parsed
+    } else {
+        vec![fallback.to_string(); count]
+    }
+}
+
 pub(super) async fn resolve_basis(
     tx: &mut crate::pg::Tx<'_>,
     item: &ItemIn,
@@ -406,7 +437,14 @@ pub(super) async fn resolve_basis(
                 "Ćwiczenie źródłowe procentu nie istnieje albo jest w archiwum".into(),
             ));
         };
-        if item.load_type == "percent" && lift.is_none() && item.percent_basis.is_none() {
+        if (item.load_type == "percent"
+            || item
+                .set_load_types
+                .as_ref()
+                .is_some_and(|t| t.iter().any(|x| x == "percent")))
+            && lift.is_none()
+            && item.percent_basis.is_none()
+        {
             return Err(AppError::validation(
                 "Ćwiczenie źródłowe nie ma przypisanego rekordu. Ustaw bazę procentu albo inne ćwiczenie.".into(),
             ));

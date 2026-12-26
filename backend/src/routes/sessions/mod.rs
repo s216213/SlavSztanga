@@ -25,9 +25,11 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
+mod extra;
 mod list;
 mod own;
 
+use self::extra::*;
 use self::list::*;
 use self::own::*;
 
@@ -36,6 +38,7 @@ pub fn router() -> Router<AppState> {
         .route("/sessions", get(list_sessions))
         .route("/sessions/own", post(create_own_session))
         .route("/sessions/pending", get(pending_sessions))
+        .route("/sessions/extra", get(extra_sessions))
         .route("/assignments/{id}/confirm", patch(confirm_session))
         .route("/stats/by-location", get(stats_by_location))
 }

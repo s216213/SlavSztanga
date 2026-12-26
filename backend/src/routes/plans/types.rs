@@ -40,6 +40,8 @@ pub(super) struct ItemIn {
     pub(super) complex_key: Option<String>,
     #[serde(default)]
     pub(super) set_loads: Option<Vec<f64>>,
+    #[serde(default)]
+    pub(super) set_load_types: Option<Vec<String>>,
     /// Sekcja planu dnia: "warmup" (rozgrzewka) albo "main" (trening
     /// główny, domyślnie — stary klient bez pola działa bez zmian).
     #[serde(default)]
@@ -173,6 +175,7 @@ pub(super) struct PlanItemDto {
     pub(super) tempo: String,
     pub(super) complex_key: String,
     pub(super) set_loads: Vec<f64>,
+    pub(super) set_load_types: Vec<String>,
     pub(super) section: String,
 }
 
@@ -251,5 +254,6 @@ pub(super) struct ItemRow {
     pub(super) tempo: String,
     pub(super) complex_key: String,
     pub(super) set_loads: String,
+    pub(super) set_load_types: String,
     pub(super) section: String,
 }

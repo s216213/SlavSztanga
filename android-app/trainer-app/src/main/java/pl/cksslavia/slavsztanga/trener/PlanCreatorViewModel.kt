@@ -211,6 +211,7 @@ class PlanCreatorViewModel @Inject constructor(
                 tempo = item.tempo.trim(),
                 complexKey = item.complexKey.trim(),
                 setLoads = item.setLoads.takeIf { it.isNotEmpty() },
+                setLoadTypes = item.setLoadTypes.takeIf { item.setLoads.isNotEmpty() },
                 section = item.section,
             )
         }
@@ -252,6 +253,7 @@ class PlanCreatorViewModel @Inject constructor(
                         tempo = item.tempo,
                         complexKey = item.complexKey,
                         setLoads = item.setLoads,
+                        setLoadTypes = item.setLoadTypes,
                         section = item.section,
                     )
                 },

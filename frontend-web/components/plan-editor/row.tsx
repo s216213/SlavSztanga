@@ -33,6 +33,7 @@ export type Draft = {
   tempo: string;
   complex_key: string;
   section: "warmup" | "main";
+  set_loads: { type: "kg" | "percent"; value: string }[];
 };
 
 export function fromPlan(plan: Plan): Draft[] {
@@ -50,6 +51,10 @@ export function fromPlan(plan: Plan): Draft[] {
     tempo: item.tempo ?? "",
     complex_key: item.complex_key ?? "",
     section: item.section === "warmup" ? "warmup" : "main",
+    set_loads: (item.set_loads ?? []).map((value, index) => ({
+      type: item.set_load_types?.[index] === "percent" ? "percent" as const : item.set_load_types?.[index] === "kg" ? "kg" as const : item.load_type === "percent" ? "percent" as const : "kg" as const,
+      value: String(value),
+    })),
   }));
 }
 
@@ -146,6 +151,26 @@ export function SortableRow({
         <Field label={t.note}>
           <input className={fieldClass} value={draft.notes} onChange={(e) => onChange({ notes: e.target.value })} />
         </Field>
+      </div>
+      <div className="mt-3 rounded-2xl border border-line p-3">
+        <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" checked={draft.set_loads.length > 0} onChange={(e) => {
+            const count = Math.max(1, Math.min(50, Number(draft.sets) || 1));
+            onChange({ set_loads: e.target.checked ? Array.from({ length: count }, () => ({ type: draft.load_type, value: draft.load_value })) : [] });
+          }} />
+          Osobny ciężar każdej serii (mieszane kg i % rekordu)
+        </label>
+        {draft.set_loads.map((set, index) => (
+          <div key={index} className="mt-2 grid grid-cols-[72px_1fr_1fr] items-center gap-2">
+            <span className="text-sm font-bold">Seria {index + 1}</span>
+            <select aria-label={`Typ obciążenia serii ${index + 1}`} className={fieldClass} value={set.type}
+              onChange={(e) => onChange({ set_loads: draft.set_loads.map((row, i) => i === index ? { ...row, type: e.target.value as "kg" | "percent" } : row) })}>
+              <option value="kg">kg</option><option value="percent">% rekordu</option>
+            </select>
+            <input aria-label={`Ciężar serii ${index + 1}`} className={fieldClass} inputMode="decimal" value={set.value}
+              onChange={(e) => onChange({ set_loads: draft.set_loads.map((row, i) => i === index ? { ...row, value: e.target.value } : row) })} />
+          </div>
+        ))}
       </div>
       {(() => {
         const kg =

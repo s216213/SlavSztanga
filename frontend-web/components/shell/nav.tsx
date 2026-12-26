@@ -35,6 +35,8 @@ const report: NavItem = { href: "/report", label: "Raport miesięczny", short: "
 
 const dayPlans: NavItem = { href: "/plans", label: "Treningi jednodniowe", short: "Plany dnia", icon: "today" };
 
+const extraSessions: NavItem = { href: "/extra-sessions", label: "Treningi dodatkowe", short: "Dodatkowe", icon: "today" };
+
 const programs: NavItem = { href: "/programs", label: "Plany długoterminowe", short: "Programy", icon: "progress" };
 
 export const sections: Record<Mode, NavSection[]> = {
@@ -45,6 +47,7 @@ export const sections: Record<Mode, NavSection[]> = {
         { href: "/dashboard", label: "Pulpit dnia", short: "Pulpit", icon: "dashboard" },
         { href: "/athletes", label: t.athletes, short: "Zawodnicy", icon: "athletes" },
         dayPlans,
+        extraSessions,
         programs,
         events,
         progression,
@@ -104,7 +107,7 @@ export const sections: Record<Mode, NavSection[]> = {
     },
     {
       title: "Trening",
-      items: [club, dayPlans, programs, events, progression, report, groups, transfer, dictionary, { href: "/admin/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" }, archive],
+      items: [club, dayPlans, extraSessions, programs, events, progression, report, groups, transfer, dictionary, { href: "/admin/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" }, archive],
     },
     { title: "Komunikacja", items: [inbox] },
     { title: "Konto", items: [{ href: "/account", label: "Konto", short: "Konto", icon: "settings" }] },

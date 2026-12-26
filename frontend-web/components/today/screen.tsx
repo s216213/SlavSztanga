@@ -132,9 +132,11 @@ export function TodayScreen() {
                     <p className="truncate font-bold">{row.item.exercise_name}</p>
                     <p className="truncate text-sm text-mute">
                       {row.item.section === "warmup" ? "Rozgrzewka · " : ""}{row.item.sets} × {row.item.reps}
-                      {row.item.load_type === "percent"
-                        ? ` · ${row.item.load_value}% ${row.item.source_name ?? "rekordu"}${row.item.resolved_kg != null ? ` = ${formatKg(row.item.resolved_kg)} kg` : ""}`
-                        : ` · ${formatKg(row.item.load_value)} kg`}
+                      {row.item.set_loads?.length
+                        ? ` · ${row.item.set_loads.map((value, i) => row.item.set_load_types?.[i] === "percent" ? `${value}%${row.item.set_resolved_kg?.[i] != null ? ` = ${formatKg(row.item.set_resolved_kg[i]!)} kg` : ""}` : `${formatKg(value)} kg`).join(" / ")}`
+                        : row.item.load_type === "percent"
+                          ? ` · ${row.item.load_value}% ${row.item.source_name ?? "rekordu"}${row.item.resolved_kg != null ? ` = ${formatKg(row.item.resolved_kg)} kg` : ""}`
+                          : ` · ${formatKg(row.item.load_value)} kg`}
                       {" · "}{status}
                     </p>
                   </div>

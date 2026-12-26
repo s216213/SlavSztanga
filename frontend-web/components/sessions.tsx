@@ -377,7 +377,7 @@ export function SessionsCalendarCard({ athletes }: { athletes?: Athlete[] }) {
     };
   }, [weekStart, athleteId]);
 
-  const visible = filterSessions(rows ?? [], locationFilter, typeFilter);
+  const visible = filterSessions((rows ?? []).filter((row) => row.source !== "athlete"), locationFilter, typeFilter);
   const days = Array.from({ length: 7 }, (_, index) => shiftDate(weekStart, index));
   return (
     <Card className="min-w-0 overflow-hidden">

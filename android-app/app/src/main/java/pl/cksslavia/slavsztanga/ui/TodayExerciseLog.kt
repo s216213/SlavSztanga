@@ -213,7 +213,12 @@ internal fun ExerciseLog(
                     InfoChip("${item.sets} serie × ${item.reps} powt.")
                     InfoChip(
                         when {
-                            item.loadType == "percent" && item.resolvedKg != null ->
+                            item.setLoads.isNotEmpty() ->
+                                                item.setLoads.withIndex().joinToString(" / ") { (i, v) ->
+                                                    if (item.setLoadTypes.getOrNull(i) == "percent") "${v.toInt()}%" + (item.setResolvedKg.getOrNull(i)?.let { " = ${kgText(it)}" } ?: "")
+                                                    else kgText(v)
+                                                }
+                                            item.loadType == "percent" && item.resolvedKg != null ->
                                 "${item.loadValue.toInt()}% ${item.sourceName ?: "1RM"} = ${kgText(item.resolvedKg)}"
                             item.loadType == "percent" -> "${item.loadValue.toInt()}% ${item.sourceName ?: "1RM"}"
                             else -> kgText(item.loadValue)

@@ -258,7 +258,10 @@ class TodayViewModel @Inject constructor(
                     item.loadType == "kg" -> formatKgInput(item.loadValue)
                     else -> ""
                 }
-                ItemDraft(item, List(item.sets) { SetDraft(item.reps.toString(), weightText) })
+                ItemDraft(item, List(item.sets) { index ->
+                    val perSet = item.setResolvedKg.getOrNull(index)
+                    SetDraft(item.reps.toString(), perSet?.let { formatKgInput(it) } ?: weightText)
+                })
             }
         }
     }
@@ -278,7 +281,10 @@ class TodayViewModel @Inject constructor(
                 item.loadType == "kg" -> formatKgInput(item.loadValue)
                 else -> ""
             }
-            ItemDraft(item, List(item.sets) { SetDraft(item.reps.toString(), weightText) })
+            ItemDraft(item, List(item.sets) { index ->
+                val perSet = item.setResolvedKg.getOrNull(index)
+                SetDraft(item.reps.toString(), perSet?.let { formatKgInput(it) } ?: weightText)
+            })
         }
     }
 

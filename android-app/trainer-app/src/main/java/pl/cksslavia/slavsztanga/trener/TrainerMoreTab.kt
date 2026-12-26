@@ -69,6 +69,7 @@ private fun MoreContent(
         "achievements" -> MorePage("Osiągnięcia zawodników", onPage) { AchievementsPage(model) }
         "dictionary" -> MorePage("Słownik ćwiczeń", onPage) { ExerciseDictionaryPage() }
         "attendance" -> MorePage("Obecność", onPage) { AttendancePage(model) }
+        "extra" -> MorePage("Treningi dodatkowe", onPage) { ExtraSessionsPage() }
         // Flaga auto_absence=false ukrywa harmonogram automatycznych nieobecności.
         "schedule" -> if (LocalFeatureFlags.current.autoAbsence) {
             MorePage("Harmonogram treningów", onPage) { TrainingSchedulePage(model) }
@@ -99,6 +100,7 @@ private fun MoreContent(
             MoreCategoryRow(Icons.Filled.Leaderboard, "Ranking Sinclair", "Podium, suma drużyny, dwubój i punkty Sinclair") { onPage("ranking") }
             MoreCategoryRow(Icons.Filled.EmojiEvents, "Osiągnięcia zawodników", "Medale i postępy wybranego zawodnika") { onPage("achievements") }
             MoreCategoryRow(Icons.Filled.FitnessCenter, "Słownik ćwiczeń", "Dodawaj, edytuj i archiwizuj ćwiczenia oraz tagi") { onPage("dictionary") }
+            MoreCategoryRow(Icons.Filled.FitnessCenter, "Treningi dodatkowe", "Własne treningi zawodników i ich ćwiczenia, poza planami") { onPage("extra") }
             MoreCategoryRow(Icons.Filled.EventAvailable, "Obecność", "Oznacz obecnych, nieobecnych i usprawiedliwionych") { onPage("attendance") }
             if (LocalFeatureFlags.current.autoAbsence) {
                 MoreCategoryRow(Icons.Filled.CalendarMonth, "Harmonogram treningów", "Terminy treningów i automatyczne nieobecności po ich zakończeniu") { onPage("schedule") }

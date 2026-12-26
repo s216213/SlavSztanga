@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,9 +33,9 @@ internal fun SetLoadsSection(
             Text("Osobny ciężar każdej serii", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text(
                 if (item.loadType == "percent") {
-                    "Każda seria ma własny procent rekordu."
+                    "Serie mogą mieszać % rekordu i kg."
                 } else {
-                    "Każda seria ma własną wartość w kg."
+                    "Serie mogą mieszać kg i % rekordu."
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 13.sp,
@@ -47,7 +48,7 @@ internal fun SetLoadsSection(
                     if (enabled) {
                         PlanEditorLogic.enableSetLoads(it)
                     } else {
-                        it.copy(setLoads = emptyList())
+                        it.copy(setLoads = emptyList(), setLoadTypes = emptyList())
                     }
                 }
             },
@@ -65,9 +66,21 @@ internal fun SetLoadsSection(
                     fontSize = 14.sp,
                     modifier = Modifier.width(72.dp),
                 )
+                FilterChip(
+                    selected = (item.setLoadTypes.getOrNull(index) ?: item.loadType) == "percent",
+                    onClick = {
+                        onUpdate {
+                            val types = List(it.setLoads.size) { i -> it.setLoadTypes.getOrNull(i) ?: it.loadType }
+                            it.copy(setLoadTypes = types.mapIndexed { i, old ->
+                                if (i == index) if (old == "percent") "kg" else "percent" else old
+                            })
+                        }
+                    },
+                    label = { Text(if ((item.setLoadTypes.getOrNull(index) ?: item.loadType) == "percent") "%" else "kg") },
+                )
                 NumberField(
                     value = formatKgInput(value),
-                    label = if (item.loadType == "percent") "Procent (%)" else "Ciężar (kg)",
+                    label = if ((item.setLoadTypes.getOrNull(index) ?: item.loadType) == "percent") "Procent (%)" else "Ciężar (kg)",
                     error = null,
                     decimal = true,
                     modifier = Modifier.weight(1f),

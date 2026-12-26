@@ -376,6 +376,11 @@ internal fun TodayPlanSection(
                                     InfoChip("${item.sets} × ${item.reps}")
                                     InfoChip(
                                         when {
+                                            item.setLoads.isNotEmpty() ->
+                                                item.setLoads.withIndex().joinToString(" / ") { (i, v) ->
+                                                    if (item.setLoadTypes.getOrNull(i) == "percent") "${v.toInt()}%" + (item.setResolvedKg.getOrNull(i)?.let { " = ${kgText(it)}" } ?: "")
+                                                    else kgText(v)
+                                                }
                                             item.loadType == "percent" && item.resolvedKg != null ->
                                                 "${item.loadValue.toInt()}% ${item.sourceName ?: "1RM"} = ${kgText(item.resolvedKg)}"
                                             item.loadType == "percent" ->

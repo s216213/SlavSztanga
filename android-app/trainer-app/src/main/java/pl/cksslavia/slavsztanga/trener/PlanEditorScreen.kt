@@ -144,6 +144,7 @@ internal fun PlanEditorScreen(
                         tempo = item.tempo,
                         complexKey = item.complexKey,
                         setLoads = item.setLoads,
+                        setLoadTypes = item.setLoadTypes,
                         section = item.section,
                     )
                 }

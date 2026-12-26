@@ -189,6 +189,9 @@ interface TrainerApi {
     @GET("api/v1/athletes/{id}/form")
     suspend fun athleteForm(@Path("id") id: String): AthleteForm
 
+    @GET("api/v1/sessions/extra")
+    suspend fun extraSessions(): ExtraSessionsOut
+
     @GET("api/v1/groups")
     suspend fun groups(): List<GroupRow>
 }

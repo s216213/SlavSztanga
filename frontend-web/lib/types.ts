@@ -161,6 +161,7 @@ export type PlanItem = {
   tempo?: string;
   complex_key?: string;
   set_loads?: number[];
+  set_load_types?: string[];
   section?: string;
 };
 
@@ -221,6 +222,9 @@ export type ScheduleItem = {
   load_type: string;
   load_value: number;
   resolved_kg: number | null;
+  set_loads?: number[];
+  set_load_types?: string[];
+  set_resolved_kg?: (number | null)[];
   rest_seconds: number;
   notes: string;
   source_name?: string | null;

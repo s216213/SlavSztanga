@@ -28,6 +28,7 @@ data class DraftItem(
     val tempo: String = "",
     val complexKey: String = "",
     val setLoads: List<Double> = emptyList(),
+    val setLoadTypes: List<String> = emptyList(),
     /** Sekcja planu dnia: "warmup" albo "main". */
     val section: String = "main",
 ) {
@@ -106,17 +107,13 @@ object PlanEditorLogic {
             item.setLoads.isEmpty() -> null
             sets == null || item.setLoads.size != sets ->
                 "Osobny ciężar: ustaw wartość dla każdej serii"
-            item.setLoads.any { value ->
-                if (item.loadType == "percent") {
+            item.setLoads.withIndex().any { (index, value) ->
+                if ((item.setLoadTypes.getOrNull(index) ?: item.loadType) == "percent") {
                     value < PERCENT_MIN || value > percentMax(item.sameExercisePercent)
                 } else {
                     value <= 0.0 || value > KG_MAX
                 }
-            } -> if (item.loadType == "percent") {
-                "Ciężar serii: ${PERCENT_MIN.toInt()}–${percentMax(item.sameExercisePercent).toInt()}%"
-            } else {
-                "Ciężar serii: od 0 do ${KG_MAX.toInt()} kg"
-            }
+            } -> "Ciężar serii: procent ${PERCENT_MIN.toInt()}–${percentMax(item.sameExercisePercent).toInt()}% albo kg do ${KG_MAX.toInt()}"
             else -> null
         }
         return ItemErrors(
@@ -164,6 +161,7 @@ object PlanEditorLogic {
         val current = item.setLoads
         return item.copy(
             setLoads = List(sets) { index -> current.getOrNull(index) ?: base },
+            setLoadTypes = List(sets) { index -> item.setLoadTypes.getOrNull(index) ?: item.loadType },
         )
     }
 
@@ -171,13 +169,15 @@ object PlanEditorLogic {
     fun resizeSetLoads(item: DraftItem, sets: Int): DraftItem {
         if (item.setLoads.isEmpty()) return item
         val base = item.setLoads.lastOrNull() ?: parseKg(item.loadValue) ?: 70.0
-        return item.copy(setLoads = List(sets.coerceIn(1, 50)) { item.setLoads.getOrNull(it) ?: base })
+        return item.copy(setLoads = List(sets.coerceIn(1, 50)) { item.setLoads.getOrNull(it) ?: base }, setLoadTypes = List(sets.coerceIn(1, 50)) { item.setLoadTypes.getOrNull(it) ?: item.loadType })
     }
 
     fun loadLabel(item: DraftItem): String {
         if (item.setLoads.isNotEmpty()) {
-            val unit = if (item.loadType == "percent") "%" else " kg"
-            val values = item.setLoads.joinToString("/") { formatNumber(it) }
+            val values = item.setLoads.withIndex().joinToString(" / ") { (index, value) ->
+                if ((item.setLoadTypes.getOrNull(index) ?: item.loadType) == "percent") "${formatNumber(value)}%" else "${formatNumber(value)} kg"
+            }
+            val unit = ""
             val source = item.percentExerciseName
             return if (item.loadType == "percent" && source != null && !item.sameExercisePercent) {
                 "$values$unit · $source"

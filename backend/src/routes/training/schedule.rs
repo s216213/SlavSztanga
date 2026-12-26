@@ -61,6 +61,9 @@ pub(super) struct ItemOut {
     pub(super) load_type: String,
     pub(super) load_value: f64,
     pub(super) resolved_kg: Option<f64>,
+    pub(super) set_loads: Vec<f64>,
+    pub(super) set_load_types: Vec<String>,
+    pub(super) set_resolved_kg: Vec<Option<f64>>,
     pub(super) rest_seconds: i32,
     pub(super) notes: String,
     pub(super) source_name: Option<String>,
@@ -103,6 +106,8 @@ pub(super) struct SchedRow {
     pub(super) rest_seconds: Option<i32>,
     pub(super) item_notes: Option<String>,
     pub(super) section: Option<String>,
+    pub(super) set_loads: Option<String>,
+    pub(super) set_load_types: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -285,7 +290,7 @@ pub(super) async fn schedule(
                   p.notes as plan_notes, pi.id as item_id, e.id as exercise_id, e.name as exercise_name,
                   e.category, pi.sets, pi.reps, pi.load_type, pi.load_value, pi.percent_basis,
                   e.record_lift, src.name as source_name, src.record_lift as source_lift,
-                  pi.rest_seconds, pi.notes as item_notes, pi.section
+                  pi.rest_seconds, pi.notes as item_notes, pi.section, pi.set_loads, pi.set_load_types
            from plan_assignments pa
            left join programs pr on pr.id = pa.program_id
            left join program_blocks pb on pb.id = pa.program_block_id
@@ -387,6 +392,28 @@ pub(super) async fn schedule(
         };
         let load_type = row.load_type.unwrap_or_default();
         let load_value = row.load_value.unwrap_or_default();
+        let set_loads: Vec<f64> =
+            serde_json::from_str(row.set_loads.as_deref().unwrap_or("")).unwrap_or_default();
+        let parsed_types: Vec<String> =
+            serde_json::from_str(row.set_load_types.as_deref().unwrap_or("")).unwrap_or_default();
+        let set_load_types: Vec<String> = if parsed_types.len() == set_loads.len() {
+            parsed_types
+        } else {
+            vec![load_type.clone(); set_loads.len()]
+        };
+        let set_resolved_kg: Vec<Option<f64>> = set_loads
+            .iter()
+            .zip(&set_load_types)
+            .map(|(value, kind)| {
+                resolve_load(
+                    kind,
+                    *value,
+                    row.source_lift.as_deref().or(row.percent_basis.as_deref()),
+                    row.record_lift.as_deref(),
+                    &prs,
+                )
+            })
+            .collect();
         let resolved = resolve_load(
             &load_type,
             load_value,
@@ -408,6 +435,9 @@ pub(super) async fn schedule(
                 load_type,
                 load_value,
                 resolved_kg: resolved,
+                set_loads,
+                set_load_types,
+                set_resolved_kg,
                 rest_seconds: row.rest_seconds.unwrap_or_default(),
                 notes: row.item_notes.unwrap_or_default(),
                 source_name: row.source_name,
