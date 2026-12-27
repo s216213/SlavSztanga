@@ -67,7 +67,7 @@ export function CoachContactCard() {
       <div className="mt-5 grid gap-4">
         <Field label="Wiadomość (opcjonalnie)">
           <textarea
-            className={`${fieldClass} min-h-20 rounded-2xl px-3.5 py-3 leading-relaxed`}
+            className={`${fieldClass} min-h-20 py-3 leading-relaxed`}
             value={message}
             maxLength={500}
             onChange={(event) => setMessage(event.target.value)}
@@ -76,7 +76,7 @@ export function CoachContactCard() {
           />
         </Field>
         <div
-          className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-ink p-1 sm:max-w-xs"
+          className="grid grid-cols-2 gap-1 rounded-full border border-line bg-ink p-1 sm:max-w-xs"
           role="group"
           aria-label="Dzień obecności"
         >
@@ -92,9 +92,9 @@ export function CoachContactCard() {
               aria-pressed={day === key}
               disabled={readOnly}
               onClick={() => setDay(key)}
-              className={`min-h-11 rounded-xl text-sm font-bold transition-all duration-200 disabled:opacity-50 ${
+              className={`min-h-12 rounded-full text-sm font-bold transition-colors duration-200 disabled:opacity-50 ${
                 day === key
-                  ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
+                  ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]"
                   : "text-mute hover:bg-raised hover:text-paper"
               }`}
             >
@@ -243,7 +243,7 @@ export function CoachSendPanel() {
       >
         <div className="grid gap-4">
           <Field label="Odbiorca">
-            <select className={`${fieldClass} rounded-2xl px-3.5`} value={target} onChange={(event) => setTarget(event.target.value)}>
+            <select className={`${fieldClass}`} value={target} onChange={(event) => setTarget(event.target.value)}>
               <option value="">Wybierz zawodnika albo grupę…</option>
               {athletes.map((athlete) => (
                 <option key={athlete.user_id} value={athlete.user_id}>
@@ -260,7 +260,7 @@ export function CoachSendPanel() {
           </Field>
           <Field label="Treść przypomnienia">
             <textarea
-              className={`${fieldClass} min-h-20 rounded-2xl px-3.5 py-3 leading-relaxed`}
+              className={`${fieldClass} min-h-20 py-3 leading-relaxed`}
               value={reminderText}
               maxLength={500}
               onChange={(event) => setReminderText(event.target.value)}
@@ -284,7 +284,7 @@ export function CoachSendPanel() {
         <div className="grid gap-4">
           <Field label="Treść ogłoszenia">
             <textarea
-              className={`${fieldClass} min-h-20 rounded-2xl px-3.5 py-3 leading-relaxed`}
+              className={`${fieldClass} min-h-20 py-3 leading-relaxed`}
               value={announcementText}
               maxLength={500}
               onChange={(event) => setAnnouncementText(event.target.value)}

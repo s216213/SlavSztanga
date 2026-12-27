@@ -63,7 +63,7 @@ internal fun WeekPlanCard(sessions: List<ScheduleSession>) {
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        shadowElevation = premiumCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -105,7 +105,7 @@ internal fun MyProgramCard(program: MyProgram) {
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        shadowElevation = premiumCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,7 +192,7 @@ internal fun OwnTrainingCard(model: TodayViewModel) {
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        shadowElevation = premiumCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -358,7 +358,7 @@ internal fun OwnTrainingCard(model: TodayViewModel) {
                             ))
                         },
                         enabled = pickedExercise != null,
-                        shape = Pill, modifier = Modifier.weight(1f).height(46.dp),
+                        shape = Pill, modifier = Modifier.weight(1f).height(48.dp),
                     ) { Text("Dodaj ćwiczenie", fontWeight = FontWeight.Bold) }
                     Button(
                         onClick = {
@@ -369,7 +369,7 @@ internal fun OwnTrainingCard(model: TodayViewModel) {
                             open = false
                         },
                         enabled = !model.ownBusy,
-                        shape = Pill, modifier = Modifier.weight(1f).height(46.dp),
+                        shape = Pill, modifier = Modifier.weight(1f).height(48.dp),
                     ) { Text(if (model.ownBusy) "Dodawanie…" else "Zapisz trening", fontWeight = FontWeight.Bold) }
                 }
             }

@@ -34,7 +34,7 @@ export function sanitize(value: unknown): unknown {
 function ResultModal({ title, result, onClose }: { title: string; result: unknown; onClose: () => void }) {
   return (
     <Modal open={result !== undefined} onClose={onClose} title={title} icon="dev" wide>
-      <pre className="max-h-[60dvh] overflow-auto rounded-2xl bg-black/30 p-4 text-xs whitespace-pre-wrap break-words">
+      <pre className="max-h-[60dvh] overflow-auto rounded-2xl bg-ink p-4 text-xs whitespace-pre-wrap break-words">
         {typeof result === "string" ? result : JSON.stringify(sanitize(result), null, 2)}
       </pre>
       <Button className="mt-4" onClick={onClose}>Zamknij</Button>
@@ -84,7 +84,7 @@ export function TasksPanel() {
         <p className="mt-1 text-sm text-mute">Każde zadanie pokazuje wynik z backendu.</p>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {TASKS.map((task) => (
-            <button key={task.id} type="button" disabled={busy != null} onClick={() => void run(task)} className="min-h-14 rounded-2xl border border-line px-4 py-3 text-left transition hover:border-accent/50 disabled:opacity-50">
+            <button key={task.id} type="button" disabled={busy != null} onClick={() => void run(task)} className="min-h-14 rounded-2xl border border-line px-4 py-3 text-left transition hover:border-[var(--line-strong)] disabled:opacity-50">
               <span className="block font-semibold">{busy === task.id ? "Uruchamianie…" : task.label}</span>
               <span className="block text-xs text-mute">{task.hint}</span>
             </button>

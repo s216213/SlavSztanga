@@ -337,7 +337,7 @@ export function PlanEditor({ id }: { id: string }) {
           </ol>
         </Card>
       ) : null}
-      <div className="sticky bottom-20 z-10 flex gap-3 bg-[var(--bg)]/90 py-2 backdrop-blur md:bottom-4">
+      <div className="sticky bottom-20 z-10 flex gap-3 bg-ink py-2 md:bottom-4">
         <Button onClick={() => void save()}>{t.save}</Button>
         <Button tone="line" onClick={() => void copy()}>
           {t.copy}

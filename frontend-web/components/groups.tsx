@@ -232,10 +232,10 @@ export function GroupsScreen() {
                         const checked = selected.has(athlete.user_id);
                         return (
                           <li key={athlete.user_id}>
-                            <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-raised">
+                            <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-raised">
                               <input
                                 type="checkbox"
-                                className="h-5 w-5 accent-[#d92323]"
+                                className="h-5 w-5 accent-[var(--accent)]"
                                 checked={checked}
                                 onChange={(event) => {
                                   setSelected((current) => {

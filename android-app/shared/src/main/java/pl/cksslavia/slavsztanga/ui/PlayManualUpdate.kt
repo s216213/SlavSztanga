@@ -202,7 +202,7 @@ fun PlayManualUpdateDialog(
                     OutlinedButton(
                         onClick = onDismiss,
                         shape = Pill,
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) {
                         Text("Zamknij", fontWeight = FontWeight.Bold)
                     }

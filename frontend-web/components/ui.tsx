@@ -8,7 +8,7 @@ import { APP_VERSION } from "@/lib/version";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`app-card rounded-[28px] border border-line bg-card p-5 sm:p-6 shadow-[var(--shadow-card)] ${className}`}>
+    <section className={`app-card border border-line bg-card p-5 sm:p-7 ${className}`}>
       {children}
     </section>
   );
@@ -16,10 +16,10 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 
 export function CardHead({ kicker, title, hint }: { kicker?: string; title: string; hint?: string }) {
   return (
-    <header className="mb-4">
-      {kicker ? <p className="text-[11px] font-bold tracking-[0.14em] text-faint uppercase">{kicker}</p> : null}
-      <h2 className={`font-extrabold tracking-[-0.02em] ${kicker ? "mt-1 text-lg" : "text-lg"}`}>{title}</h2>
-      {hint ? <p className="mt-1 text-sm text-mute">{hint}</p> : null}
+    <header className="mb-5">
+      {kicker ? <p className="text-[11px] font-bold tracking-[0.14em] text-accent-text uppercase">{kicker}</p> : null}
+      <h2 className={`text-xl leading-tight font-extrabold tracking-[-0.02em] ${kicker ? "mt-1.5" : ""}`}>{title}</h2>
+      {hint ? <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-mute">{hint}</p> : null}
     </header>
   );
 }
@@ -36,20 +36,20 @@ export function Switch({
   hint?: string;
 }) {
   return (
-    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-[24px] border border-line bg-ink px-4 py-3 transition-colors hover:border-accent/40">
+    <label className="flex min-h-16 cursor-pointer items-center justify-between gap-4 rounded-[24px] border border-line bg-ink px-5 py-3.5 transition-colors duration-200 hover:border-[var(--line-strong)] has-[:focus-visible]:border-accent-text has-[:focus-visible]:shadow-[0_0_0_3px_var(--ring)]">
       <span className="min-w-0">
-        <span className="block text-sm font-semibold text-paper">{label}</span>
-        {hint ? <span className="mt-0.5 block text-xs text-mute">{hint}</span> : null}
+        <span className="block text-[15px] font-semibold text-paper">{label}</span>
+        {hint ? <span className="mt-0.5 block text-[13px] leading-snug text-mute">{hint}</span> : null}
       </span>
-      <span className="relative h-7 w-12 shrink-0">
+      <span className="relative h-8 w-[52px] shrink-0">
         <input
           type="checkbox"
           className="switch-input peer absolute inset-0 z-10 cursor-pointer opacity-0"
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
         />
-        <span className="pointer-events-none absolute inset-0 rounded-full bg-line transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-[rgba(217,35,35,0.45)]" />
-        <span className="pointer-events-none absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-paper shadow-[0_4px_12px_-6px_rgba(0,0,0,0.8)] transition-transform peer-checked:translate-x-5 peer-checked:bg-on-accent" />
+        <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-[var(--line-strong)] bg-raised transition-colors duration-200 peer-checked:border-accent peer-checked:bg-accent" />
+        <span className="pointer-events-none absolute top-1/2 left-[6px] h-4 w-4 -translate-y-1/2 rounded-full bg-mute transition-all duration-200 peer-checked:left-[26px] peer-checked:h-6 peer-checked:w-6 peer-checked:bg-on-accent peer-active:scale-110" />
       </span>
     </label>
   );
@@ -57,10 +57,10 @@ export function Switch({
 
 export function PageTitle({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 sm:mb-8">
       <div>
-        <h1 className="text-[28px] leading-[1.08] sm:text-[36px] font-black tracking-[-0.02em]">{title}</h1>
-        {hint ? <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-mute">{hint}</p> : null}
+        <h1 className="text-[32px] leading-[1.05] font-black tracking-[-0.03em] sm:text-[40px]">{title}</h1>
+        {hint ? <p className="mt-2.5 max-w-2xl text-base leading-relaxed text-mute">{hint}</p> : null}
       </div>
       {action}
     </header>
@@ -70,10 +70,10 @@ export function PageTitle({ title, hint, action }: { title: string; hint?: strin
 export function Stat({ label, value, href, action }: { label: string; value: ReactNode; href?: string; action?: string }) {
   return (
     <Card>
-      <p className="text-xs font-semibold tracking-wide text-faint uppercase">{label}</p>
-      <p className="mt-2 text-[30px] leading-none font-black">{value}</p>
+      <p className="text-xs font-bold tracking-[0.08em] text-mute uppercase">{label}</p>
+      <p className="mt-2.5 text-[34px] leading-none font-black tracking-[-0.02em] tabular-nums">{value}</p>
       {href && action ? (
-        <Link href={href} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text">
+        <Link href={href} className="mt-2 inline-flex min-h-12 items-center gap-1 text-sm font-bold text-accent-text hover:underline">
           {action}
         </Link>
       ) : null}
@@ -93,9 +93,9 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <label className="flex w-full min-w-0 flex-col gap-1.5">
-      <span className="text-xs font-semibold tracking-wide text-mute uppercase">{label}</span>
-      {hint ? <span className="text-xs text-faint">{hint}</span> : null}
+    <label className="flex w-full min-w-0 flex-col gap-2">
+      <span className="text-[13px] font-bold tracking-[0.04em] text-mute">{label}</span>
+      {hint ? <span className="-mt-1 text-[13px] leading-snug text-faint">{hint}</span> : null}
       {children}
       {error ? (
         <span role="alert" className="text-sm text-danger">
@@ -107,16 +107,16 @@ export function Field({
 }
 
 export const fieldClass =
-  "min-h-12 w-full min-w-0 rounded-[22px] border border-line bg-ink px-4 py-2 text-[15px] text-paper outline-none transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:ring-[rgba(217,35,35,0.45)]";
+  "min-h-14 w-full min-w-0 rounded-[20px] border border-line bg-[var(--field)] px-4.5 py-2.5 text-base text-paper outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint";
 
 export function Banner({ kind, children }: { kind: "error" | "ok" | "warn"; children: ReactNode }) {
   const tone = {
-    error: "border-danger text-paper",
-    ok: "border-good text-paper",
-    warn: "border-warn text-paper",
+    error: "border-danger/35 bg-[color-mix(in_srgb,var(--danger)_10%,var(--card))] text-paper",
+    ok: "border-good/35 bg-[color-mix(in_srgb,var(--good)_10%,var(--card))] text-paper",
+    warn: "border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] text-paper",
   }[kind];
   return (
-    <p role={kind === "error" ? "alert" : "status"} className={`rounded-[24px] border bg-card px-5 py-4 text-[15px] leading-relaxed ${tone}`}>
+    <p role={kind === "error" ? "alert" : "status"} className={`rounded-[24px] border px-5 py-4 text-[15px] leading-relaxed font-medium ${tone}`}>
       {children}
     </p>
   );
@@ -138,7 +138,7 @@ export function Badge({
   children: ReactNode;
 }) {
   return (
-    <span className={`inline-flex min-h-7 items-center rounded-full border px-3 py-1 text-xs font-bold ${badgeTone[tone]}`}>
+    <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3.5 py-1 text-[13px] font-bold whitespace-nowrap ${badgeTone[tone]}`}>
       {children}
     </span>
   );
@@ -162,10 +162,12 @@ export function Button({
   form?: string;
 }) {
   const styles = {
-    accent: "bg-accent text-on-accent hover:bg-[var(--accent-hover)]",
-    danger: "border border-danger/30 bg-danger/15 text-danger",
-    ghost: "bg-transparent text-paper",
-    line: "border border-line bg-transparent text-paper",
+    accent:
+      "bg-accent text-on-accent shadow-[var(--shadow-accent)] hover:bg-[var(--accent-hover)] active:bg-[var(--accent-pressed)] disabled:shadow-none",
+    danger:
+      "border border-danger/35 bg-[color-mix(in_srgb,var(--danger)_10%,var(--card))] text-danger hover:bg-[color-mix(in_srgb,var(--danger)_18%,var(--card))]",
+    ghost: "bg-transparent text-accent-text hover:bg-[var(--accent-container)]",
+    line: "border border-line bg-card text-paper hover:border-[var(--line-strong)] hover:bg-ink",
   }[tone];
   return (
     <button
@@ -173,7 +175,7 @@ export function Button({
       form={form}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold outline-none transition-all duration-150 hover:-translate-y-px active:translate-y-0 focus-visible:ring-2 focus-visible:ring-[rgba(217,35,35,0.45)] disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 py-2.5 text-center text-[15px] leading-snug font-bold outline-none transition-[background-color,border-color,box-shadow,transform,opacity] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 ${styles} ${className}`}
     >
       {children}
     </button>
@@ -196,16 +198,16 @@ export function Empty({
   className?: string;
 }) {
   return (
-    <div className={`rounded-[32px] border border-dashed border-line bg-card/60 px-6 py-10 text-center ${className}`}>
-      <p className="text-lg font-semibold">{title}</p>
-      {text ? <p className="mt-1 text-sm text-mute">{text}</p> : null}
+    <div className={`rounded-[32px] border border-line bg-card px-6 py-12 text-center shadow-[var(--shadow-card)] sm:py-14 ${className}`}>
+      <p className="text-xl font-extrabold tracking-[-0.01em]">{title}</p>
+      {text ? <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-mute">{text}</p> : null}
       {href && action ? (
-        <Link href={href} className="mt-5 inline-flex min-h-12 items-center rounded-full bg-accent px-5 text-sm font-bold text-on-accent">
+        <Link href={href} className="mt-6 inline-flex min-h-12 items-center rounded-full bg-accent px-6 text-[15px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition-colors hover:bg-[var(--accent-hover)] active:scale-[0.98]">
           {action}
         </Link>
       ) : null}
       {onAction && action ? (
-        <button type="button" onClick={onAction} className="mt-5 inline-flex min-h-12 items-center rounded-full bg-accent px-5 text-sm font-bold text-on-accent">
+        <button type="button" onClick={onAction} className="mt-6 inline-flex min-h-12 items-center rounded-full bg-accent px-6 text-[15px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition-colors hover:bg-[var(--accent-hover)] active:scale-[0.98]">
           {action}
         </button>
       ) : null}
@@ -215,11 +217,12 @@ export function Empty({
 
 export function Pending() {
   return (
-    <div className="grid gap-3" aria-busy="true" aria-label={t.loading}>
-      <div className="skeleton h-12 w-56 rounded-full" />
-      <div className="skeleton h-28 rounded-[28px]" />
-      <div className="skeleton h-28 rounded-[28px]" />
-      <div className="skeleton h-28 rounded-[28px]" />
+    <div className="grid gap-4" aria-busy="true" aria-label={t.loading}>
+      <div className="skeleton h-10 w-64 max-w-full rounded-full" />
+      <div className="skeleton h-5 w-96 max-w-full rounded-full" />
+      <div className="skeleton mt-2 h-36 rounded-[28px]" />
+      <div className="skeleton h-36 rounded-[28px]" />
+      <div className="skeleton h-36 rounded-[28px]" />
     </div>
   );
 }
@@ -232,7 +235,7 @@ export function Initials({ name }: { name: string }) {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
   return (
-    <span aria-hidden className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--text)] text-sm font-black text-[var(--bg)]">
+    <span aria-hidden className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--accent-container)] text-sm font-black text-[var(--on-accent-container)] ring-1 ring-[color-mix(in_srgb,var(--accent)_22%,transparent)]">
       {letters || "?"}
     </span>
   );
@@ -285,7 +288,7 @@ const paths: Record<string, string> = {
 export function Icon({ name }: { name: keyof typeof paths | string }) {
   const d = paths[name] ?? paths.today;
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
       <path d={d} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -305,7 +308,7 @@ export function PasswordInput({
   return (
     <span className="relative block w-full">
       <input
-        className={`${fieldClass} pr-12`}
+        className={`${fieldClass} pr-14`}
         type={shown ? "text" : "password"}
         name={autoComplete === "new-password" ? "new-password" : "password"} autoComplete={autoComplete} required
         value={value}
@@ -317,7 +320,7 @@ export function PasswordInput({
         aria-pressed={shown}
         title={shown ? "Ukryj hasło" : "Pokaż hasło"}
         onClick={() => setShown((current) => !current)}
-        className="absolute top-1/2 right-1 grid min-h-11 min-w-11 -translate-y-1/2 place-items-center rounded-full text-mute hover:text-paper"
+        className="absolute top-1/2 right-1.5 grid min-h-12 min-w-12 -translate-y-1/2 place-items-center rounded-full text-mute transition-colors hover:bg-raised hover:text-paper active:scale-95"
       >
         <Icon name={shown ? "eyeOff" : "eye"} />
       </button>

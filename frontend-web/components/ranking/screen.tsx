@@ -71,9 +71,7 @@ export function RankingScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
-        <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
+      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
@@ -104,10 +102,10 @@ export function RankingScreen() {
             ).map(([label, value, hero]) => (
               <div
                 key={label}
-                className={`min-w-[76px] rounded-2xl border px-3.5 py-3 text-center backdrop-blur ${
+                className={`min-w-[76px] rounded-2xl border px-3.5 py-3 text-center ${
                   hero
-                    ? "border-accent/40 bg-accent/10 shadow-[0_14px_32px_-18px_rgba(217,35,35,0.9)]"
-                    : "border-line bg-ink/50"
+                    ? "border-accent/40 bg-accent/10 shadow-[var(--shadow-accent)]"
+                    : "border-line bg-ink"
                 }`}
               >
                 <dd className={`text-2xl leading-none font-black tracking-tight tabular-nums ${hero && value > 0 ? "text-accent-text" : ""}`}>
@@ -128,10 +126,10 @@ export function RankingScreen() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setGroupFilter(group)}
-                  className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
+                  className={`inline-flex min-h-12 items-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
                     active
-                      ? "border-accent/60 bg-accent/15 text-accent-text shadow-[0_10px_24px_-16px_rgba(217,35,35,0.9)]"
-                      : "border-line text-mute hover:border-accent/40 hover:text-paper"
+                      ? "border-accent/60 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]"
+                      : "border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
                   }`}
                 >
                   {group || "Wszystkie grupy"}
@@ -159,15 +157,14 @@ export function RankingScreen() {
       ) : (
         <>
           {podium.length > 0 ? (
-            <section aria-label="Podium" className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(170deg,var(--raised),var(--card)_60%)] px-4 pt-6 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:px-8">
-              <span aria-hidden className="pointer-events-none absolute -top-28 left-1/2 h-56 w-72 -translate-x-1/2 rounded-full bg-accent/15 blur-3xl" />
+            <section aria-label="Podium" className="relative overflow-hidden rounded-[28px] border border-line bg-card px-4 pt-6 shadow-[var(--shadow-raised)] sm:px-8">
               <div className="relative mx-auto grid max-w-2xl grid-cols-3 items-end gap-2 sm:gap-4">
                 {podiumOrder.map((row) => (
                   <div key={row.athlete_id} className="flex min-w-0 flex-col items-center text-center">
                     <Medal place={row.rank} />
                     <Link
                       href={athleteHref(row.slug, row.athlete_id)}
-                      className={`mt-2.5 flex min-h-11 w-full items-center justify-center px-1 leading-snug font-extrabold tracking-[-0.01em] break-words underline-offset-2 hover:underline ${
+                      className={`mt-2.5 flex min-h-12 w-full items-center justify-center px-1 leading-snug font-extrabold tracking-[-0.01em] break-words underline-offset-2 hover:underline ${
                         row.rank === 1 ? "text-base sm:text-xl" : "text-sm sm:text-base"
                       } ${row.athlete_id === myId ? "text-accent-text" : ""}`}
                     >
@@ -184,7 +181,7 @@ export function RankingScreen() {
                       aria-hidden
                       className={`mt-3 w-full rounded-t-2xl border border-b-0 ${podiumHeight(row.rank)} ${
                         row.rank === 1
-                          ? "border-accent/50 bg-[linear-gradient(180deg,rgba(217,35,35,0.28),rgba(217,35,35,0.05))] shadow-[0_-12px_36px_-18px_rgba(217,35,35,0.9)]"
+                          ? "border-accent/50 bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))] shadow-[var(--shadow-accent)]"
                           : "border-line bg-[linear-gradient(180deg,var(--raised),transparent)]"
                       } grid place-items-start justify-items-center pt-2`}
                     >
@@ -203,21 +200,21 @@ export function RankingScreen() {
             {visibleRows.map((row) => (
               <Card
                 key={row.athlete_id}
-                className={`rounded-[24px] p-4 ${row.athlete_id === myId ? "border-accent/60 shadow-[0_20px_44px_-24px_rgba(217,35,35,0.55)]" : ""}`}
+                className={`rounded-[24px] p-4 ${row.athlete_id === myId ? "border-accent/60 shadow-[var(--shadow-accent)]" : ""}`}
               >
                 <div className="flex items-center gap-2">
                   {place(row)}
-                  <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-11 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
+                  <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-12 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
                     <span className="truncate">{row.display_name}</span>
                     {row.athlete_id === myId ? <span className="ml-2 shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">Ty</span> : null}
                   </Link>
-                  <label className="flex min-h-11 items-center gap-2 text-xs font-semibold text-mute">
+                  <label className="flex min-h-12 items-center gap-2 text-xs font-semibold text-mute">
                     <input
                       type="checkbox"
                       aria-label={`Porównaj: ${row.display_name}`}
                       checked={compare.includes(row.athlete_id)}
                       onChange={() => toggleCompare(row.athlete_id)}
-                      className="h-5 w-5 accent-[#d92323]"
+                      className="h-5 w-5 accent-[var(--accent)]"
                     />
                     Porównaj
                   </label>
@@ -232,7 +229,7 @@ export function RankingScreen() {
                       [t.sinclair, row.sinclair == null ? "—" : `${formatKg(row.sinclair)} pkt`, false],
                     ] as const
                   ).map(([label, value, hero]) => (
-                    <div key={label} className={`rounded-xl border px-3 py-2 ${hero ? "border-accent/40 bg-accent/10" : "border-line bg-ink/40"}`}>
+                    <div key={label} className={`rounded-xl border px-3 py-2 ${hero ? "border-accent/40 bg-accent/10" : "border-line bg-ink"}`}>
                       <dt className="text-[10px] font-bold tracking-[0.14em] text-mute uppercase">{label}</dt>
                       <dd className={`mt-0.5 font-extrabold tabular-nums ${hero ? "text-accent-text" : ""}`}>{value}</dd>
                     </div>
@@ -243,8 +240,8 @@ export function RankingScreen() {
           </div>
 
           {/* Większe ekrany: tabela Sinclair. */}
-          <div className="hidden overflow-hidden rounded-[24px] border border-line bg-card shadow-[0_20px_48px_-32px_rgba(0,0,0,0.85)] sm:block">
-            <div className="grid grid-cols-[2.75rem_2.5rem_1.6fr_1fr_1fr_1fr_1fr] items-center gap-2 border-b border-line bg-ink/40 px-4 py-3 text-[11px] font-black tracking-[0.14em] text-mute uppercase">
+          <div className="hidden overflow-hidden rounded-[24px] border border-line bg-card shadow-[var(--shadow-raised)] sm:block">
+            <div className="grid grid-cols-[2.75rem_2.5rem_1.6fr_1fr_1fr_1fr_1fr] items-center gap-2 border-b border-line bg-ink px-4 py-3 text-[11px] font-black tracking-[0.14em] text-mute uppercase">
               <span aria-label="Porównaj" />
               <span>Miejsce</span>
               <span>Zawodnik</span>
@@ -253,29 +250,29 @@ export function RankingScreen() {
               <span>{t.total}</span>
               <span>{t.sinclair}</span>
             </div>
-            <div className="divide-y divide-line/70">
+            <div className="divide-y divide-line">
               {visibleRows.map((row) => (
                 <div
                   key={row.athlete_id}
                   className={`grid grid-cols-[2.75rem_2.5rem_1.6fr_1fr_1fr_1fr_1fr] items-center gap-2 px-4 py-2.5 text-sm transition-colors ${
                     row.athlete_id === myId
-                      ? "bg-[linear-gradient(120deg,rgba(217,35,35,0.1),transparent_55%)]"
+                      ? "bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))]"
                       : row.rank <= 3 && row.sinclair != null
-                        ? "bg-raised/40"
-                        : "hover:bg-raised/40"
+                        ? "bg-raised"
+                        : "hover:bg-raised"
                   }`}
                 >
-                  <label className="grid min-h-11 min-w-11 cursor-pointer place-items-center" aria-label={`Porównaj: ${row.display_name}`}>
+                  <label className="grid min-h-12 min-w-12 cursor-pointer place-items-center" aria-label={`Porównaj: ${row.display_name}`}>
                     <input
                       type="checkbox"
                       checked={compare.includes(row.athlete_id)}
                       onChange={() => toggleCompare(row.athlete_id)}
-                      className="h-5 w-5 accent-[#d92323]"
+                      className="h-5 w-5 accent-[var(--accent)]"
                     />
                   </label>
                   {place(row)}
                   <span className="min-w-0">
-                    <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-11 items-center gap-2 font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
+                    <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-12 items-center gap-2 font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
                       <span className="truncate">{row.display_name}</span>
                       {row.athlete_id === myId ? <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">Ty</span> : null}
                     </Link>
@@ -364,10 +361,10 @@ export function RankingScreen() {
               role="tab"
               aria-selected={tab === item.key}
               onClick={() => setTab(item.key)}
-              className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
+              className={`inline-flex min-h-12 shrink-0 items-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
                 tab === item.key
-                  ? "border-accent/60 bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
-                  : "border-line text-mute hover:border-accent/40 hover:text-paper"
+                  ? "border-accent/60 bg-accent text-on-accent shadow-[var(--shadow-accent)]"
+                  : "border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
               }`}
             >
               {item.label}
@@ -392,7 +389,7 @@ export function RankingScreen() {
             {rankedPeriod.map((row, index) => (
               <Card
                 key={row.athlete_id}
-                className={`rounded-[24px] p-4 sm:p-5 ${index === 0 ? "border-accent/50 shadow-[0_20px_44px_-24px_rgba(217,35,35,0.55)]" : ""}`}
+                className={`rounded-[24px] p-4 sm:p-5 ${index === 0 ? "border-accent/50 shadow-[var(--shadow-accent)]" : ""}`}
               >
                 <div className="flex items-center gap-3">
                   {index < 3 ? (
@@ -400,7 +397,7 @@ export function RankingScreen() {
                   ) : (
                     <span className="grid h-7 w-7 shrink-0 place-items-center font-bold text-mute tabular-nums">{index + 1}</span>
                   )}
-                  <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-11 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
+                  <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-12 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
                     <span className="truncate">{row.display_name}</span>
                   </Link>
                 </div>

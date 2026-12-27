@@ -34,10 +34,10 @@ export function GroupPicker({
               type="button"
               aria-pressed={active}
               onClick={() => onChange(toggleGroupId(selected, group.id))}
-              className={`inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border px-4 text-sm font-bold break-words transition-all duration-200 ${
+              className={`inline-flex min-h-12 max-w-full items-center gap-1.5 rounded-full border px-4 text-sm font-bold break-words transition-all duration-200 ${
                 active
-                  ? "border-accent bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
-                  : "border-line text-mute hover:border-accent/40 hover:text-paper"
+                  ? "border-accent bg-accent text-on-accent shadow-[var(--shadow-accent)]"
+                  : "border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
               }`}
             >
               <span className="min-w-0 truncate">{group.name}</span>

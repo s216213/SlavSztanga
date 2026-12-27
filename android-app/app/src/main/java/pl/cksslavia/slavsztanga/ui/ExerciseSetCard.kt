@@ -140,7 +140,7 @@ internal fun ExerciseSetCard(
                                     )
                                 },
                                 shape = Pill,
-                                modifier = Modifier.height(44.dp),
+                                modifier = Modifier.height(48.dp),
                             )
                             FilterChip(
                                 selected = false,
@@ -159,7 +159,7 @@ internal fun ExerciseSetCard(
                                     )
                                 },
                                 shape = Pill,
-                                modifier = Modifier.height(44.dp),
+                                modifier = Modifier.height(48.dp),
                             )
                         }
                         if (setIndex > 0) {
@@ -177,7 +177,7 @@ internal fun ExerciseSetCard(
                                 },
                                 label = { Text("Jak seria $setIndex", fontWeight = FontWeight.Bold) },
                                 shape = Pill,
-                                modifier = Modifier.height(44.dp),
+                                modifier = Modifier.height(48.dp),
                             )
                         }
                         targetKg?.let { goal ->
@@ -198,7 +198,7 @@ internal fun ExerciseSetCard(
                                     )
                                 },
                                 shape = Pill,
-                                modifier = Modifier.height(44.dp),
+                                modifier = Modifier.height(48.dp),
                             )
                         }
                     }

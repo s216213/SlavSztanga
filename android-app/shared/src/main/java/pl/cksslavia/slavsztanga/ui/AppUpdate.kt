@@ -362,7 +362,7 @@ private fun UpdateOfferDialog(
                             onClick = { if (offer.required) onDismiss() else onSnooze() },
                             enabled = !busy,
                             shape = Pill,
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
                         ) {
                             Text("Później", fontWeight = FontWeight.Bold)
                         }

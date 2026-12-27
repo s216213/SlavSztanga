@@ -59,7 +59,7 @@ export const KIND_LABELS: Record<string, string> = {
 type KindVisual = { icon: string; tile: string; chip: string };
 
 const ACCENT: Omit<KindVisual, "icon"> = {
-  tile: "border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]",
+  tile: "border-accent/40 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]",
   chip: "border-accent/40 bg-accent/10 text-accent-text",
 };
 
@@ -169,7 +169,7 @@ export function AudienceBadge({ audience }: { audience: NoteAudience }) {
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wide uppercase ${
         coach
           ? "border-accent/50 bg-accent/10 text-accent-text"
-          : "border-line bg-raised/70 text-mute"
+          : "border-line bg-raised text-mute"
       }`}
     >
       <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${coach ? "bg-accent" : "bg-info"}`} />
@@ -191,7 +191,7 @@ export function CardHeading({
     <div className="flex items-start gap-3">
       <span
         aria-hidden
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]"
       >
         <Icon name={icon} />
       </span>

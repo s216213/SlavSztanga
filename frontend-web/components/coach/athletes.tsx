@@ -36,7 +36,7 @@ export function AthletesScreen() {
           <h1 className="text-3xl font-black tracking-tight">{t.athletes}</h1>
           <p className="mt-1 text-sm text-mute">{rows.length} pod Twoją opieką</p>
         </div>
-        <Link href="/athletes/new" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent">
+        <Link href="/athletes/new" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent">
           <Icon name="plus" /> {t.newAthlete}
         </Link>
       </div>
@@ -57,7 +57,7 @@ export function AthletesScreen() {
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((row) => (
             <Link key={row.user_id} href={athleteHref(row.slug, row.user_id)}
-              className="app-card group flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 transition hover:border-accent/50">
+              className="app-card group flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 transition hover:border-[var(--line-strong)]">
               <Initials name={row.display_name} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
@@ -140,7 +140,7 @@ export function NewAthleteScreen() {
           Login: {password.login}. {t.temporaryPassword}: {password.value}{" "}
           <button
             type="button"
-            className="min-h-11 font-semibold underline"
+            className="min-h-12 font-semibold underline"
             onClick={() => void navigator.clipboard.writeText(`${password.login}\n${password.value}`)}
           >
             {t.copy}

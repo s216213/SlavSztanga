@@ -37,12 +37,12 @@ export function PremiumDatePicker({
         <span aria-hidden className="text-accent-text">▦</span>
       </button>
       {open ? (
-        <div className="absolute z-40 mt-2 w-[19rem] max-w-[calc(100vw-2rem)] rounded-[24px] border border-line bg-card p-4 shadow-[0_24px_56px_-24px_rgba(0,0,0,0.9)]">
+        <div className="palette-in absolute z-40 mt-2 w-[20rem] max-w-[calc(100vw-2rem)] rounded-[28px] border border-line bg-card p-4 shadow-[var(--shadow-overlay)]">
           <div className="mb-3 flex items-center justify-between">
-            <button type="button" aria-label="Poprzedni miesiąc" className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-line"
+            <button type="button" aria-label="Poprzedni miesiąc" className="grid min-h-12 min-w-12 place-items-center rounded-full text-lg text-mute transition-colors hover:bg-ink hover:text-paper active:bg-raised"
               onClick={() => setView(new Date(view.getFullYear(), view.getMonth() - 1, 1))}>‹</button>
             <p className="font-extrabold capitalize">{MONTHS[view.getMonth()]} {view.getFullYear()}</p>
-            <button type="button" aria-label="Następny miesiąc" className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-line"
+            <button type="button" aria-label="Następny miesiąc" className="grid min-h-12 min-w-12 place-items-center rounded-full text-lg text-mute transition-colors hover:bg-ink hover:text-paper active:bg-raised"
               onClick={() => setView(new Date(view.getFullYear(), view.getMonth() + 1, 1))}>›</button>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-black text-mute uppercase">
@@ -57,19 +57,19 @@ export function PremiumDatePicker({
                 <button key={valueIso} type="button" disabled={disabled}
                   aria-label={valueIso} aria-pressed={valueIso === value.slice(0, 10)}
                   onClick={() => { onChange(valueIso); setOpen(false); }}
-                  className={`grid min-h-10 place-items-center rounded-xl text-sm font-bold transition disabled:opacity-30 ${
+                  className={`grid min-h-11 place-items-center rounded-full text-sm font-bold tabular-nums transition-colors disabled:opacity-30 ${
                     valueIso === value.slice(0, 10)
-                      ? "bg-accent text-on-accent"
+                      ? "bg-accent text-on-accent shadow-[var(--shadow-accent)]"
                       : valueIso === today
-                        ? "border border-accent/60 text-accent-text"
-                        : inMonth ? "hover:bg-raised" : "text-faint hover:bg-raised"
+                        ? "text-accent-text ring-1 ring-accent-text ring-inset hover:bg-[var(--accent-container)]"
+                        : inMonth ? "hover:bg-ink active:bg-raised" : "text-faint hover:bg-ink active:bg-raised"
                   }`}>
                   {date.getDate()}
                 </button>
               );
             })}
           </div>
-          <button type="button" className="mt-3 min-h-11 w-full rounded-xl border border-line text-sm font-bold"
+          <button type="button" className="mt-3 min-h-12 w-full rounded-full border border-line bg-card text-sm font-bold transition-colors hover:bg-ink active:bg-raised"
             onClick={() => { onChange(today); setOpen(false); }}>Dziś</button>
         </div>
       ) : null}

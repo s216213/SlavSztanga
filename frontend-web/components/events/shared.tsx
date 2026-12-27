@@ -137,7 +137,7 @@ export function EventCard({ event }: { event: SportEvent }) {
   return (
     <Link
       href={`/events/${event.id}`}
-      className="block rounded-2xl border border-line bg-card p-4 transition hover:border-accent/60 sm:p-5"
+      className="block rounded-2xl border border-line bg-card p-4 transition hover:border-[var(--line-strong)] sm:p-5"
     >
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone="info">{EVENT_KINDS[event.kind] ?? event.kind}</Badge>

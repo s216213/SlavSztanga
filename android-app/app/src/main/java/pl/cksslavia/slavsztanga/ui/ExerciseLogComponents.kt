@@ -125,7 +125,7 @@ internal fun OutcomeSelector(outcome: SetOutcome, onSelect: (SetOutcome) -> Unit
                         value == SetOutcome.FAILED -> MaterialTheme.colorScheme.onPrimary
                         else -> MaterialTheme.colorScheme.surface
                     },
-                    modifier = Modifier.weight(1f).height(44.dp).clickable { onSelect(value) },
+                    modifier = Modifier.weight(1f).height(48.dp).clickable { onSelect(value) },
                 ) {
                     Row(
                         Modifier.fillMaxSize(),

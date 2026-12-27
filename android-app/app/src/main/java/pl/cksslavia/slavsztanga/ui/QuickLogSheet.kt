@@ -193,7 +193,7 @@ internal fun QuickLogSheet(
         OutlinedButton(
             onClick = onOpenDetails,
             shape = Pill,
-            modifier = Modifier.fillMaxWidth().height(44.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
         ) { Text("Szczegóły: RPE, notatki, przerwa") }
     }
 }
@@ -208,7 +208,7 @@ private fun Stepper(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onMinus, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onMinus, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.Remove, contentDescription = "Mniej ($label)")
         }
         OutlinedTextField(
@@ -224,7 +224,7 @@ private fun Stepper(
             ),
             modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = onPlus, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onPlus, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.Add, contentDescription = "Więcej ($label)")
         }
     }

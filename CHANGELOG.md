@@ -13,7 +13,7 @@ pisana dla trenerów i zawodników, nie językiem commitów.
 - Kalkulator Sinclair w webie i obu apkach Android: płeć, masa, rwanie/podrzut albo dwubój, scenariusze co-jeśli.
 - Treningi dodatkowe zawodników poza planami, strona dodatkowych treningów dla trenera.
 - Mieszane serie kg i % oraz osobne powtórzenia każdej serii.
-- Usunięty kalkulator talerzy. Trener uzupełnia rekordy zawodników w webie i apce.
+- Usunięty kalkulator talerzy i Glass UI. Premium motywy, nawigacja i komponenty web i Android. Trener uzupełnia rekordy zawodników w webie i apce.
 
 ## 1.9.45 — 2026-12-26
 

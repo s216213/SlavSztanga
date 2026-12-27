@@ -106,7 +106,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -120,7 +120,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                         )
                         Text("Nie udało się wczytać obecności", fontWeight = FontWeight.Bold, fontSize = 18.sp, textAlign = TextAlign.Center)
                         Text(model.error.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, textAlign = TextAlign.Center)
-                        Button(onClick = { model.load() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+                        Button(onClick = { model.load() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Text("Spróbuj ponownie", fontWeight = FontWeight.Medium)
                         }
                     }
@@ -187,7 +187,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -248,12 +248,12 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { monthOffset -= 1 }, modifier = Modifier.size(44.dp)) {
+                            IconButton(onClick = { monthOffset -= 1 }, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Poprzedni miesiąc")
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,7 +349,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                        shadowElevation = glassCardElevation(),
+                        shadowElevation = premiumCardElevation(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -369,7 +369,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                                 "Gdy trener oznaczy Twoją obecność na treningu, wpisy, kalendarz i seria pojawią się tutaj.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, textAlign = TextAlign.Center,
                             )
-                            Button(onClick = onBack, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+                            Button(onClick = onBack, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                                 Text("Wróć do treningu", fontWeight = FontWeight.Medium)
                             }
                         }
@@ -380,7 +380,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                        shadowElevation = glassCardElevation(),
+                        shadowElevation = premiumCardElevation(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {

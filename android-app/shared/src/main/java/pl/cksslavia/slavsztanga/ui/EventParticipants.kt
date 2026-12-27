@@ -1,6 +1,5 @@
 package pl.cksslavia.slavsztanga.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -165,9 +164,8 @@ internal fun WhoIsGoing(event: SportEvent, trainer: Boolean, model: EventsViewMo
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = glassCardBorder()
-                    ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                shadowElevation = glassCardElevation(),
+                border = premiumCardBorder(),
+                shadowElevation = premiumCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column {
@@ -253,7 +251,7 @@ internal fun WhoIsGoing(event: SportEvent, trainer: Boolean, model: EventsViewMo
 
 /**
  * Dodaj/edytuj/usuń uczestnika bez konta. MinimalSheet daje pełne
- * krycie arkusza także w Glass UI (nieprzezroczysty kontener + scrim).
+ * krycie arkusza (nieprzezroczysty kontener + scrim).
  */
 @Composable
 private fun ExternalParticipantSheet(
@@ -392,12 +390,12 @@ internal fun EntryWithdrawalActions(
                 Button(
                     enabled = !model.busy,
                     onClick = { model.withdrawalDecision(event.id, entry.athleteId, true) },
-                    modifier = Modifier.weight(1f).height(46.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                 ) { Text("Zatwierdź cofnięcie", fontSize = 13.sp) }
                 OutlinedButton(
                     enabled = !model.busy,
                     onClick = { model.withdrawalDecision(event.id, entry.athleteId, false) },
-                    modifier = Modifier.weight(1f).height(46.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                 ) { Text("Odrzuć") }
             }
         }
@@ -414,7 +412,7 @@ internal fun EntryWithdrawalActions(
             OutlinedButton(
                 enabled = !model.busy,
                 onClick = { confirming = true },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
             ) { Text("Cofnij zgłoszenie", color = MaterialTheme.colorScheme.error) }
         }
     }

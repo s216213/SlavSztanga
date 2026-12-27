@@ -106,7 +106,7 @@ fun AuthLayout(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (onBack != null) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Wstecz",

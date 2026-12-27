@@ -68,8 +68,8 @@ fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        border = glassCardBorder(),
-                        shadowElevation = glassCardElevation(),
+                        border = premiumCardBorder(),
+                        shadowElevation = premiumCardElevation(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -131,7 +131,7 @@ fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = glassCardBorder(),
+                        border = premiumCardBorder(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -155,8 +155,8 @@ private fun RankingRowCard(place: Int, row: RankRow) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = glassCardBorder(),
-        shadowElevation = glassCardElevation(),
+        border = premiumCardBorder(),
+        shadowElevation = premiumCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

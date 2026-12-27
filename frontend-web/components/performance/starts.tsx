@@ -92,7 +92,7 @@ export function StartsSection({ athleteId, canEdit }: { athleteId: string; canEd
         <Empty title="Brak startów" text={editable ? "Dodaj pierwszy historyczny start zawodnika." : "Trener nie wpisał jeszcze startów. Pojawią się tu po zawodach."}
           action={editable ? "Dodaj start" : undefined} onAction={editable ? () => open("new") : undefined} />
       ) : rows.map((row) => (
-        <button key={row.id} type="button" onClick={() => setDetail(row)} className="app-card w-full rounded-2xl border border-line bg-card px-4 py-3 text-left transition hover:border-accent/50">
+        <button key={row.id} type="button" onClick={() => setDetail(row)} className="app-card w-full rounded-2xl border border-line bg-card px-4 py-3 text-left transition hover:border-[var(--line-strong)]">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-bold">{row.competition}</span>
             {row.place ? <Badge tone={row.place <= 3 ? "good" : "neutral"}>#{row.place}</Badge> : null}
@@ -158,7 +158,7 @@ export function StartsSection({ athleteId, canEdit }: { athleteId: string; canEd
                         onChange={(e) => setForm({ ...form, [lift]: form[lift].map((v, j) => (j === i ? e.target.value : v)) })} />
                       <button type="button" aria-pressed={form[okKey][i]}
                         onClick={() => setForm({ ...form, [okKey]: form[okKey].map((v, j) => (j === i ? !v : v)) })}
-                        className={`min-h-11 rounded-xl text-xs font-bold ${form[okKey][i] ? "bg-good/15 text-good" : "bg-danger/15 text-danger"}`}>
+                        className={`min-h-12 rounded-xl text-xs font-bold ${form[okKey][i] ? "bg-good/15 text-good" : "bg-danger/15 text-danger"}`}>
                         {form[okKey][i] ? "zaliczona" : "spalona"}
                       </button>
                     </span>

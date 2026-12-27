@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import pl.cksslavia.slavsztanga.data.ApiErrors
 import pl.cksslavia.slavsztanga.ui.Pill
-import pl.cksslavia.slavsztanga.ui.glassCardElevation
+import pl.cksslavia.slavsztanga.ui.premiumCardElevation
 import pl.cksslavia.slavsztanga.ui.successColor
 import java.time.LocalDate
 import java.time.ZoneId
@@ -130,7 +130,7 @@ internal fun PlanPickerSheet(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                        shadowElevation = glassCardElevation(),
+                        shadowElevation = premiumCardElevation(),
                         modifier = Modifier.fillMaxWidth().clickable { onPick(plan) },
                     ) {
                         Row(
@@ -284,7 +284,7 @@ internal fun AssignScreen(
                                 onClick = { groupId = null },
                                 label = { Text("Wybrani zawodnicy") },
                                 shape = Pill,
-                                modifier = Modifier.height(44.dp),
+                                modifier = Modifier.height(48.dp),
                             )
                             model.groups.forEach { group ->
                                 FilterChip(
@@ -297,7 +297,7 @@ internal fun AssignScreen(
                                         )
                                     },
                                     shape = Pill,
-                                    modifier = Modifier.height(44.dp),
+                                    modifier = Modifier.height(48.dp),
                                 )
                             }
                         }

@@ -148,7 +148,7 @@ export function EventDetailScreen({ id }: { id: string }) {
         title={event.name}
         hint={`${EVENT_KINDS[event.kind] ?? event.kind} · ${eventWhen(event)}${left && event.status === "published" ? ` · ${left}` : ""}`}
         action={
-          <Link href="/events" className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold">
+          <Link href="/events" className="inline-flex min-h-12 items-center rounded-xl border border-line px-4 text-sm font-semibold">
             ← Kalendarz
           </Link>
         }
@@ -196,7 +196,7 @@ export function EventDetailScreen({ id }: { id: string }) {
         ) : null}
         {event.description ? <p className="mt-3 whitespace-pre-wrap text-mute">{event.description}</p> : null}
         {event.url ? (
-          <a href={event.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text">
+          <a href={event.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-12 items-center text-sm font-semibold text-accent-text">
             Strona wydarzenia ↗
           </a>
         ) : null}
@@ -253,7 +253,7 @@ export function EventDetailScreen({ id }: { id: string }) {
               return (
                 <label
                   key={athlete.user_id}
-                  className={`flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 ${checked ? "border-accent bg-raised" : "border-line"} ${entered ? "cursor-not-allowed opacity-60" : ""}`}
+                  className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2 ${checked ? "border-accent bg-raised" : "border-line"} ${entered ? "cursor-not-allowed opacity-60" : ""}`}
                 >
                   <input
                     type="checkbox"
@@ -308,7 +308,7 @@ export function EventDetailScreen({ id }: { id: string }) {
             text={manage ? "Zgłoś zawodników powyżej albo dodaj osobę bez konta." : "Nikt jeszcze nie został zgłoszony na to wydarzenie."}
           />
         ) : (
-          <section className="app-card overflow-hidden rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)]">
+          <section className="app-card overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]">
             <div className="divide-y divide-line">
               {entries.map((entry) => (
                 <EntryRow key={entry.athlete_id} entry={entry} onOpen={() => setOpenEntryId(entry.athlete_id)} />

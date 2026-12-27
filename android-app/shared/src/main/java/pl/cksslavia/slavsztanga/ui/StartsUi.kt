@@ -74,7 +74,7 @@ fun StartsSection(
                 Button(
                     onClick = { adding = true },
                     shape = Pill,
-                    modifier = Modifier.height(42.dp),
+                    modifier = Modifier.height(48.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(" Dodaj start", fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -125,7 +125,7 @@ fun StartsSection(
                     ) { query = "" }
                 }
                 visible.forEach { start ->
-                    GlassAccentCard(onClick = { detail = start }) {
+                    PremiumAccentCard(onClick = { detail = start }) {
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -350,7 +350,7 @@ private fun StartForm(
             place = ""
         },
         shape = Pill,
-        modifier = Modifier.fillMaxWidth().height(44.dp),
+        modifier = Modifier.fillMaxWidth().height(48.dp),
     ) { Text("Wyczyść formularz") }
 }
 

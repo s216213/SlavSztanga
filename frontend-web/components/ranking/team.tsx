@@ -89,9 +89,7 @@ export function TeamSinclairCard() {
   const rows = data ? [...data.rows].sort((a, b) => (b.sinclair ?? -1) - (a.sinclair ?? -1)) : [];
 
   return (
-    <section className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
-      <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
+    <section className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
       <div className="relative flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />Suma Sinclair ekipy</p>
@@ -140,7 +138,7 @@ export function TeamSinclairCard() {
                 ? Math.min(100, (row.sinclair / data.total_sinclair) * 100)
                 : 0;
             return (
-              <li key={row.athlete_id} className="relative rounded-2xl border border-line bg-ink/40 px-3.5 py-3">
+              <li key={row.athlete_id} className="relative rounded-2xl border border-line bg-ink px-3.5 py-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   {index < 3 ? (
                     <Medal place={index + 1} />

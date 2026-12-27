@@ -154,17 +154,17 @@ internal fun NotificationCard(
                         modifier = Modifier.padding(top = 4.dp),
                     ) {
                         if (item.kind == "plan_request") {
-                            Button(onClick = onAssignPlan, shape = Pill, modifier = Modifier.height(42.dp)) {
+                            Button(onClick = onAssignPlan, shape = Pill, modifier = Modifier.height(48.dp)) {
                                 Text("Przypisz plan", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                         if (item.kind in requestKinds && item.entityId != null) {
-                            OutlinedButton(onClick = onReply, shape = Pill, modifier = Modifier.height(42.dp)) {
+                            OutlinedButton(onClick = onReply, shape = Pill, modifier = Modifier.height(48.dp)) {
                                 Text("Odpowiedz", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                         if (unread) {
-                            OutlinedButton(onClick = onMarkRead, shape = Pill, modifier = Modifier.height(42.dp)) {
+                            OutlinedButton(onClick = onMarkRead, shape = Pill, modifier = Modifier.height(48.dp)) {
                                 Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Przeczytane", fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -172,7 +172,7 @@ internal fun NotificationCard(
                         }
                     }
                 }
-                IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
                     Icon(
                         Icons.Filled.Delete,
                         contentDescription = "Usuń powiadomienie",
@@ -193,8 +193,8 @@ fun CoachContactCard(model: InboxViewModel = hiltViewModel()) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = glassCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        border = premiumCardBorder(),
+        shadowElevation = premiumCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -208,14 +208,14 @@ fun CoachContactCard(model: InboxViewModel = hiltViewModel()) {
                 shape = Pill,
             ) { Text("Poproś o plan", fontWeight = FontWeight.Bold) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { model.presence(true) }, enabled = !model.busy, shape = Pill, modifier = Modifier.weight(1f).height(44.dp)) {
+                OutlinedButton(onClick = { model.presence(true) }, enabled = !model.busy, shape = Pill, modifier = Modifier.weight(1f).height(48.dp)) {
                     Text("Będę", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
-                OutlinedButton(onClick = { model.presence(false) }, enabled = !model.busy, shape = Pill, modifier = Modifier.weight(1f).height(44.dp)) {
+                OutlinedButton(onClick = { model.presence(false) }, enabled = !model.busy, shape = Pill, modifier = Modifier.weight(1f).height(48.dp)) {
                     Text("Nie będzie mnie", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
-            OutlinedButton(onClick = { mode = "question" }, shape = Pill, modifier = Modifier.fillMaxWidth().height(44.dp)) {
+            OutlinedButton(onClick = { mode = "question" }, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Text("Pytanie", color = MaterialTheme.colorScheme.primary)
             }
             if (mode != null) {

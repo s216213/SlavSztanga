@@ -224,7 +224,7 @@ export function DashboardScreen() {
           const meta = athleteStatusMeta[row.status ?? "no_plan"];
           const pct = row.sets_planned ? Math.min(100, ((row.sets_done ?? 0) / row.sets_planned) * 100) : 0;
           return (
-            <div key={row.athlete_id} className={`app-card rounded-2xl border border-l-4 border-line bg-card p-4 transition hover:border-accent/50 sm:p-5 ${{ finished: "border-l-good", in_progress: "border-l-info", not_started: "border-l-warn", absent: "border-l-danger", no_plan: "border-l-line" }[row.status ?? "no_plan"]}`}>
+            <div key={row.athlete_id} className={`app-card rounded-2xl border border-l-4 border-line bg-card p-4 transition hover:border-[var(--line-strong)] sm:p-5 ${{ finished: "border-l-good", in_progress: "border-l-info", not_started: "border-l-warn", absent: "border-l-danger", no_plan: "border-l-line" }[row.status ?? "no_plan"]}`}>
               <div className="flex items-center gap-3">
                 <Initials name={row.display_name} />
                 <div className="min-w-0 flex-1">
@@ -263,7 +263,7 @@ export function DashboardScreen() {
                 {row.has_plan ? null : (
                   <button
                     type="button"
-                    className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent"
+                    className="inline-flex min-h-12 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent"
                     onClick={() => {
                       setAssignFor(row);
                       setAssignPlanId(plans.find((plan) => plan.kind === "day")?.id ?? "");

@@ -1,6 +1,5 @@
 package pl.cksslavia.slavsztanga.trener
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,8 +43,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import pl.cksslavia.slavsztanga.ui.Pill
-import pl.cksslavia.slavsztanga.ui.glassCardBorder
-import pl.cksslavia.slavsztanga.ui.glassCardElevation
+import pl.cksslavia.slavsztanga.ui.premiumCardBorder
+import pl.cksslavia.slavsztanga.ui.premiumCardElevation
 import pl.cksslavia.slavsztanga.ui.warningColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,7 +106,7 @@ internal fun ExerciseDictionaryPage(
                                 onClick = { model.archiveExercise(row) },
                                 enabled = !model.busy,
                                 shape = Pill,
-                                modifier = Modifier.height(44.dp),
+                                modifier = Modifier.height(48.dp),
                             ) {
                                 Icon(Icons.Filled.Archive, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Text(" Archiwizuj zamiast usuwać", fontWeight = FontWeight.Bold)
@@ -124,21 +123,21 @@ internal fun ExerciseDictionaryPage(
                 onClick = { section = "exercises" },
                 label = { Text("Ćwiczenia (${model.exercises.count { !it.archived }})", fontWeight = FontWeight.Bold) },
                 shape = Pill,
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(48.dp),
             )
             FilterChip(
                 selected = section == "tags",
                 onClick = { section = "tags" },
                 label = { Text("Tagi (${model.tags.count { !it.archived }})", fontWeight = FontWeight.Bold) },
                 shape = Pill,
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(48.dp),
             )
             Spacer(Modifier.weight(1f))
             if (section == "exercises") {
                 Button(
                     onClick = { creating = true },
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(" Nowe", fontWeight = FontWeight.Bold)
@@ -147,7 +146,7 @@ internal fun ExerciseDictionaryPage(
                 Button(
                     onClick = { creatingTag = true },
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(" Nowy tag", fontWeight = FontWeight.Bold)
@@ -182,7 +181,7 @@ internal fun ExerciseDictionaryPage(
                     onClick = { category = null },
                     label = { Text("Wszystkie", fontWeight = FontWeight.Bold) },
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 )
                 exerciseCategories.forEach { (id, label) ->
                     FilterChip(
@@ -190,7 +189,7 @@ internal fun ExerciseDictionaryPage(
                         onClick = { category = if (category == id) null else id },
                         label = { Text(label, fontWeight = FontWeight.Bold) },
                         shape = Pill,
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.height(48.dp),
                     )
                 }
                 FilterChip(
@@ -198,7 +197,7 @@ internal fun ExerciseDictionaryPage(
                     onClick = { showArchived = !showArchived },
                     label = { Text("Archiwum", fontWeight = FontWeight.Bold) },
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 )
             }
             if (visible.isEmpty()) {
@@ -261,7 +260,7 @@ internal fun ExerciseDictionaryPage(
                             onClick = { editingTag = tag },
                             enabled = !model.busy,
                             shape = Pill,
-                            modifier = Modifier.height(44.dp),
+                            modifier = Modifier.height(48.dp),
                         ) {
                             Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text(" Edytuj", fontWeight = FontWeight.Bold)
@@ -272,7 +271,7 @@ internal fun ExerciseDictionaryPage(
                             },
                             enabled = !model.busy,
                             shape = Pill,
-                            modifier = Modifier.height(44.dp),
+                            modifier = Modifier.height(48.dp),
                         ) {
                             Icon(
                                 if (tag.archived) Icons.Filled.Restore else Icons.Filled.Archive,
@@ -349,9 +348,8 @@ private fun ExerciseDictionaryCard(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = glassCardBorder()
-            ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        border = premiumCardBorder(),
+        shadowElevation = premiumCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -394,7 +392,7 @@ private fun ExerciseDictionaryCard(
                     onClick = onEdit,
                     enabled = !busy,
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 ) {
                     Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(" Edytuj", fontWeight = FontWeight.Bold)
@@ -403,7 +401,7 @@ private fun ExerciseDictionaryCard(
                     onClick = onArchiveToggle,
                     enabled = !busy,
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 ) {
                     Icon(
                         if (row.archived) Icons.Filled.Restore else Icons.Filled.Archive,
@@ -419,7 +417,7 @@ private fun ExerciseDictionaryCard(
                     onClick = onDelete,
                     enabled = !busy,
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 ) {
                     Icon(
                         Icons.Filled.Delete,

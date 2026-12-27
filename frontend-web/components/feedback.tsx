@@ -59,12 +59,12 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="fixed right-4 bottom-24 z-[90] flex w-[min(24rem,calc(100%-2rem))] flex-col gap-2 sm:bottom-6" aria-live="polite">
         {toasts.map((item) => (
-          <div key={item.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3">
+          <div key={item.id} className="toast-in flex items-center justify-between gap-3 rounded-[24px] border border-line bg-[var(--text)] px-5 py-3.5 text-[var(--bg)] shadow-[var(--shadow-overlay)]">
             <p>{item.text}</p>
             {item.undo ? (
               <button
                 type="button"
-                className="min-h-11 font-medium text-accent"
+                className="min-h-12 shrink-0 rounded-full px-3 font-bold text-[color-mix(in_srgb,var(--accent-text)_55%,var(--bg))] hover:underline"
                 onClick={() => {
                   item.undo?.();
                   setToasts((current) => current.filter((toastItem) => toastItem.id !== item.id));
@@ -78,7 +78,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       </div>
       {confirmState ? (
         <div
-          className="fixed inset-0 z-[80] grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fade-in fixed inset-0 z-[80] grid place-items-center bg-[var(--overlay)] p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Potwierdzenie"
@@ -87,13 +87,13 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             setConfirmState(null);
           }}
         >
-          <div className="w-full max-w-md rounded-2xl border border-line bg-card p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <p className="text-lg">{confirmState.text}</p>
-            <div className="mt-4 flex justify-end gap-2">
+          <div className="palette-in w-full max-w-md rounded-[28px] border border-line bg-card p-6 shadow-[var(--shadow-overlay)] sm:p-7" onClick={(e) => e.stopPropagation()}>
+            <p className="text-lg leading-relaxed font-semibold">{confirmState.text}</p>
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
               <button
                 ref={cancelRef}
                 type="button"
-                className="inline-flex min-h-12 items-center justify-center rounded-full border border-line px-4 text-sm font-semibold"
+                className="inline-flex min-h-12 items-center justify-center rounded-full border border-line bg-card px-6 text-[15px] font-bold transition-colors hover:bg-ink active:bg-raised"
                 onClick={() => {
                   confirmState.resolve(false);
                   setConfirmState(null);

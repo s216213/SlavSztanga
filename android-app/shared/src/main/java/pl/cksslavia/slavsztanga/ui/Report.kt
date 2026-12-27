@@ -2,7 +2,6 @@ package pl.cksslavia.slavsztanga.ui
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -182,8 +181,8 @@ private fun ReportCard(content: @Composable () -> Unit) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = glassCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        border = premiumCardBorder(),
+        shadowElevation = premiumCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(

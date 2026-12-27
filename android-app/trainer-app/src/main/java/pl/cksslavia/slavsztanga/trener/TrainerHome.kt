@@ -1,6 +1,5 @@
 package pl.cksslavia.slavsztanga.trener
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,10 +59,10 @@ import pl.cksslavia.slavsztanga.ui.BottomTab
 import pl.cksslavia.slavsztanga.ui.EventsScreen
 import pl.cksslavia.slavsztanga.ui.NotificationBell
 import pl.cksslavia.slavsztanga.ui.SlavBottomBar
-import pl.cksslavia.slavsztanga.ui.glassBarContainerColor
-import pl.cksslavia.slavsztanga.ui.glassBarEdge
-import pl.cksslavia.slavsztanga.ui.glassCardBorder
-import pl.cksslavia.slavsztanga.ui.glassCardElevation
+import pl.cksslavia.slavsztanga.ui.premiumBarContainerColor
+import pl.cksslavia.slavsztanga.ui.premiumBarEdge
+import pl.cksslavia.slavsztanga.ui.premiumCardBorder
+import pl.cksslavia.slavsztanga.ui.premiumCardElevation
 import pl.cksslavia.slavsztanga.ui.InboxScreen
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.successColor
@@ -135,7 +134,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
                 TopAppBar(
-                    modifier = Modifier.glassBarEdge(top = false),
+                    modifier = Modifier.premiumBarEdge(top = false),
                     title = {
                         Column {
                             Text("SlavSztanga Trener", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
@@ -146,12 +145,12 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
                     },
                     actions = {
                         NotificationBell(onClick = { inbox = true }, audience = "coach")
-                        IconButton(onClick = { model.logout() }, modifier = Modifier.size(44.dp)) {
+                        IconButton(onClick = { model.logout() }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Filled.Logout, contentDescription = "Wyloguj")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = glassBarContainerColor(),
+                        containerColor = premiumBarContainerColor(),
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 )
@@ -205,8 +204,8 @@ internal fun Card(onClick: (() -> Unit)? = null, content: @Composable () -> Unit
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = glassCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        border = premiumCardBorder(),
+        shadowElevation = premiumCardElevation(),
         modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
@@ -234,7 +233,7 @@ internal fun EmptyState(icon: ImageVector, title: String, body: String, cta: Str
             Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
             if (cta != null && onCta != null) {
-                Button(onClick = onCta, shape = Pill, modifier = Modifier.height(44.dp)) {
+                Button(onClick = onCta, shape = Pill, modifier = Modifier.height(48.dp)) {
                     Text(cta, fontWeight = FontWeight.Bold)
                 }
             }

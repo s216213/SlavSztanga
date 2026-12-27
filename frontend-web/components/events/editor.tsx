@@ -287,7 +287,7 @@ export function EventEditor({
                 return (
                   <label
                     key={athlete.user_id}
-                    className={`flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 ${checked ? "border-accent bg-raised" : "border-line bg-card"}`}
+                    className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2 ${checked ? "border-accent bg-raised" : "border-line bg-card"}`}
                   >
                     <input
                       type="checkbox"

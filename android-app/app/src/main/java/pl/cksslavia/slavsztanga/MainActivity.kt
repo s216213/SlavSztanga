@@ -38,7 +38,6 @@ import pl.cksslavia.slavsztanga.ui.SlavEasing
 import pl.cksslavia.slavsztanga.ui.LocalFeatureFlags
 import pl.cksslavia.slavsztanga.ui.MaintenanceScreen
 import pl.cksslavia.slavsztanga.ui.ThemeStore
-import pl.cksslavia.slavsztanga.ui.UiStyle
 import pl.cksslavia.slavsztanga.ui.defaultThemeMode
 import pl.cksslavia.slavsztanga.ui.Home
 import pl.cksslavia.slavsztanga.ui.LoginScreen
@@ -71,7 +70,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val storedMode by themeStore.storedMode.collectAsState()
             val accent by themeStore.accent.collectAsState()
-            val storedStyle by themeStore.storedStyle.collectAsState()
             val flags by flagStore.flags.collectAsState()
             // Flagi przy starcie aplikacji (cache offline działa od razu).
             LaunchedEffect(Unit) { flagStore.refresh(api) }
@@ -79,16 +77,11 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(accessForFlags) {
                 if (accessForFlags != null) flagStore.refresh(api)
             }
-            // glass_default = domyślny styl tylko, gdy użytkownik nie wybrał.
-            val style = storedStyle
-                ?: if (flags.glassDefault) UiStyle.GLASS else UiStyle.STANDARD
             SlavTheme(
                 mode = storedMode ?: defaultThemeMode(trainerApp = false),
                 onModeChange = themeStore::setMode,
                 accent = accent,
                 onAccentChange = themeStore::setAccent,
-                style = style,
-                onStyleChange = themeStore::setStyle,
             ) {
               CompositionLocalProvider(LocalFeatureFlags provides flags) {
                 if (flags.maintenanceMode) {

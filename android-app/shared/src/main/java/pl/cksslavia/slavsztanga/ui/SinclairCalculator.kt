@@ -56,7 +56,7 @@ fun SinclairCalculatorCard() {
     var cleanInput by rememberSaveable { mutableStateOf("") }
     var totalInput by rememberSaveable { mutableStateOf("") }
 
-    GlassAccentCard(onClick = { open = true }) {
+    PremiumAccentCard(onClick = { open = true }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
                 Modifier.size(48.dp).clip(CircleShape)

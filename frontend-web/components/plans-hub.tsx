@@ -45,15 +45,7 @@ const TABS: {
 export function PlansHub({ tab }: { tab: PlansTab }) {
   return (
     <div className="flex flex-col gap-6">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl"
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]"
-        />
+      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
         <div className="relative">
           <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
@@ -77,8 +69,8 @@ export function PlansHub({ tab }: { tab: PlansTab }) {
                   aria-current={active ? "page" : undefined}
                   className={`group relative overflow-hidden rounded-[24px] border p-4 transition-all duration-300 ease-[cubic-bezier(.22,1,.36,1)] sm:p-5 ${
                     active
-                      ? "border-accent/60 bg-[linear-gradient(140deg,rgba(217,35,35,0.16),rgba(217,35,35,0.04)_60%)] shadow-[0_20px_44px_-24px_rgba(217,35,35,0.55)]"
-                      : "border-line bg-ink/50 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-raised/70"
+                      ? "border-accent/60 bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))] shadow-[var(--shadow-accent)]"
+                      : "border-line bg-ink hover:-translate-y-0.5 hover:border-[var(--line-strong)] hover:bg-raised"
                   }`}
                 >
                   {active ? (
@@ -92,8 +84,8 @@ export function PlansHub({ tab }: { tab: PlansTab }) {
                       aria-hidden
                       className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl border transition ${
                         active
-                          ? "border-accent bg-accent text-on-accent shadow-[0_12px_28px_-12px_rgba(217,35,35,0.95)]"
-                          : "border-line bg-raised text-mute group-hover:border-accent/40 group-hover:text-accent-text"
+                          ? "border-accent bg-accent text-on-accent shadow-[var(--shadow-accent)]"
+                          : "border-line bg-raised text-mute group-hover:border-[var(--line-strong)] group-hover:text-accent-text"
                       }`}
                     >
                       <Icon name={item.icon} />
@@ -117,7 +109,7 @@ export function PlansHub({ tab }: { tab: PlansTab }) {
                             className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                               active
                                 ? "border-accent/40 bg-accent/10 text-accent-text"
-                                : "border-line bg-raised/70 text-mute"
+                                : "border-line bg-raised text-mute"
                             }`}
                           >
                             {point}

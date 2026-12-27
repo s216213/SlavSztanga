@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -15,11 +16,11 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /** Jedna zakładka dolnej nawigacji (wspólna dla aplikacji zawodnika i trenera). */
@@ -31,10 +32,12 @@ data class BottomTab(
 )
 
 /**
- * Dolny pasek nawigacji jak w Spotify: ikony z etykietami po polsku,
- * aktywna zakładka wyróżniona, licznik nieprzeczytanych na zakładce
- * powiadomień, haptyka przy zmianie. Przy otwartej klawiaturze pasek
- * chowa się, żeby nie zasłaniał pól formularza.
+ * Dolny pasek nawigacji premium (M3 Expressive x One UI): solidna warstwa
+ * tonalna z włosową krawędzią, aktywna zakładka w pigułce akcentu,
+ * etykiety zawsze widoczne po polsku, licznik nieprzeczytanych na zakładce
+ * powiadomień, haptyka przy zmianie. Cele dotykowe zakładek mają pełną
+ * wysokość paska (80 dp). Przy otwartej klawiaturze pasek chowa się,
+ * żeby nie zasłaniał pól formularza.
  */
 @Composable
 fun SlavBottomBar(
@@ -43,6 +46,7 @@ fun SlavBottomBar(
     onSelect: (String) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    val colors = MaterialTheme.colorScheme
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     AnimatedVisibility(
         visible = !imeVisible,
@@ -50,17 +54,17 @@ fun SlavBottomBar(
         exit = shrinkVertically(),
     ) {
         NavigationBar(
-            modifier = Modifier
-                .then(if (isGlassStyle()) Modifier.shadow(14.dp) else Modifier)
-                .glassBarEdge(top = true),
-            containerColor = glassBarContainerColor(),
-            tonalElevation = 0.dp,
+            modifier = Modifier.premiumBarEdge(top = true),
+            containerColor = premiumBarContainerColor(),
+            contentColor = colors.onSurface,
+            tonalElevation = SlavTokens.BarElevation,
         ) {
             tabs.forEach { tab ->
+                val selected = tab.id == selectedId
                 NavigationBarItem(
-                    selected = tab.id == selectedId,
+                    selected = selected,
                     onClick = {
-                        if (tab.id != selectedId) {
+                        if (!selected) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onSelect(tab.id)
@@ -69,22 +73,37 @@ fun SlavBottomBar(
                         BadgedBox(
                             badge = {
                                 if (tab.badgeCount > 0) {
-                                    Badge {
+                                    Badge(
+                                        containerColor = colors.error,
+                                        contentColor = colors.onError,
+                                    ) {
                                         Text(if (tab.badgeCount > 99) "99+" else "${tab.badgeCount}")
                                     }
                                 }
                             },
                         ) {
-                            Icon(tab.icon, contentDescription = tab.label)
+                            Icon(
+                                tab.icon,
+                                contentDescription = tab.label,
+                                modifier = Modifier.size(24.dp),
+                            )
                         }
                     },
-                    label = { Text(tab.label, maxLines = 1) },
+                    label = {
+                        Text(
+                            tab.label,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        )
+                    },
+                    alwaysShowLabel = true,
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        selectedIconColor = colors.onPrimaryContainer,
+                        selectedTextColor = colors.onSurface,
+                        indicatorColor = colors.primaryContainer,
+                        unselectedIconColor = colors.onSurfaceVariant,
+                        unselectedTextColor = colors.onSurfaceVariant,
                     ),
                 )
             }

@@ -19,14 +19,13 @@ class InsightsFlagsTest {
     fun flagsFlatMapAndDefaults() {
         val flags = FeatureFlagParser.parse(
             json(
-                """{"glass_default":true,"offline":false,"widget":false,
+                """{"offline":false,"widget":false,
                    "maintenance_mode":true,"maintenance_message":"Wracamy o 18:00",
                    "stats":false,"start_history":false,"weigh_in_reminders":false,
                    "auto_absence":false,"new_look":false,"modals":false,
                    "rest_timer_background":false}""",
             ),
         )
-        assertTrue(flags.glassDefault)
         assertFalse(flags.offline)
         assertFalse(flags.widget)
         assertTrue(flags.maintenanceMode)
@@ -48,10 +47,10 @@ class InsightsFlagsTest {
     @Test
     fun flagsWrapperAndStringValues() {
         val flags = FeatureFlagParser.parse(
-            json("""{"flags":{"offline":"false","glass_default":{"enabled":true},"custom_x":"off"}}"""),
+            json("""{"flags":{"offline":"false","stats":{"enabled":false},"custom_x":"off"}}"""),
         )
         assertFalse(flags.offline)
-        assertTrue(flags.glassDefault)
+        assertFalse(flags.stats)
         assertFalse(flags.isEnabled("custom_x"))
         assertTrue(flags.isEnabled("nieznana_flaga"))
         assertEquals(FeatureFlags(), FeatureFlagParser.parse(null))

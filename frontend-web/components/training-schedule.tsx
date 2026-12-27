@@ -291,7 +291,7 @@ export function TrainingScheduleCard() {
                       isEditing
                         ? "border-accent/60 bg-accent/5"
                         : entry.active
-                          ? "border-line bg-ink/40"
+                          ? "border-line bg-ink"
                           : "border-dashed border-line opacity-70"
                     }`}
                   >
@@ -327,7 +327,7 @@ export function TrainingScheduleCard() {
                         type="button"
                         disabled={busy}
                         onClick={() => void toggleActive(entry)}
-                        className="inline-flex min-h-11 items-center rounded-xl border border-line px-3 text-[13px] font-bold text-mute transition hover:border-accent/50 hover:text-accent-text disabled:opacity-50"
+                        className="inline-flex min-h-12 items-center rounded-xl border border-line px-3 text-[13px] font-bold text-mute transition hover:border-[var(--line-strong)] hover:text-accent-text disabled:opacity-50"
                       >
                         {entry.active ? "Wyłącz" : "Włącz"}
                       </button>
@@ -336,7 +336,7 @@ export function TrainingScheduleCard() {
                         disabled={busy}
                         onClick={() => startEdit(entry)}
                         aria-label={`Edytuj harmonogram: ${day} ${timeLabel(entry.start_time)}`}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-raised/50 px-3 text-[13px] font-bold transition hover:border-accent/50 hover:text-accent-text disabled:opacity-50"
+                        className="inline-flex min-h-12 items-center gap-1.5 rounded-xl border border-line bg-raised px-3 text-[13px] font-bold transition hover:border-[var(--line-strong)] hover:text-accent-text disabled:opacity-50"
                       >
                         <Icon name="edit" />
                         Edytuj
@@ -346,7 +346,7 @@ export function TrainingScheduleCard() {
                         disabled={busy}
                         onClick={() => void remove(entry)}
                         aria-label={`Usuń harmonogram: ${day} ${timeLabel(entry.start_time)}`}
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-mute transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
+                        className="inline-flex min-h-12 items-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-mute transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
                       >
                         <Icon name="trash" />
                         Usuń
@@ -372,7 +372,7 @@ export function TrainingScheduleCard() {
           {clubs.length > 1 ? (
             <Field label="Klub *">
               <select
-                className={`${fieldClass} rounded-2xl px-3.5`}
+                className={`${fieldClass}`}
                 value={form.club_id}
                 onChange={(e) => setForm({ ...form, club_id: e.target.value, group_id: "" })}
               >
@@ -387,7 +387,7 @@ export function TrainingScheduleCard() {
           ) : null}
           <Field label="Zakres">
             <select
-              className={`${fieldClass} rounded-2xl px-3.5`}
+              className={`${fieldClass}`}
               value={form.group_id}
               onChange={(e) => setForm({ ...form, group_id: e.target.value })}
             >
@@ -400,7 +400,7 @@ export function TrainingScheduleCard() {
             </select>
           </Field>
           <Field label="Dzień tygodnia *">
-            <div className="grid grid-cols-7 gap-1 rounded-2xl border border-line bg-ink p-1" role="group" aria-label="Dzień tygodnia">
+            <div className="grid grid-cols-7 gap-1 rounded-full border border-line bg-ink p-1" role="group" aria-label="Dzień tygodnia">
               {WEEKDAYS.map(([key, label]) => (
                 <button
                   key={key}
@@ -409,9 +409,9 @@ export function TrainingScheduleCard() {
                   aria-label={label}
                   title={label}
                   onClick={() => setForm({ ...form, weekday: key })}
-                  className={`min-h-11 rounded-xl text-sm font-bold transition ${
+                  className={`min-h-12 rounded-full text-sm font-bold transition-colors duration-200 ${
                     form.weekday === key
-                      ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
+                      ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]"
                       : "text-mute hover:bg-raised hover:text-paper"
                   }`}
                 >
@@ -423,7 +423,7 @@ export function TrainingScheduleCard() {
           <div className="grid grid-cols-2 gap-3">
             <Field label="Od *">
               <input
-                className={`${fieldClass} rounded-2xl px-3.5`}
+                className={`${fieldClass}`}
                 type="time"
                 value={form.start_time}
                 onChange={(e) => setForm({ ...form, start_time: e.target.value })}
@@ -431,14 +431,14 @@ export function TrainingScheduleCard() {
             </Field>
             <Field label="Do *">
               <input
-                className={`${fieldClass} rounded-2xl px-3.5`}
+                className={`${fieldClass}`}
                 type="time"
                 value={form.end_time}
                 onChange={(e) => setForm({ ...form, end_time: e.target.value })}
               />
             </Field>
           </div>
-          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-line bg-ink/40 px-3.5">
+          <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-line bg-ink px-3.5">
             <span className="text-sm font-semibold">
               Aktywny
               <span className="block text-xs font-normal text-mute">
@@ -449,7 +449,7 @@ export function TrainingScheduleCard() {
               type="checkbox"
               checked={form.active}
               onChange={(e) => setForm({ ...form, active: e.target.checked })}
-              className="h-5 w-5 shrink-0 accent-[#d92323]"
+              className="h-5 w-5 shrink-0 accent-[var(--accent)]"
             />
           </label>
           {formError ? (

@@ -138,14 +138,14 @@ internal fun AchievementsPage(model: TrainerViewModel) {
                 onClick = { manage = false },
                 label = { Text("Medale zawodnika", fontWeight = FontWeight.Bold) },
                 shape = Pill,
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(48.dp),
             )
             FilterChip(
                 selected = manage,
                 onClick = { manage = true },
                 label = { Text("Zarządzaj odznakami", fontWeight = FontWeight.Bold) },
                 shape = Pill,
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(48.dp),
             )
         }
         if (manage) {
@@ -178,7 +178,7 @@ internal fun AchievementsPage(model: TrainerViewModel) {
                             )
                         },
                         shape = Pill,
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.height(48.dp),
                     )
                 }
             }
@@ -245,11 +245,11 @@ Card {
 internal fun AttendancePage(model: TrainerViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { model.shiftDay(-1) }, shape = Pill, modifier = Modifier.height(42.dp)) { Text("←") }
+            OutlinedButton(onClick = { model.shiftDay(-1) }, shape = Pill, modifier = Modifier.height(48.dp)) { Text("←") }
             Text(model.dayDate, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = { model.shiftDay(1) }, shape = Pill, modifier = Modifier.height(42.dp)) { Text("→") }
+            OutlinedButton(onClick = { model.shiftDay(1) }, shape = Pill, modifier = Modifier.height(48.dp)) { Text("→") }
         }
-        OutlinedButton(onClick = { model.markAllPresent() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(42.dp)) {
+        OutlinedButton(onClick = { model.markAllPresent() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
             Text("Wszyscy obecni", fontWeight = FontWeight.Bold)
         }
         if (model.attendance.isEmpty()) {

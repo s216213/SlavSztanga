@@ -17,3 +17,9 @@ test("flagi: kształty {flags:{}} i lista oraz śmieci", () => {
   assert.deepEqual(normalizeFlags(null), DEFAULT_FLAGS);
   assert.equal(normalizeFlags({ modals: "nie" }).modals, true);
 });
+test("flagi: wycofane/nieznane klucze ze starego backendu odpadają", () => {
+  const flags = normalizeFlags({ stats: false, wycofana_flaga: true, antispam_question: 7 });
+  assert.equal(flags.stats, false);
+  assert.equal("wycofana_flaga" in flags, false);
+  assert.equal(flags.antispam_question, 7);
+});

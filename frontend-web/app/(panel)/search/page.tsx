@@ -49,10 +49,10 @@ function SearchBody() {
       <PageTitle title={t.search} hint={q ? `Wyniki dla „${q}”` : "Zawodnik, plan, wydarzenie, ćwiczenie…"} />
       <form className="flex max-w-xl gap-2" onSubmit={(e) => { e.preventDefault(); const value = String(new FormData(e.currentTarget).get("q") ?? draft); router.push(`/search?q=${encodeURIComponent(value.trim())}`); }}>
         <input key={q} name="q" aria-label={t.search} className={fieldClass} defaultValue={q} onChange={(e) => setDraft(e.target.value)} placeholder="Szukaj…" autoComplete="off" />
-        <button type="submit" className="min-h-11 shrink-0 rounded-xl bg-accent px-4 text-sm font-bold text-on-accent">Szukaj</button>
+        <button type="submit" className="min-h-12 shrink-0 rounded-xl bg-accent px-4 text-sm font-bold text-on-accent">Szukaj</button>
       </form>
       <details className="max-w-xl">
-        <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-mute">Zakres dat (dziennik)</summary>
+        <summary className="min-h-12 cursor-pointer py-2 text-sm font-semibold text-mute">Zakres dat (dziennik)</summary>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Od"><PremiumDatePicker value={from} onChange={setFrom} /></Field>
           <Field label="Do"><PremiumDatePicker value={to} onChange={setTo} /></Field>

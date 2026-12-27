@@ -97,7 +97,7 @@ function MutedNotificationsCard({ id, displayName }: { id: string; displayName: 
           aria-label={`Wycisz powiadomienia zawodnika ${displayName}`}
           disabled={muted == null || busy}
           onClick={() => void toggle()}
-          className="inline-flex min-h-11 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[rgba(217,35,35,0.45)] disabled:opacity-50"
+          className="inline-flex min-h-12 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[rgba(217,35,35,0.45)] disabled:opacity-50"
         >
           <span
             className={`relative h-8 w-14 shrink-0 rounded-full border transition-colors duration-200 ${
@@ -213,21 +213,19 @@ export function AthleteScreen({ id }: { id: string }) {
     [t.sinclair, records?.current.sinclair, "pkt"],
   ] as const;
   const quickAction =
-    "inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-ink/50 px-4 text-[13px] font-bold text-paper transition hover:border-accent/50 hover:text-accent-text";
+    "inline-flex min-h-12 items-center gap-2 rounded-xl border border-line bg-ink px-4 text-[13px] font-bold text-paper transition hover:border-[var(--line-strong)] hover:text-accent-text";
   return (
     <div className="flex flex-col gap-5">
       <Link
         href="/athletes"
-        className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-bold text-mute transition hover:text-accent-text"
+        className="inline-flex min-h-12 w-fit items-center gap-1.5 text-sm font-bold text-mute transition hover:text-accent-text"
       >
         <span aria-hidden className="rotate-180"><Icon name="arrowRight" /></span>
         {t.athletes}
       </Link>
 
       {/* Nagłówek zawodnika: tożsamość, rekordy, Sinclair, akcje trenera. */}
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
-        <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
+      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
         <div className="relative flex flex-wrap items-start gap-4 sm:gap-5">
           <span className="scale-125 pt-1 pl-1">
             <Initials name={athlete.display_name} />
@@ -262,10 +260,10 @@ export function AthleteScreen({ id }: { id: string }) {
             return (
               <div
                 key={label}
-                className={`rounded-2xl border px-4 py-3.5 backdrop-blur ${
+                className={`rounded-2xl border px-4 py-3.5 ${
                   hero
-                    ? "border-accent/40 bg-accent/10 shadow-[0_14px_32px_-18px_rgba(217,35,35,0.9)]"
-                    : "border-line bg-ink/50"
+                    ? "border-accent/40 bg-accent/10 shadow-[var(--shadow-accent)]"
+                    : "border-line bg-ink"
                 }`}
               >
                 <dt className="text-[10px] font-black tracking-[0.16em] text-mute uppercase">{label}</dt>
@@ -288,7 +286,7 @@ export function AthleteScreen({ id }: { id: string }) {
           <div className="relative mt-5 flex flex-wrap gap-2">
             <Link
               href="/plans"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-on-accent shadow-[0_12px_28px_-12px_rgba(217,35,35,0.9)] transition hover:bg-[var(--accent-hover)]"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition hover:bg-[var(--accent-hover)]"
             >
               <Icon name="plans" />
               Przypisz plan
@@ -322,12 +320,12 @@ export function AthleteScreen({ id }: { id: string }) {
           {t.temporaryPassword} dla loginu {athlete.login}: {password}{" "}
           <button
             type="button"
-            className="ml-2 min-h-11 font-semibold underline"
+            className="ml-2 min-h-12 font-semibold underline"
             onClick={() => void navigator.clipboard.writeText(`${athlete.login}\n${password}`)}
           >
             {t.copy}
           </button>
-          <button type="button" className="ml-2 min-h-11 underline" onClick={() => setPassword(null)}>
+          <button type="button" className="ml-2 min-h-12 underline" onClick={() => setPassword(null)}>
             {t.close}
           </button>
         </Banner>
@@ -351,7 +349,7 @@ export function AthleteScreen({ id }: { id: string }) {
           <Card className="rounded-[24px] p-4 sm:p-6">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t.sex}>
-                <select className={`${fieldClass} rounded-2xl px-3.5`} value={sex} onChange={(e) => { setSex(e.target.value); setCategory(""); }}>
+                <select className={`${fieldClass}`} value={sex} onChange={(e) => { setSex(e.target.value); setCategory(""); }}>
                   <option value="male">{t.male}</option>
                   <option value="female">{t.female}</option>
                 </select>
@@ -360,7 +358,7 @@ export function AthleteScreen({ id }: { id: string }) {
                 <PremiumDatePicker value={birth} onChange={(value) => { setBirth(value); if (!categoriesFor(sex, value).includes(category)) setCategory(""); }} />
               </Field>
               <Field label={t.weightClass} hint={ageGroupFor(birth) ? `PZPC 2026 · ${ageGroupLabels[ageGroupFor(birth)!]}` : "PZPC 2026"}>
-                <select className={`${fieldClass} rounded-2xl px-3.5`} value={category} onChange={(e) => setCategory(e.target.value)}>
+                <select className={`${fieldClass}`} value={category} onChange={(e) => setCategory(e.target.value)}>
                   <option value="">—</option>
                   {category && !categoriesFor(sex, birth).includes(category) ? (
                     <option value={category}>{category} kg (stara kategoria)</option>
@@ -376,7 +374,7 @@ export function AthleteScreen({ id }: { id: string }) {
                 </Field>
               </div>
               <Field label={t.visibility} hint={visibilityHint(visibility)}>
-                <select className={`${fieldClass} rounded-2xl px-3.5`} value={visibility} onChange={(e) => setVisibility(e.target.value)}>
+                <select className={`${fieldClass}`} value={visibility} onChange={(e) => setVisibility(e.target.value)}>
                   {Object.entries(visibilities).map(([key, label]) => (
                     <option key={key} value={key}>{label}</option>
                   ))}

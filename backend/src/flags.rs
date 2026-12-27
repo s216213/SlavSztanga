@@ -61,7 +61,6 @@ const fn int_flag(key: &'static str, min: i64, max: i64, description: &'static s
 
 /// Wszystkie znane flagi. Kolejność = kolejność w dokumentacji.
 pub const FLAG_DEFS: &[FlagDef] = &[
-    bool_flag("glass_default", "Glass UI jako domyślny styl aplikacji"),
     bool_flag("new_look", "Nowy wygląd aplikacji (wygląd 2.0)"),
     bool_flag("modals", "Okienka modalne zamiast osobnych ekranów"),
     bool_flag("auto_absence", "Automatyczne nieobecności z harmonogramu"),
@@ -135,7 +134,7 @@ pub fn flag_def(key: &str) -> Option<&'static FlagDef> {
 /// Wartość domyślna flagi (te same wartości seeduje migracja 024).
 pub fn default_value(key: &str) -> Value {
     match key {
-        "glass_default" | "maintenance_mode" => json!(false),
+        "maintenance_mode" => json!(false),
         "auto_absence_delay_hours" => json!(3),
         "plan_tomorrow_hour" => json!(18),
         "maintenance_message" => json!(""),
@@ -357,12 +356,11 @@ mod tests {
 
     #[test]
     fn registry_matches_migration_defaults() {
-        assert_eq!(FLAG_DEFS.len(), 19);
+        assert_eq!(FLAG_DEFS.len(), 18);
         for def in FLAG_DEFS {
             assert!(value_valid(def, &default_value(def.key)), "{}", def.key);
         }
         assert_eq!(default_value("plan_tomorrow_hour"), json!(18));
-        assert_eq!(default_value("glass_default"), json!(false));
         assert_eq!(default_value("maintenance_message"), json!(""));
     }
 

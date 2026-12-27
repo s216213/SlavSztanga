@@ -1,6 +1,5 @@
 package pl.cksslavia.slavsztanga.trener
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,8 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.util.Sessions
-import pl.cksslavia.slavsztanga.ui.glassCardBorder
-import pl.cksslavia.slavsztanga.ui.glassCardElevation
+import pl.cksslavia.slavsztanga.ui.premiumCardBorder
+import pl.cksslavia.slavsztanga.ui.premiumCardElevation
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.warningColor
 import java.time.LocalDate
@@ -54,19 +53,19 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Dzień trenera", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { model.shiftDay(-1) }, shape = Pill, modifier = Modifier.height(42.dp)) { Text("←") }
+                OutlinedButton(onClick = { model.shiftDay(-1) }, shape = Pill, modifier = Modifier.height(48.dp)) { Text("←") }
                 Text(polishDate(LocalDate.parse(model.dayDate)), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { model.shiftDay(1) }, shape = Pill, modifier = Modifier.height(42.dp)) { Text("→") }
+                OutlinedButton(onClick = { model.shiftDay(1) }, shape = Pill, modifier = Modifier.height(48.dp)) { Text("→") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { model.salaMode = !model.salaMode }, shape = Pill, modifier = Modifier.height(42.dp)) {
+                OutlinedButton(onClick = { model.salaMode = !model.salaMode }, shape = Pill, modifier = Modifier.height(48.dp)) {
                     Text(if (model.salaMode) "Szczegóły dnia" else "Tryb Sala", fontWeight = FontWeight.Bold)
                 }
-                OutlinedButton(onClick = { model.markAllPresent() }, shape = Pill, modifier = Modifier.height(42.dp)) {
+                OutlinedButton(onClick = { model.markAllPresent() }, shape = Pill, modifier = Modifier.height(48.dp)) {
                     Text("Wszyscy obecni", fontWeight = FontWeight.Bold)
                 }
             }
-            OutlinedButton(onClick = { model.createdPassword = null; newAthlete = true }, shape = Pill, modifier = Modifier.fillMaxWidth().height(42.dp)) {
+            OutlinedButton(onClick = { model.createdPassword = null; newAthlete = true }, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Text("Nowy zawodnik", fontWeight = FontWeight.Bold)
             }
             if (newAthlete) {
@@ -137,12 +136,12 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
                         Button(
                             onClick = { model.confirmSession(row, true) },
                             enabled = !model.busy,
-                            shape = Pill, modifier = Modifier.weight(1f).height(42.dp),
+                            shape = Pill, modifier = Modifier.weight(1f).height(48.dp),
                         ) { Text("Potwierdź", fontWeight = FontWeight.Bold) }
                         OutlinedButton(
                             onClick = { model.confirmSession(row, false) },
                             enabled = !model.busy,
-                            shape = Pill, modifier = Modifier.weight(1f).height(42.dp),
+                            shape = Pill, modifier = Modifier.weight(1f).height(48.dp),
                         ) {
                             Text(
                                 "Odrzuć",
@@ -257,7 +256,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
             }
             AttendanceActions(model, athlete.athleteId)
             if (!athlete.hasPlan) {
-                OutlinedButton(onClick = { model.assignAthleteId = athlete.athleteId }, shape = Pill, modifier = Modifier.fillMaxWidth().height(42.dp)) {
+                OutlinedButton(onClick = { model.assignAthleteId = athlete.athleteId }, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text("Przypisz plan", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
@@ -319,7 +318,7 @@ private fun NewAthleteSheet(model: TrainerViewModel, onDismiss: () -> Unit) {
                 OutlinedButton(
                     onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(password)) },
                     shape = Pill,
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) { Text("Kopiuj hasło", fontWeight = FontWeight.Bold) }
                 Button(onClick = onDismiss, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text("Gotowe", fontWeight = FontWeight.Bold)
@@ -340,7 +339,7 @@ private fun AssignPlanSheet(model: TrainerViewModel, athleteId: String, onDismis
                         onDismiss()
                     },
                     shape = Pill,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) { Text(plan.name, fontWeight = FontWeight.Bold) }
             }
         }
@@ -352,8 +351,8 @@ internal fun StatCard(label: String, value: Int, modifier: Modifier = Modifier) 
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = glassCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        border = premiumCardBorder(),
+        shadowElevation = premiumCardElevation(),
         modifier = modifier,
     ) {
         Column(

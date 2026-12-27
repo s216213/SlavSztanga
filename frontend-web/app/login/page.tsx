@@ -42,17 +42,17 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-5 py-10 sm:px-6">
-      <p className="mb-2 text-[44px] leading-none font-black tracking-[-0.04em] sm:text-[56px]">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col justify-center px-5 py-12 sm:px-6">
+      <p className="mb-2.5 text-[48px] leading-none font-black tracking-[-0.04em] sm:text-[60px]">
         {t.app}
         <span className="text-accent">.</span>
       </p>
-      <p className="mb-8 text-xs font-black tracking-[0.18em] text-mute uppercase">CKS Slavia · Ruda Śląska</p>
+      <p className="mb-9 text-xs font-black tracking-[0.18em] text-mute uppercase">CKS Slavia · Ruda Śląska</p>
       <Card>
-        <h1 className="text-[22px] font-black tracking-[-0.02em]">{t.loginTitle}</h1>
-        <p className="mt-1 text-[15px] leading-relaxed text-mute">Plan, rekordy i zawody — w jednym, spokojnym miejscu.</p>
+        <h1 className="text-2xl font-black tracking-[-0.02em]">{t.loginTitle}</h1>
+        <p className="mt-1.5 text-base leading-relaxed text-mute">Plan, rekordy i zawody — w jednym, spokojnym miejscu.</p>
         {flags.maintenance_mode ? <div className="mt-4"><Banner kind="warn">Tryb konserwacji{flags.maintenance_message ? `: ${flags.maintenance_message}` : "."} Zalogować może się tylko superadmin.</Banner></div> : null}
-        <form method="post" onSubmit={onSubmit} className="mt-5 flex flex-col gap-4">
+        <form method="post" onSubmit={onSubmit} className="mt-6 flex flex-col gap-5">
           {error ? <Banner kind="error">{error}</Banner> : null}
           <Field label={t.login}>
             <input
@@ -65,13 +65,13 @@ export default function LoginPage() {
           <Field label={t.password}>
             <PasswordInput autoComplete="current-password" value={password} onChange={setPassword} />
           </Field>
-          <Button type="submit" disabled={pending} className="w-full">
+          <Button type="submit" disabled={pending} className="mt-1 min-h-14 w-full text-base">
             {t.signIn}
           </Button>
         </form>
       </Card>
       <div className="mt-6 flex items-center justify-between gap-3 text-sm text-mute">
-        <a href={t.clubUrl}>{t.club}</a>
+        <a href={t.clubUrl} className="inline-flex min-h-12 items-center font-semibold text-accent-text hover:underline">{t.club}</a>
         <VersionTag className="text-xs text-faint" />
       </div>
     </main>

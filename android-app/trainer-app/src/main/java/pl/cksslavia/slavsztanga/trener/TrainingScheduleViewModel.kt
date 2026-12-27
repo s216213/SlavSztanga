@@ -196,7 +196,7 @@ internal fun TrainingSchedulePage(
                     onClick = { schedule.load() },
                     enabled = !schedule.loading,
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 ) { Text("Spróbuj ponownie", fontWeight = FontWeight.Bold) }
             }
         }

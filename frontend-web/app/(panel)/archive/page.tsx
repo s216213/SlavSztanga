@@ -266,7 +266,7 @@ export default function ArchivePage() {
               Aby potwierdzić, wpisz dokładnie nazwę: <strong className="text-paper">{confirmDelete.label}</strong>
             </p>
             <input
-              className={`${fieldClass} rounded-2xl px-3.5`}
+              className={`${fieldClass}`}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               placeholder={confirmDelete.label}

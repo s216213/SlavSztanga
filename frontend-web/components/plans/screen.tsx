@@ -159,7 +159,7 @@ export function PlansScreen() {
             role="tab"
             aria-selected={hubTab === id}
             onClick={() => setHubTab(id)}
-            className={`min-h-11 rounded-full px-4 text-sm font-bold ${hubTab === id ? "bg-accent text-on-accent" : "border border-line text-mute"}`}
+            className={`min-h-12 rounded-full px-4 text-sm font-bold ${hubTab === id ? "bg-accent text-on-accent" : "border border-line text-mute"}`}
           >
             {label}
           </button>
@@ -183,7 +183,7 @@ export function PlansScreen() {
               key={iso}
               type="button"
               onClick={() => setDay(iso)}
-              className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-bold transition-all duration-200 ${active ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]" : "border border-line text-mute hover:border-accent/40 hover:text-paper"}`}
+              className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-bold transition-all duration-200 ${active ? "bg-accent text-on-accent shadow-[var(--shadow-accent)]" : "border border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"}`}
             >
               {weekdayPl(iso)}
             </button>
@@ -196,7 +196,7 @@ export function PlansScreen() {
           aria-label="Przewiń dni w prawo"
           title="Kolejne dni"
           onClick={() => dateStrip.current?.scrollBy({ left: 220, behavior: "smooth" })}
-          className="absolute top-0 right-0 grid min-h-11 min-w-11 place-items-center rounded-full border border-line bg-card text-base font-bold"
+          className="absolute top-0 right-0 grid min-h-12 min-w-12 place-items-center rounded-full border border-line bg-card text-base font-bold"
         >
           →
         </button>
@@ -267,7 +267,7 @@ export function PlansScreen() {
       </div>
       <div className="grid gap-3">
         {dayPlans.map((plan) => (
-          <div key={plan.id} className="group flex items-center justify-between gap-3 rounded-[24px] border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-4 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] transition-all duration-200 hover:border-accent/40 sm:p-5">
+          <div key={plan.id} className="group flex items-center justify-between gap-3 rounded-[24px] border border-line bg-card p-4 shadow-[var(--shadow-card)] transition-all duration-200 hover:border-[var(--line-strong)] sm:p-5">
             <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text">
               <Icon name="today" />
             </span>
@@ -429,7 +429,7 @@ export function PlansScreen() {
         <form onSubmit={create} className="grid gap-4">
           <Field label="Nazwa nowego planu dnia">
             <input
-              className={`${fieldClass} rounded-2xl px-3.5`}
+              className={`${fieldClass}`}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Np. Rwanie + przysiad"

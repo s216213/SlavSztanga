@@ -352,7 +352,7 @@ private fun PlanHub(
                         onClick = { filter = id },
                         label = { Text(label, fontWeight = FontWeight.Bold) },
                         shape = Pill,
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.height(48.dp),
                     )
                 }
             }
@@ -409,7 +409,7 @@ private fun PlanHub(
                     )
                 }
                 if (model.templates.isNotEmpty()) {
-                    OutlinedButton(onClick = onNewTemplate, shape = Pill, modifier = Modifier.height(46.dp)) {
+                    OutlinedButton(onClick = onNewTemplate, shape = Pill, modifier = Modifier.height(48.dp)) {
                         Icon(Icons.Filled.Add, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text("Nowy", fontWeight = FontWeight.Bold)

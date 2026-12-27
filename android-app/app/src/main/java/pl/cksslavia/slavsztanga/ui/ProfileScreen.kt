@@ -176,7 +176,7 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
@@ -238,7 +238,7 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
@@ -276,7 +276,7 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
@@ -317,7 +317,7 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
@@ -360,7 +360,7 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -368,8 +368,6 @@ fun ProfileScreen(
                         ThemeModeSelector()
                         Text("Akcent aplikacji", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         AccentSelector()
-                        Text("Styl interfejsu", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        StyleSelector()
                         Text(
                             "Systemowy podąża za ustawieniem telefonu. Motyw i akcent zapisują się na tym urządzeniu i działają od razu.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -382,7 +380,7 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     ProfileMenuRow(

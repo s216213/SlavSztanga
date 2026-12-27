@@ -55,7 +55,7 @@ private fun LiftRecordCard(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        shadowElevation = premiumCardElevation(),
         modifier = modifier,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -137,7 +137,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Nie udało się wczytać danych", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                             Text(error, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                            OutlinedButton(onClick = { model.loadRecords() }, shape = Pill, modifier = Modifier.height(42.dp)) {
+                            OutlinedButton(onClick = { model.loadRecords() }, shape = Pill, modifier = Modifier.height(48.dp)) {
                                 Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("Spróbuj ponownie")
@@ -150,7 +150,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
@@ -215,7 +215,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                        shadowElevation = glassCardElevation(),
+                        shadowElevation = premiumCardElevation(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -237,7 +237,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 14.sp,
                             )
-                            Button(onClick = onBack, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+                            Button(onClick = onBack, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                                 Text("Wróć do treningu")
                             }
                         }
@@ -260,7 +260,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                        shadowElevation = glassCardElevation(),
+                        shadowElevation = premiumCardElevation(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -284,7 +284,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -329,7 +329,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                        shadowElevation = glassCardElevation(),
+                        shadowElevation = premiumCardElevation(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {

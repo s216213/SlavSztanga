@@ -78,12 +78,7 @@ export function NotificationsScreen() {
   return (
     <div className="flex flex-col gap-5">
       {/* Nagłówek skrzynki: kremowy panel, czerwona poświata, liczniki ról. */}
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl"
-        />
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
+      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
@@ -109,10 +104,10 @@ export function NotificationsScreen() {
             ).map(([label, value, hero]) => (
               <div
                 key={label}
-                className={`min-w-[76px] rounded-2xl border px-3.5 py-3 text-center backdrop-blur ${
+                className={`min-w-[76px] rounded-2xl border px-3.5 py-3 text-center ${
                   hero
-                    ? "border-accent/40 bg-accent/10 shadow-[0_14px_32px_-18px_rgba(217,35,35,0.9)]"
-                    : "border-line bg-ink/50"
+                    ? "border-accent/40 bg-accent/10 shadow-[var(--shadow-accent)]"
+                    : "border-line bg-ink"
                 }`}
               >
                 <dd
@@ -131,10 +126,10 @@ export function NotificationsScreen() {
         </div>
       </header>
 
-      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-ink p-1" role="tablist" aria-label="Sekcje powiadomień">
+      <div className="grid grid-cols-3 gap-1 rounded-full border border-line bg-ink p-1" role="tablist" aria-label="Sekcje powiadomień">
         {([["send", "Wysyłka"], ["inbox", "Skrzynka"], ["history", "Historia"]] as const).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-            className={`inline-flex min-h-11 items-center justify-center rounded-xl px-2 text-sm font-bold transition ${tab === key ? "bg-accent text-on-accent" : "text-mute hover:bg-raised hover:text-paper"}`}>
+            className={`inline-flex min-h-12 items-center justify-center rounded-full px-2 text-sm font-bold transition-colors duration-200 ${tab === key ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]" : "text-mute hover:bg-raised hover:text-paper"}`}>
             {label}{key === "inbox" && unread > 0 ? ` (${unread})` : ""}
           </button>
         ))}
@@ -154,10 +149,10 @@ export function NotificationsScreen() {
 
       {tab !== "send" && !(tab === "history" && mode !== "athlete") ? (<>
       {/* Pasek filtrów: rola (segmented) + typ + akcje zbiorcze. */}
-      <div className="rounded-[24px] border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-3 shadow-[0_16px_40px_-28px_rgba(0,0,0,0.7)] sm:p-4">
+      <div className="rounded-[24px] border border-line bg-card p-3 shadow-[var(--shadow-card)] sm:p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div
-            className="grid w-full grid-cols-3 gap-1 rounded-2xl border border-line bg-ink p-1 sm:w-auto sm:min-w-[380px]"
+            className="grid w-full grid-cols-3 gap-1 rounded-full border border-line bg-ink p-1 sm:w-auto sm:min-w-[380px]"
             role="group"
             aria-label="Filtr roli powiadomień"
           >
@@ -173,9 +168,9 @@ export function NotificationsScreen() {
                     if (key !== roleFilter) setLoading(true);
                     setRoleFilter(key);
                   }}
-                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold whitespace-nowrap transition-all duration-200 sm:px-4 ${
+                  className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-2 text-sm font-bold whitespace-nowrap transition-colors duration-200 sm:px-4 ${
                     active
-                      ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
+                      ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]"
                       : "text-mute hover:bg-raised hover:text-paper"
                   }`}
                 >
@@ -213,7 +208,7 @@ export function NotificationsScreen() {
                 setLoading(true);
                 load();
               }}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-mute transition hover:bg-raised hover:text-paper"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-mute transition hover:bg-raised hover:text-paper"
             >
               <Icon name="refresh" />
               Odśwież
@@ -222,7 +217,7 @@ export function NotificationsScreen() {
               type="button"
               disabled={!rows.some((row) => row.read_at)}
               onClick={() => void deleteRead()}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-mute transition hover:bg-danger/10 hover:text-danger disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-mute"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-mute transition hover:bg-danger/10 hover:text-danger disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-mute"
             >
               <Icon name="trash" />
               Usuń przeczytane
@@ -238,10 +233,10 @@ export function NotificationsScreen() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setFilter(key)}
-                className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold transition-all duration-200 ${
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold transition-all duration-200 ${
                   active
-                    ? "border-accent/60 bg-accent/15 text-accent-text shadow-[0_10px_24px_-16px_rgba(217,35,35,0.9)]"
-                    : "border-line text-mute hover:border-accent/40 hover:text-paper"
+                    ? "border-accent/60 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]"
+                    : "border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
                 }`}
               >
                 {label}
@@ -260,10 +255,10 @@ export function NotificationsScreen() {
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-[28px] border border-dashed border-line bg-card/60 px-6 py-12 text-center sm:py-16">
+        <div className="rounded-[28px] border border-dashed border-line bg-card px-6 py-12 text-center sm:py-16">
           <span
             aria-hidden
-            className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] border border-accent/40 bg-accent/10 text-accent-text shadow-[0_16px_36px_-18px_rgba(217,35,35,0.9)]"
+            className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] border border-accent/40 bg-accent/10 text-accent-text shadow-[var(--shadow-accent)]"
           >
             <Icon name={filter === "unread" && rows.length > 0 ? "checkCheck" : "notifications"} />
           </span>
@@ -281,7 +276,7 @@ export function NotificationsScreen() {
           </p>
           <Link
             href={mode === "athlete" ? "/today" : "/plans"}
-            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent shadow-[0_12px_28px_-12px_rgba(217,35,35,0.9)] transition hover:bg-[var(--accent-hover)]"
+            className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent shadow-[var(--shadow-accent)] transition hover:bg-[var(--accent-hover)]"
           >
             {mode === "athlete" ? "Przejdź do treningu" : "Przejdź do planów"}
             <Icon name="arrowRight" />
@@ -295,7 +290,7 @@ export function NotificationsScreen() {
           <CollapsibleSection key={group.label} id={`notifications-${group.label}`}
             title={`${group.label}${groupUnread > 0 ? ` · ${groupUnread} ${groupUnread === 1 ? "nowe" : "nowych"}` : ""}`}
             count={group.notes.length}>
-            <div className="divide-y divide-line/70 overflow-hidden rounded-[24px] border border-line bg-card shadow-[0_20px_48px_-32px_rgba(0,0,0,0.85)]">
+            <div className="divide-y divide-line overflow-hidden rounded-[24px] border border-line bg-card shadow-[var(--shadow-raised)]">
               {group.notes.map((row, index) => {
                 const isUnread = !row.read_at;
                 return (
@@ -303,8 +298,8 @@ export function NotificationsScreen() {
                     <article
                       className={`note-in relative flex gap-3.5 p-4 transition-colors duration-200 sm:gap-4 sm:p-5 ${
                         isUnread
-                          ? "bg-[linear-gradient(120deg,rgba(217,35,35,0.07),transparent_55%)]"
-                          : "hover:bg-raised/40"
+                          ? "bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))]"
+                          : "hover:bg-raised"
                       }`}
                       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
                     >
@@ -352,7 +347,7 @@ export function NotificationsScreen() {
                           <Link
                             href={noteHref(row)}
                             onClick={() => void readOne(row)}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)] transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0"
                           >
                             Otwórz
                             <Icon name="arrowRight" />
@@ -362,7 +357,7 @@ export function NotificationsScreen() {
                               type="button"
                               onClick={() => void readOne(row)}
                               aria-label="Oznacz jako przeczytane"
-                              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-raised/50 px-3.5 text-[13px] font-bold text-paper transition hover:border-accent/50 hover:text-accent-text"
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-raised px-3.5 text-[13px] font-bold text-paper transition hover:border-[var(--line-strong)] hover:text-accent-text"
                             >
                               <Icon name="check" />
                               Przeczytane
@@ -375,7 +370,7 @@ export function NotificationsScreen() {
                             type="button"
                             onClick={() => void deleteOne(row)}
                             aria-label={`Usuń powiadomienie: ${row.title}`}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-mute transition hover:bg-danger/10 hover:text-danger lg:ml-0"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-[13px] font-bold text-mute transition hover:bg-danger/10 hover:text-danger lg:ml-0"
                           >
                             <Icon name="trash" />
                             Usuń

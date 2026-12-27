@@ -177,7 +177,7 @@ export function RecordsScreen() {
               type="button"
               aria-pressed={weightRange === range.key}
               onClick={() => setWeightRange(range.key)}
-              className={`min-h-10 rounded-full px-3 text-sm font-semibold ${
+              className={`min-h-11 rounded-full px-3 text-sm font-semibold ${
                 weightRange === range.key ? "bg-accent text-on-accent" : "border border-line"
               }`}
             >

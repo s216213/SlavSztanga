@@ -321,7 +321,7 @@ internal fun AthleteKgSelector(
                     onClick = { onSelect(null) },
                     label = { Text("Bez zawodnika") },
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 )
                 athletes.forEach { athlete ->
                     FilterChip(
@@ -329,7 +329,7 @@ internal fun AthleteKgSelector(
                         onClick = { onSelect(athlete) },
                         label = { Text(athlete.displayName, fontWeight = FontWeight.Bold) },
                         shape = Pill,
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.height(48.dp),
                     )
                 }
             }
@@ -361,7 +361,7 @@ internal fun SegmentedChoice(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    modifier = Modifier.weight(1f).height(46.dp).clickable {
+                    modifier = Modifier.weight(1f).height(48.dp).clickable {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(value)
                     },

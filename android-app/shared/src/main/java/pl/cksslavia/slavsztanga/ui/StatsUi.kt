@@ -99,7 +99,7 @@ private fun StatsContent(stats: AthleteStats) {
     val selected = series.firstOrNull { it.key == selectedKey } ?: series.firstOrNull()
 
     // Liczba główna + pasek statusu (streak / obecność).
-    GlassAccentCard {
+    PremiumAccentCard {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -168,11 +168,11 @@ private fun StatsContent(stats: AthleteStats) {
                     onClick = { selectedKey = def.key },
                     label = { Text(def.label, fontWeight = FontWeight.Bold, fontSize = 13.sp) },
                     shape = Pill,
-                    modifier = Modifier.height(40.dp),
+                    modifier = Modifier.height(48.dp),
                 )
             }
         }
-        GlassAccentCard {
+        PremiumAccentCard {
             ChartHeader(
                 selected.label,
                 "${insightNumber(selected.points.last().value)} ${selected.unit}",
@@ -220,13 +220,13 @@ private fun StatsContent(stats: AthleteStats) {
             OutlinedButton(
                 onClick = { detail = selected },
                 shape = Pill,
-                modifier = Modifier.fillMaxWidth().height(42.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
             ) { Text("Szczegóły serii", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
         }
     }
 
     if (stats.records.isNotEmpty()) {
-        GlassAccentCard {
+        PremiumAccentCard {
             Text("Rekordy", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
             stats.records.forEach { record ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -247,7 +247,7 @@ private fun StatsContent(stats: AthleteStats) {
     }
 
     if (stats.comparisons.isNotEmpty()) {
-        GlassAccentCard {
+        PremiumAccentCard {
             Text("Porównania", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
             stats.comparisons.forEach { comparison ->
                 Row(

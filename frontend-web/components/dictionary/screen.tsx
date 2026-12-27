@@ -64,9 +64,7 @@ export function DictionaryScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
-        <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
+      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
@@ -82,7 +80,7 @@ export function DictionaryScreen() {
             </p>
           </div>
           <div
-            className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-ink p-1"
+            className="grid grid-cols-2 gap-1 rounded-full border border-line bg-ink p-1"
             role="group"
             aria-label="Widok słownika"
           >
@@ -94,9 +92,9 @@ export function DictionaryScreen() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setView(key)}
-                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold whitespace-nowrap transition-all duration-200 sm:px-4 ${
+                  className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-3 text-sm font-bold whitespace-nowrap transition-colors duration-200 sm:px-4 ${
                     active
-                      ? "bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
+                      ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]"
                       : "text-mute hover:bg-raised hover:text-paper"
                   }`}
                 >
@@ -137,7 +135,7 @@ export function DictionaryScreen() {
         >
           <Field label={t.search}>
             <input
-              className={`${fieldClass} rounded-2xl px-3.5`}
+              className={`${fieldClass}`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Np. rwanie, przysiad, ciąg…"
@@ -145,7 +143,7 @@ export function DictionaryScreen() {
           </Field>
           <Field label={t.category}>
             <select
-              className={`${fieldClass} rounded-2xl px-3.5`}
+              className={`${fieldClass}`}
               value={category}
               onChange={(e) => setCategory(e.target.value)}
             >
@@ -176,10 +174,10 @@ export function DictionaryScreen() {
                 setManageTags((current) => !current);
                 setEditingTag(null);
               }}
-              className={`min-h-11 rounded-full px-4 text-sm font-bold transition ${
+              className={`min-h-12 rounded-full px-4 text-sm font-bold transition ${
                 manageTags
                   ? "bg-accent text-on-accent"
-                  : "border border-line text-mute hover:border-accent/40 hover:text-paper"
+                  : "border border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
               }`}
             >
               {manageTags ? "Gotowe" : "Zarządzaj tagami"}
@@ -196,10 +194,10 @@ export function DictionaryScreen() {
                     <button
                       type="button"
                       aria-pressed={on}
-                      className={`min-h-11 rounded-full px-3.5 text-sm transition-all duration-200 ${
+                      className={`min-h-12 rounded-full px-3.5 text-sm transition-all duration-200 ${
                         on
-                          ? "bg-accent font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]"
-                          : "border border-line text-mute hover:border-accent/40 hover:text-paper"
+                          ? "bg-accent font-bold text-on-accent shadow-[var(--shadow-accent)]"
+                          : "border border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
                       }`}
                       onClick={() =>
                         setTagIds((current) =>
@@ -216,7 +214,7 @@ export function DictionaryScreen() {
                           aria-label={`Edytuj nazwę tagu ${tag.name}`}
                           title="Edytuj nazwę tagu"
                           disabled={busyId === tag.id}
-                          className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line text-mute transition hover:border-accent/50 hover:text-accent-text disabled:opacity-50"
+                          className="grid min-h-12 min-w-12 place-items-center rounded-full border border-line text-mute transition hover:border-[var(--line-strong)] hover:text-accent-text disabled:opacity-50"
                           onClick={() => startEditTag(tag)}
                         >
                           <Icon name="edit" />
@@ -226,7 +224,7 @@ export function DictionaryScreen() {
                           aria-label={`Archiwizuj tag ${tag.name}`}
                           title="Archiwizuj tag"
                           disabled={busyId === tag.id}
-                          className="grid min-h-11 min-w-11 place-items-center rounded-full border border-danger/40 text-danger transition hover:bg-danger/15 disabled:opacity-50"
+                          className="grid min-h-12 min-w-12 place-items-center rounded-full border border-danger/40 text-danger transition hover:bg-danger/15 disabled:opacity-50"
                           onClick={() => void archiveTag(tag)}
                         >
                           <Icon name="archive" />
@@ -254,7 +252,7 @@ export function DictionaryScreen() {
                       type="button"
                       disabled={busyId === tag.id}
                       onClick={() => void restoreTag(tag)}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-bold text-on-accent transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-3 text-xs font-bold text-on-accent transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
                     >
                       <Icon name="refresh" />
                       Przywróć
@@ -349,7 +347,7 @@ export function DictionaryScreen() {
         <form onSubmit={submitExercise} className="grid gap-4" noValidate>
           <Field label={`${t.name} *`} error={formErrors.name}>
             <input
-              className={`${fieldClass} rounded-2xl px-3.5`}
+              className={`${fieldClass}`}
               value={form.name}
               maxLength={120}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -359,7 +357,7 @@ export function DictionaryScreen() {
           </Field>
           <Field label={t.description} error={formErrors.description}>
             <textarea
-              className={`${fieldClass} min-h-24 rounded-2xl px-3.5 py-3 leading-relaxed`}
+              className={`${fieldClass} min-h-24 py-3 leading-relaxed`}
               value={form.description}
               maxLength={2000}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -369,7 +367,7 @@ export function DictionaryScreen() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={`${t.category} *`} error={formErrors.category}>
               <select
-                className={`${fieldClass} rounded-2xl px-3.5`}
+                className={`${fieldClass}`}
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
               >
@@ -382,7 +380,7 @@ export function DictionaryScreen() {
             </Field>
             <Field label="Rekord (record_lift)">
               <select
-                className={`${fieldClass} rounded-2xl px-3.5`}
+                className={`${fieldClass}`}
                 value={form.record_lift}
                 onChange={(e) => setForm({ ...form, record_lift: e.target.value })}
               >
@@ -399,7 +397,7 @@ export function DictionaryScreen() {
           </div>
           <Field label={`${t.video} (https://…)`} error={formErrors.video_url}>
             <input
-              className={`${fieldClass} rounded-2xl px-3.5`}
+              className={`${fieldClass}`}
               value={form.video_url}
               inputMode="url"
               onChange={(e) => setForm({ ...form, video_url: e.target.value })}
@@ -422,10 +420,10 @@ export function DictionaryScreen() {
                       key={tag.id}
                       type="button"
                       aria-pressed={on}
-                      className={`min-h-11 rounded-full px-3.5 text-sm transition-all duration-200 ${
+                      className={`min-h-12 rounded-full px-3.5 text-sm transition-all duration-200 ${
                         on
-                          ? "bg-accent font-bold text-on-accent shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]"
-                          : "border border-line text-mute hover:border-accent/40 hover:text-paper"
+                          ? "bg-accent font-bold text-on-accent shadow-[var(--shadow-accent)]"
+                          : "border border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
                       }`}
                       onClick={() =>
                         setFormTagIds((current) =>

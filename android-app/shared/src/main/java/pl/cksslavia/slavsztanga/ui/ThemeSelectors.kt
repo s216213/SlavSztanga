@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -28,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -35,7 +38,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 private data class ThemeOption(val mode: ThemeMode, val icon: ImageVector)
 
@@ -46,8 +48,10 @@ private val THEME_OPTIONS = listOf(
 )
 
 /**
- * Przełącznik motywu Ciemny/Jasny/Systemowy (wspólny dla obu aplikacji).
- * Zmiana działa od razu i zapisuje się przez ThemeController ze SlavTheme.
+ * Przełącznik motywu Ciemny/Jasny/Systemowy (wspólny dla obu aplikacji):
+ * segmentowana pigułka One UI, wybrany segment uniesiony na warstwie
+ * powierzchni. Zmiana działa od razu i zapisuje się przez ThemeController.
+ * Wysokość 56 dp — cel dotykowy z zapasem ponad minimum 48 dp.
  */
 @Composable
 fun ThemeModeSelector(modifier: Modifier = Modifier) {
@@ -57,21 +61,21 @@ fun ThemeModeSelector(modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(56.dp)
             .clip(Pill)
-            .background(colors.surfaceVariant)
+            .background(colors.surfaceContainerHigh)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         THEME_OPTIONS.forEach { option ->
             val selected = controller?.mode == option.mode
             val container by animateColorAsState(
-                targetValue = if (selected) colors.primaryContainer else Color.Transparent,
+                targetValue = if (selected) colors.surface else Color.Transparent,
                 animationSpec = tween(SLAV_MOTION_FAST_MS, easing = SlavEasing),
                 label = "themeOptionContainer",
             )
             val content by animateColorAsState(
-                targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                targetValue = if (selected) colors.primary else colors.onSurfaceVariant,
                 animationSpec = tween(SLAV_MOTION_FAST_MS, easing = SlavEasing),
                 label = "themeOptionContent",
             )
@@ -79,6 +83,7 @@ fun ThemeModeSelector(modifier: Modifier = Modifier) {
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .then(if (selected) Modifier.shadow(2.dp, Pill) else Modifier)
                     .clip(Pill)
                     .background(container)
                     .selectable(selected = selected, role = Role.RadioButton) {
@@ -93,12 +98,12 @@ fun ThemeModeSelector(modifier: Modifier = Modifier) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(option.icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+                    Icon(option.icon, contentDescription = null, tint = content, modifier = Modifier.size(19.dp))
                     Text(
                         option.mode.label,
                         color = content,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
                         maxLines = 1,
                     )
                 }
@@ -109,22 +114,23 @@ fun ThemeModeSelector(modifier: Modifier = Modifier) {
 
 /**
  * Wybór akcentu aplikacji: Czerwień / Limonka / Niebieski (wspólny dla
- * obu aplikacji). Zmiana działa od razu i zapisuje się przez
- * ThemeController ze SlavTheme (per urządzenie).
+ * obu aplikacji). Duże karty z próbką koloru; wybrana ma obramowanie
+ * w kolorze akcentu i znacznik. Zmiana działa od razu (per urządzenie).
  */
 @Composable
 fun AccentSelector(modifier: Modifier = Modifier) {
     val controller = LocalThemeController.current
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(SlavTokens.ControlRadius)
     Row(
         modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(SlavTokens.ItemSpacing),
     ) {
         AccentColor.entries.forEach { accent ->
             val selected = controller?.accent == accent
             val container by animateColorAsState(
-                targetValue = if (selected) colors.primaryContainer else colors.surfaceVariant,
+                targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
                 animationSpec = tween(SLAV_MOTION_FAST_MS, easing = SlavEasing),
                 label = "accentOptionContainer",
             )
@@ -136,12 +142,13 @@ fun AccentSelector(modifier: Modifier = Modifier) {
             Column(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
+                    .heightIn(min = 84.dp)
+                    .clip(shape)
                     .background(container)
                     .border(
                         width = if (selected) 2.dp else 1.dp,
-                        color = if (selected) accent.swatch else colors.outline.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) accent.swatch else colors.outlineVariant,
+                        shape = shape,
                     )
                     .selectable(selected = selected, role = Role.RadioButton) {
                         if (!selected) {
@@ -149,14 +156,14 @@ fun AccentSelector(modifier: Modifier = Modifier) {
                             controller?.onAccentSelect(accent)
                         }
                     }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 14.dp, horizontal = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(SlavTokens.TightSpacing),
             ) {
                 Box(
                     Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(50))
+                        .size(38.dp)
+                        .clip(CircleShape)
                         .background(accent.swatch),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -165,83 +172,16 @@ fun AccentSelector(modifier: Modifier = Modifier) {
                             Icons.Filled.Check,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(21.dp),
                         )
                     }
                 }
                 Text(
                     accent.label,
                     color = content,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
                     maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-/**
- * Wybór stylu interfejsu: Standardowy / Glass UI (test), wspólny dla obu
- * aplikacji, w ustawieniach wyglądu obok akcentu. Zmiana działa od razu.
- */
-@Composable
-fun StyleSelector(modifier: Modifier = Modifier) {
-    val controller = LocalThemeController.current
-    val haptics = LocalHapticFeedback.current
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        UiStyle.entries.forEach { style ->
-            val selected = controller?.style == style
-            val container by animateColorAsState(
-                targetValue = if (selected) colors.primaryContainer else colors.surfaceVariant,
-                animationSpec = tween(SLAV_MOTION_FAST_MS, easing = SlavEasing),
-                label = "styleOptionContainer",
-            )
-            val content by animateColorAsState(
-                targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                animationSpec = tween(SLAV_MOTION_FAST_MS, easing = SlavEasing),
-                label = "styleOptionContent",
-            )
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(container)
-                    .border(
-                        width = if (selected) 2.dp else 1.dp,
-                        color = if (selected) colors.primary else colors.outline.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(16.dp),
-                    )
-                    .selectable(selected = selected, role = Role.RadioButton) {
-                        if (!selected) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            controller?.onStyleSelect(style)
-                        }
-                    }
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    style.label,
-                    color = content,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                )
-                Text(
-                    if (style == UiStyle.GLASS) {
-                        "Półprzezroczyste karty, gradient i świetlne obramowania"
-                    } else {
-                        "Wygląd 2.0"
-                    },
-                    color = content.copy(alpha = 0.75f),
-                    fontSize = 11.sp,
-                    maxLines = 2,
                 )
             }
         }

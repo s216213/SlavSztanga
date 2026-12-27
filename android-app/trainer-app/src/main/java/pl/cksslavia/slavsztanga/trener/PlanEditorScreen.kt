@@ -50,8 +50,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pl.cksslavia.slavsztanga.data.ApiErrors
 import pl.cksslavia.slavsztanga.ui.Pill
-import pl.cksslavia.slavsztanga.ui.glassBarContainerColor
-import pl.cksslavia.slavsztanga.ui.glassBarEdge
+import pl.cksslavia.slavsztanga.ui.premiumBarContainerColor
+import pl.cksslavia.slavsztanga.ui.premiumBarEdge
 import pl.cksslavia.slavsztanga.util.formatKgInput
 import java.util.UUID
 
@@ -190,7 +190,7 @@ internal fun PlanEditorScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
-                modifier = Modifier.glassBarEdge(top = false),
+                modifier = Modifier.premiumBarEdge(top = false),
                 // Ekran siedzi pod paskiem aplikacji trenera — bez insetu
                 // status bara, inaczej nad tytułem robi się pusta dziura.
                 windowInsets = WindowInsets(0, 0, 0, 0),
@@ -236,7 +236,7 @@ internal fun PlanEditorScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = glassBarContainerColor(),
+                    containerColor = premiumBarContainerColor(),
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             )

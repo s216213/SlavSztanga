@@ -46,9 +46,9 @@ export function TodayScreen() {
       <PageTitle title={t.today} hint={session ? weekdayPl(session.date) : undefined}
         action={<Button tone="line" onClick={() => setMoreOpen(true)}><Icon name="more" /> Więcej</Button>} />
       <div className="flex flex-wrap gap-2">
-        <Link href="/history" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-bold">Historia</Link>
-        <Link href="/attendance" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-bold">Obecność</Link>
-        <Link href="/records" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-bold">Rekordy</Link>
+        <Link href="/history" className="inline-flex min-h-12 items-center rounded-full border border-line px-4 text-sm font-bold">Historia</Link>
+        <Link href="/attendance" className="inline-flex min-h-12 items-center rounded-full border border-line px-4 text-sm font-bold">Obecność</Link>
+        <Link href="/records" className="inline-flex min-h-12 items-center rounded-full border border-line px-4 text-sm font-bold">Rekordy</Link>
       </div>
       {error ? <Banner kind="error">{error}</Banner> : null}
       {info ? <Banner kind="ok">{info}</Banner> : null}
@@ -76,7 +76,7 @@ export function TodayScreen() {
               {todaySessions.map((row) => (
                 <button key={row.assignment_id} type="button" role="tab" aria-selected={session.assignment_id === row.assignment_id}
                   onClick={() => { setSelectedAssignment(row.assignment_id); setDrafts(draftsFrom(row.items)); setSaved(false); setLogged(new Set()); }}
-                  className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${session.assignment_id === row.assignment_id ? "bg-accent text-on-accent" : "border border-line text-mute"}`}>
+                  className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-semibold ${session.assignment_id === row.assignment_id ? "bg-accent text-on-accent" : "border border-line text-mute"}`}>
                   {row.plan_name}
                 </button>
               ))}
@@ -167,7 +167,7 @@ export function TodayScreen() {
             {draft.item.load_type === "percent" && draft.item.resolved_kg == null ? (
               <Banner kind="warn">Brak rekordu ćwiczenia źródłowego — ciężar wpisz ręcznie.</Banner>
             ) : null}
-            <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+            <label className="flex min-h-12 items-center gap-2 text-sm font-semibold">
               <input type="checkbox" checked={draft.skipped} disabled={readOnly}
                 onChange={(e) => setDrafts((cur) => cur.map((row, i) => (i === logging ? { ...row, skipped: e.target.checked } : row)))} />
               {t.skip} to ćwiczenie
@@ -178,7 +178,7 @@ export function TodayScreen() {
                   <span className="w-8 font-bold text-mute">{setIndex + 1}.</span>
                   <Button tone="line" disabled={readOnly} onClick={() => patchSet(logging, setIndex, { weight: String(adjustKg(Number(set.weight.replace(",", ".")) || 0, -1)).replace(".", ",") })}>−2,5</Button>
                   <input aria-label={`${t.kg} seria ${setIndex + 1}`} inputMode="decimal" placeholder="kg" disabled={readOnly}
-                    className="min-h-11 w-24 rounded-xl border border-line bg-ink px-2 text-center text-lg font-semibold"
+                    className="min-h-12 w-24 rounded-xl border border-line bg-ink px-2 text-center text-lg font-semibold"
                     value={set.weight} onChange={(e) => patchSet(logging, setIndex, { weight: e.target.value })} />
                   <Button tone="line" disabled={readOnly} onClick={() => patchSet(logging, setIndex, { weight: String(adjustKg(Number(set.weight.replace(",", ".")) || 0, 1)).replace(".", ",") })}>+2,5</Button>
                   <Button tone={set.success ? "accent" : "line"} disabled={readOnly} onClick={() => patchSet(logging, setIndex, { success: !set.success })}>
@@ -186,7 +186,7 @@ export function TodayScreen() {
                   </Button>
                 </div>
                 <details className="mt-2">
-                  <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-mute">Powtórzenia, RIR/RPE, notatka</summary>
+                  <summary className="min-h-12 cursor-pointer py-2 text-sm font-semibold text-mute">Powtórzenia, RIR/RPE, notatka</summary>
                   <div className="flex flex-wrap gap-3 pb-1">
                     {([["reps", t.reps], ["rir", "RIR"], ["rpe", t.rpe]] as const).map(([key, label]) => (
                       <label key={key} className="text-sm text-mute">{label}
@@ -195,7 +195,7 @@ export function TodayScreen() {
                       </label>
                     ))}
                     <input aria-label="Notatka do serii" placeholder="Notatka" disabled={readOnly}
-                      className="min-h-11 w-40 rounded-xl border border-line bg-ink px-2 text-sm"
+                      className="min-h-12 w-40 rounded-xl border border-line bg-ink px-2 text-sm"
                       value={set.note} onChange={(e) => patchSet(logging, setIndex, { note: e.target.value })} />
                   </div>
                 </details>

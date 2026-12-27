@@ -68,10 +68,10 @@ function Segmented<T extends string>({
               type="button"
               aria-pressed={active}
               onClick={() => onChange(option.key)}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
+              className={`inline-flex min-h-12 flex-1 items-center justify-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
                 active
-                  ? "border-accent/60 bg-accent text-on-accent shadow-[0_10px_24px_-12px_rgba(217,35,35,0.9)]"
-                  : "border-line text-mute hover:border-accent/40 hover:text-paper"
+                  ? "border-accent/60 bg-accent text-on-accent shadow-[var(--shadow-accent)]"
+                  : "border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
               }`}
             >
               {option.label}
@@ -97,7 +97,7 @@ function ScenarioGroup({
         {scenarios.map((scenario) => (
           <li
             key={scenario.deltaKg}
-            className="rounded-2xl border border-line bg-ink/40 px-3 py-2.5 text-center"
+            className="rounded-2xl border border-line bg-ink px-3 py-2.5 text-center"
           >
             <p className="text-xs font-bold text-mute">{formatDeltaKg(scenario.deltaKg)}</p>
             <p className="mt-0.5 font-black tabular-nums">{formatPoints(scenario.points)} pkt</p>

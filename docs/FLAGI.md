@@ -16,7 +16,7 @@ awaryjne wydanie i czekanie na przegląd Google Play.
   oznacza wartość domyślną.
 - Klient **nie zakłada** istnienia klucza spoza rejestru i zawsze ma
   własną wartość domyślną na wypadek braku sieci / starego backendu.
-- Flagi wyglądowe (`glass_default`, `new_look`, `modals`, `offline`,
+- Flagi wyglądowe (`new_look`, `modals`, `offline`,
   `widget`) egzekwuje klient; flagi zachowaniowe egzekwuje backend
   (tabela niżej), więc działają też na starych wersjach aplikacji.
 - Zmiana flagi trafia do audytu (`entity = feature_flags`,
@@ -39,7 +39,6 @@ awaryjne wydanie i czekanie na przegląd Google Play.
 
 | Klucz | Typ | Domyślna | Zakres | Znaczenie / kto egzekwuje |
 |---|---|---|---|---|
-| `glass_default` | bool | `false` | — | Glass UI jako domyślny styl (klient) |
 | `new_look` | bool | `true` | — | Nowy wygląd 2.0 (klient) |
 | `modals` | bool | `true` | — | Okienka modalne zamiast ekranów (klient) |
 | `auto_absence` | bool | `true` | — | Automatyczne nieobecności z harmonogramu (backend, tick) |

@@ -74,7 +74,7 @@ import pl.cksslavia.slavsztanga.push.NotificationDeepLink
 @Composable
 fun NotificationBell(onClick: () -> Unit, audience: String = "athlete", model: InboxViewModel = hiltViewModel()) {
     LaunchedEffect(audience) { model.load(audience = audience) }
-    IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
         BadgedBox(
             badge = {
                 if (model.unreadCount > 0) {
@@ -143,7 +143,7 @@ fun InboxScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                modifier = Modifier.glassBarEdge(top = false),
+                modifier = Modifier.premiumBarEdge(top = false),
                 title = {
                     Column {
                         Text("Powiadomienia", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
@@ -190,7 +190,7 @@ fun InboxScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = glassBarContainerColor(),
+                    containerColor = premiumBarContainerColor(),
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             )
@@ -211,7 +211,7 @@ fun InboxScreen(
                         listOf("inbox" to "Skrzynka", "history" to "Historia").forEach { (key, label) ->
                             FilterChip(selected = tab == key, onClick = { tab = key },
                                 label = { Text(label, fontWeight = FontWeight.Bold) }, shape = Pill,
-                                modifier = Modifier.height(44.dp))
+                                modifier = Modifier.height(48.dp))
                         }
                     }
                 }
@@ -227,7 +227,7 @@ fun InboxScreen(
                                 onClick = { filter = key },
                                 label = { Text(label, fontWeight = FontWeight.Bold) },
                                 shape = Pill,
-                                modifier = Modifier.height(44.dp),
+                                modifier = Modifier.height(48.dp),
                             )
                         }
                     }
@@ -249,7 +249,7 @@ fun InboxScreen(
                             shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                            shadowElevation = glassCardElevation(),
+                            shadowElevation = premiumCardElevation(),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
@@ -286,7 +286,7 @@ fun InboxScreen(
                             item(key = "group-$group") {
                                 val (open, toggle) = groupOpen.getValue(group)
                                 Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                         .clickable { toggle() }.padding(top = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {

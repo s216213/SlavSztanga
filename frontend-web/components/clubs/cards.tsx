@@ -16,9 +16,7 @@ export function ClubHeader({
 }) {
   return (
     <>
-    <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
-      <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
-      <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
+    <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
       <div className="relative">
         <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
@@ -124,8 +122,8 @@ export function ClubSummary({
             key={label}
             className={`rounded-2xl border px-3 py-3 text-center ${
               index === 1
-                ? "border-accent/40 bg-accent/10 shadow-[0_14px_32px_-18px_rgba(217,35,35,0.9)]"
-                : "border-line bg-ink/50"
+                ? "border-accent/40 bg-accent/10 shadow-[var(--shadow-accent)]"
+                : "border-line bg-ink"
             }`}
           >
             <dd className={`text-2xl leading-none font-black tracking-tight tabular-nums ${index === 1 ? "text-accent-text" : ""}`}>

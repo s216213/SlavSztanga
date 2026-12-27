@@ -152,7 +152,7 @@ export function EventsScreen() {
                 type="button"
                 onClick={() => setSelectedDay(key)}
                 aria-label={`${dayTitle(key)}${dayEvents.length ? `, wydarzeń: ${dayEvents.length}` : ", brak wydarzeń"}`}
-                className={`min-h-14 rounded-xl border p-1 text-left transition hover:border-accent/60 ${isToday ? "border-accent bg-raised" : "border-line"} ${dayEvents.length ? "bg-raised" : ""} ${inMonth ? "" : "opacity-40"}`}
+                className={`min-h-14 rounded-xl border p-1 text-left transition hover:border-[var(--line-strong)] ${isToday ? "border-accent bg-raised" : "border-line"} ${dayEvents.length ? "bg-raised" : ""} ${inMonth ? "" : "opacity-40"}`}
               >
                 <span className={`text-xs font-semibold ${isToday ? "text-accent-text" : "text-mute"}`}>
                   {date.getDate()}
@@ -189,19 +189,19 @@ export function EventsScreen() {
 
       {selectedDay ? (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fade-in fixed inset-0 z-50 grid place-items-center bg-[var(--overlay)] p-4"
           role="dialog"
           aria-modal="true"
           aria-label={dayTitle(selectedDay)}
           onClick={() => setSelectedDay(null)}
         >
           <div
-            className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-card p-5 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.8)]"
+            className="palette-in max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[28px] border border-line bg-card p-6 shadow-[var(--shadow-overlay)]"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold">{dayTitle(selectedDay)}</h2>
+                <h2 className="text-xl font-extrabold tracking-[-0.01em]">{dayTitle(selectedDay)}</h2>
                 <p className="text-sm text-mute">
                   {selectedEvents.length === 0
                     ? "Brak wydarzeń tego dnia."

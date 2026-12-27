@@ -62,7 +62,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <label className="block">
       <span className="sr-only">Widok</span>
       <select
-        className="min-h-12 w-full rounded-full border border-line bg-ink px-4 text-sm font-bold text-paper"
+        className="min-h-12 w-full rounded-full border border-line bg-[var(--field)] px-4.5 text-[15px] font-bold text-paper"
         value={session.mode}
         onChange={(event) => {
           const next = event.target.value as Mode;
@@ -83,7 +83,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const bell = (
     <Link
       href="/notifications"
-      className="relative grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full text-paper transition-colors duration-300 hover:bg-raised"
+      className="relative grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full text-paper transition-colors duration-200 hover:bg-ink active:bg-raised"
       aria-label={unread > 0 ? `${t.notifications}: ${unread} nieprzeczytanych` : t.notifications}
     >
       <Icon name="bell" />
@@ -94,7 +94,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
       {/* ── Sidebar (desktop ≥1440 px) ─────────────────────────────── */}
-      <aside className="fixed top-3 bottom-3 left-3 z-40 hidden w-[248px] flex-col overflow-hidden rounded-[36px] border border-line bg-card/90 shadow-[var(--shadow-card)] backdrop-blur-xl min-[1440px]:flex">
+      <aside className="fixed top-3 bottom-3 left-3 z-40 hidden w-[264px] flex-col overflow-hidden rounded-[32px] border border-line bg-card shadow-[var(--shadow-raised)] min-[1440px]:flex">
         <div className="px-6 pt-7 pb-4">
           <Link href={homePath(session.mode)} className="text-[22px] font-black tracking-[-0.03em]">
             {t.app}
@@ -136,21 +136,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="flex gap-1">
               <button
                 type="button"
-                className="min-h-12 rounded-full px-3 text-xs font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper"
+                className="min-h-12 rounded-full px-3 text-xs font-semibold text-mute transition-colors duration-200 hover:bg-ink hover:text-paper active:bg-raised"
                 onClick={openOnboarding}
               >
                 Przewodnik
               </button>
               <button
                 type="button"
-                className="min-h-12 rounded-full px-3 text-xs font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper"
+                className="min-h-12 rounded-full px-3 text-xs font-semibold text-mute transition-colors duration-200 hover:bg-ink hover:text-paper active:bg-raised"
                 onClick={toggleTheme}
               >
                 {theme === "light" ? t.dark : t.light}
               </button>
               <button
                 type="button"
-                className="min-h-12 rounded-full px-3 text-xs font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper"
+                className="min-h-12 rounded-full px-3 text-xs font-semibold text-mute transition-colors duration-200 hover:bg-ink hover:text-paper active:bg-raised"
                 onClick={() => void session.logout()}
               >
                 {t.signOut}
@@ -161,7 +161,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ── Rail (tablet 768–1439 px) ──────────────────────────────── */}
-      <aside className="fixed top-3 bottom-3 left-3 z-40 hidden w-[88px] flex-col items-center overflow-hidden rounded-[36px] border border-line bg-card/90 shadow-[var(--shadow-card)] backdrop-blur-xl md:max-[1439px]:flex">
+      <aside className="fixed top-3 bottom-3 left-3 z-40 hidden w-[88px] flex-col items-center overflow-hidden rounded-[32px] border border-line bg-card shadow-[var(--shadow-raised)] md:max-[1439px]:flex">
         <Link
           href={homePath(session.mode)}
           aria-label={`${t.app} — strona główna`}
@@ -180,7 +180,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </span>
           <button
             type="button"
-            className="min-h-12 rounded-full px-2 text-[11px] font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper"
+            className="min-h-12 rounded-full px-2 text-[11px] font-semibold text-mute transition-colors duration-200 hover:bg-ink hover:text-paper active:bg-raised"
             onClick={() => void session.logout()}
           >
             {t.signOut}
@@ -189,9 +189,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ── Treść ──────────────────────────────────────────────────── */}
-      <div className="md:max-[1439px]:pl-[112px] min-[1440px]:pl-[272px]">
+      <div className="md:max-[1439px]:pl-[112px] min-[1440px]:pl-[288px]">
         <header className="sticky top-3 z-30 px-3 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-10">
-          <div className="mx-auto flex min-h-[68px] w-full max-w-[1240px] items-center gap-2 rounded-full border border-line bg-card/90 px-4 shadow-[var(--shadow-card)] backdrop-blur-xl sm:px-5">
+          <div className="mx-auto flex min-h-[68px] w-full max-w-[1280px] items-center gap-2 rounded-full border border-line bg-card px-3 shadow-[var(--shadow-card)] sm:px-4">
             {/* Telefon: marka + rola; tablet/desktop: wyszukiwarka ⌘K. */}
             <div className="min-w-0 md:hidden">
               <Link href={homePath(session.mode)} className="block truncate text-lg leading-tight font-black tracking-[-0.02em]">
@@ -205,18 +205,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={openPalette}
-              className={`hidden min-h-12 w-full max-w-md items-center gap-3 rounded-full border border-line bg-ink px-5 text-sm text-mute transition-all duration-300 ${ease} hover:border-accent/50 hover:text-paper md:flex`}
+              className={`hidden min-h-12 w-full max-w-md items-center gap-3 rounded-full border border-transparent bg-ink px-5 text-[15px] text-mute transition-colors duration-200 ${ease} hover:border-line hover:text-paper md:flex`}
               aria-label="Wyszukiwarka globalna (⌘K)"
             >
               <Icon name="search" />
               <span className="flex-1 text-left">Szukaj zawodnika, planu, wydarzenia…</span>
-              <kbd className="rounded-md border border-line bg-raised px-1.5 py-0.5 text-[11px] font-bold text-faint">⌘K</kbd>
+              <kbd className="rounded-lg border border-line bg-card px-2 py-0.5 text-[11px] font-bold text-mute">⌘K</kbd>
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={openPalette}
-                className="grid min-h-12 min-w-12 place-items-center rounded-full text-paper transition-colors duration-300 hover:bg-raised md:hidden"
+                className="grid min-h-12 min-w-12 place-items-center rounded-full text-paper transition-colors duration-200 hover:bg-ink active:bg-raised md:hidden"
                 aria-label={t.search}
               >
                 <Icon name="search" />
@@ -224,7 +224,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {bell}
               <button
                 type="button"
-                className="hidden min-h-12 rounded-full px-3 text-sm font-semibold text-mute transition-colors duration-300 hover:bg-raised hover:text-paper md:max-[1439px]:block"
+                className="hidden min-h-12 rounded-full px-3 text-sm font-semibold text-mute transition-colors duration-200 hover:bg-ink hover:text-paper active:bg-raised md:max-[1439px]:block"
                 onClick={toggleTheme}
               >
                 {theme === "light" ? t.dark : t.light}
@@ -244,17 +244,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <main
           id="tresc"
           key={pathname}
-          className="page-in mx-auto w-full max-w-[1240px] px-4 pt-6 pb-[calc(118px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 md:pb-10 lg:px-10"
+          className="page-in mx-auto w-full max-w-[1280px] px-4 pt-7 pb-[calc(122px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-9 md:pb-12 lg:px-10"
         >
           {flags.maintenance_mode ? (
-            <p className="mb-5 rounded-[28px] border border-warn/40 bg-warn/15 px-5 py-4 text-sm font-semibold" role="alert">
+            <p className="mb-5 rounded-[24px] border border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] px-5 py-4 text-sm font-semibold" role="alert">
               Tryb konserwacji{flags.maintenance_message ? `: ${flags.maintenance_message}` : "."}
               {session.user.role === "superadmin" ? " Jesteś superadminem — panel pozostaje dostępny." : ""}
             </p>
           ) : null}
           {!online && flags.offline ? (
             <p
-              className="mb-5 rounded-[28px] border border-warn/30 bg-warn/15 px-5 py-4 text-sm font-semibold"
+              className="mb-5 rounded-[24px] border border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] px-5 py-4 text-sm font-semibold"
               role="status"
             >
               Tryb offline
@@ -264,7 +264,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </p>
           ) : null}
           {viewAs ? (
-            <p className="mb-5 rounded-[28px] border border-warn/30 bg-warn/15 px-5 py-4 text-sm" role="status">
+            <p className="mb-5 rounded-[24px] border border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] px-5 py-4 text-sm" role="status">
               Podgląd jako zawodnik — tylko odczyt.{" "}
               <button
                 type="button"
@@ -285,12 +285,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <section className="app-card mx-auto max-w-xl rounded-[36px] border border-line bg-card p-8 text-center">
               <p className="text-2xl font-black">Przerwa techniczna</p>
               <p className="mt-2 text-mute">{flags.maintenance_message || "Platforma jest chwilowo niedostępna. Wróć za chwilę."}</p>
-              <button type="button" className="mt-5 min-h-11 rounded-xl border border-line px-4 text-sm font-semibold" onClick={() => void session.logout()}>Wyloguj</button>
+              <button type="button" className="mt-5 min-h-12 rounded-xl border border-line px-4 text-sm font-semibold" onClick={() => void session.logout()}>Wyloguj</button>
             </section>
           ) : children}
         </main>
 
-        <footer className="mx-auto hidden w-full max-w-[1240px] flex-wrap items-center justify-between gap-2 px-4 pb-8 text-xs text-faint sm:px-6 md:flex lg:px-10">
+        <footer className="mx-auto hidden w-full max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 pb-8 text-xs text-faint sm:px-6 md:flex lg:px-10">
           <span>CKS Slavia · Ruda Śląska</span>
           <VersionTag />
         </footer>
@@ -299,7 +299,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* ── Dolna nawigacja (telefon) ──────────────────────────────── */}
       <nav
         aria-label="Główne"
-        className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 rounded-full border border-line bg-card/95 shadow-[var(--shadow-card)] backdrop-blur-xl md:hidden"
+        className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 rounded-[32px] border border-line bg-card shadow-[var(--shadow-overlay)] md:hidden"
       >
         <div className="mx-auto grid max-w-xl grid-cols-6 px-1.5 py-1">
           {bottomItems.map((item) => {
@@ -310,13 +310,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 aria-label={item.badge && unread > 0 ? `${item.label}: ${unread} nieprzeczytanych` : item.label}
-                className={`flex min-h-[62px] flex-col items-center justify-center gap-1 px-0.5 py-1 text-[11px] leading-tight font-semibold transition-colors duration-300 ${ease} ${
-                  active ? "text-accent-text" : "text-mute"
+                className={`flex min-h-[64px] flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-[11px] leading-tight transition-colors duration-200 ${ease} ${
+                  active ? "font-bold text-paper" : "font-semibold text-mute"
                 }`}
               >
                 <span
-                  className={`relative grid h-9 w-[52px] place-items-center rounded-full transition-all duration-300 ${ease} ${
-                    active ? "bg-accent text-on-accent shadow-[0_8px_24px_-10px_rgba(217,35,35,0.85)]" : ""
+                  className={`relative grid h-9 w-[56px] place-items-center rounded-full transition-colors duration-200 ${ease} ${
+                    active ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]" : ""
                   }`}
                 >
                   <Icon name={item.icon} />
@@ -331,13 +331,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
             onClick={() => setSheetOpen(true)}
             aria-expanded={sheetOpen}
             aria-label="Więcej sekcji"
-            className={`flex min-h-[62px] flex-col items-center justify-center gap-1 px-0.5 py-1 text-[11px] leading-tight font-semibold transition-colors duration-300 ${ease} ${
-              sheetActive || sheetOpen ? "text-accent-text" : "text-mute"
+            className={`flex min-h-[64px] flex-col items-center justify-center gap-1 px-0.5 py-1.5 text-[11px] leading-tight transition-colors duration-200 ${ease} ${
+              sheetActive || sheetOpen ? "font-bold text-paper" : "font-semibold text-mute"
             }`}
           >
             <span
-              className={`grid h-9 w-[52px] place-items-center rounded-full transition-all duration-300 ${ease} ${
-                sheetActive ? "bg-accent text-on-accent shadow-[0_8px_24px_-10px_rgba(217,35,35,0.85)]" : ""
+              className={`grid h-9 w-[56px] place-items-center rounded-full transition-colors duration-200 ${ease} ${
+                sheetActive ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]" : ""
               }`}
             >
               <Icon name="more" />
@@ -353,10 +353,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             aria-label="Zamknij menu"
-            className="fade-in absolute inset-0 h-full w-full bg-black/60 backdrop-blur-sm"
+            className="fade-in absolute inset-0 h-full w-full bg-[var(--overlay)]"
             onClick={() => setSheetOpen(false)}
           />
-          <div className="sheet-up absolute inset-x-0 bottom-0 max-h-[86dvh] overflow-y-auto rounded-t-[36px] border-t border-line bg-card px-5 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-[0_-24px_64px_-24px_rgba(0,0,0,0.9)]">
+          <div className="sheet-up absolute inset-x-0 bottom-0 max-h-[86dvh] overflow-y-auto overscroll-contain rounded-t-[32px] border-t border-line bg-card px-5 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-[var(--shadow-overlay)]">
             <div aria-hidden className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-line" />
             <div className="mb-4 flex items-center gap-3">
               <Initials name={displayName} />
@@ -369,7 +369,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 aria-label="Zamknij menu"
-                className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full text-mute transition-colors duration-300 hover:bg-raised hover:text-paper"
+                className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full text-mute transition-colors duration-200 hover:bg-ink hover:text-paper active:bg-raised"
                 onClick={() => setSheetOpen(false)}
               >
                 <Icon name="close" />
@@ -384,13 +384,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-[54px] items-center gap-3 rounded-full px-4 text-[15px] font-bold transition-all duration-300 ${ease} ${
-                      active ? "bg-accent text-on-accent" : "text-paper hover:bg-raised"
+                    className={`flex min-h-[54px] items-center gap-3 rounded-full px-4 text-[15px] font-bold transition-colors duration-200 ${ease} ${
+                      active ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]" : "text-paper hover:bg-ink active:bg-raised"
                     }`}
                   >
                     <Icon name={item.icon} />
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {item.badge ? <UnreadBadge unread={unread} className={active ? "bg-on-accent text-accent" : ""} /> : null}
+                    {item.badge ? <UnreadBadge unread={unread} className={active ? "bg-accent text-on-accent" : ""} /> : null}
                   </Link>
                 );
               })}
@@ -398,21 +398,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="mt-4 flex gap-2 border-t border-line pt-4">
               <button
                 type="button"
-                className="min-h-12 flex-1 rounded-full border border-line text-sm font-bold transition-colors duration-300 hover:bg-raised"
+                className="min-h-12 flex-1 rounded-full border border-line bg-card text-sm font-bold transition-colors duration-200 hover:bg-ink active:bg-raised"
                 onClick={() => { setSheetOpen(false); openOnboarding(); }}
               >
                 Przewodnik
               </button>
               <button
                 type="button"
-                className="min-h-12 flex-1 rounded-full border border-line text-sm font-bold transition-colors duration-300 hover:bg-raised"
+                className="min-h-12 flex-1 rounded-full border border-line bg-card text-sm font-bold transition-colors duration-200 hover:bg-ink active:bg-raised"
                 onClick={toggleTheme}
               >
                 Motyw: {theme === "light" ? t.light : t.dark}
               </button>
               <button
                 type="button"
-                className="min-h-12 flex-1 rounded-full border border-line text-sm font-bold transition-colors duration-300 hover:bg-raised"
+                className="min-h-12 flex-1 rounded-full border border-line bg-card text-sm font-bold transition-colors duration-200 hover:bg-ink active:bg-raised"
                 onClick={() => void session.logout()}
               >
                 {t.signOut}
@@ -434,10 +434,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             aria-label="Zamknij wyszukiwarkę"
-            className="fade-in absolute inset-0 h-full w-full bg-black/60 backdrop-blur-sm"
+            className="fade-in absolute inset-0 h-full w-full bg-[var(--overlay)]"
             onClick={() => setPaletteOpen(false)}
           />
-          <div className="palette-in relative mx-auto mt-[max(16px,env(safe-area-inset-top))] w-[calc(100%-24px)] max-w-xl overflow-hidden rounded-[32px] border border-line bg-card shadow-[0_32px_80px_-24px_rgba(0,0,0,0.95)] sm:mt-[10dvh]">
+          <div className="palette-in relative mx-auto mt-[max(16px,env(safe-area-inset-top))] w-[calc(100%-24px)] max-w-xl overflow-hidden rounded-[28px] border border-line bg-card shadow-[var(--shadow-overlay)] sm:mt-[10dvh]">
             <form onSubmit={paletteSubmit} className="flex items-center gap-2 border-b border-line px-4">
               <span className="shrink-0 text-mute">
                 <Icon name="search" />
@@ -460,19 +460,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 autoComplete="off"
                 enterKeyHint="search"
               />
-              <kbd className="hidden shrink-0 rounded-md border border-line bg-raised px-1.5 py-0.5 text-[11px] font-bold text-faint sm:block">
+              <kbd className="hidden shrink-0 rounded-lg border border-line bg-card px-2 py-0.5 text-[11px] font-bold text-mute sm:block">
                 ESC
               </kbd>
               <button
                 type="button"
                 aria-label="Zamknij wyszukiwarkę"
-                className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full text-mute transition-colors duration-300 hover:bg-raised hover:text-paper sm:hidden"
+                className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full text-mute transition-colors duration-200 hover:bg-ink hover:text-paper active:bg-raised sm:hidden"
                 onClick={() => setPaletteOpen(false)}
               >
                 <Icon name="close" />
               </button>
             </form>
-            <div className="max-h-[min(56dvh,480px)] overflow-y-auto p-2" role="listbox" aria-label="Wyniki wyszukiwania">
+            <div className="max-h-[min(56dvh,480px)] overflow-y-auto overscroll-contain p-2" role="listbox" aria-label="Wyniki wyszukiwania">
               {paletteEntries.length === 0 ? (
                 <p className="px-3 py-6 text-center text-sm text-mute">{t.noResults}</p>
               ) : (
@@ -485,7 +485,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     onMouseEnter={() => setPaletteIndex(index)}
                     onClick={() => setPaletteOpen(false)}
                     className={`flex min-h-[54px] items-center gap-3 rounded-full px-4 transition-colors duration-200 ${ease} ${
-                      index === paletteIndex ? "bg-raised text-paper" : "text-mute"
+                      index === paletteIndex ? "bg-[var(--accent-container)] text-paper" : "text-mute"
                     }`}
                   >
                     <span className={index === paletteIndex ? "text-accent-text" : ""}>

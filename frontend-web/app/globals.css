@@ -1,13 +1,15 @@
 @import "tailwindcss";
 
 /*
- * SlavSztanga — Figma Redesign 2026 (One UI × Material 3 Expressive, własne tokeny).
- * Paleta: krem / czerń / czerwień. Duże promienie, pigułkowa nawigacja,
- * dużo oddechu — premium i czytelnie na desktopie i telefonie, bez upychania.
- * Jasny = kremowy (domyślny), ciemny = czerń z kremowym tekstem; akcent zawsze czerwień.
+ * SlavSztanga — One UI × Material 3 Expressive, własne tokeny (bez bibliotek UI).
+ * Zasady: lite, tonalne powierzchnie (żadnego szkła/rozmycia), krem + czerń +
+ * czerwień marki, duże promienie, pigułkowa nawigacja z tonalnym wskaźnikiem,
+ * dużo oddechu, cele dotykowe ≥48 px, kontrast tekstu ≥4.5:1 w obu motywach.
+ * Warstwy powierzchni: bg (tło) → card (karta) → raised (wariant tonalny) →
+ * field (pole formularza). Cienie tylko do elewacji, nigdy jako dekoracja.
  */
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-ink: var(--bg);
   --color-card: var(--card);
   --color-raised: var(--raised);
@@ -22,125 +24,240 @@
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-info: var(--info);
-  /* Duże promienie M3 Expressive: karty 28-36 px, kontrolki pigułkowe. */
-  --radius-lg: 1rem;
+  /* Skala promieni M3 Expressive: kontrolki pigułkowe, karty 24–32 px. */
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.125rem;
   --radius-xl: 1.375rem;
-  --radius-2xl: 1.75rem;
-  --radius-3xl: 2.25rem;
-  --radius-4xl: 2.75rem;
+  --radius-2xl: 1.625rem;
+  --radius-3xl: 2rem;
+  --radius-4xl: 2.5rem;
+  /* Ruch M3: emphasized easing, krótkie i celowe przejścia. */
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 :root,
 [data-theme="light"] {
-  --cream: #f6f1e7;
-  --black: #171310;
-  --red: #d92323;
+  --cream: #f4eee1;
+  --black: #1b1712;
+  --red: #c62828;
   --bg: var(--cream);
-  --card: #fffdf7;
-  --raised: #efe5d3;
-  --line: #e2d5bf;
+  --card: #fffdf8;
+  --raised: #ece1cd;
+  --line: #ddd0b8;
+  --line-strong: #c4b294;
   --text: var(--black);
-  --mute: #5c5142;
-  --faint: #7d6f5c;
+  --mute: #574a3a;
+  --faint: #6e5d49;
   --accent: var(--red);
-  --accent-hover: #b91c1c;
-  --accent-text: #b91c1c;
+  --accent-hover: #a81f1f;
+  --accent-pressed: #8f1a1a;
+  --accent-text: #b42318;
   --on-accent: #fff7ed;
+  --accent-container: #fbe3df;
+  --on-accent-container: #7a1610;
   --danger: #b42318;
-  --good: #177245;
-  --warn: #b45309;
-  --info: #1d4ed8;
-  --field: #fffdf7;
-  --shadow-card: 0 24px 48px -32px rgba(23, 19, 16, 0.35);
+  --good: #146c43;
+  --warn: #9a4a08;
+  --info: #1e40af;
+  --field: #fffdf8;
+  --overlay: rgba(27, 23, 18, 0.52);
+  --ring: color-mix(in srgb, var(--accent) 32%, transparent);
+  --shadow-card: 0 1px 2px rgba(27, 23, 18, 0.05), 0 12px 32px -20px rgba(27, 23, 18, 0.28);
+  --shadow-raised: 0 1px 2px rgba(27, 23, 18, 0.06), 0 16px 40px -20px rgba(27, 23, 18, 0.34);
+  --shadow-overlay: 0 24px 64px -16px rgba(27, 23, 18, 0.42), 0 4px 16px rgba(27, 23, 18, 0.14);
+  --shadow-accent: 0 10px 24px -12px rgba(198, 40, 40, 0.65);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
   --cream: #f6efe3;
-  --black: #0d0b09;
-  --red: #ff3b30;
+  --black: #131110;
+  --red: #ff6b63;
   --bg: var(--black);
-  --card: #1a1511;
-  --raised: #261d16;
-  --line: #3a2d20;
+  --card: #201b17;
+  --raised: #2e2620;
+  --line: #40352a;
+  --line-strong: #5a4a39;
   --text: var(--cream);
-  --mute: #cdbfa9;
-  --faint: #a08d72;
-  --accent: #e5322d;
-  --accent-hover: #ff3b30;
-  --accent-text: #ff7a6e;
+  --mute: #d8c9b4;
+  --faint: #b3a189;
+  --accent: #d92d20;
+  --accent-hover: #e83a2c;
+  --accent-pressed: #c62828;
+  --accent-text: #ff8a7d;
   --on-accent: #fff7ed;
-  --danger: #ff6b63;
+  --accent-container: #4a1d18;
+  --on-accent-container: #ffd9d3;
+  --danger: #ff8a7d;
   --good: #4ade80;
   --warn: #f5c451;
-  --info: #8fb0ff;
-  --field: #120e0b;
-  --shadow-card: 0 24px 48px -32px rgba(0, 0, 0, 0.9);
+  --info: #93b4ff;
+  --field: #171310;
+  --overlay: rgba(0, 0, 0, 0.64);
+  --ring: color-mix(in srgb, var(--accent-text) 40%, transparent);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 36px -20px rgba(0, 0, 0, 0.8);
+  --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.45), 0 20px 44px -20px rgba(0, 0, 0, 0.85);
+  --shadow-overlay: 0 28px 72px -16px rgba(0, 0, 0, 0.9), 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-accent: 0 10px 24px -12px rgba(217, 45, 32, 0.7);
   color-scheme: dark;
+}
+
+html {
+  background: var(--bg);
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
 body {
-  background: var(--bg);
   color: var(--text);
   min-height: 100%;
 }
 
 body {
   overflow-x: clip;
+  overscroll-behavior-y: none;
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.55;
-  letter-spacing: -0.005em;
-  background:
-    radial-gradient(56rem 28rem at 88% -12%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%), radial-gradient(44rem 24rem at -10% 0%, color-mix(in srgb, var(--raised) 70%, transparent), transparent 60%),
-    var(--bg);
-  background-attachment: fixed;
+  letter-spacing: -0.011em;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background: var(--bg);
+}
+
+/* Liczby w statystykach/wynikach nie skaczą przy zmianie wartości. */
+.tabular-nums,
+table {
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
 
+/* Widoczny, dwuwarstwowy fokus klawiatury na każdym elemencie interaktywnym. */
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 
+button,
+a,
+summary,
+[role="button"] {
+  touch-action: manipulation;
+}
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: var(--accent-container);
+  color: var(--on-accent-container);
+}
+
+/* Dyskretny pasek przewijania w kolorach powierzchni (desktop). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border: 3px solid var(--bg);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── Pola formularzy ─────────────────────────────────────────────────── */
 input,
 select,
 textarea {
   background: var(--field);
   color: var(--text);
+  font: inherit;
 }
-
+input::placeholder,
+textarea::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
 input:hover:not(:disabled):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select:hover:not(:disabled),
 textarea:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-color: var(--line-strong);
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+input[aria-invalid="true"]:focus-visible,
+select[aria-invalid="true"]:focus-visible,
+textarea[aria-invalid="true"]:focus-visible {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 30%, transparent);
+}
+/* Autofill nie psuje powierzchni pola w żadnym motywie. */
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--field) inset;
+  caret-color: var(--text);
 }
 
 input[type="checkbox"]:not(.switch-input) {
   appearance: none;
   -webkit-appearance: none;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.375rem;
+  height: 1.375rem;
   flex-shrink: 0;
   margin: 0;
-  border: 1.5px solid var(--line);
-  border-radius: 0.45rem;
+  border: 2px solid var(--line-strong);
+  border-radius: 0.4375rem;
   background: var(--field);
   display: inline-grid;
   place-content: center;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s var(--ease-standard), background 0.15s var(--ease-standard),
+    box-shadow 0.15s var(--ease-standard);
 }
 input[type="checkbox"]:not(.switch-input):hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-color: var(--accent-text);
 }
 input[type="checkbox"]:not(.switch-input):checked {
   background: var(--accent);
@@ -148,90 +265,141 @@ input[type="checkbox"]:not(.switch-input):checked {
 }
 input[type="checkbox"]:not(.switch-input):checked::after {
   content: "";
-  width: 0.32rem;
-  height: 0.58rem;
+  width: 0.375rem;
+  height: 0.6875rem;
   border: solid var(--on-accent);
-  border-width: 0 2px 2px 0;
+  border-width: 0 2.5px 2.5px 0;
   transform: rotate(45deg) translate(-0.5px, -1px);
 }
 input[type="checkbox"]:not(.switch-input):focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+input[type="radio"] {
+  accent-color: var(--accent);
+  width: 1.25rem;
+  height: 1.25rem;
+  cursor: pointer;
+}
+input[type="range"] {
+  accent-color: var(--accent);
 }
 
 input[type="time"]::-webkit-calendar-picker-indicator,
 input[type="date"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
-  opacity: 0.85;
-  filter: invert(32%) sepia(88%) saturate(3200%) hue-rotate(348deg) brightness(88%);
+  opacity: 0.9;
 }
-[data-theme="light"] input[type="time"]::-webkit-calendar-picker-indicator,
-[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(18%) sepia(92%) saturate(3400%) hue-rotate(350deg) brightness(82%);
-}
-
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(88%) sepia(12%) saturate(400%) hue-rotate(340deg);
 }
 
-::placeholder {
-  color: var(--faint);
-}
-
-/* Premium listy rozwijane: własna strzałka, ciemne opcje, akcent przy focusie. */
+/* Własna strzałka listy rozwijanej, opcje na litej powierzchni karty. */
 select {
   appearance: none;
   -webkit-appearance: none;
-  padding-right: 2.5rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23d92323' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  padding-right: 2.75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b42318' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 0.85rem center;
+  background-position: right 1rem center;
   cursor: pointer;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.15s var(--ease-standard), box-shadow 0.15s var(--ease-standard);
 }
-select:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-select option, select optgroup {
+[data-theme="dark"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ff8a7d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+select option,
+select optgroup {
   background: var(--card);
   color: var(--text);
 }
 select option:checked {
-  background: color-mix(in srgb, var(--accent) 22%, var(--card));
-  color: var(--text);
+  background: var(--accent-container);
+  color: var(--on-accent-container);
 }
 
-/* Premium: przejścia ekranów, skeletony, medal, konfetti.
-   prefers-reduced-motion powyżej wyłącza animacje globalnie. */
-@keyframes page-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+/* ── Powierzchnie i typografia ───────────────────────────────────────── */
+.app-card {
+  border-radius: 1.75rem;
+  box-shadow: var(--shadow-card);
 }
-.page-in { animation: page-in 0.35s ease both; }
+/* Flaga new_look=off: spokojniejszy, klasyczny wariant tego samego systemu. */
+[data-look="classic"] .app-card {
+  border-radius: 1.25rem;
+  box-shadow: none;
+}
+.status-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+p,
+li {
+  text-wrap: pretty;
+}
+a {
+  text-underline-offset: 3px;
+}
+
+/* ── Ruch: wejścia ekranów, arkuszy i list ───────────────────────────── */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-in {
+  animation: page-in 0.32s var(--ease-emphasized) both;
+}
 
 @keyframes skeleton-shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
 }
 .skeleton {
-  background: linear-gradient(100deg, var(--line) 40%, var(--raised) 50%, var(--line) 60%);
+  background: linear-gradient(100deg, var(--raised) 40%, var(--line) 50%, var(--raised) 60%);
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.4s linear infinite;
-  opacity: 0.55;
 }
 
 @keyframes medal-pop {
-  0% { transform: scale(0.4) rotate(-14deg); }
-  60% { transform: scale(1.18) rotate(6deg); }
-  100% { transform: scale(1) rotate(0); }
+  0% {
+    transform: scale(0.4) rotate(-14deg);
+  }
+  60% {
+    transform: scale(1.18) rotate(6deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
 }
-.medal-pop { animation: medal-pop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.medal-pop {
+  animation: medal-pop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
 
 @keyframes confetti-fall {
-  0% { transform: translateY(-4vh) rotate(0deg); opacity: 1; }
-  100% { transform: translateY(105vh) rotate(720deg); opacity: 0.7; }
+  0% {
+    transform: translateY(-4vh) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(105vh) rotate(720deg);
+    opacity: 0.7;
+  }
 }
 .confetti-piece {
   position: absolute;
@@ -243,12 +411,19 @@ select option:checked {
 }
 
 @keyframes live-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--info) 45%, transparent); }
-  50% { box-shadow: 0 0 0 6px transparent; }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--info) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
 }
-.live-dot { animation: live-pulse 1.6s ease-in-out infinite; }
+.live-dot {
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
 
-/* Pasek dat / zakładek: przewijany w bok bez widocznego paska (wskazówką są strzałki i fade). */
+/* Pasek dat / zakładek: przewijany w bok bez widocznego paska. */
 .scrollbar-none {
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -257,44 +432,83 @@ select option:checked {
   display: none;
 }
 
-/* Nawigacja 2.0: arkusz „Więcej" i paleta ⌘K (easing projektu 2.0). */
 @keyframes sheet-up {
-  from { opacity: 0; transform: translateY(48px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-.sheet-up { animation: sheet-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sheet-up {
+  animation: sheet-up 0.38s var(--ease-emphasized) both;
+}
 
 @keyframes palette-in {
-  from { opacity: 0; transform: translateY(-12px) scale(0.98); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-.palette-in { animation: palette-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.palette-in {
+  animation: palette-in 0.28s var(--ease-emphasized) both;
+}
 
 @keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
-.fade-in { animation: fade-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fade-in {
+  animation: fade-in 0.22s var(--ease-standard) both;
+}
 
-/* Powiadomienia 2.0: wejście wierszy skrzynki (stagger ustawiany inline). */
 @keyframes note-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-.note-in { animation: note-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
-
-/* Flagi wyglądu: Glass tylko jako delikatny akcent, czytelność bez zmian. */
-[data-glass="on"] .app-card {
-  background: linear-gradient(160deg, color-mix(in srgb, var(--raised) 93%, transparent), color-mix(in srgb, var(--card) 95%, transparent) 55%);
-  backdrop-filter: blur(6px) saturate(1.1);
-  border-color: color-mix(in srgb, var(--line) 70%, rgba(217,35,35,0.28));
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 16px 40px -28px rgba(0,0,0,0.7);
+.note-in {
+  animation: note-in 0.4s var(--ease-emphasized) both;
 }
-[data-look="classic"] .app-card { border-radius: 28px; }
-.app-card { border-radius: 28px; box-shadow: var(--shadow-card); }
-.status-dot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent); }
 
-/* Redesign 2026: ekspresyjne nagłówki, spokojny rytm sekcji. */
-h1, h2, h3 { letter-spacing: -0.025em; text-wrap: balance; }
-p { text-wrap: pretty; }
-::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.toast-in {
+  animation: toast-in 0.3s var(--ease-emphasized) both;
+}
+
+/* Tryb wysokiego kontrastu systemu: granice i fokus zostają widoczne. */
+@media (forced-colors: active) {
+  .app-card,
+  input,
+  select,
+  textarea {
+    border: 1px solid CanvasText;
+  }
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

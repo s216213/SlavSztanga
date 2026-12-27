@@ -35,8 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.ui.Pill
-import pl.cksslavia.slavsztanga.ui.glassBarContainerColor
-import pl.cksslavia.slavsztanga.ui.glassBarEdge
+import pl.cksslavia.slavsztanga.ui.premiumBarContainerColor
+import pl.cksslavia.slavsztanga.ui.premiumBarEdge
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -46,7 +46,7 @@ import java.util.Locale
 @Composable
 internal fun CreatorTopBar(title: String, subtitle: String, onBack: () -> Unit) {
     TopAppBar(
-        modifier = Modifier.glassBarEdge(top = false),
+        modifier = Modifier.premiumBarEdge(top = false),
         // Pod paskiem aplikacji trenera: bez insetu status bara (pusta dziura nad tytułem).
         windowInsets = WindowInsets(0, 0, 0, 0),
         title = {
@@ -67,7 +67,7 @@ internal fun CreatorTopBar(title: String, subtitle: String, onBack: () -> Unit) 
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = glassBarContainerColor(),
+            containerColor = premiumBarContainerColor(),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
         ),
     )

@@ -58,7 +58,7 @@ export function ExternalParticipantRow({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Szczegóły uczestnika bez konta: ${participant.display_name}`}
-        className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-raised/70 focus-visible:outline-2 focus-visible:outline-accent"
+        className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{participant.display_name}</span>

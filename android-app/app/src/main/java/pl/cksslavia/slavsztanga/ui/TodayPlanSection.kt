@@ -74,7 +74,7 @@ internal fun TodayPlanSection(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-            shadowElevation = glassCardElevation(),
+            shadowElevation = premiumCardElevation(),
             modifier = Modifier.fillMaxWidth(),
         ) {
             // Jedna karta stanu dnia: brak planu dziś + co z jutrem,
@@ -150,8 +150,8 @@ internal fun TodayPlanSection(
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
-                border = glassCardBorder(),
-                shadowElevation = glassCardElevation(),
+                border = premiumCardBorder(),
+                shadowElevation = premiumCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -284,7 +284,7 @@ internal fun TodayPlanSection(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                shadowElevation = glassCardElevation(),
+                shadowElevation = premiumCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -189,7 +189,7 @@ export function PlatformPanel() {
               {crash.stack ? (
                 <details className="mt-2">
                   <summary className="cursor-pointer text-xs font-semibold text-accent-text">Stack trace</summary>
-                  <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-black/30 p-3 text-[11px] whitespace-pre-wrap break-words">
+                  <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-ink p-3 text-[11px] whitespace-pre-wrap break-words">
                     {crash.stack}
                   </pre>
                 </details>

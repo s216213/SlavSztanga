@@ -55,7 +55,7 @@ export function FlagsEditor() {
   const row = (key: string, label: string, hint: string) => {
     const value = flags[key];
     return (
-      <button key={key} type="button" onClick={() => open(key)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line px-4 py-3 text-left transition hover:border-accent/50">
+      <button key={key} type="button" onClick={() => open(key)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line px-4 py-3 text-left transition hover:border-[var(--line-strong)]">
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{label}</span>
           <span className="block truncate text-xs text-mute">{key} · {hint}</span>

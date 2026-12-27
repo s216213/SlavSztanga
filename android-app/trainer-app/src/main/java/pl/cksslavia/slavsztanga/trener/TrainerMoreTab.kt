@@ -123,7 +123,7 @@ private fun MoreContent(
 private fun MorePage(title: String, onPage: (String?) -> Unit, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton(onClick = { onPage(null) }, modifier = Modifier.size(44.dp)) {
+            IconButton(onClick = { onPage(null) }, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć do kategorii")
             }
             Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)

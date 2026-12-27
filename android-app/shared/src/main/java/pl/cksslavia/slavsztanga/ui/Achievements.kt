@@ -106,8 +106,8 @@ fun AchievementsList(medals: List<Medal>, loading: Boolean, modifier: Modifier =
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    border = glassCardBorder(),
-                    shadowElevation = glassCardElevation(),
+                    border = premiumCardBorder(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,8 +177,8 @@ private fun AchievementBadgeTile(medal: Medal, onClick: () -> Unit) {
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = glassCardBorder(),
-        shadowElevation = glassCardElevation(),
+        border = premiumCardBorder(),
+        shadowElevation = premiumCardElevation(),
         modifier = Modifier.aspectRatio(0.82f),
     ) {
         Column(

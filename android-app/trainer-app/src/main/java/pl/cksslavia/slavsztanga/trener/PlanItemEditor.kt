@@ -266,7 +266,7 @@ internal fun PlanItemEditorSheet(
                             onClick = { onUpdate { it.copy(restSeconds = seconds.toString()) } },
                             label = { Text("${seconds}s") },
                             shape = Pill,
-                            modifier = Modifier.height(40.dp),
+                            modifier = Modifier.height(48.dp),
                         )
                     }
                 }

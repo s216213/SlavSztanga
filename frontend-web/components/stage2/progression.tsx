@@ -99,7 +99,7 @@ export function ProgressionPanel({ compact = false }: { compact?: boolean }) {
           {visible.map((proposal) => {
             const meta = DIRECTION_META[proposal.direction] ?? DIRECTION_META.hold;
             return (
-              <li key={proposal.id} className="rounded-2xl border border-line bg-raised/60 p-4">
+              <li key={proposal.id} className="rounded-2xl border border-line bg-raised p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-bold">{proposal.athlete_name}</p>
                   <Badge>{proposal.exercise_name}</Badge>

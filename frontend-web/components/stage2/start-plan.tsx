@@ -50,7 +50,7 @@ function StepTimeline({ plan }: { plan: StartPlan }) {
         const attempts = plan.steps.filter((step) => step.lift === key && step.kind === "attempt");
         const suggestion = plan.suggestions.find((row) => row.lift === key);
         return (
-          <div key={key} className="rounded-2xl border border-line bg-raised/60 p-4">
+          <div key={key} className="rounded-2xl border border-line bg-raised p-4">
             <p className="font-bold">{label}</p>
             {suggestion ? <p className="mt-1 text-xs text-faint">{suggestion.rationale}</p> : null}
             {attempts.length ? (
@@ -179,7 +179,7 @@ export function StartPlanPanel({
   }
 
   return (
-    <div className="mt-3 rounded-2xl border border-accent/30 bg-raised/40 p-4">
+    <div className="mt-3 rounded-2xl border border-accent/30 bg-raised p-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-bold">Plan startu</p>
         <Badge tone={plan.saved ? "good" : "warn"}>{plan.saved ? "Zapisany" : "Tylko podpowiedź"}</Badge>

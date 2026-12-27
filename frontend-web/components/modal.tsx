@@ -89,11 +89,11 @@ export function Modal({
   // Flaga modals=off: ten sam formularz inline na stronie, bez overlayu.
   if (!flags.modals) {
     return (
-      <section aria-label={title} className="app-card rounded-[32px] border border-line bg-card p-6">
+      <section aria-label={title} className="app-card border border-line bg-card p-6 sm:p-7">
         <div className="mb-4 flex items-start gap-3">
-          {icon ? <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-accent/40 bg-accent/15 text-accent-text"><Icon name={icon} /></span> : null}
+          {icon ? <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--accent-container)] text-[var(--on-accent-container)]"><Icon name={icon} /></span> : null}
           <div className="min-w-0 flex-1"><h2 className="text-lg font-extrabold">{title}</h2>{hint ? <p className="mt-1 text-sm text-mute">{hint}</p> : null}</div>
-          <button type="button" onClick={onClose} aria-label="Zamknij" className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line text-mute"><Icon name="close" /></button>
+          <button type="button" onClick={onClose} aria-label="Zamknij" className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full text-mute transition-colors hover:bg-ink hover:text-paper active:bg-raised"><Icon name="close" /></button>
         </div>
         {children}
       </section>
@@ -106,7 +106,7 @@ export function Modal({
         type="button"
         aria-label="Zamknij okno"
         onClick={onClose}
-        className="fade-in absolute inset-0 cursor-default bg-black/70 backdrop-blur-sm"
+        className="fade-in absolute inset-0 cursor-default bg-[var(--overlay)]"
       />
       <div
         ref={panelRef}
@@ -114,41 +114,33 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`sheet-up relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[36px] border border-line bg-card shadow-[0_32px_80px_-24px_rgba(0,0,0,0.95)] outline-none sm:rounded-[36px] ${
+        className={`sheet-up relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[32px] border border-line bg-card shadow-[var(--shadow-overlay)] outline-none sm:rounded-[32px] ${
           wide ? "sm:max-w-2xl" : "sm:max-w-lg"
         }`}
       >
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]"
-        />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -top-20 -right-14 h-44 w-44 rounded-full bg-accent/15 blur-3xl"
-        />
-        <div className="relative flex items-start gap-3 px-5 pt-5 pb-4 sm:px-6 sm:pt-6">
+        <div className="relative flex items-start gap-4 px-5 pt-6 pb-4 sm:px-7 sm:pt-7">
           {icon ? (
             <span
               aria-hidden
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]"
+              className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--accent-container)] text-[var(--on-accent-container)]"
             >
               <Icon name={icon} />
             </span>
           ) : null}
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg leading-tight font-extrabold tracking-[-0.01em]">{title}</h2>
+            <h2 className="text-xl leading-tight font-extrabold tracking-[-0.02em]">{title}</h2>
             {hint ? <p className="mt-1 text-sm leading-relaxed text-mute">{hint}</p> : null}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Zamknij"
-            className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full border border-line text-mute transition hover:border-accent/50 hover:text-paper"
+            className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full text-mute transition-colors hover:bg-ink hover:text-paper active:bg-raised"
           >
             <Icon name="close" />
           </button>
         </div>
-        <div className="relative overflow-y-auto px-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">{children}</div>
+        <div className="relative overflow-y-auto overscroll-contain px-5 pb-[calc(24px+env(safe-area-inset-bottom))] sm:px-7 sm:pb-7">{children}</div>
       </div>
     </div>,
     document.body,

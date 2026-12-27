@@ -125,7 +125,7 @@ internal fun ExerciseLog(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Nagłówek ćwiczenia
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -147,7 +147,7 @@ internal fun ExerciseLog(
                 onClick = { onOpenExercise(index - 1) },
                 enabled = index > 0,
                 shape = Pill,
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(48.dp),
             ) {
                 Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text("Poprzednie", fontWeight = FontWeight.Medium)
@@ -161,7 +161,7 @@ internal fun ExerciseLog(
                 onClick = { onOpenExercise(index + 1) },
                 enabled = index < model.drafts.size - 1,
                 shape = Pill,
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(48.dp),
             ) {
                 Text("Następne ćwiczenie", fontWeight = FontWeight.Medium)
                 Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -205,7 +205,7 @@ internal fun ExerciseLog(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-            shadowElevation = glassCardElevation(),
+            shadowElevation = premiumCardElevation(),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -277,7 +277,7 @@ internal fun ExerciseLog(
                         selected -> MaterialTheme.colorScheme.onPrimary
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    modifier = Modifier.size(44.dp).clickable { currentSet = setIndex },
+                    modifier = Modifier.size(48.dp).clickable { currentSet = setIndex },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (set.outcome == SetOutcome.SUCCESS && setIndex != currentSet) {
@@ -288,7 +288,7 @@ internal fun ExerciseLog(
                     }
                 }
             }
-            OutlinedButton(onClick = { model.addSet(index) }, shape = Pill, modifier = Modifier.height(44.dp)) {
+            OutlinedButton(onClick = { model.addSet(index) }, shape = Pill, modifier = Modifier.height(48.dp)) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(" Seria", fontWeight = FontWeight.Medium)
             }
@@ -405,7 +405,7 @@ internal fun ExerciseLog(
                 Text(" Zakończ ćwiczenie", fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
         } else {
-            OutlinedButton(onClick = onBack, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+            OutlinedButton(onClick = onBack, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Text("Wróć do planu", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
             }
         }

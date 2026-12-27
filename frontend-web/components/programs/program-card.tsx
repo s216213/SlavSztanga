@@ -90,7 +90,7 @@ export function ProgramCard({
 
       {/* Oś tygodni z podglądem obciążenia — zwijana, na telefonie pionowa. */}
       <details className="group mt-3">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl border border-line bg-ink/40 px-4 text-sm font-bold [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-2xl border border-line bg-ink px-4 text-sm font-bold [&::-webkit-details-marker]:hidden">
           Oś tygodni i obciążenie ({program.week_rows.length})
           <span aria-hidden className="ml-auto text-mute transition-transform group-open:rotate-180">▾</span>
         </summary>

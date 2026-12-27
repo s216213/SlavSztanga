@@ -50,10 +50,9 @@ export function FlagsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.glass = flags.glass_default ? "on" : "off";
     root.dataset.look = flags.new_look ? "new" : "classic";
     root.dataset.modals = flags.modals ? "on" : "off";
-  }, [flags.glass_default, flags.new_look, flags.modals]);
+  }, [flags.new_look, flags.modals]);
 
   const setFlags = useCallback((next: Flags) => setFlagsState(next), []);
   return <FlagsContext.Provider value={{ flags, loaded, refreshFlags, setFlags }}>{children}</FlagsContext.Provider>;

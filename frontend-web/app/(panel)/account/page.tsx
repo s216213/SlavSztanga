@@ -67,7 +67,7 @@ export default function AccountPage() {
         <Card>
           <Field label="Klub">
             <select
-              className="min-h-11 w-full rounded-xl border border-line bg-ink px-3"
+              className="min-h-12 w-full rounded-xl border border-line bg-ink px-3"
               value={session.activeClubId ?? ""}
               onChange={(event) => session.setActiveClubId(event.target.value)}
             >

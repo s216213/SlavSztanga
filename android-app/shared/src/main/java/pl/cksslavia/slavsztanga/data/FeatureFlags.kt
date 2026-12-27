@@ -14,11 +14,10 @@ import javax.inject.Singleton
 /**
  * Flagi funkcji z GET /api/v1/flags (mapa klucz -> wartość).
  * Domyślnie (brak odpowiedzi/cache) funkcje są włączone jak dotąd,
- * Glass nie jest domyślny, a przerwa techniczna jest wyłączona —
+ * a przerwa techniczna jest wyłączona —
  * starszy backend bez endpointu nie zmienia zachowania aplikacji.
  */
 data class FeatureFlags(
-    val glassDefault: Boolean = false,
     val newLook: Boolean = true,
     val modals: Boolean = true,
     val autoAbsence: Boolean = true,
@@ -36,7 +35,6 @@ data class FeatureFlags(
     val extra: Map<String, String> = emptyMap(),
 ) {
     fun isEnabled(key: String): Boolean = when (key) {
-        "glass_default" -> glassDefault
         "new_look" -> newLook
         "modals" -> modals
         "auto_absence" -> autoAbsence
@@ -56,7 +54,7 @@ data class FeatureFlags(
 /** Czyste parsowanie kontraktu flag — tolerancyjne na kształt odpowiedzi. */
 object FeatureFlagParser {
     private val known = setOf(
-        "glass_default", "new_look", "modals", "auto_absence",
+        "new_look", "modals", "auto_absence",
         "club_record_notification", "weekly_summary", "offline", "widget",
         "maintenance_mode", "maintenance_message", "weigh_in_reminders",
         "weigh_in", "weighin", "stats", "statistics", "start_history", "starts",
@@ -84,7 +82,6 @@ object FeatureFlagParser {
             if (key !in known) extra[key] = flagText(value) ?: value.toString()
         }
         return FeatureFlags(
-            glassDefault = bool("glass_default", fallback = base.glassDefault),
             newLook = bool("new_look", fallback = base.newLook),
             modals = bool("modals", fallback = base.modals),
             autoAbsence = bool("auto_absence", fallback = base.autoAbsence),

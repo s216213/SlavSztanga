@@ -180,8 +180,8 @@ export function SettingsScreen() {
                     onClick={() => setValues({ ...values, default_plan_visibility: key })}
                     className={`rounded-2xl border px-4 py-3 text-left transition-colors ${
                       active
-                        ? "border-accent bg-accent/10 shadow-[0_10px_28px_-18px_rgba(217,35,35,0.9)]"
-                        : "border-line bg-ink hover:border-accent/40"
+                        ? "border-accent bg-accent/10 shadow-[var(--shadow-accent)]"
+                        : "border-line bg-ink hover:border-[var(--line-strong)]"
                     }`}
                   >
                     <span className="flex items-center justify-between gap-3">

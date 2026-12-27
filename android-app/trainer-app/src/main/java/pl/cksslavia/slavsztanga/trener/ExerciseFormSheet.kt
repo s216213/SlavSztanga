@@ -98,7 +98,7 @@ internal fun ExerciseFormSheet(
                         onClick = { category = id },
                         label = { Text(label, fontWeight = FontWeight.Bold) },
                         shape = Pill,
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.height(48.dp),
                     )
                 }
             }
@@ -112,7 +112,7 @@ internal fun ExerciseFormSheet(
                     onClick = { recordLift = null },
                     label = { Text("Brak", fontWeight = FontWeight.Bold) },
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 )
                 recordLifts.forEach { (id, label) ->
                     FilterChip(
@@ -120,7 +120,7 @@ internal fun ExerciseFormSheet(
                         onClick = { recordLift = if (recordLift == id) null else id },
                         label = { Text(label, fontWeight = FontWeight.Bold) },
                         shape = Pill,
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.height(48.dp),
                     )
                 }
             }
@@ -148,7 +148,7 @@ internal fun ExerciseFormSheet(
                             },
                             label = { Text(tag.name, fontWeight = FontWeight.Bold) },
                             shape = Pill,
-                            modifier = Modifier.height(44.dp),
+                            modifier = Modifier.height(48.dp),
                         )
                     }
                 }

@@ -182,17 +182,17 @@ export function UsersScreen() {
           {t.temporaryPassword} dla loginu {password.login}: {password.value}{" "}
           <button
             type="button"
-            className="ml-2 min-h-11 underline"
+            className="ml-2 min-h-12 underline"
             onClick={() => void navigator.clipboard.writeText(password.value)}
           >
             {t.copyPassword}
           </button>
-          <button type="button" className="ml-2 min-h-11 underline" onClick={() => setPassword(null)}>
+          <button type="button" className="ml-2 min-h-12 underline" onClick={() => setPassword(null)}>
             {t.close}
           </button>
         </Banner>
       ) : null}
-      <form onSubmit={create} className="app-card grid gap-3 rounded-2xl border border-line bg-[linear-gradient(160deg,var(--raised),var(--card)_55%)] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_16px_40px_-28px_rgba(0,0,0,0.7)] sm:grid-cols-2">
+      <form onSubmit={create} className="app-card grid gap-3 rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)] sm:grid-cols-2">
         <Field label={t.login} error={fieldError && (!form.login.trim() || fieldError.toLowerCase().includes("login")) ? fieldError : null}>
           <input className={fieldClass} value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} />
         </Field>
@@ -321,7 +321,7 @@ export function UsersScreen() {
               aria-label={`Ukryte konto: ${user.display_name} (${user.login})`}
               disabled={hiddenBusy === user.id}
               onClick={() => setHiddenConfirm(user)}
-              className="inline-flex min-h-11 shrink-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[rgba(217,35,35,0.45)] disabled:opacity-50"
+              className="inline-flex min-h-12 shrink-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[rgba(217,35,35,0.45)] disabled:opacity-50"
             >
               <span
                 className={`relative h-8 w-14 shrink-0 rounded-full border transition-colors duration-200 ${

@@ -119,7 +119,7 @@ export function CopyWeekCard({
             return (
               <label
                 key={athlete.user_id}
-                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 ${checked ? "border-accent bg-raised" : "border-line"}`}
+                className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 ${checked ? "border-accent bg-raised" : "border-line"}`}
               >
                 <input
                   type="checkbox"

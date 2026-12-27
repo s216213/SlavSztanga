@@ -151,7 +151,7 @@ export function SortableRow({
         </Field>
       </div>
       <div className="mt-3 rounded-2xl border border-line p-3">
-        <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+        <label className="flex min-h-12 items-center gap-2 text-sm font-semibold">
           <input type="checkbox" checked={draft.set_loads.length > 0} onChange={(e) => {
             const count = Math.max(1, Math.min(50, Number(draft.sets) || 1));
             onChange({ set_loads: e.target.checked ? Array.from({ length: count }, () => ({ type: draft.load_type, value: draft.load_value, reps: draft.reps })) : [] });

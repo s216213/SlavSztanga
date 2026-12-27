@@ -25,7 +25,6 @@ export function MyProgramCard() {
   if (!program) return null;
   return (
     <Card className="relative overflow-hidden rounded-[24px] p-4 sm:p-6">
-      <span aria-hidden className="pointer-events-none absolute -top-20 -right-14 h-44 w-44 rounded-full bg-accent/15 blur-3xl" />
       <div className="relative flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">

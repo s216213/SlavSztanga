@@ -39,7 +39,7 @@ export function DevToolsScreen() {
           <button
             key={item.id} type="button" role="tab" aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
-            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold transition ${tab === item.id ? "bg-accent text-on-accent" : "border border-line text-mute hover:text-paper"}`}
+            className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-semibold transition ${tab === item.id ? "bg-accent text-on-accent" : "border border-line text-mute hover:text-paper"}`}
           >
             {item.label}
           </button>

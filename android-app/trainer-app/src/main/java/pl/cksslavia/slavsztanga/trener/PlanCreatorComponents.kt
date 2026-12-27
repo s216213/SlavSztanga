@@ -57,36 +57,33 @@ import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
 import pl.cksslavia.slavsztanga.ui.SlavTokens
-import pl.cksslavia.slavsztanga.ui.glassCardBorder
-import pl.cksslavia.slavsztanga.ui.glassCardElevation
-import pl.cksslavia.slavsztanga.ui.isGlassStyle
+import pl.cksslavia.slavsztanga.ui.premiumCardBorder
+import pl.cksslavia.slavsztanga.ui.premiumCardElevation
 import pl.cksslavia.slavsztanga.ui.successColor
 
 @Composable
 internal fun CreatorHero(title: String, body: String, actionLabel: String, onAction: () -> Unit) {
-    // Glass: szklista półprzezroczysta karta w kolorze akcentu, nie pełna
-    // czerwień marki. Standardowy: gradient czerwieni Slavii.
-    val glass = isGlassStyle()
-    val accent = MaterialTheme.colorScheme.primary
-    val heroBrush = if (glass) Brush.linearGradient(
-        listOf(accent.copy(alpha = 0.28f), MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)),
-    ) else Brush.linearGradient(listOf(SlavTokens.BrandRed, SlavTokens.BrandRedDeep))
-    val heroText = if (glass) MaterialTheme.colorScheme.onSurface else Color.White
+    // Hero premium: gradient czerwieni Slavii, biały tekst, przycisk
+    // w bieli — jeden wygląd w jasnym i ciemnym motywie.
+    val heroBrush = Brush.linearGradient(
+        listOf(SlavTokens.BrandRed, SlavTokens.BrandRedDeep),
+    )
+    val heroText = Color.White
     Surface(
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(SlavTokens.CardRadiusLarge),
         modifier = Modifier.fillMaxWidth(),
         color = Color.Transparent,
-        border = glassCardBorder(),
-        shadowElevation = glassCardElevation(),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+        shadowElevation = premiumCardElevation(),
     ) {
         Box(Modifier.background(heroBrush).padding(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
-                        Modifier.size(46.dp).clip(CircleShape).background(if (glass) accent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.2f)),
+                        Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = if (glass) accent else Color.White)
+                        Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = Color.White)
                     }
                     Text(title, color = heroText, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp)
                 }
@@ -95,10 +92,10 @@ internal fun CreatorHero(title: String, body: String, actionLabel: String, onAct
                     onClick = onAction,
                     shape = Pill,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = if (glass) accent else Color.White,
-                        contentColor = if (glass) MaterialTheme.colorScheme.onPrimary else SlavTokens.BrandRed,
+                        containerColor = Color.White,
+                        contentColor = SlavTokens.BrandRed,
                     ),
-                    modifier = Modifier.height(50.dp),
+                    modifier = Modifier.height(52.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
@@ -159,7 +156,7 @@ internal fun PlanCard(
                 if (plan.archived) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
             )
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Akcje planu")
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)) {
@@ -202,7 +199,7 @@ internal fun PlanCard(
                     onClick = onEdit,
                     enabled = !busy,
                     shape = Pill,
-                    modifier = Modifier.weight(1f).height(46.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                 ) {
                     Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -212,7 +209,7 @@ internal fun PlanCard(
                     onClick = onAssign,
                     enabled = !busy,
                     shape = Pill,
-                    modifier = Modifier.weight(1f).height(46.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
                 ) {
                     Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -273,7 +270,7 @@ internal fun TemplateCard(
             }
             CreatorBadge("${template.days.size} dni", successColor())
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Akcje szablonu")
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f)) {
@@ -305,13 +302,13 @@ internal fun TemplateCard(
                 onClick = onEdit,
                 enabled = !busy,
                 shape = Pill,
-                modifier = Modifier.weight(1f).height(46.dp),
+                modifier = Modifier.weight(1f).height(48.dp),
             ) { Text("Edytuj", fontWeight = FontWeight.Bold) }
             OutlinedButton(
                 onClick = onAssign,
                 enabled = !busy,
                 shape = Pill,
-                modifier = Modifier.weight(1f).height(46.dp),
+                modifier = Modifier.weight(1f).height(48.dp),
             ) { Text("Przypisz tydzień", fontWeight = FontWeight.Bold) }
         }
     }
@@ -344,8 +341,8 @@ internal fun CreatorCard(onClick: (() -> Unit)? = null, content: @Composable () 
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = glassCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-        shadowElevation = glassCardElevation(standard = 1.dp),
+        border = premiumCardBorder(),
+        shadowElevation = premiumCardElevation(standard = 1.dp),
         modifier = Modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
     ) {

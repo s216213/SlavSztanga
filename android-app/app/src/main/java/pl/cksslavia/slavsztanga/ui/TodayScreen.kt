@@ -181,7 +181,7 @@ private fun PrCelebration(candidate: PrCandidate, onConfirm: () -> Unit) {
                 Button(
                     onClick = onConfirm,
                     shape = Pill,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
                     Text("Potwierdź rekord", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
@@ -248,16 +248,16 @@ fun TodayScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                modifier = Modifier.glassBarEdge(top = false),
+                modifier = Modifier.premiumBarEdge(top = false),
                 title = { Text("SlavSztanga", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp) },
                 actions = {
                     NotificationBell(onClick = onInbox, audience = "athlete")
-                    IconButton(onClick = { model.refresh() }, modifier = Modifier.size(44.dp)) {
+                    IconButton(onClick = { model.refresh() }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Odśwież")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = glassBarContainerColor(),
+                    containerColor = premiumBarContainerColor(),
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                     actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
@@ -324,10 +324,10 @@ fun TodayScreen(
             }
             // Plan zawsze pierwszy — program dopiero po planie.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onHistory, shape = Pill, modifier = Modifier.weight(1f).height(44.dp)) {
+                OutlinedButton(onClick = onHistory, shape = Pill, modifier = Modifier.weight(1f).height(48.dp)) {
                     Text("Historia", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
-                OutlinedButton(onClick = onAttendance, shape = Pill, modifier = Modifier.weight(1f).height(44.dp)) {
+                OutlinedButton(onClick = onAttendance, shape = Pill, modifier = Modifier.weight(1f).height(48.dp)) {
                     Text("Obecność", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
@@ -342,7 +342,7 @@ fun TodayScreen(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                shadowElevation = glassCardElevation(),
+                shadowElevation = premiumCardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

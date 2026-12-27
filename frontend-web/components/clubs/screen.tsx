@@ -68,7 +68,7 @@ export function ClubsScreen() {
                   {detail.coaches.map((coach) => (
                     <div
                       key={coach.user_id}
-                      className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-ink/40 px-3.5 py-3"
+                      className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-ink px-3.5 py-3"
                     >
                       <Initials name={coach.display_name} />
                       <div className="min-w-0 flex-1">
@@ -120,7 +120,7 @@ export function ClubsScreen() {
                     {detail.groups.map((group) => (
                       <div
                         key={group.id}
-                        className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-ink/40 px-3.5 py-3"
+                        className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-ink px-3.5 py-3"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-bold">{group.name}</p>
@@ -128,7 +128,7 @@ export function ClubsScreen() {
                             Trener: {group.coach_name} · {group.athlete_count} zawodników
                           </p>
                         </div>
-                        <Link href="/groups" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-bold text-accent-text transition hover:bg-accent/10">
+                        <Link href="/groups" className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-bold text-accent-text transition hover:bg-accent/10">
                           Zarządzaj
                         </Link>
                       </div>
@@ -145,7 +145,7 @@ export function ClubsScreen() {
                     {detail.athletes.map((athlete) => (
                       <div
                         key={athlete.user_id}
-                        className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-ink/40 px-3.5 py-3"
+                        className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-ink px-3.5 py-3"
                       >
                         <Initials name={athlete.display_name} />
                         <div className="min-w-0 flex-1">
@@ -159,7 +159,7 @@ export function ClubsScreen() {
                         {isSuperadmin && athlete.hidden ? <Badge tone="warn">Ukryte</Badge> : null}
                         <Link
                           href={athleteHref(athlete.slug, athlete.user_id)}
-                          className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-bold text-accent-text transition hover:bg-accent/10"
+                          className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-bold text-accent-text transition hover:bg-accent/10"
                         >
                           Profil
                         </Link>

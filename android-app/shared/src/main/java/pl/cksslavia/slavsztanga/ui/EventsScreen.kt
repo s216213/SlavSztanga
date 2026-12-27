@@ -91,7 +91,7 @@ fun EventsScreen(
         bottomBar = bottomBar,
         topBar = {
             TopAppBar(
-                modifier = Modifier.glassBarEdge(top = false),
+                modifier = Modifier.premiumBarEdge(top = false),
                 title = {
                     Text(
                         if (detail != null) detail.name else "Zawody i wydarzenia",
@@ -108,7 +108,7 @@ fun EventsScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = glassBarContainerColor(),
+                    containerColor = premiumBarContainerColor(),
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             )
@@ -209,7 +209,7 @@ fun EventsScreen(
                                             if (trainer) {
                                                 Button(
                                                     onClick = { formDay = LocalDate.now(WARSAW) },
-                                                    modifier = Modifier.height(46.dp),
+                                                    modifier = Modifier.height(48.dp),
                                                 ) {
                                                     Icon(Icons.Filled.Add, contentDescription = null)
                                                     Text(" Dodaj wydarzenie", fontWeight = FontWeight.Bold)
@@ -361,7 +361,7 @@ private fun DaySheet(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-                    shadowElevation = glassCardElevation(),
+                    shadowElevation = premiumCardElevation(),
                     modifier = Modifier.fillMaxWidth().clickable { onOpen(event) },
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -405,10 +405,10 @@ private fun DaySheet(
                                 )
                             }
                             if (trainer && event.canManage) {
-                                IconButton(onClick = { onEdit(event) }, modifier = Modifier.size(44.dp)) {
+                                IconButton(onClick = { onEdit(event) }, modifier = Modifier.size(48.dp)) {
                                     Icon(Icons.Filled.Edit, contentDescription = "Edytuj wydarzenie")
                                 }
-                                IconButton(onClick = { onDelete(event) }, modifier = Modifier.size(44.dp)) {
+                                IconButton(onClick = { onDelete(event) }, modifier = Modifier.size(48.dp)) {
                                     Icon(
                                         Icons.Filled.Delete,
                                         contentDescription = "Usuń wydarzenie",
@@ -422,12 +422,12 @@ private fun DaySheet(
                                 Button(
                                     enabled = !busy,
                                     onClick = { onConfirm(event, true) },
-                                    modifier = Modifier.weight(1f).height(46.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp),
                                 ) { Text("Będę", fontWeight = FontWeight.Bold) }
                                 OutlinedButton(
                                     enabled = !busy,
                                     onClick = { onConfirm(event, false) },
-                                    modifier = Modifier.weight(1f).height(46.dp),
+                                    modifier = Modifier.weight(1f).height(48.dp),
                                 ) { Text("Nie będzie mnie") }
                             }
                         }

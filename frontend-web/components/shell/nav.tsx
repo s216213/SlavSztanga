@@ -121,7 +121,7 @@ export const bottomHrefs: Record<Mode, string[]> = {
   admin: ["/admin", "/admin/users", "/events", "/notifications", "/admin/settings"],
 };
 
-export const ease = "ease-[cubic-bezier(.22,1,.36,1)]";
+export const ease = "ease-[cubic-bezier(.2,0,0,1)]";
 
 export function isActive(pathname: string, href: string) {
   return pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`));
@@ -146,16 +146,16 @@ export function SidebarLink({ item, pathname, unread }: { item: NavItem; pathnam
       href={item.href}
       aria-current={active ? "page" : undefined}
       aria-label={item.badge && unread > 0 ? `${item.label}: ${unread} nieprzeczytanych` : item.label}
-      className={`flex min-h-12 items-center gap-3 rounded-full px-4 text-[15px] font-bold transition-all duration-300 ${ease} ${
+      className={`flex min-h-[52px] items-center gap-3.5 rounded-full px-4.5 text-[15px] transition-colors duration-200 ${ease} ${
         active
-          ? "bg-accent text-on-accent shadow-[0_10px_28px_-12px_rgba(217,35,35,0.85)]"
-          : "text-mute hover:bg-raised hover:text-paper"
+          ? "bg-[var(--accent-container)] font-bold text-[var(--on-accent-container)]"
+          : "font-semibold text-mute hover:bg-ink hover:text-paper active:bg-raised"
       }`}
     >
       <Icon name={item.icon} />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
       {item.badge ? (
-        <UnreadBadge unread={unread} className={active ? "bg-on-accent text-accent" : ""} />
+        <UnreadBadge unread={unread} className={active ? "bg-accent text-on-accent" : ""} />
       ) : null}
     </Link>
   );
@@ -168,13 +168,13 @@ export function RailLink({ item, pathname, unread }: { item: NavItem; pathname: 
       href={item.href}
       aria-current={active ? "page" : undefined}
       aria-label={item.badge && unread > 0 ? `${item.label}: ${unread} nieprzeczytanych` : item.label}
-      className={`flex min-h-14 w-[68px] flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 text-[11px] leading-tight font-semibold transition-all duration-300 ${ease} ${
-        active ? "text-accent-text" : "text-mute hover:text-paper"
+      className={`flex min-h-16 w-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-1.5 text-[11px] leading-tight transition-colors duration-200 ${ease} ${
+        active ? "font-bold text-paper" : "font-semibold text-mute hover:text-paper"
       }`}
     >
       <span
-        className={`relative grid h-9 w-14 place-items-center rounded-full transition-all duration-300 ${ease} ${
-          active ? "bg-accent text-on-accent shadow-[0_8px_24px_-10px_rgba(217,35,35,0.85)]" : ""
+        className={`relative grid h-9 w-16 place-items-center rounded-full transition-colors duration-200 ${ease} ${
+          active ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]" : ""
         }`}
       >
         <Icon name={item.icon} />

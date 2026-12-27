@@ -46,7 +46,7 @@ export function TagModals({
       <form onSubmit={addTag} className="grid gap-4" noValidate>
         <Field label="Nazwa tagu *" error={tagError}>
           <input
-            className={`${fieldClass} rounded-2xl px-3.5`}
+            className={`${fieldClass}`}
             value={tagName}
             maxLength={40}
             onChange={(e) => setTagName(e.target.value)}
@@ -72,7 +72,7 @@ export function TagModals({
         <form onSubmit={submitTagEdit} className="grid gap-4" noValidate>
           <Field label="Nowa nazwa tagu *" error={editingTagError}>
             <input
-              className={`${fieldClass} rounded-2xl px-3.5`}
+              className={`${fieldClass}`}
               value={editingTagName}
               maxLength={40}
               onChange={(e) => setEditingTagName(e.target.value)}

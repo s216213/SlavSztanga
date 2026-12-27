@@ -154,18 +154,18 @@ export function Onboarding() {
       <button
         type="button"
         aria-label="Zamknij przewodnik"
-        className="fade-in absolute inset-0 h-full w-full bg-black/55 backdrop-blur-sm"
+        className="fade-in absolute inset-0 h-full w-full bg-[var(--overlay)]"
         onClick={finish}
       />
-      <section className="sheet-up relative w-full max-w-lg rounded-[36px] border border-line bg-card p-6 shadow-[var(--shadow-card)] sm:p-8">
+      <section className="sheet-up relative w-full max-w-lg rounded-[32px] border border-line bg-card p-6 shadow-[var(--shadow-overlay)] sm:p-8">
         <div className="flex items-start justify-between gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent text-on-accent">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[var(--accent-container)] text-[var(--on-accent-container)]">
             <Icon name={current.icon} />
           </span>
           <button
             type="button"
             onClick={finish}
-            className="min-h-11 rounded-full px-3 text-sm font-bold text-mute transition-colors hover:bg-raised hover:text-paper"
+            className="min-h-12 rounded-full px-4 text-sm font-bold text-mute transition-colors hover:bg-ink hover:text-paper active:bg-raised"
           >
             Pomiń
           </button>
@@ -194,7 +194,7 @@ export function Onboarding() {
           <Link
             href={current.href}
             onClick={finish}
-            className="inline-flex min-h-12 items-center rounded-full border border-line px-5 text-sm font-bold transition-colors hover:bg-raised"
+            className="inline-flex min-h-12 items-center rounded-full border border-line bg-card px-6 text-[15px] font-bold transition-colors hover:bg-ink active:bg-raised"
           >
             {current.action}
           </Link>

@@ -263,7 +263,7 @@ fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Brak wpisów", fontWeight = FontWeight.Bold, fontSize = 22.sp)
                         Text("Zapisz dzisiejszy trening, a historia pojawi się tutaj.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(46.dp), shape = Pill) { Text("Wróć do treningu") }
+                        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = Pill) { Text("Wróć do treningu") }
                     }
                 }
             }
@@ -277,7 +277,7 @@ fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                 OutlinedButton(
                     onClick = { clearOpen = true },
                     shape = Pill,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
                     Text("Wyczyść historię", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }

@@ -16,8 +16,8 @@ export function LineChart({
   if (points.length === 0) {
     return (
       <figure>
-        <figcaption className="mb-2 font-semibold">{label}</figcaption>
-        <p className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-sm text-mute">{emptyText}</p>
+        <figcaption className="mb-3 font-bold">{label}</figcaption>
+        <p className="rounded-[24px] border border-line bg-ink px-5 py-8 text-center text-sm leading-relaxed text-mute">{emptyText}</p>
       </figure>
     );
   }
@@ -44,9 +44,9 @@ export function LineChart({
   const fmt = (value: number) => (Number.isInteger(value) ? `${value}` : value.toFixed(1).replace(".", ","));
   return (
     <figure>
-      <figcaption className="mb-2 flex items-baseline justify-between gap-3">
-        <span className="font-semibold">{label}</span>
-        <span className="text-sm text-mute">
+      <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="font-bold">{label}</span>
+        <span className="text-sm text-mute tabular-nums">
           ostatnio {fmt(points[points.length - 1].y)}{unit ? ` ${unit}` : ""}
         </span>
       </figcaption>
@@ -70,7 +70,7 @@ export function LineChart({
               x2={width - padX}
               y1={padY + (1 - (targetValue - min) / (max - min)) * (height - padY * 2)}
               y2={padY + (1 - (targetValue - min) / (max - min)) * (height - padY * 2)}
-              stroke="#f5f5f5"
+              stroke="var(--mute)"
               strokeWidth="1.5"
               strokeDasharray="6 5"
             />
@@ -85,10 +85,10 @@ export function LineChart({
             </text>
           </g>
         ) : null}
-        <polygon fill="rgba(217,35,35,0.12)" points={area} />
-        <polyline fill="none" stroke="#d92323" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={line} />
+        <polygon fill="var(--accent-container)" opacity="0.55" points={area} />
+        <polyline fill="none" stroke="var(--accent-text)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" points={line} />
         {coords.map((c, index) => (
-          <circle key={index} cx={c.x} cy={c.y} r="4" fill="#0b0d10" stroke="#d92323" strokeWidth="2">
+          <circle key={index} cx={c.x} cy={c.y} r="4" fill="var(--card)" stroke="var(--accent-text)" strokeWidth="2">
             <title>
               {c.point.x}: {fmt(c.point.y)}{unit ? ` ${unit}` : ""}
             </title>

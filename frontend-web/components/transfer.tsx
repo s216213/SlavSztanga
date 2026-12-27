@@ -139,9 +139,7 @@ export function TransferScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-[linear-gradient(150deg,var(--raised),var(--card)_58%)] p-5 shadow-[0_24px_56px_-32px_rgba(0,0,0,0.9)] sm:p-7">
-        <span aria-hidden className="pointer-events-none absolute -top-24 -right-16 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(217,35,35,0.55),transparent)]" />
+      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
         <div className="relative">
           <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
@@ -177,7 +175,7 @@ export function TransferScreen() {
 
       <Card className="rounded-[24px] p-4 sm:p-6">
         <div className="flex items-start gap-3">
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]">
+          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]">
             <Icon name="archive" />
           </span>
           <h2 className="pt-2 text-lg font-extrabold tracking-[-0.01em]">Import planów (CSV / XLSX)</h2>
@@ -193,7 +191,7 @@ export function TransferScreen() {
           istnieć w Słowniku ćwiczeń. Nic nie zapisuje się przed podglądem.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <label className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-bold text-on-accent shadow-[0_12px_28px_-12px_rgba(217,35,35,0.9)] transition-all duration-150 hover:-translate-y-px sm:w-auto">
+          <label className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-bold text-on-accent shadow-[var(--shadow-accent)] transition-all duration-150 hover:-translate-y-px sm:w-auto">
             {busy ? "Sprawdzam plik…" : "Wybierz plik CSV / XLSX"}
             <input
               type="file"
@@ -239,7 +237,7 @@ export function TransferScreen() {
             ) : null}
             <div className="mt-4 grid gap-4">
               {preview.plans.map((plan) => (
-                <div key={plan.name} className="min-w-0 rounded-2xl border border-line bg-ink/40 p-3.5">
+                <div key={plan.name} className="min-w-0 rounded-2xl border border-line bg-ink p-3.5">
                   <p className="font-bold">
                     {plan.name}{" "}
                     <span className="text-sm font-medium text-mute">
@@ -248,7 +246,7 @@ export function TransferScreen() {
                   </p>
                   <ul className="mt-2 grid gap-1.5 text-sm">
                     {plan.items.map((item, index) => (
-                      <li key={index} className="flex flex-wrap items-baseline gap-x-2 rounded-xl border border-line/60 bg-card/60 px-3 py-2">
+                      <li key={index} className="flex flex-wrap items-baseline gap-x-2 rounded-xl border border-line/60 bg-card px-3 py-2">
                         <span className="font-semibold break-words">{item.exercise_name}</span>
                         <span className="text-mute">
                           {item.sets}×{item.reps} · {importLoadLabel(item)}
@@ -283,7 +281,7 @@ export function TransferScreen() {
       <Card className="rounded-[24px] p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex min-w-0 flex-1 items-start gap-3">
-            <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[0_10px_24px_-14px_rgba(217,35,35,0.9)]">
+            <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]">
               <Icon name="send" />
             </span>
             <div className="min-w-0">

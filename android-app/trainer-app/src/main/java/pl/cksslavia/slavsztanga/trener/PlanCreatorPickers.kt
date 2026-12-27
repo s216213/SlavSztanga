@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
-import pl.cksslavia.slavsztanga.ui.glassCardElevation
+import pl.cksslavia.slavsztanga.ui.premiumCardElevation
 import pl.cksslavia.slavsztanga.ui.successColor
 
 @Composable
@@ -152,7 +152,7 @@ internal fun ExercisePickerSheet(
                     onClick = { category = null },
                     label = { Text("Wszystkie") },
                     shape = Pill,
-                    modifier = Modifier.height(44.dp),
+                    modifier = Modifier.height(48.dp),
                 )
                 PlanEditorLogic.categories.forEach { value ->
                     FilterChip(
@@ -160,7 +160,7 @@ internal fun ExercisePickerSheet(
                         onClick = { category = if (category == value) null else value },
                         label = { Text(PlanEditorLogic.categoryLabel(value)) },
                         shape = Pill,
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.height(48.dp),
                     )
                 }
             }
@@ -175,7 +175,7 @@ internal fun ExercisePickerSheet(
                             onClick = { tagId = if (tagId == tag.id) null else tag.id },
                             label = { Text(tag.name) },
                             shape = Pill,
-                            modifier = Modifier.height(40.dp),
+                            modifier = Modifier.height(48.dp),
                         )
                     }
                 }
@@ -199,7 +199,7 @@ internal fun ExercisePickerSheet(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                        shadowElevation = glassCardElevation(),
+                        shadowElevation = premiumCardElevation(),
                         modifier = Modifier.fillMaxWidth().clickable { onPick(exercise) },
                     ) {
                         Row(
@@ -298,7 +298,7 @@ internal fun SourcePickerSheet(
                         onClick = { onPickBasis(lift) },
                         label = { Text(PlanEditorLogic.liftLabel(lift)) },
                         shape = Pill,
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.height(48.dp),
                     )
                 }
             }
@@ -329,7 +329,7 @@ internal fun SourcePickerSheet(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                        shadowElevation = glassCardElevation(),
+                        shadowElevation = premiumCardElevation(),
                         modifier = Modifier.fillMaxWidth().clickable { onPickExercise(exercise) },
                     ) {
                         Row(

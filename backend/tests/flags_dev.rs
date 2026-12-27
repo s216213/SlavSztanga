@@ -75,7 +75,6 @@ async fn flags_maintenance_and_dev_tools() {
     // GET /flags publiczne, domyślne z migracji 024.
     let (status, flags) = call(&app, "GET", "/api/v1/flags", None, None).await;
     assert_eq!(status, StatusCode::OK, "{flags}");
-    assert_eq!(flags["flags"]["glass_default"], false);
     assert_eq!(flags["flags"]["new_look"], true);
     assert_eq!(flags["flags"]["plan_tomorrow_hour"], 18);
     assert_eq!(flags["flags"]["auto_absence_delay_hours"], 3);

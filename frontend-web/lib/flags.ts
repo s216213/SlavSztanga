@@ -1,7 +1,6 @@
 /** Kontrakt flag platformy: GET /flags zwraca mapę, PATCH /admin/flags ją zmienia. */
 export type FlagValue = boolean | number | string;
 export type Flags = Record<string, FlagValue> & {
-  glass_default: boolean;
   new_look: boolean;
   modals: boolean;
   auto_absence: boolean;
@@ -20,7 +19,6 @@ export type Flags = Record<string, FlagValue> & {
 };
 
 export const DEFAULT_FLAGS: Flags = {
-  glass_default: false,
   new_look: true,
   modals: true,
   auto_absence: true,
@@ -42,7 +40,7 @@ export const DEFAULT_FLAGS: Flags = {
 };
 
 const BOOL_KEYS = [
-  "glass_default", "new_look", "modals", "auto_absence", "club_record_notification",
+  "new_look", "modals", "auto_absence", "club_record_notification",
   "weekly_summary", "offline", "widget", "maintenance_mode", "weigh_in_reminders",
   "stats", "start_history", "rest_timer_background",
 ] as const;
@@ -59,7 +57,7 @@ function asNumber(value: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-/** Defensywnie: mapa, {flags:{…}} albo {flags:[{key,value}]}; nieznane klucze (antispam_*) zostają. */
+/** Defensywnie: mapa, {flags:{…}} albo {flags:[{key,value}]}; znane klucze i antispam_* zostają, reszta odpada. */
 export function normalizeFlags(raw: unknown): Flags {
   const out: Flags = { ...DEFAULT_FLAGS };
   let map: Record<string, unknown> = {};
@@ -79,6 +77,9 @@ export function normalizeFlags(raw: unknown): Flags {
     else map = obj;
   }
   for (const [key, value] of Object.entries(map)) {
+    // Tylko znane klucze (+ antispam_*): wycofane flagi ze starego backendu
+    // nie wracają do stanu ani do edytora flag.
+    if (!(key in DEFAULT_FLAGS) && !key.startsWith("antispam_")) continue;
     if (typeof value === "boolean" || typeof value === "number" || typeof value === "string") out[key] = value;
   }
   for (const key of BOOL_KEYS) out[key] = asBool(map[key]) ?? DEFAULT_FLAGS[key];
@@ -88,7 +89,6 @@ export function normalizeFlags(raw: unknown): Flags {
 }
 
 export const FLAG_META: { key: string; label: string; hint: string; kind: "bool" | "number" | "text"; min?: number; max?: number }[] = [
-  { key: "glass_default", label: "Glass domyślnie", hint: "Delikatny efekt szkła jako akcent interfejsu.", kind: "bool" },
   { key: "new_look", label: "Nowy wygląd", hint: "Minimalistyczny wygląd 2.0.", kind: "bool" },
   { key: "modals", label: "Modale", hint: "Wyłączone: formularze pokazują się inline zamiast w oknach.", kind: "bool" },
   { key: "auto_absence", label: "Automatyczne nieobecności", hint: "Z harmonogramu treningów klubu/grupy.", kind: "bool" },

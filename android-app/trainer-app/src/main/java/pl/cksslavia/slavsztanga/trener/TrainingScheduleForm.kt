@@ -112,7 +112,7 @@ internal fun TrainingScheduleFormDialog(
                         enabled = !busy,
                         label = { Text(club.name.ifBlank { "Klub" }, fontWeight = FontWeight.Bold) },
                         shape = Pill,
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                     )
                 }
 
@@ -123,7 +123,7 @@ internal fun TrainingScheduleFormDialog(
                     enabled = !busy,
                     label = { Text("Cały klub", fontWeight = FontWeight.Bold) },
                     shape = Pill,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 )
                 availableGroups.forEach { group ->
                     FilterChip(
@@ -137,7 +137,7 @@ internal fun TrainingScheduleFormDialog(
                             )
                         },
                         shape = Pill,
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                     )
                 }
 
@@ -159,7 +159,7 @@ internal fun TrainingScheduleFormDialog(
                                     )
                                 },
                                 shape = Pill,
-                                modifier = Modifier.weight(1f).height(44.dp),
+                                modifier = Modifier.weight(1f).height(48.dp),
                             )
                         }
                         repeat(4 - days.size) { Spacer(Modifier.weight(1f)) }

@@ -104,7 +104,7 @@ internal fun GroupsContent(model: TrainerViewModel) {
                     onClick = { membersTarget = group },
                     enabled = !model.busy,
                     shape = Pill,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) { Text("Przypisz zawodników", fontWeight = FontWeight.Bold) }
             }
         }

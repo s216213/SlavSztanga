@@ -161,7 +161,7 @@ export function AthleteOverview({ id, records }: { id: string; records: RecordsV
           </h3>
           <Link
             href={`/history?athlete=${id}`}
-            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-accent-text hover:underline"
+            className="inline-flex min-h-12 items-center gap-1.5 text-sm font-bold text-accent-text hover:underline"
           >
             Pełna historia <Icon name="arrowRight" />
           </Link>
@@ -169,12 +169,12 @@ export function AthleteOverview({ id, records }: { id: string; records: RecordsV
         {logs.length === 0 ? (
           <p className="mt-2 text-sm text-mute">Brak wpisów treningowych w dzienniku.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-line/70 overflow-hidden rounded-2xl border border-line bg-ink/40">
+          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-ink">
             {logs.slice(0, 5).map((log) => (
               <li key={log.id}>
                 <Link
                   href={`/history/${log.id}`}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-3 transition hover:bg-raised/60"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-3 transition hover:bg-raised"
                 >
                   <span className="font-bold tabular-nums">{log.date}</span>
                   <span className="min-w-0 flex-1 truncate text-sm text-mute">

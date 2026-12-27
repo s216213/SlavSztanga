@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -154,8 +153,8 @@ internal fun ShortcutCard(icon: ImageVector, title: String, subtitle: String, mo
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = glassCardBorder() ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        border = premiumCardBorder(),
+        shadowElevation = premiumCardElevation(),
         modifier = modifier.clickable(onClick = onClick),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -201,17 +200,17 @@ internal fun AnimatedKgText(
 @Composable
 internal fun SubBar(title: String, onBack: () -> Unit, showBack: Boolean = true) {
     TopAppBar(
-        modifier = Modifier.glassBarEdge(top = false),
+        modifier = Modifier.premiumBarEdge(top = false),
         title = { Text(title, fontWeight = FontWeight.Bold, fontSize = 20.sp) },
         navigationIcon = {
             if (showBack) {
-                IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz")
                 }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = glassBarContainerColor(),
+            containerColor = premiumBarContainerColor(),
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),

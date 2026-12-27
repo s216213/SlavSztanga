@@ -1,8 +1,6 @@
 package pl.cksslavia.slavsztanga.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,11 +47,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Minimalizm 1–8: wspólne klocki obu aplikacji.
+ * Minimalizm premium: wspólne klocki obu aplikacji.
  * Mało elementów na ekranie — szczegóły w arkuszach modalnych,
  * puste stany z jedną akcją, kolor statusu jako kropka,
- * wyszukiwarka tylko tam, gdzie lista jest długa, Glass akcent
- * na kartach (świetlne obramowanie + poświata akcentu).
+ * wyszukiwarka tylko tam, gdzie lista jest długa i karty premium
+ * z akcentową krawędzią.
  */
 
 /** Bieżące flagi funkcji (dostarczane w MainActivity obu aplikacji). */
@@ -86,7 +84,7 @@ fun MaintenanceScreen(message: String?, onRetry: () -> Unit) {
             Button(
                 onClick = onRetry,
                 shape = Pill,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text("Sprawdź ponownie", fontWeight = FontWeight.Bold) }
         }
     }
@@ -101,7 +99,7 @@ fun MinimalEmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    GlassAccentCard {
+    PremiumAccentCard {
         Column(
             Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -126,7 +124,7 @@ fun MinimalEmptyState(
                 Button(
                     onClick = onAction,
                     shape = Pill,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) { Text(actionLabel, fontWeight = FontWeight.Bold) }
             }
         }
@@ -147,8 +145,8 @@ fun MinimalSearchField(
         label = { Text(label) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(SlavTokens.ControlRadius),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
     )
 }
 
@@ -167,45 +165,59 @@ fun StatusDot(color: Color, label: String? = null) {
 }
 
 /**
- * Karta z Glass akcentem (propozycja 8): w Glass UI świetlne
- * obramowanie i delikatna poświata akcentu, w Standardowym
- * zwykła karta 2.0. Treść dostaje padding 16 dp.
+ * Karta premium z akcentową krawędzią: solidna warstwa tonalna,
+ * włosowe obramowanie, miękki promień 24 dp i gradient akcentu na
+ * górnej krawędzi. Klikalna wersja używa Surface(onClick) — ripple,
+ * rola przycisku i cel dotykowy z semantyki Material. Treść dostaje
+ * padding 20 dp i rytm 10 dp, bez upychania.
  */
 @Composable
-fun GlassAccentCard(
+fun PremiumAccentCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val glass = isGlassStyle()
-    Surface(
-        shape = RoundedCornerShape(SlavTokens.CardRadius),
-        color = MaterialTheme.colorScheme.surface,
-        border = glassCardBorder()
-            ?: BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
-        modifier = modifier.fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-    ) {
+    val shape = RoundedCornerShape(SlavTokens.CardRadius)
+    val cardContent: @Composable () -> Unit = {
         Box {
-            if (glass) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(accent.copy(alpha = 0.85f), Color.Transparent),
-                            ),
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(accent, accent.copy(alpha = 0.25f), Color.Transparent),
                         ),
-                )
-            }
+                    ),
+            )
             Column(
-                Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.padding(SlavTokens.CardPadding),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) { content() }
         }
+    }
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = premiumCardBorder(),
+            shadowElevation = premiumCardElevation(),
+            modifier = modifier.fillMaxWidth(),
+            content = cardContent,
+        )
+    } else {
+        Surface(
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = premiumCardBorder(),
+            shadowElevation = premiumCardElevation(),
+            modifier = modifier.fillMaxWidth(),
+            content = cardContent,
+        )
     }
 }
 
@@ -222,7 +234,7 @@ fun MinimalSheet(
     content: @Composable () -> Unit,
 ) {
     if (!LocalFeatureFlags.current.modals) {
-        GlassAccentCard {
+        PremiumAccentCard {
             Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             content()
         }
@@ -232,8 +244,8 @@ fun MinimalSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = SlavTokens.SheetRadius, topEnd = SlavTokens.SheetRadius),
-        // Prawie nieprzezroczysty arkusz także w Glass: dolna nawigacja
-        // nie może prześwitywać przez treść ani przycisk zapisu.
+        // Arkusz w pełni nieprzezroczysty: dolna nawigacja nie może
+        // prześwitywać przez treść ani przycisk zapisu.
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
         contentColor = MaterialTheme.colorScheme.onSurface,
         scrimColor = Color.Black.copy(alpha = 0.62f),
@@ -245,11 +257,11 @@ fun MinimalSheet(
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = SlavTokens.ScreenPadding)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+            Text(title, style = MaterialTheme.typography.headlineSmall)
             content()
         }
     }

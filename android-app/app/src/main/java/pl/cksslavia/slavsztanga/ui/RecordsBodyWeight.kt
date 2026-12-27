@@ -57,7 +57,7 @@ internal fun RecordsBodyWeightSection(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = glassCardElevation(),
+        shadowElevation = premiumCardElevation(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -105,7 +105,7 @@ internal fun RecordsBodyWeightSection(
                         onClick = { bodyRange = key },
                         label = { Text(label, fontSize = 12.sp) },
                         shape = Pill,
-                        modifier = Modifier.height(38.dp),
+                        modifier = Modifier.height(48.dp),
                     )
                 }
             }

@@ -38,7 +38,6 @@ import pl.cksslavia.slavsztanga.BuildConfig
 import pl.cksslavia.slavsztanga.util.Clubs
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.AccentSelector
-import pl.cksslavia.slavsztanga.ui.StyleSelector
 import pl.cksslavia.slavsztanga.ui.ThemeModeSelector
 import pl.cksslavia.slavsztanga.ui.successColor
 import pl.cksslavia.slavsztanga.ui.warningColor
@@ -52,8 +51,6 @@ Card {
     ThemeModeSelector()
     Text("Akcent aplikacji", fontWeight = FontWeight.Bold, fontSize = 15.sp)
     AccentSelector()
-    Text("Styl interfejsu", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-    StyleSelector()
     Text(
         "Aplikacja trenera domyślnie startuje w ciemnym motywie. Systemowy podąża za ustawieniem telefonu, a wybór zapisuje się na tym urządzeniu.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -100,7 +97,7 @@ Card {
             fontSize = 14.sp,
         )
     }
-    OutlinedButton(onClick = { model.logout() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(46.dp)) {
+    OutlinedButton(onClick = { model.logout() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
         Icon(Icons.Filled.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error)
         Spacer(Modifier.width(8.dp))
         Text("Wyloguj się", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)

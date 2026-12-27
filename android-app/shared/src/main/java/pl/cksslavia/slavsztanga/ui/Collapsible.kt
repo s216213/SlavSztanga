@@ -41,7 +41,7 @@ fun rememberSectionOpen(id: String, defaultOpen: Boolean = true): Pair<Boolean, 
 fun CollapsibleHeader(id: String, title: String, count: Int? = null, content: @Composable () -> Unit) {
     val (open, toggle) = rememberSectionOpen(id)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { toggle() }.padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { toggle() }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

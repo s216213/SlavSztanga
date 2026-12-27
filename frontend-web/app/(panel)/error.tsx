@@ -45,7 +45,7 @@ export default function PanelError({
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 text-sm font-bold text-ink transition hover:opacity-90"
+          className="inline-flex min-h-12 items-center rounded-full bg-accent px-6 text-[15px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition-colors hover:bg-[var(--accent-hover)] active:scale-[0.98]"
         >
           Odśwież stronę
         </button>
@@ -53,7 +53,7 @@ export default function PanelError({
           <button
             type="button"
             onClick={() => retry()}
-            className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-bold transition hover:bg-accent/10"
+            className="inline-flex min-h-12 items-center rounded-full border border-line bg-card px-6 text-[15px] font-bold transition-colors hover:bg-ink active:bg-raised"
           >
             Spróbuj ponownie
           </button>
