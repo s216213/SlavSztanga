@@ -81,11 +81,33 @@ internal fun TrainerViewModel.editRecord(
     }
 }
 
+/** Trener usuwa na stałe rekord zawodnika. */
+internal fun TrainerViewModel.deleteRecord(
+    recordId: String,
+    onDone: () -> Unit,
+) {
+    if (busy) return
+    viewModelScope.launch {
+        busy = true
+        try {
+            api.deleteRecord(recordId)
+            toast("Rekord usunięty.")
+            onDone()
+            refresh()
+        } catch (e: Exception) {
+            toast(ApiErrors.message(e, "Nie udało się usunąć rekordu."))
+        } finally {
+            busy = false
+        }
+    }
+}
+
 @Composable
 internal fun RecordHistorySection(
     records: List<RecordHistoryRow>,
     busy: Boolean,
     onEdit: (RecordHistoryRow) -> Unit,
+    onDelete: (RecordHistoryRow) -> Unit,
 ) {
     Text("Historia rekordów", fontWeight = FontWeight.Bold, fontSize = 14.sp)
     if (records.isEmpty()) {
@@ -122,6 +144,18 @@ internal fun RecordHistorySection(
                         shape = Pill,
                         modifier = Modifier.height(48.dp),
                     ) { Text("Edytuj", fontWeight = FontWeight.Bold) }
+                    OutlinedButton(
+                        onClick = { onDelete(record) },
+                        enabled = !busy,
+                        shape = Pill,
+                        modifier = Modifier.height(48.dp),
+                    ) {
+                        Text(
+                            "Usuń",
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         }

@@ -60,6 +60,7 @@ pub fn router() -> Router<AppState> {
             axum::routing::patch(patch_record).delete(archive_record),
         )
         .route("/records/{id}/restore", post(restore_record))
+        .route("/records/{id}/permanent", delete(delete_record_permanent))
         .route("/logs/{id}/comments", post(comment_log))
         .route("/search", get(search))
         .route("/athletes/{id}/plan-preview", get(plan_preview))

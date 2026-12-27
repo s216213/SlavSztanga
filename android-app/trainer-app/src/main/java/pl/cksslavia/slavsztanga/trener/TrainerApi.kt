@@ -165,6 +165,10 @@ interface TrainerApi {
     @PATCH("api/v1/records/{id}")
     suspend fun editRecord(@Path("id") id: String, @Body body: EditRecordBody)
 
+    /** Trwałe usunięcie rekordu zawodnika (backend: DELETE /records/{id}/permanent). */
+    @DELETE("api/v1/records/{id}/permanent")
+    suspend fun deleteRecord(@Path("id") id: String)
+
     @POST("api/v1/plans/{id}/assign")
     suspend fun assign(@Path("id") id: String, @Body body: AssignBody): AssignedOut
 

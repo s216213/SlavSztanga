@@ -357,6 +357,11 @@ paths:
       summary: Potwierdzenie rekordu z serii
       responses:
         "200": { description: Bój i odznaki }
+  /records/{id}/permanent:
+    delete:
+      summary: Trwałe usunięcie rekordu (zawodnik własny, trener podopiecznego)
+      responses:
+        "200": { description: OK }
   /body-weight:
     get:
       summary: Masa ciała

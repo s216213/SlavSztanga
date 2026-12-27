@@ -454,6 +454,37 @@ pub(super) async fn restore_record(
     Ok(Json(json!({"ok": true})))
 }
 
+/// Trwałe usunięcie rekordu (web/Android: „Usuń”). Osobne od archiwizacji
+/// (`DELETE /records/{id}` + restore): wiersz znika z bazy, a bieżący
+/// rekord przelicza się z pozostałej historii. Dostęp jak przy edycji:
+/// zawodnik własny, trener podopiecznego, admin klubu, superadmin.
+pub(super) async fn delete_record_permanent(
+    State(state): State<AppState>,
+    Ready(actor): Ready,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let row = record_owner(&state, id).await?;
+    require_athlete(&state, &actor, row.0).await?;
+    let mut tx = state.pool.begin().await?;
+    dbq!(
+        execute,
+        tx tx,
+        "delete from personal_records where id = $1",
+        id
+    )?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor.id,
+        "delete_permanent",
+        "personal_record",
+        Some(id),
+        json!({"athlete_id": row.0, "lift": row.1, "weight_kg": row.2}),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"ok": true})))
+}
+
 /// (athlete_id, lift, weight_kg, archived_at) rekordu.
 pub(super) async fn record_owner(
     state: &AppState,

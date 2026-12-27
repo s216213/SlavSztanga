@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -68,6 +69,7 @@ private fun AthletesContent(model: TrainerViewModel) {
     var recordFormOpen by remember { mutableStateOf(false) }
     var recordHistory by remember { mutableStateOf<List<RecordHistoryRow>>(emptyList()) }
     var editingRecord by remember { mutableStateOf<RecordHistoryRow?>(null) }
+    var deletingRecord by remember { mutableStateOf<RecordHistoryRow?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(selected?.userId) {
         form = selected?.let { model.athleteForm(it.userId) }
@@ -186,6 +188,7 @@ private fun AthletesContent(model: TrainerViewModel) {
                         records = recordHistory,
                         busy = model.busy,
                         onEdit = { editingRecord = it },
+                        onDelete = { deletingRecord = it },
                     )
                     val trendPoints = form?.trend.orEmpty().filter { it.sinclair != null }
                     if (trendPoints.size >= 2) {
@@ -299,6 +302,39 @@ private fun AthletesContent(model: TrainerViewModel) {
                                     form = model.athleteForm(athlete.userId)
                                     recordHistory = model.athleteRecords(athlete.userId)
                                 }
+                            }
+                        },
+                    )
+                }
+                deletingRecord?.let { record ->
+                    AlertDialog(
+                        onDismissRequest = { deletingRecord = null },
+                        title = { Text("Usunąć rekord na stałe?") },
+                        text = {
+                            Text(
+                                "${athlete.displayName}: ${liftLabel(record.lift)} ${kg(record.weightKg)} " +
+                                    "z ${record.achievedOn}. Tego nie da się cofnąć, a bieżący rekord " +
+                                    "przeliczy się z pozostałej historii.",
+                            )
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    model.deleteRecord(record.id) {
+                                        deletingRecord = null
+                                        scope.launch {
+                                            form = model.athleteForm(athlete.userId)
+                                            recordHistory = model.athleteRecords(athlete.userId)
+                                        }
+                                    }
+                                },
+                                enabled = !model.busy,
+                                shape = Pill,
+                            ) { Text("Usuń") }
+                        },
+                        dismissButton = {
+                            OutlinedButton(onClick = { deletingRecord = null }, shape = Pill) {
+                                Text("Anuluj")
                             }
                         },
                     )

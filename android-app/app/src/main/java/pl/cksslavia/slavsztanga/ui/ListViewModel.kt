@@ -96,6 +96,7 @@ class ListViewModel @Inject constructor(
     var recordsError by mutableStateOf<String?>(null)
     var savingBody by mutableStateOf(false)
     var deletingBodyDate by mutableStateOf<String?>(null)
+    var deletingRecordId by mutableStateOf<String?>(null)
     // true tylko do pierwszego wyniku; ekrany pokazują wtedy skeleton
     // zamiast mylącego stanu pustego („Brak wpisów" przed wczytaniem).
     var loading by mutableStateOf(true)
@@ -149,6 +150,22 @@ class ListViewModel @Inject constructor(
             }
         }
         loading = false
+    }
+
+    /** Trwałe usunięcie własnego rekordu; po sukcesie odświeża listę. */
+    fun deleteRecord(id: String) {
+        if (deletingRecordId != null) return
+        viewModelScope.launch {
+            deletingRecordId = id
+            info = null
+            runCatching { api.deleteRecord(id) }
+                .onSuccess {
+                    info = "Usunięto rekord."
+                    loadRecords()
+                }
+                .onFailure { info = "Nie udało się usunąć rekordu. Spróbuj ponownie." }
+            deletingRecordId = null
+        }
     }
 
     fun loadRanking() = viewModelScope.launch {

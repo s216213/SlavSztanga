@@ -137,6 +137,21 @@ export function RecordsScreen() {
     }
   }
 
+  async function deleteRecord(row: { id: string; lift: string; weight_kg: number; achieved_on: string }) {
+    const label = `${lifts[row.lift] ?? row.lift} ${formatKg(row.weight_kg)} kg z ${row.achieved_on}`;
+    const ok = await feedback.confirm(
+      `Usunąć na stałe rekord ${label}? Tego nie da się cofnąć, a bieżący rekord przeliczy się z pozostałej historii.`,
+    );
+    if (!ok) return;
+    try {
+      await api(`/records/${row.id}/permanent`, { method: "DELETE" });
+      feedback.toast("Usunięto rekord");
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.error);
+    }
+  }
+
   if (!data && !error) return <Pending />;
   const current = data?.current;
   const cards = ["snatch", "clean_and_jerk", "total", "back_squat", "front_squat", "deadlift"] as const;
@@ -341,8 +356,11 @@ export function RecordsScreen() {
                 >
                   Edytuj
                 </Button>
-                <Button tone="danger" onClick={() => void removeRecord(row.id)}>
+                <Button tone="line" onClick={() => void removeRecord(row.id)}>
                   {t.archive}
+                </Button>
+                <Button tone="danger" onClick={() => void deleteRecord(row)}>
+                  Usuń
                 </Button>
               </div>
             ) : null}

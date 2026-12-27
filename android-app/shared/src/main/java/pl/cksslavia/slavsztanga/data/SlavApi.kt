@@ -68,6 +68,10 @@ interface SlavApi {
     @POST("api/v1/records/confirm")
     suspend fun confirm(@Body body: ConfirmBody): LogWrite
 
+    /** Trwałe usunięcie własnego rekordu (backend: DELETE /records/{id}/permanent). */
+    @DELETE("api/v1/records/{id}/permanent")
+    suspend fun deleteRecord(@Path("id") id: String)
+
     @GET("api/v1/me")
     suspend fun me(): MeView
 

@@ -8,6 +8,10 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.9.48 — 2026-12-27
+
+- Usuwanie rekordów na stałe w webie oraz apkach zawodnika i trenera, z potwierdzeniem. Archiwizacja rekordu w webie zostaje bez zmian.
+
 ## 1.9.47 — 2026-12-27
 
 - Naprawione Rekordy, Statystyki i Historia zawodnika w webie trenera — nie przekierowują już na pulpit.

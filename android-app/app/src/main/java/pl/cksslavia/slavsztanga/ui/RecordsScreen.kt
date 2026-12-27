@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,7 +34,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -104,6 +108,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
             if (snatch != null && cleanAndJerk != null) snatch + cleanAndJerk else null
         }
     }
+    var deletingRecord by remember { mutableStateOf<pl.cksslavia.slavsztanga.data.RecordHistory?>(null) }
     val bodyEntries = model.bodyEntries.sortedBy { it.recordedOn }
     val latestBody = bodyEntries.lastOrNull()
     val previousBody = bodyEntries.dropLast(1).lastOrNull()
@@ -353,10 +358,48 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                                         Text(shortPolishDate(row.achievedOn), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                                     }
                                     Text(kgText(row.weightKg), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                                    if (row.lift != "total") {
+                                        OutlinedButton(
+                                            onClick = { deletingRecord = row },
+                                            enabled = model.deletingRecordId == null,
+                                            shape = Pill,
+                                            modifier = Modifier.height(48.dp),
+                                        ) {
+                                            Text("Usuń", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                }
+
+                deletingRecord?.let { row ->
+                    AlertDialog(
+                        onDismissRequest = { deletingRecord = null },
+                        title = { Text("Usunąć rekord na stałe?") },
+                        text = {
+                            Text(
+                                "${liftLabel(row.lift)} ${kgText(row.weightKg)} z ${shortPolishDate(row.achievedOn)}. " +
+                                    "Tego nie da się cofnąć, a bieżący rekord przeliczy się z pozostałej historii.",
+                            )
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    model.deleteRecord(row.id)
+                                    deletingRecord = null
+                                },
+                                enabled = model.deletingRecordId == null,
+                                shape = Pill,
+                            ) { Text("Usuń") }
+                        },
+                        dismissButton = {
+                            OutlinedButton(onClick = { deletingRecord = null }, shape = Pill) {
+                                Text("Anuluj")
+                            }
+                        },
+                    )
                 }
 
                 RecordsBodyWeightSection(model, bodyEntries, latestBody, bodyDelta, current?.bodyWeightKg)
