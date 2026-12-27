@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.trener
 
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -188,10 +189,6 @@ private fun RankingPage(model: TrainerViewModel) {
         // Kalkulator działa lokalnie, niezależnie od danych rankingu.
         SinclairCalculatorCard()
         TeamSinclairSection(model)
-        if (ranked.isNotEmpty()) {
-            RankingPodium(ranked.take(3))
-            SectionTitle("Klasyfikacja")
-        }
 if (ranked.isEmpty()) {
     EmptyState(
         Icons.Filled.EmojiEvents,
@@ -199,6 +196,10 @@ if (ranked.isEmpty()) {
         "Miejsca i medale pojawią się, gdy zawodnicy będą mieli rekordy dwuboju i masę ciała.",
     )
 }
+        if (ranked.isNotEmpty()) {
+            CollapsibleHeader("trainer-ranking-classification", "Klasyfikacja", count = ranked.size) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            RankingPodium(ranked.take(3))
 ranked.forEachIndexed { index, row ->
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -242,8 +243,12 @@ ranked.forEachIndexed { index, row ->
         }
     }
 }
+            }
+            }
+        }
 if (unranked.isNotEmpty()) {
-    Text("Bez wyniku", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    CollapsibleHeader("trainer-ranking-unranked", "Bez wyniku", count = unranked.size) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     unranked.forEach { row ->
         Card {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -266,6 +271,7 @@ if (unranked.isNotEmpty()) {
             }
         }
     }
-}
+    }
+    }
     }
 }

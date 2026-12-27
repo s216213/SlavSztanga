@@ -1,4 +1,5 @@
 "use client";
+import { CollapsibleBlock } from "@/components/collapsible";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -156,7 +157,7 @@ export function RankingScreen() {
           onAction={() => setGroupFilter("")}
         />
       ) : (
-        <>
+        <CollapsibleBlock title="Klasyfikacja" subtitle="Dwubój i punkty Sinclair" count={visibleRows.length} className="flex flex-col gap-5">
           {showRankingPodium(classified) ? (
             <section aria-label="Podium" className="relative overflow-hidden rounded-[28px] border border-line bg-card px-4 pt-6 shadow-[var(--shadow-raised)] sm:px-8">
               <div className="relative mx-auto grid max-w-2xl grid-cols-3 items-end gap-2 sm:gap-4">
@@ -289,7 +290,7 @@ export function RankingScreen() {
               ))}
             </div>
           </div>
-        </>
+        </CollapsibleBlock>
       )}
 
       {coach ? <TeamSinclairCard hideContributions /> : null}
@@ -346,14 +347,7 @@ export function RankingScreen() {
         </Card>
       ) : null}
 
-      <section aria-label="Rankingi okresowe">
-        <div className="mb-3 flex items-end gap-4 px-1">
-          <div>
-            <p className="text-[11px] font-black tracking-[0.2em] text-accent-text uppercase">Ten miesiąc</p>
-            <h2 className="mt-1 text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">Rankingi okresowe</h2>
-          </div>
-          <span aria-hidden className="mb-2 hidden h-px flex-1 bg-[linear-gradient(90deg,var(--line),transparent)] sm:block" />
-        </div>
+      <CollapsibleBlock title="Rankingi okresowe" subtitle="Ten miesiąc">
         <div className="scrollbar-none mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Rankingi okresowe">
           {periodTabs.map((item) => (
             <button
@@ -428,7 +422,7 @@ export function RankingScreen() {
             Bez wyniku w tym okresie (bez miejsca): {unrankedPeriod.map((row) => row.display_name).join(", ")}
           </p>
         ) : null}
-      </section>
+      </CollapsibleBlock>
     </div>
   );
 }

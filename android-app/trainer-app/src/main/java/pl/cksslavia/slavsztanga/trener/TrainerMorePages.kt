@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.trener
 
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,15 @@ import java.util.Locale
 @Composable
 internal fun TeamSinclairSection(model: TrainerViewModel) {
     val team = model.teamSinclair
+    CollapsibleHeader(
+        "trainer-team-sinclair", "Suma Sinclair drużyny",
+        subtitle = if (team != null) {
+            "Sklasyfikowani ${team.classifiedCount}/${team.athletesCount} zawodników · " +
+                "%.1f pkt".format(Locale("pl"), team.totalSinclair)
+        } else {
+            "Brak danych — suma pojawi się po połączeniu z serwerem."
+        },
+    ) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
@@ -59,7 +69,6 @@ internal fun TeamSinclairSection(model: TrainerViewModel) {
                 Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Suma Sinclair drużyny", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                 Text(
                     if (team != null) {
                         "Sklasyfikowani ${team.classifiedCount}/${team.athletesCount} zawodników"
@@ -92,6 +101,7 @@ internal fun TeamSinclairSection(model: TrainerViewModel) {
                 fontSize = 13.sp,
             )
         }
+    }
     }
 }
 

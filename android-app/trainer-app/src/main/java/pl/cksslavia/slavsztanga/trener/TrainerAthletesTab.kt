@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.trener
 
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -162,13 +163,16 @@ private fun AthletesContent(model: TrainerViewModel) {
                             fontSize = 13.sp,
                         )
                         form?.recentPrs?.takeIf { it.isNotEmpty() }?.let { prs ->
-                            Text("Ostatnie rekordy", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            CollapsibleHeader("athlete-recent-records-${athlete.userId}", "Ostatnie rekordy", count = prs.size) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             prs.forEach { pr ->
                                 Text(
                                     "${liftLabel(pr.lift)} ${kg(pr.weightKg)} · ${pr.achievedOn}",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 13.sp,
                                 )
+                            }
+                            }
                             }
                         }
                     } else {
@@ -192,10 +196,10 @@ private fun AthletesContent(model: TrainerViewModel) {
                     )
                     val trendPoints = form?.trend.orEmpty().filter { it.sinclair != null }
                     if (trendPoints.size >= 2) {
-                        ChartHeader(
-                            "Forma i Sinclair (6 mies.)",
-                            trendPoints.last().sinclair?.let { "%.1f pkt".format(Locale("pl"), it) },
-                        )
+                        CollapsibleHeader(
+                            "athlete-form-${athlete.userId}", "Forma i Sinclair (6 mies.)",
+                            subtitle = trendPoints.last().sinclair?.let { "%.1f pkt".format(Locale("pl"), it) },
+                        ) {
                         GradientLineChart(
                             values = trendPoints.map { it.sinclair ?: 0.0 },
                             chartDescription = "Trend Sinclair zawodnika ${athlete.displayName} " +
@@ -203,10 +207,11 @@ private fun AthletesContent(model: TrainerViewModel) {
                             scaleFromZero = false,
                             heightDp = 140,
                         )
+                        }
                     }
                     val heatmap = form?.attendance?.heatmap.orEmpty()
                     if (heatmap.isNotEmpty()) {
-                        Text("Heatmapa obecności", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        CollapsibleHeader("athlete-heatmap-${athlete.userId}", "Heatmapa obecności") {
                         AttendanceHeatmap(
                             marks = heatmap.mapNotNull { mark ->
                                 runCatching { LocalDate.parse(mark.date) }.getOrNull()?.let { date ->
@@ -219,16 +224,13 @@ private fun AthletesContent(model: TrainerViewModel) {
                                 }
                             }.toMap(),
                         )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text("Obecność dziś", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        if (mark?.auto == true && mark.present == false && mark.excused != true) {
-                            Badge("auto", warningColor())
                         }
                     }
+                    CollapsibleHeader(
+                        "athlete-attendance-today-${athlete.userId}", "Obecność dziś",
+                        subtitle = if (mark?.auto == true && mark.present == false && mark.excused != true) "auto" else null,
+                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (mark?.auto == true && mark.present == false && mark.excused != true) {
                         Text(
                             "Nieobecność oznaczona automatycznie po treningu z harmonogramu — " +
@@ -238,6 +240,8 @@ private fun AthletesContent(model: TrainerViewModel) {
                         )
                     }
                     AttendanceActions(model, athlete.userId)
+                    }
+                    }
                     val muted = athlete.userId in model.mutedAthleteIds
                     Row(
                         Modifier.fillMaxWidth(),
@@ -264,8 +268,9 @@ private fun AthletesContent(model: TrainerViewModel) {
                     }
                     // Ważenie: status masy vs kategoria (flaga weigh_in).
                     if (LocalFeatureFlags.current.weighInReminders) {
-                        Text("Ważenie", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        WeighStatusChip(form?.current?.bodyWeightKg, athlete.weightCategory)
+                        CollapsibleHeader("athlete-weigh-in-${athlete.userId}", "Ważenie") {
+                            WeighStatusChip(form?.current?.bodyWeightKg, athlete.weightCategory)
+                        }
                     }
                     StatsSection(athlete.userId, athlete.displayName)
                     StartsSection(athlete.userId, athlete.displayName, canAdd = true)

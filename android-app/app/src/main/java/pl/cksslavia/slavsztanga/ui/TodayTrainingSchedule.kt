@@ -63,6 +63,14 @@ internal fun AthleteTrainingScheduleCard(entries: List<TrainingScheduleEntry>) {
     }
     val scope = entries.firstNotNullOfOrNull { it.groupName ?: it.clubName }
 
+    CollapsibleHeader(
+        "today-schedule", "Harmonogram treningów", count = entries.size,
+        action = {
+            OutlinedButton(onClick = { open = true }, shape = Pill) {
+                Text("Szczegóły", fontWeight = FontWeight.Bold)
+            }
+        },
+    ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -84,7 +92,6 @@ internal fun AthleteTrainingScheduleCard(entries: List<TrainingScheduleEntry>) {
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Harmonogram treningów", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(
                     if (todayEntries.isNotEmpty()) {
                         "Dziś ${todayEntries.joinToString(", ") { it.hours() }} · $summary"
@@ -106,10 +113,8 @@ internal fun AthleteTrainingScheduleCard(entries: List<TrainingScheduleEntry>) {
                     )
                 }
             }
-            OutlinedButton(onClick = { open = true }, shape = Pill) {
-                Text("Szczegóły", fontWeight = FontWeight.Bold)
-            }
         }
+    }
     }
 
     if (open) {

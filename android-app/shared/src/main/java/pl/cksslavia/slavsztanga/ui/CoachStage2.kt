@@ -93,17 +93,16 @@ class CoachStage2ViewModel @Inject constructor(private val api: SlavApi) : ViewM
 fun CoachStage2Section(model: CoachStage2ViewModel = hiltViewModel()) {
     LaunchedEffect(Unit) { model.load() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Progresja", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+        CollapsibleHeader(
+            "coach-progression", "Propozycje progresji",
+            count = model.proposals.size,
+            subtitle = if (model.proposals.isNotEmpty()) "${model.proposals.size} do decyzji" else null,
+        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         model.message?.let {
             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
         Stage2Card {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Propozycje progresji", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                if (model.proposals.isNotEmpty()) {
-                    Pill("${model.proposals.size} do decyzji", infoColor())
-                }
-            }
             Text(
                 "Z zaliczonych i nieudanych serii dziennika z ostatnich 14 dni. Nic nie zmienia " +
                     "się samo — akceptacja stosuje ciężar w przypisaniach na najbliższe 7 dni.",
@@ -192,6 +191,7 @@ fun CoachStage2Section(model: CoachStage2ViewModel = hiltViewModel()) {
                 }
             }
         }
-
+        }
+        }
     }
 }

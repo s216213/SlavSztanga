@@ -1,5 +1,8 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { CollapsibleBlock } from "@/components/collapsible";
+
 export const weekdays = [
   ["1", "Poniedziałek"],
   ["2", "Wtorek"],
@@ -14,11 +17,20 @@ export function SectionHeading({
   eyebrow,
   title,
   hint,
+  children,
 }: {
   eyebrow: string;
   title: string;
   hint?: string;
+  children?: ReactNode;
 }) {
+  if (children) {
+    return (
+      <CollapsibleBlock title={title} subtitle={hint ?? eyebrow} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4">{children}</div>
+      </CollapsibleBlock>
+    );
+  }
   return (
     <div className="flex items-end gap-4 px-1">
       <div className="min-w-0">

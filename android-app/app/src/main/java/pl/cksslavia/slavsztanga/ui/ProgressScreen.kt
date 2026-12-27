@@ -48,7 +48,7 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                 SkeletonBlock(200.dp)
                 SkeletonBlock(120.dp)
             } else {
-                Text("Obciążenie tygodnia", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                CollapsibleHeader("progress-week-load", "Obciążenie tygodnia") {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (weeks.isEmpty()) {
@@ -66,7 +66,8 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         }
                     }
                 }
-                Text("Trend dwuboju", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                CollapsibleHeader("progress-total-trend", "Trend dwuboju") {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (trend.size < 2) {
@@ -117,7 +118,8 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         }
                     }
                 }
-                Text("Forma i Sinclair", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                CollapsibleHeader("progress-sinclair", "Forma i Sinclair") {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val sinclairPoints = model.sinclairHistory.filter { it.sinclair != null }
@@ -152,7 +154,8 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         }
                     }
                 }
-                Text("Heatmapa obecności", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                CollapsibleHeader("progress-attendance-heatmap", "Heatmapa obecności") {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (model.progressAttendance.isEmpty()) {
@@ -176,7 +179,8 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         }
                     }
                 }
-                Text("Objętość treningów", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                CollapsibleHeader("progress-volume", "Objętość treningów") {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (model.volumes.isEmpty()) {
@@ -196,6 +200,7 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                             }
                         }
                     }
+                }
                 }
             }
         }

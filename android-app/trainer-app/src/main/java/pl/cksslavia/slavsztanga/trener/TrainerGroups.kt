@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.trener
 
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -108,8 +109,8 @@ internal fun GroupsContent(model: TrainerViewModel) {
                 ) { Text("Przypisz zawodników", fontWeight = FontWeight.Bold) }
             }
         }
+        CollapsibleHeader("trainer-new-group", "Nowa grupa") {
         Card {
-            Text("Nowa grupa", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             OutlinedTextField(
                 newName,
                 { newName = it },
@@ -127,6 +128,7 @@ internal fun GroupsContent(model: TrainerViewModel) {
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = Pill,
             ) { Text("Utwórz grupę", fontWeight = FontWeight.Bold) }
+        }
         }
     }
     renameTarget?.let { group ->

@@ -1,4 +1,5 @@
 "use client";
+import { CollapsibleBlock } from "@/components/collapsible";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -120,7 +121,7 @@ export function TodayScreen() {
             {readOnly ? <p className="mt-2 text-xs text-faint">Podgląd jako zawodnik — tylko odczyt.</p> : null}
           </Card>
 
-          <section aria-label="Ćwiczenia" className="flex flex-col gap-2">
+          <CollapsibleBlock title="Ćwiczenia" count={drafts.length} className="flex flex-col gap-2">
             {drafts.map((row, index) => {
               const done = logged.has(row.item.item_id);
               const status = row.skipped ? "Pominięte" : done ? "Zalogowane" : index === nextIndex && started ? "Następne" : "Do wykonania";
@@ -146,7 +147,7 @@ export function TodayScreen() {
                 </div>
               );
             })}
-          </section>
+          </CollapsibleBlock>
 
           <Button tone="line" className="min-h-12" disabled={readOnly} onClick={() => setFinishOpen(true)}>
             {saved ? "Zapisano — zakończ / popraw" : "Zakończ i zapisz trening"}

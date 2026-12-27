@@ -12,6 +12,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useFeedback } from "@/components/feedback";
 import { Modal } from "@/components/modal";
 import { Badge, Banner, Button, Card, Empty, Field, Icon, Pending, fieldClass } from "@/components/ui";
+import { CollapsibleBlock } from "@/components/collapsible";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import type { Club, Group, TrainingScheduleEntry } from "@/lib/types";
@@ -235,27 +236,22 @@ export function TrainingScheduleCard() {
   );
 
   return (
-    <section aria-label="Harmonogram treningów">
-      <div className="mb-4 flex items-end gap-4 px-1">
-        <div className="min-w-0">
-          <p className="text-[11px] font-black tracking-[0.2em] text-accent-text uppercase">
-            Automatyczne nieobecności
-          </p>
-          <h2 className="mt-1 text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">
-            Harmonogram treningów
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-mute">
-            Stałe dni i godziny treningów klubu albo grupy. Po zakończeniu treningu
-            zawodnicy bez oznaczenia dostają nieobecność z badge „auto” — możesz ją
-            potem zmienić na obecność albo usprawiedliwienie na liście powyżej.
-          </p>
-        </div>
-        <span aria-hidden className="mb-2 hidden h-px flex-1 bg-[linear-gradient(90deg,var(--line),transparent)] sm:block" />
+    <CollapsibleBlock
+      title="Harmonogram treningów"
+      subtitle="Automatyczne nieobecności po treningu"
+      count={sorted.length}
+      action={(
         <Button onClick={startAdd}>
           <Icon name="plus" />
           Dodaj trening
         </Button>
-      </div>
+      )}
+    >
+      <p className="mb-4 max-w-2xl text-sm leading-relaxed text-mute">
+        Stałe dni i godziny treningów klubu albo grupy. Po zakończeniu treningu
+        zawodnicy bez oznaczenia dostają nieobecność z badge „auto” — możesz ją
+        potem zmienić na obecność albo usprawiedliwienie na liście powyżej.
+      </p>
 
       {error ? (
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -468,6 +464,6 @@ export function TrainingScheduleCard() {
           </div>
         </form>
       </Modal>
-    </section>
+    </CollapsibleBlock>
   );
 }

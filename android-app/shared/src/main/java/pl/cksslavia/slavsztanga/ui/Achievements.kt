@@ -74,6 +74,7 @@ fun AchievementsList(medals: List<Medal>, loading: Boolean, modifier: Modifier =
     val earned = medals.filter { it.earned }
     val locked = medals.filter { !it.earned }.sortedByDescending { medalRatio(it) }
     var selected by remember { mutableStateOf<Medal?>(null) }
+    val (achievementsOpen, toggleAchievements) = rememberSectionOpen("achievements")
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
@@ -102,6 +103,10 @@ fun AchievementsList(medals: List<Medal>, loading: Boolean, modifier: Modifier =
             }
         }
         if (medals.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CollapsibleHeaderRow(achievementsOpen, toggleAchievements, "Osiągnięcia", count = medals.size)
+            }
+            if (achievementsOpen) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -158,6 +163,7 @@ fun AchievementsList(medals: List<Medal>, loading: Boolean, modifier: Modifier =
             }
             items(earned + locked, key = { it.id }) { medal ->
                 AchievementBadgeTile(medal) { selected = medal }
+            }
             }
         }
     }

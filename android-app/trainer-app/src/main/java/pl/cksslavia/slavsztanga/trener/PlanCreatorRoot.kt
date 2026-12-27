@@ -1,5 +1,7 @@
 package pl.cksslavia.slavsztanga.trener
 
+import pl.cksslavia.slavsztanga.ui.rememberSectionOpen
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeaderRow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -164,6 +166,9 @@ private fun PlanHub(
     // Wyraźny podział jak w webie: treningi jednodniowe vs plany długoterminowe.
     var section by remember { mutableStateOf("day") }
     var confirmDeleteProgram by remember { mutableStateOf<pl.cksslavia.slavsztanga.data.ProgramSummary?>(null) }
+    val (programsOpen, togglePrograms) = rememberSectionOpen("trainer-plans-programs")
+    val (dayPlansOpen, toggleDayPlans) = rememberSectionOpen("trainer-plans-day")
+    val (templatesOpen, toggleTemplates) = rememberSectionOpen("trainer-plans-templates")
     val visiblePlans = model.plans.filter { plan ->
         val matchesQuery = query.isBlank() ||
             plan.name.contains(query, ignoreCase = true) ||
@@ -206,6 +211,10 @@ private fun PlanHub(
             }
         }
         if (section == "longterm") {
+            item {
+                CollapsibleHeaderRow(programsOpen, togglePrograms, "Plany długoterminowe", count = model.programs.size)
+            }
+            if (programsOpen) {
             item {
                 CreatorHero(
                     title = "Plany długoterminowe",
@@ -315,8 +324,13 @@ private fun PlanHub(
                     }
                 }
             }
+            }
         }
         if (section == "day") {
+        item {
+            CollapsibleHeaderRow(dayPlansOpen, toggleDayPlans, "Treningi jednodniowe", count = visiblePlans.size)
+        }
+        if (dayPlansOpen) {
         item {
             CreatorHero(
                 title = "Treningi jednodniowe",
@@ -394,29 +408,24 @@ private fun PlanHub(
                 )
             }
         }
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Szablony tygodnia", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-                    Text(
-                        "Ułóż plany na 1–7 dni i przypisuj cały tydzień naraz.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
-                    )
-                }
-                if (model.templates.isNotEmpty()) {
-                    OutlinedButton(onClick = onNewTemplate, shape = Pill, modifier = Modifier.height(48.dp)) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Nowy", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
         }
+        item {
+            CollapsibleHeaderRow(
+                templatesOpen, toggleTemplates, "Szablony tygodnia",
+                count = model.templates.size,
+                subtitle = "Ułóż plany na 1–7 dni i przypisuj cały tydzień naraz.",
+                action = if (model.templates.isNotEmpty()) {
+                    {
+                        OutlinedButton(onClick = onNewTemplate, shape = Pill, modifier = Modifier.height(48.dp)) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Nowy", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else null,
+            )
+        }
+        if (templatesOpen) {
         if (!model.loading && model.templates.isEmpty()) {
             item {
                 CreatorEmpty(
@@ -446,6 +455,7 @@ private fun PlanHub(
                 Spacer(Modifier.width(8.dp))
                 Text("Kopiuj przypisania tygodnia na następny", fontWeight = FontWeight.Bold)
             }
+        }
         }
         }
         item { Spacer(Modifier.height(20.dp)) }

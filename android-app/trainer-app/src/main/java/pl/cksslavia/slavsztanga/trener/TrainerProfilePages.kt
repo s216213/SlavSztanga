@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.trener
 
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,11 +47,13 @@ import pl.cksslavia.slavsztanga.ui.PlayManualUpdateDialog
 @Composable
 internal fun AppearancePage() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+CollapsibleHeader("trainer-appearance-theme", "Motyw") {
+    Card { ThemeModeSelector() }
+}
+CollapsibleHeader("trainer-appearance-accent", "Akcent aplikacji") {
+    Card { AccentSelector() }
+}
 Card {
-    Text("Motyw", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-    ThemeModeSelector()
-    Text("Akcent aplikacji", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-    AccentSelector()
     Text(
         "Aplikacja trenera domyślnie startuje w ciemnym motywie. Systemowy podąża za ustawieniem telefonu, a wybór zapisuje się na tym urządzeniu.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -132,8 +135,8 @@ internal fun ClubPage(model: TrainerViewModel) {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (model.clubs.size > 1) {
+            CollapsibleHeader("club-context", "Kontekst klubu", count = model.clubs.size) {
             Card {
-                Text("Kontekst klubu", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 model.clubs.forEach { club ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -157,6 +160,7 @@ internal fun ClubPage(model: TrainerViewModel) {
                         }
                     }
                 }
+            }
             }
         }
 
@@ -207,7 +211,8 @@ internal fun ClubPage(model: TrainerViewModel) {
             }
         }
 
-        SectionTitle("Trenerzy klubu")
+        CollapsibleHeader("club-coaches", "Trenerzy klubu", count = detail.coaches.size) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (detail.coaches.isEmpty()) {
             Text("Brak trenerów w klubie.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -258,7 +263,10 @@ internal fun ClubPage(model: TrainerViewModel) {
             }
         }
 
-        SectionTitle("Grupy")
+        }
+        }
+        CollapsibleHeader("club-groups", "Grupy", count = detail.groups.size) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (detail.groups.isEmpty()) {
             Text("Brak grup w tym widoku.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -273,7 +281,10 @@ internal fun ClubPage(model: TrainerViewModel) {
             }
         }
 
-        SectionTitle("Zawodnicy")
+        }
+        }
+        CollapsibleHeader("club-athletes", "Zawodnicy", count = detail.athletes.size) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (detail.athletes.isEmpty()) {
             Text("Brak zawodników w tym widoku.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -296,8 +307,10 @@ internal fun ClubPage(model: TrainerViewModel) {
             }
         }
 
+        }
+        }
         if (detail.canManage) {
-            SectionTitle("Nowe konto trenerskie")
+            CollapsibleHeader("club-new-coach", "Nowe konto trenerskie") {
             Card {
                 OutlinedTextField(
                     value = coachName,
@@ -335,7 +348,8 @@ internal fun ClubPage(model: TrainerViewModel) {
                 }
             }
 
-            SectionTitle("Zaproszenie istniejącego konta")
+            }
+            CollapsibleHeader("club-invite-coach", "Zaproszenie istniejącego konta") {
             Card {
                 OutlinedTextField(
                     value = inviteLogin,
@@ -354,6 +368,7 @@ internal fun ClubPage(model: TrainerViewModel) {
                 ) {
                     Text("Dopisz trenera do klubu")
                 }
+            }
             }
         }
     }

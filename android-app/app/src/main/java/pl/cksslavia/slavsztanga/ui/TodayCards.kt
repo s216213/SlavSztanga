@@ -58,7 +58,7 @@ internal fun WeekPlanCard(sessions: List<ScheduleSession>) {
             ?.let { date -> !date.isBefore(today) && date.isBefore(today.plusDays(7)) } == true
     }
     if (upcoming.isEmpty()) return
-    SectionTitle("Treningi jednodniowe · tydzień")
+    CollapsibleHeader("today-week", "Treningi jednodniowe · tydzień", count = upcoming.size) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -96,11 +96,18 @@ internal fun WeekPlanCard(sessions: List<ScheduleSession>) {
             }
         }
     }
+    }
 }
 
 /** Karta bieżącego programu: blok, tydzień, cel, odliczanie do sprawdzianu. */
 @Composable
 internal fun MyProgramCard(program: MyProgram) {
+    CollapsibleHeader(
+        "today-program", program.name,
+        subtitle = "Plan długoterminowy · tydzień ${program.currentWeek} z ${program.weeks}" +
+            (program.block?.let { " · blok: ${it.name} (tyg. ${it.startWeek}–${it.endWeek})" } ?: "") +
+            if (program.weekGoal.isNotBlank()) " · cel: ${program.weekGoal}" else "",
+    ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -115,20 +122,6 @@ internal fun MyProgramCard(program: MyProgram) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        "PLAN DŁUGOTERMINOWY",
-                        fontWeight = FontWeight.Bold, fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(program.name, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text(
-                        "Tydzień ${program.currentWeek} z ${program.weeks}" +
-                            (program.block?.let {
-                                " · blok: ${it.name} (tyg. ${it.startWeek}–${it.endWeek})"
-                            } ?: "") +
-                            if (program.weekGoal.isNotBlank()) " · cel: ${program.weekGoal}" else "",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
-                    )
                     program.block?.goal?.takeIf { it.isNotBlank() }?.let { goal ->
                         Text(
                             "Cel bloku: $goal",
@@ -166,6 +159,7 @@ internal fun MyProgramCard(program: MyProgram) {
             )
         }
     }
+    }
 }
 
 /** Zawodnik: „Dodaj własny trening" — miejsce, godzina i ćwiczenia ze słownika. */
@@ -188,35 +182,33 @@ internal fun OwnTrainingCard(model: TodayViewModel) {
     var typeMenu by remember { mutableStateOf(false) }
     var exerciseMenu by remember { mutableStateOf(false) }
 
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-        shadowElevation = premiumCardElevation(),
-        modifier = Modifier.fillMaxWidth(),
+    CollapsibleHeader(
+        "today-own-training", "Własny trening",
+        subtitle = "Siłownia publiczna, dom albo inne miejsce",
+        action = {
+            OutlinedButton(
+                onClick = {
+                    open = true
+                    model.loadExercises()
+                },
+                shape = Pill,
+                modifier = Modifier.height(48.dp),
+            ) { Text("Dodaj", fontWeight = FontWeight.Bold) }
+        },
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Własny trening", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text(
-                        "Siłownia publiczna, dom albo inne miejsce. Sesję pozaklubową potwierdza trener.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
-                    )
-                }
-                OutlinedButton(
-                    onClick = {
-                        open = true
-                        model.loadExercises()
-                    },
-                    shape = Pill,
-                    modifier = Modifier.height(48.dp),
-                ) { Text("Dodaj własny trening", fontWeight = FontWeight.Bold) }
-            }
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+            shadowElevation = premiumCardElevation(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                "Sesję pozaklubową potwierdza trener. Dodaj miejsce, godzinę i ćwiczenia ze słownika.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(16.dp),
+            )
         }
     }
     if (open) {

@@ -285,22 +285,7 @@ fun InboxScreen(
                         if (rows.isNotEmpty()) {
                             item(key = "group-$group") {
                                 val (open, toggle) = groupOpen.getValue(group)
-                                Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                        .clickable { toggle() }.padding(top = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = if (open) "Zwiń $group" else "Rozwiń $group",
-                                        modifier = Modifier.rotate(if (open) 90f else 0f),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(group, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("  ${rows.size}", fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                                CollapsibleHeaderRow(open, toggle, group, count = rows.size)
                             }
                             if (groupOpen.getValue(group).first) items(rows, key = { it.id }) { item ->
                                 NotificationCard(

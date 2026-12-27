@@ -227,17 +227,11 @@ fun MonthlyReportCard(
     val context = LocalContext.current
     LaunchedEffect(coach) { model.start(coach) }
     ReportCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Filled.PictureAsPdf, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f)) {
-                Text("Raport miesięczny", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                Text(
-                    "Frekwencja, rekordy, Sinclair i wykresy — PDF z serwera.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
-                )
-            }
-        }
+        CollapsibleHeader(
+            "monthly-report", "Raport miesięczny",
+            subtitle = "Frekwencja, rekordy, Sinclair i wykresy — PDF z serwera.",
+        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
         if (coach && model.athletes.isNotEmpty()) {
             Row(
@@ -349,7 +343,7 @@ fun MonthlyReportCard(
                 }
             }
 
-            Text("Objętość tygodniowa", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            CollapsibleHeader("report-weekly-volume", "Objętość tygodniowa") {
             val maxVolume = (report.weeks.maxOfOrNull { it.volumeKg } ?: 1.0).coerceAtLeast(1.0)
             Row(
                 Modifier
@@ -384,14 +378,16 @@ fun MonthlyReportCard(
                     }
                 }
             }
+            }
             if (report.sinclairPoints.size > 1) {
-                Text("Dwubój i Sinclair", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                CollapsibleHeader("report-total-sinclair", "Dwubój i Sinclair") {
                 GradientLineChart(
                     values = report.sinclairPoints.map { it.totalKg },
                     chartDescription = "Dwubój: ostatni ${kgLabel(report.totalKg)}, " +
                         "Sinclair ${report.sinclair?.let { "%.1f".format(it) } ?: "—"} pkt",
                     heightDp = 130,
                 )
+                }
             }
             report.topExercises.take(4).forEach { exercise ->
                 Row(Modifier.fillMaxWidth()) {
@@ -426,5 +422,7 @@ fun MonthlyReportCard(
             }
         }
         Spacer(Modifier.height(2.dp))
+        }
+        }
     }
 }

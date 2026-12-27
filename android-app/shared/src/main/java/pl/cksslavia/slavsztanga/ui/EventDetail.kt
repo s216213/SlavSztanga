@@ -139,6 +139,7 @@ internal fun EventDetail(
 private fun AddAthletesCard(event: SportEvent, model: EventsViewModel) {
     var selected by remember(event.id) { mutableStateOf<Set<String>>(emptySet()) }
     val entered = event.entries.map { it.athleteId }.toSet()
+    CollapsibleHeader("event-add-athletes-${event.id}", "Zgłoś zawodników", count = model.athletes.size) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -147,7 +148,6 @@ private fun AddAthletesCard(event: SportEvent, model: EventsViewModel) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Zgłoś zawodników", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text(
                 "Wybrani dostaną powiadomienie personalne i potwierdzą udział w swojej aplikacji.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -196,6 +196,7 @@ private fun AddAthletesCard(event: SportEvent, model: EventsViewModel) {
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) { Text("Zgłoś wybranych (${selected.size})") }
         }
+    }
     }
 }
 

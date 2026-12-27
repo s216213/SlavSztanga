@@ -72,6 +72,9 @@ fun EventsScreen(
     model: EventsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { model.load(trainer) }
+    val (calendarOpen, toggleCalendar) = rememberSectionOpen("events-calendar")
+    val (upcomingOpen, toggleUpcoming) = rememberSectionOpen("events-upcoming")
+    val (pastOpen, togglePast) = rememberSectionOpen("events-past")
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(model) {
         model.toasts.collect { message ->
@@ -136,6 +139,9 @@ fun EventsScreen(
                     }
                 } else {
                     item {
+                        CollapsibleHeaderRow(calendarOpen, toggleCalendar, "Kalendarz", count = model.events.size)
+                    }
+                    if (calendarOpen) item {
                         CalendarGrid(
                             month = month,
                             events = model.events,
@@ -221,17 +227,17 @@ fun EventsScreen(
                             }
                             if (upcoming.isNotEmpty()) {
                                 item {
-                                    Text("Nadchodzące", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    CollapsibleHeaderRow(upcomingOpen, toggleUpcoming, "Nadchodzące", count = upcoming.size)
                                 }
-                                items(upcoming, key = { it.id }) { event ->
+                                if (upcomingOpen) items(upcoming, key = { it.id }) { event ->
                                     EventCard(event) { model.open(event.id) }
                                 }
                             }
                             if (past.isNotEmpty()) {
                                 item {
-                                    Text("Minione i wyniki", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    CollapsibleHeaderRow(pastOpen, togglePast, "Minione i wyniki", count = past.size)
                                 }
-                                items(past, key = { it.id }) { event ->
+                                if (pastOpen) items(past, key = { it.id }) { event ->
                                     EventCard(event) { model.open(event.id) }
                                 }
                             }

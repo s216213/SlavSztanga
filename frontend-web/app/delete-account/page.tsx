@@ -1,3 +1,4 @@
+import { CollapsibleBlock } from "@/components/collapsible";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -57,14 +58,13 @@ export default function DeleteAccountPage() {
         webowej. Obowiązuje od 21 grudnia 2026 r.
       </p>
       {sections.map((section) => (
-        <section key={section.title} className="mb-8">
-          <h2 className="mb-3 text-lg font-semibold">{section.title}</h2>
+        <CollapsibleBlock key={section.title} title={section.title} className="mb-8">
           {section.body.map((paragraph) => (
             <p key={paragraph.slice(0, 40)} className="mb-3 leading-relaxed">
               {paragraph}
             </p>
           ))}
-        </section>
+        </CollapsibleBlock>
       ))}
     </main>
   );

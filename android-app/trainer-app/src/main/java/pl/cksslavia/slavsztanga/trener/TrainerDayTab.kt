@@ -39,6 +39,7 @@ import pl.cksslavia.slavsztanga.ui.premiumCardBorder
 import pl.cksslavia.slavsztanga.ui.premiumCardElevation
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.warningColor
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -97,8 +98,10 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     }
     val unreadRequests = model.requests.filter { it.readAt == null }
     if (!model.salaMode && unreadRequests.isNotEmpty()) {
-        item { SectionTitle("Prośby i zgłoszenia (${unreadRequests.size})") }
-        items(unreadRequests.take(5)) { request ->
+        item {
+            CollapsibleHeader("trainer-day-requests", "Prośby i zgłoszenia", count = unreadRequests.size) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            unreadRequests.take(5).forEach { request ->
             Card(onClick = openInbox) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -117,9 +120,13 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
             }
         }
     }
+            }
+        }
     if (!model.salaMode && model.pendingSessions.isNotEmpty()) {
-        item { SectionTitle("Sesje pozaklubowe do potwierdzenia (${model.pendingSessions.size})") }
-        items(model.pendingSessions) { row ->
+        item {
+            CollapsibleHeader("trainer-day-pending", "Sesje pozaklubowe do potwierdzenia", count = model.pendingSessions.size) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            model.pendingSessions.forEach { row ->
             Card {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -154,12 +161,16 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
             }
         }
     }
+            }
+        }
     val activeStats = model.locationStats.filter {
         it.plannedSessions > 0 || it.volumeKg > 0 || it.attendanceMarked > 0
     }
     if (!model.salaMode && activeStats.isNotEmpty()) {
-        item { SectionTitle("Frekwencja i objętość wg miejsca") }
-        items(activeStats) { stat ->
+        item {
+            CollapsibleHeader("trainer-day-location", "Frekwencja i objętość wg miejsca", count = activeStats.size) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            activeStats.forEach { stat ->
             Card {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stat.locationLabel, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -176,9 +187,13 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
             }
         }
     }
+            }
+        }
     if (!model.salaMode && model.programRealizations.isNotEmpty()) {
-        item { SectionTitle("Realizacja programów") }
-        items(model.programRealizations) { realization ->
+        item {
+            CollapsibleHeader("trainer-day-programs", "Realizacja programów", count = model.programRealizations.size) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            model.programRealizations.forEach { realization ->
             Card {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(realization.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -207,9 +222,13 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
             }
         }
     }
+            }
+        }
     if (!model.salaMode && model.alerts.isNotEmpty()) {
-        item { SectionTitle("Alerty") }
-        items(model.alerts) { alert ->
+        item {
+            CollapsibleHeader("trainer-day-alerts", "Alerty", count = model.alerts.size) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            model.alerts.forEach { alert ->
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = warningColor())
@@ -221,17 +240,19 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
             }
         }
     }
-    item { SectionTitle("Zawodnicy dziś") }
-    if (dash.athletes.isEmpty()) {
-        item {
+            }
+        }
+    item {
+        CollapsibleHeader("trainer-day-athletes", "Zawodnicy dziś", count = dash.athletes.size) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (dash.athletes.isEmpty()) {
             EmptyState(
                 Icons.Filled.People,
                 "Brak zawodników",
                 "Dodaj zawodnika przyciskiem powyżej — konto powstanie od razu na telefonie.",
             )
         }
-    }
-    items(dash.athletes) { athlete ->
+        dash.athletes.forEach { athlete ->
         Card {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(athlete.displayName)
@@ -260,6 +281,9 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
                     Text("Przypisz plan", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+        }
+        }
         }
     }
 }

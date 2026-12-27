@@ -182,7 +182,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                     }
                 }
                 // Statystyki miesiąca + pierścień frekwencji
-                SectionTitle("Ten miesiąc", monthLabel)
+                CollapsibleHeader("attendance-month", "Ten miesiąc", subtitle = monthLabel) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -342,8 +342,9 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                         }
                     }
                 }
+                }
                 // Ostatnie wpisy / pusty stan
-                SectionTitle("Ostatnie wpisy")
+                CollapsibleHeader("attendance-recent", "Ostatnie wpisy", count = model.marks.size) {
                 if (model.marks.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
@@ -407,6 +408,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                             }
                         }
                     }
+                }
                 }
                 Spacer(Modifier.height(8.dp))
             }

@@ -190,6 +190,7 @@ internal fun NotificationCard(
 fun CoachContactCard(model: InboxViewModel = hiltViewModel()) {
     var note by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf<String?>(null) }
+    CollapsibleHeader("coach-contact", "Kontakt z trenerem") {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -198,7 +199,6 @@ fun CoachContactCard(model: InboxViewModel = hiltViewModel()) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Kontakt z trenerem", fontWeight = FontWeight.Bold, fontSize = 17.sp)
             model.info?.let { Text(it, color = successColor(), fontWeight = FontWeight.Medium, fontSize = 14.sp) }
             model.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
             Button(
@@ -241,5 +241,6 @@ fun CoachContactCard(model: InboxViewModel = hiltViewModel()) {
                 ) { Text("Wyślij do trenera", fontWeight = FontWeight.Bold) }
             }
         }
+    }
     }
 }

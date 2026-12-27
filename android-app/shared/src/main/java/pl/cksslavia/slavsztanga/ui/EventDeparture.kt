@@ -65,6 +65,7 @@ internal fun DepartureCard(event: SportEvent, manage: Boolean, model: EventsView
     val valid = parsedDate != null && parsedTime != null &&
         !parsedDate.isBefore(opensDay) && !parsedDate.isAfter(eventDay)
 
+    CollapsibleHeader("event-departure-${event.id}", "Wyjazd na zawody") {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -76,7 +77,6 @@ internal fun DepartureCard(event: SportEvent, manage: Boolean, model: EventsView
             Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Wyjazd na zawody", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             if (event.departureAt != null) {
                 Text(
                     eventWhen(event.departureAt) +
@@ -157,5 +157,6 @@ internal fun DepartureCard(event: SportEvent, manage: Boolean, model: EventsView
                 )
             }
         }
+    }
     }
 }

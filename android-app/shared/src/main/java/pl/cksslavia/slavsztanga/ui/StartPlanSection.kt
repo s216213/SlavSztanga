@@ -190,24 +190,21 @@ fun StartPlanSection(
     var collars by remember(plan?.collarKg) { mutableStateOf((plan?.collarKg ?: 2.5) > 0) }
     var notes by remember(plan?.notes) { mutableStateOf(plan?.notes ?: "") }
 
-    Stage2Card {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Plan startu", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            plan?.let {
-                Pill(
-                    if (it.saved) "Zapisany" else "Tylko podpowiedź",
-                    if (it.saved) successColor() else warningColor(),
-                )
-                Pill("Gryf ${stage2KgLabel(it.barKg)} kg", MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.weight(1f))
-            if (canManage && plan != null) {
+    CollapsibleHeader(
+        "start-plan-$eventId-$athleteId", "Plan startu",
+        subtitle = plan?.let {
+            (if (it.saved) "Zapisany" else "Tylko podpowiedź") + " · Gryf ${stage2KgLabel(it.barKg)} kg"
+        },
+        action = if (canManage && plan != null) {
+            {
                 OutlinedButton(onClick = { editing = !editing }) {
                     Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(if (editing) " Ukryj" else " Edytuj")
                 }
             }
-        }
+        } else null,
+    ) {
+    Stage2Card {
         model.message?.let {
             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
@@ -353,6 +350,7 @@ fun StartPlanSection(
                 )
             }
         }
+    }
     }
 }
 

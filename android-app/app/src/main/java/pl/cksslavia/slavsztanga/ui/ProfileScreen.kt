@@ -269,9 +269,8 @@ fun ProfileScreen(
                     }
                 }
 
-                CollapsibleHeader("profile-training", "Trening") {
+                CollapsibleHeader("profile-training", "Trening", subtitle = "Twoje wyniki, historia i rywalizacja") {
                 Column {
-                SectionTitle("Trening", "Twoje wyniki, historia i rywalizacja")
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -310,9 +309,8 @@ fun ProfileScreen(
                 }
                 }
 
-                CollapsibleHeader("profile-account", "Konto") {
+                CollapsibleHeader("profile-account", "Konto", subtitle = "Bezpieczeństwo i aplikacja") {
                 Column {
-                SectionTitle("Konto", "Bezpieczeństwo i aplikacja")
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -355,7 +353,7 @@ fun ProfileScreen(
                     }
                 }
 
-                SectionTitle("Wygląd", "Motyw aplikacji na tym telefonie")
+                CollapsibleHeader("profile-appearance", "Wygląd", subtitle = "Motyw aplikacji na tym telefonie") {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -364,16 +362,15 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Motyw", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        ThemeModeSelector()
-                        Text("Akcent aplikacji", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        AccentSelector()
+                        CollapsibleHeader("profile-theme", "Motyw") { ThemeModeSelector() }
+                        CollapsibleHeader("profile-accent", "Akcent aplikacji") { AccentSelector() }
                         Text(
                             "Systemowy podąża za ustawieniem telefonu. Motyw i akcent zapisują się na tym urządzeniu i działają od razu.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,
                         )
                     }
+                }
                 }
 
                 Surface(

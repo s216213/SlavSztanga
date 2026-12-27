@@ -1,4 +1,5 @@
 "use client";
+import { CollapsibleBlock } from "@/components/collapsible";
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -230,8 +231,7 @@ export function EventsScreen() {
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Nadchodzące</h2>
+      <CollapsibleBlock title="Nadchodzące" count={upcoming.length} className="flex flex-col gap-3">
         {upcoming.length === 0 ? (
           <Empty
             title="Brak nadchodzących wydarzeń"
@@ -242,15 +242,14 @@ export function EventsScreen() {
         ) : (
           upcoming.map((event) => <EventCard key={event.id} event={event} />)
         )}
-      </section>
+      </CollapsibleBlock>
 
       {past.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Minione i wyniki</h2>
+        <CollapsibleBlock title="Minione i wyniki" count={past.length} className="flex flex-col gap-3">
           {past.map((event) => (
             <EventCard key={event.id} event={event} />
           ))}
-        </section>
+        </CollapsibleBlock>
       ) : null}
     </div>
   );

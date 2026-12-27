@@ -42,6 +42,8 @@ fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
     // trenera), więc sumujemy punkty sklasyfikowanych z wierszy rankingu;
     // ukryte konta filtruje backend.
     val teamSinclair = ranked.sumOf { it.sinclair ?: 0.0 }
+    val (classificationOpen, toggleClassification) = rememberSectionOpen("ranking-classification")
+    val (unrankedOpen, toggleUnranked) = rememberSectionOpen("ranking-unranked")
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Ranking", onBack) }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
@@ -112,21 +114,33 @@ fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         }
                     }
                 }
-                item { RankingPodium(ranked.take(3)) }
                 item {
-                    SectionTitle(
-                        "Klasyfikacja",
-                        "Sinclair porównuje dwubój z uwzględnieniem masy ciała i płci",
+                    CollapsibleHeaderRow(
+                        classificationOpen, toggleClassification, "Klasyfikacja",
+                        count = ranked.size,
+                        subtitle = "Sinclair porównuje dwubój z uwzględnieniem masy ciała i płci",
                     )
                 }
+                if (classificationOpen) {
+                    item { RankingPodium(ranked.take(3)) }
+                }
             }
-            itemsIndexed(ranked, key = { _, row -> row.athleteId ?: row.displayName }) { index, row ->
-                StaggeredItem(index) {
-                    RankingRowCard(index + 1, row)
+            if (classificationOpen) {
+                itemsIndexed(ranked, key = { _, row -> row.athleteId ?: row.displayName }) { index, row ->
+                    StaggeredItem(index) {
+                        RankingRowCard(index + 1, row)
+                    }
                 }
             }
             if (unranked.isNotEmpty()) {
-                item { SectionTitle("Bez wyniku", "Brak rekordów dwuboju albo masy ciała") }
+                item {
+                    CollapsibleHeaderRow(
+                        unrankedOpen, toggleUnranked, "Bez wyniku",
+                        count = unranked.size,
+                        subtitle = "Brak rekordów dwuboju albo masy ciała",
+                    )
+                }
+                if (unrankedOpen) {
                 itemsIndexed(unranked, key = { _, row -> row.athleteId ?: row.displayName }) { _, row ->
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -144,6 +158,7 @@ fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                             StatusBadge("Bez miejsca", MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                }
                 }
             }
         }

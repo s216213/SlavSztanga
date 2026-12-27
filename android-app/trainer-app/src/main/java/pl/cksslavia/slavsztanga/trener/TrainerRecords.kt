@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.trener
 
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -109,15 +110,14 @@ internal fun RecordHistorySection(
     onEdit: (RecordHistoryRow) -> Unit,
     onDelete: (RecordHistoryRow) -> Unit,
 ) {
-    Text("Historia rekordów", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    CollapsibleHeader("trainer-record-history", "Historia rekordów", count = records.size) {
     if (records.isEmpty()) {
         Text(
             "Brak wpisanych rekordów.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp,
         )
-        return
-    }
+    } else {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         records.forEach { record ->
             Row(
@@ -159,6 +159,8 @@ internal fun RecordHistorySection(
                 }
             }
         }
+    }
+    }
     }
 }
 

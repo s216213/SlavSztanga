@@ -112,19 +112,12 @@ internal fun WhoIsGoing(event: SportEvent, trainer: Boolean, model: EventsViewMo
     var openEntryId by remember(event.id) { mutableStateOf<String?>(null) }
     var openExternalId by remember(event.id) { mutableStateOf<String?>(null) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (event.entries.any { it.totalKg != null }) {
-                    "Kto jedzie · starty i wyniki"
-                } else {
-                    "Kto jedzie"
-                },
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-            )
-            Spacer(Modifier.weight(1f))
-            if (manage) {
+    CollapsibleHeader(
+        "event-who-${event.id}",
+        if (event.entries.any { it.totalKg != null }) "Kto jedzie · starty i wyniki" else "Kto jedzie",
+        count = event.entries.size + external.size,
+        action = if (manage) {
+            {
                 TextButton(
                     enabled = !model.busy,
                     onClick = {
@@ -136,7 +129,9 @@ internal fun WhoIsGoing(event: SportEvent, trainer: Boolean, model: EventsViewMo
                     Text(" Bez konta")
                 }
             }
-        }
+        } else null,
+    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (manage && (event.visibility == "selected" || audience.isNotEmpty())) {
             Text(
                 if (audience.isEmpty()) {
@@ -182,6 +177,7 @@ internal fun WhoIsGoing(event: SportEvent, trainer: Boolean, model: EventsViewMo
                 }
             }
         }
+    }
     }
 
     event.entries.firstOrNull { it.athleteId == openEntryId }?.let { entry ->

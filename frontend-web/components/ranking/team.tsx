@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatedNumber, Medal } from "@/components/premium";
-import { Banner, Button } from "@/components/ui";
+import { Banner, Button, Card } from "@/components/ui";
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
 import { formatKg } from "@/lib/format";
@@ -89,10 +89,10 @@ export function TeamSinclairCard({ hideContributions = false }: { hideContributi
   const rows = data ? [...data.rows].sort((a, b) => (b.sinclair ?? -1) - (a.sinclair ?? -1)) : [];
 
   return (
-    <section className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
+    <Card className="relative overflow-hidden rounded-[28px] p-5 shadow-[var(--shadow-raised)] sm:p-7">
       <div className="relative flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />Suma Sinclair ekipy</p>
+          <h2 className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />Suma Sinclair ekipy</h2>
           {data ? (
             <p className="mt-1 text-5xl font-black tracking-tight text-accent-text">
               <AnimatedNumber value={data.total_sinclair} decimals={1} />
@@ -167,6 +167,6 @@ export function TeamSinclairCard({ hideContributions = false }: { hideContributi
           })}
         </ul>
       ) : null}
-    </section>
+    </Card>
   );
 }

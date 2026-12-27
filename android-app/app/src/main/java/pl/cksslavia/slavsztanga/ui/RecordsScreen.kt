@@ -260,7 +260,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     current?.deadlift?.let { "Martwy ciąg" to it },
                 )
                 if (otherRecords.isNotEmpty()) {
-                    SectionTitle("Pozostałe rekordy")
+                    CollapsibleHeader("records-other", "Pozostałe rekordy", count = otherRecords.size) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -282,9 +282,10 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                             }
                         }
                     }
+                    }
                 }
 
-                SectionTitle("Trend dwuboju", "Najlepsza suma osiągana na kolejnych etapach historii")
+                CollapsibleHeader("records-trend", "Trend dwuboju", subtitle = "Najlepsza suma osiągana na kolejnych etapach historii") {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
@@ -315,8 +316,9 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         }
                     }
                 }
+                }
 
-                SectionTitle("Historia rekordów", if (history.isEmpty()) null else "Ostatnie potwierdzone wyniki")
+                CollapsibleHeader("records-history", "Historia rekordów", count = history.size, subtitle = if (history.isEmpty()) null else "Ostatnie potwierdzone wyniki") {
                 if (history.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
@@ -372,6 +374,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                             }
                         }
                     }
+                }
                 }
 
                 deletingRecord?.let { row ->

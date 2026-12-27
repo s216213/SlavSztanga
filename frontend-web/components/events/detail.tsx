@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Banner, Button, Card, Empty, PageTitle, Pending } from "@/components/ui";
+import { CollapsibleBlock } from "@/components/collapsible";
 import { useFeedback } from "@/components/feedback";
 import { EventWeighIns } from "@/components/performance/weigh-in";
 import { api, readView } from "@/lib/api";
@@ -290,18 +291,17 @@ export function EventDetailScreen({ id }: { id: string }) {
       ) : null}
 
       {event.kind === "competition" ? <EventWeighIns eventId={id} entries={entries} /> : null}
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">
-            Kto jedzie
-            {results.length > 0 ? <span className="font-normal text-mute"> · starty i wyniki</span> : null}
-          </h2>
-          {manage ? (
-            <Button tone="line" onClick={() => setExternalEditing("new")}>
-              + Osoba bez konta
-            </Button>
-          ) : null}
-        </div>
+      <CollapsibleBlock
+        title="Kto jedzie"
+        subtitle={results.length > 0 ? "Starty i wyniki" : undefined}
+        count={entries.length + externals.length}
+        action={manage ? (
+          <Button tone="line" onClick={() => setExternalEditing("new")}>
+            + Osoba bez konta
+          </Button>
+        ) : undefined}
+        className="flex flex-col gap-3"
+      >
         {entries.length === 0 && externals.length === 0 ? (
           <Empty
             title="Nikt jeszcze nie jedzie"
@@ -326,7 +326,7 @@ export function EventDetailScreen({ id }: { id: string }) {
             </div>
           </section>
         )}
-      </section>
+      </CollapsibleBlock>
 
       {openEntry ? (
         <EntryDetailModal

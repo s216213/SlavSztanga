@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.trener
 
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -217,7 +218,12 @@ internal fun TrainingSchedulePage(
         }
 
         schedule.entries.groupBy { it.weekday }.toSortedMap().forEach { (weekday, dayEntries) ->
-            SectionTitle(TrainingScheduleLogic.weekdayLabel(weekday))
+            CollapsibleHeader(
+                "training-schedule-$weekday",
+                TrainingScheduleLogic.weekdayLabel(weekday),
+                count = dayEntries.size,
+            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             dayEntries.forEach { entry ->
                 Card {
                     Row(
@@ -274,6 +280,8 @@ internal fun TrainingSchedulePage(
                         }
                     }
                 }
+            }
+            }
             }
         }
     }

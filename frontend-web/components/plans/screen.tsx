@@ -166,12 +166,11 @@ export function PlansScreen() {
         ))}
       </div>
       {hubTab === "day" ? (
-      <>
       <SectionHeading
         eyebrow="Treningi jednodniowe"
         title="Przypisania na dzień"
         hint="Kto trenuje wybranego dnia i według którego planu dnia."
-      />
+      >
       <PendingSessionsCard />
       <div className="relative">
         <div ref={dateStrip} className="scrollbar-none flex gap-2 overflow-x-auto scroll-smooth pr-10 pb-1">
@@ -247,15 +246,14 @@ export function PlansScreen() {
       </div>
       <SessionsCalendarCard athletes={athletes} />
       <LocationStatsCard athletes={athletes} />
-      </>
+      </SectionHeading>
       ) : null}
       {hubTab === "library" ? (
-      <>
       <SectionHeading
         eyebrow="Kreator"
         title="Plany dnia"
         hint="Utwórz plan dnia, a potem rozpisz w nim ćwiczenia, serie i obciążenia."
-      />
+      >
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => { setError(null); setPlanModal(true); }}>
           <Icon name="plus" />
@@ -293,15 +291,14 @@ export function PlansScreen() {
           </div>
         ))}
       </div>
-      </>
+      </SectionHeading>
       ) : null}
       {hubTab === "templates" ? (
-      <>
       <SectionHeading
         eyebrow="Tydzień"
         title="Szablony tygodnia"
         hint="Złóż plany dnia w powtarzalny tydzień i przypisuj go zawodnikom lub grupom."
-      />
+      >
       <Card className="rounded-[24px] p-4 sm:p-6">
         <h3 className="mb-3 text-xl font-bold tracking-[-0.01em]">{t.weekTemplate}</h3>
         <form onSubmit={createTemplate} className="grid gap-3">
@@ -416,7 +413,7 @@ export function PlansScreen() {
           onChanged={reload}
         />
       ))}
-      </>
+      </SectionHeading>
       ) : null}
       {hubTab === "copy" ? <CopyWeekCard athletes={athletes} onCopied={reload} /> : null}
       <Modal

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { PremiumDatePicker } from "@/components/date-picker";
+import { CollapsibleBlock } from "@/components/collapsible";
 import { Banner, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
@@ -61,14 +62,13 @@ function SearchBody() {
       {!data ? <Pending /> : groups.length === 0 ? (
         <Empty title={t.noResults} text="Spróbuj innej nazwy albo usuń zakres dat." action="Wyczyść wyszukiwanie" onAction={() => router.push("/search")} />
       ) : groups.map((group) => (
-        <section key={group.title} aria-label={group.title}>
-          <h2 className="mb-2 text-sm font-bold tracking-wide text-faint uppercase">{group.title}</h2>
+        <CollapsibleBlock key={group.title} title={group.title} count={group.rows.length}>
           <div className="grid gap-2">
             {group.rows.map((row, i) => (
               <Link key={`${row.href}-${i}`} href={row.href}><Card className="py-3 font-semibold">{row.label}</Card></Link>
             ))}
           </div>
-        </section>
+        </CollapsibleBlock>
       ))}
     </div>
   );

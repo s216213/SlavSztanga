@@ -64,23 +64,22 @@ fun StartsSection(
             it.category.orEmpty().contains(query, ignoreCase = true)
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Historia startów", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-            if (canAdd) {
-                Button(
-                    onClick = { adding = true },
-                    shape = Pill,
-                    modifier = Modifier.height(48.dp),
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(" Dodaj start", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        CollapsibleHeader(
+            "starts-history", "Historia startów", count = model.starts.size,
+            action = if (canAdd) {
+                {
+                    Button(
+                        onClick = { adding = true },
+                        shape = Pill,
+                        modifier = Modifier.height(48.dp),
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(" Dodaj start", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
                 }
-            }
-        }
+            } else null,
+        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         model.addInfo?.let {
             Text(
                 it,
@@ -165,6 +164,8 @@ fun StartsSection(
                     }
                 }
             }
+        }
+        }
         }
     }
     detail?.let { start ->

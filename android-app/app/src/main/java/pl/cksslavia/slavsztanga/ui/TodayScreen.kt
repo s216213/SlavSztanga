@@ -331,13 +331,14 @@ fun TodayScreen(
                     Text("Obecność", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
-            SectionTitle("Trening jednodniowy · dziś", "Plan na dziś jest pierwszy — loguj serie prosto z listy")
-            TodayPlanSection(model, inboxModel, warsawNow) { openExercise = it }
+            CollapsibleHeader("today-plan", "Trening jednodniowy · dziś", subtitle = "Plan na dziś jest pierwszy — loguj serie prosto z listy") {
+                TodayPlanSection(model, inboxModel, warsawNow) { openExercise = it }
+            }
             model.myProgram?.let { program -> MyProgramCard(program) }
             // Jutro tylko przy planie na dziś — przy braku zajęć jutro jest
             // częścią karty stanu dnia powyżej (bez duplikatu komunikatu).
             if (model.state is TodayState.Ready) {
-            SectionTitle("Trening jednodniowy · jutro")
+            CollapsibleHeader("today-tomorrow", "Trening jednodniowy · jutro") {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -413,6 +414,7 @@ fun TodayScreen(
                 }
             }
             }
+            }
             WeekPlanCard(model.weekSessions)
             OwnTrainingCard(model)
             AthleteTrainingScheduleCard(model.trainingSchedule)
@@ -423,7 +425,7 @@ fun TodayScreen(
             val closeMore = { moreSheet = false }
             val shortcuts: @Composable () -> Unit = {
             // Skróty informacyjne (nie duplikują dolnej nawigacji)
-            SectionTitle("Na skróty")
+            CollapsibleHeader("today-shortcuts", "Na skróty") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ShortcutCard(
                     Icons.Filled.EmojiEvents, "Najbliższe zawody",
@@ -456,6 +458,7 @@ fun TodayScreen(
                 )
             }
             CoachContactCard()
+            }
             }
             if (flags.newLook && flags.modals) {
                 OutlinedButton(

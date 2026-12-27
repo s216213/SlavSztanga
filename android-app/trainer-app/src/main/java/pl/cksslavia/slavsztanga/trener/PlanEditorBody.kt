@@ -1,5 +1,8 @@
 package pl.cksslavia.slavsztanga.trener
 
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
+import pl.cksslavia.slavsztanga.ui.rememberSectionOpen
+import pl.cksslavia.slavsztanga.ui.CollapsibleHeaderRow
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -92,6 +95,7 @@ internal fun PlanEditorBody(
     val currentItems by rememberUpdatedState(items)
     val currentOnMove by rememberUpdatedState(onMove)
     var draggingKey by remember { mutableStateOf<String?>(null) }
+    val (exercisesOpen, toggleExercises) = rememberSectionOpen("plan-editor-exercises")
     var dragOffset by remember { mutableStateOf(0f) }
     val itemHeights = remember { mutableStateMapOf<String, Int>() }
 
@@ -170,27 +174,20 @@ internal fun PlanEditorBody(
             }
         }
         item {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Ćwiczenia", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-                    Text(
-                        "Dotknij ćwiczenia, aby edytować je w arkuszu. Przytrzymaj uchwyt, aby zmienić kolejność.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                    )
-                }
-                Button(onClick = onAddExercise, shape = Pill, modifier = Modifier.height(48.dp)) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Dodaj", fontWeight = FontWeight.Bold)
-                }
-            }
+            CollapsibleHeaderRow(
+                exercisesOpen, toggleExercises, "Ćwiczenia",
+                count = items.size,
+                subtitle = "Dotknij ćwiczenia, aby edytować je w arkuszu. Przytrzymaj uchwyt, aby zmienić kolejność.",
+                action = {
+                    Button(onClick = onAddExercise, shape = Pill, modifier = Modifier.height(48.dp)) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Dodaj", fontWeight = FontWeight.Bold)
+                    }
+                },
+            )
         }
-        if (items.isEmpty()) {
+        if (exercisesOpen && items.isEmpty()) {
             item {
                 CreatorEmpty(
                     "Plan jest pusty",
@@ -199,7 +196,7 @@ internal fun PlanEditorBody(
                 ) { onAddExercise() }
             }
         }
-        itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
+        if (exercisesOpen) itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
             val isDragging = draggingKey == item.key
             Box(
                 Modifier
@@ -264,7 +261,7 @@ internal fun PlanEditorBody(
                 )
             }
         }
-        item {
+        if (exercisesOpen) item {
             OutlinedButton(
                 onClick = onAddExercise,
                 shape = Pill,
@@ -292,19 +289,12 @@ internal fun AthleteKgSelector(
     selected: AthleteRow?,
     onSelect: (AthleteRow?) -> Unit,
 ) {
+    CollapsibleHeader(
+        "plan-editor-kg-preview", "Przeliczanie % na kg",
+        subtitle = selected?.let { "Rekordy: ${it.displayName}" }
+            ?: "Wybierz zawodnika, aby widzieć kilogramy.",
+    ) {
     CreatorCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Filled.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f)) {
-                Text("Przeliczanie % na kg", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text(
-                    selected?.let { "Rekordy: ${it.displayName}" }
-                        ?: "Wybierz zawodnika, aby widzieć kilogramy.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                )
-            }
-        }
         if (athletes.isEmpty()) {
             Text(
                 "Brak zawodników — procenty zapiszą się bez podglądu kg.",
@@ -334,6 +324,7 @@ internal fun AthleteKgSelector(
                 }
             }
         }
+    }
     }
 }
 

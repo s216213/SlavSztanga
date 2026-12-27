@@ -52,7 +52,7 @@ internal fun RecordsBodyWeightSection(
     bodyDelta: Double?,
     currentBodyWeightKg: Double?,
 ) {
-    SectionTitle("Masa ciała", "Aktualna masa wpływa na wynik Sinclair")
+    CollapsibleHeader("records-body-weight", "Masa ciała", subtitle = "Aktualna masa wpływa na wynik Sinclair") {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -243,5 +243,6 @@ internal fun RecordsBodyWeightSection(
                 }
             }
         }
+    }
     }
 }

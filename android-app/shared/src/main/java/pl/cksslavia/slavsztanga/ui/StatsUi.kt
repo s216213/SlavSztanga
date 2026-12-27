@@ -50,7 +50,7 @@ fun StatsSection(
     LaunchedEffect(athleteId) { model.load(athleteId, athleteName) }
     val stats = model.stats
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Statystyki", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+        CollapsibleHeader("stats", "Statystyki") {
         when {
             model.statsLoading && stats == null ->
                 Row(
@@ -70,6 +70,7 @@ fun StatsSection(
                 "Odśwież",
             ) { model.refresh() }
             else -> StatsContent(stats)
+        }
         }
     }
 }
@@ -226,8 +227,8 @@ private fun StatsContent(stats: AthleteStats) {
     }
 
     if (stats.records.isNotEmpty()) {
+        CollapsibleHeader("stats-records", "Rekordy", count = stats.records.size) {
         PremiumAccentCard {
-            Text("Rekordy", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
             stats.records.forEach { record ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
@@ -244,11 +245,12 @@ private fun StatsContent(stats: AthleteStats) {
                 }
             }
         }
+        }
     }
 
     if (stats.comparisons.isNotEmpty()) {
+        CollapsibleHeader("stats-comparisons", "Porównania", count = stats.comparisons.size) {
         PremiumAccentCard {
-            Text("Porównania", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
             stats.comparisons.forEach { comparison ->
                 Row(
                     Modifier.fillMaxWidth(),
@@ -280,6 +282,7 @@ private fun StatsContent(stats: AthleteStats) {
                     }
                 }
             }
+        }
         }
     }
 

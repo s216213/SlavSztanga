@@ -1,4 +1,5 @@
 "use client";
+import { CollapsibleBlock } from "@/components/collapsible";
 
 import { PremiumDatePicker } from "@/components/date-picker";
 import { Modal } from "@/components/modal";
@@ -444,13 +445,7 @@ export function ProgramsScreen() {
         </div>
       </Modal>
 
-      <div className="flex items-end gap-4 px-1">
-        <div className="min-w-0">
-          <p className="text-[11px] font-black tracking-[0.2em] text-accent-text uppercase">Biblioteka</p>
-          <h3 className="mt-1 text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">Twoje programy</h3>
-        </div>
-        <span aria-hidden className="mb-2 hidden h-px flex-1 bg-[linear-gradient(90deg,var(--line),transparent)] sm:block" />
-      </div>
+      <CollapsibleBlock title="Twoje programy" subtitle="Biblioteka" count={programs?.length} className="flex flex-col gap-4">
       {programs?.length === 0 ? (
         <Empty
           title="Brak programów"
@@ -467,6 +462,7 @@ export function ProgramsScreen() {
           onChanged={reload}
         />
       ))}
+      </CollapsibleBlock>
     </div>
   );
 }

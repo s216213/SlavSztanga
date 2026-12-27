@@ -1,15 +1,95 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import Link from "next/link";
+import { collapsibleId, useCollapsible } from "@/components/collapsible";
 import { t } from "@/lib/i18n/pl";
 import { apiOrigin } from "@/lib/api";
 import { APP_VERSION } from "@/lib/version";
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+function nodeText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(nodeText).join(" ");
+  if (isValidElement(node)) {
+    const props = node.props as { title?: unknown; children?: ReactNode };
+    if (typeof props.title === "string") return props.title;
+    return nodeText(props.children);
+  }
+  return "";
+}
+
+function headingTitle(node: ReactNode): string | null {
+  if (!isValidElement(node)) return null;
+  const element = node as ReactElement<{ title?: unknown; children?: ReactNode; className?: unknown }>;
+  const typeName = typeof element.type === "string" ? element.type : (element.type as { name?: string })?.name;
+  if (typeName === "Card") return null;
+  if (element.type === "h2" || element.type === "h3" || typeName === "CardHead" || typeName === "CardHeading") {
+    return nodeText(element).replace(/\s+/g, " ").trim() || null;
+  }
+  const className = typeof element.props.className === "string" ? element.props.className : "";
+  if (
+    (element.type === "p" || element.type === "div" || element.type === "span") &&
+    /font-(semibold|bold|extrabold|black)/.test(className) &&
+    !/uppercase/.test(className)
+  ) {
+    const title = nodeText(element).replace(/\s+/g, " ").trim();
+    if (title && title.length <= 90 && /[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]{3,}/.test(title)) return title;
+  }
+  for (const child of Children.toArray(element.props.children)) {
+    const title = headingTitle(child);
+    if (title) return title;
+  }
+  return null;
+}
+
+/**
+ * Karta platformy. Gdy ma nagłówek i treść pod nim, nagłówek dostaje
+ * strzałkę zwijania — każdy duży element strony da się zwinąć do tytułu.
+ * Treść zostaje zamontowana (hidden), więc formularze nie tracą stanu.
+ */
+export function Card({
+  children,
+  className = "",
+  collapsible = true,
+  collapseId,
+  defaultOpen = true,
+}: {
+  children: ReactNode;
+  className?: string;
+  collapsible?: boolean;
+  collapseId?: string;
+  defaultOpen?: boolean;
+}) {
+  const items = Children.toArray(children);
+  const headingIndex = collapsible && !/\b(flex|grid)\b/.test(className)
+    ? items.findIndex((item) => headingTitle(item) != null)
+    : -1;
+  const title = headingIndex >= 0 ? headingTitle(items[headingIndex]) : null;
+  const canCollapse = Boolean(title) && headingIndex < items.length - 1;
+  const { open, toggle } = useCollapsible(collapseId ?? `card-${collapsibleId(title ?? "karta")}`, defaultOpen);
+  if (!canCollapse) {
+    return (
+      <section className={`app-card border border-line bg-card p-5 sm:p-7 ${className}`}>
+        {children}
+      </section>
+    );
+  }
   return (
-    <section className={`app-card border border-line bg-card p-5 sm:p-7 ${className}`}>
-      {children}
+    <section aria-label={title ?? undefined} className={`app-card border border-line bg-card p-5 sm:p-7 ${className}`}>
+      <div className="relative pr-12">
+        {items.slice(0, headingIndex + 1)}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={`${open ? "Zwiń" : "Rozwiń"} sekcję ${title}`}
+          title={open ? "Zwiń" : "Rozwiń"}
+          onClick={toggle}
+          className="absolute top-0 right-0 grid min-h-12 min-w-12 place-items-center rounded-full text-lg leading-none text-mute transition-colors duration-200 hover:bg-ink hover:text-paper active:bg-raised"
+        >
+          <span aria-hidden className={`transition-transform duration-200 ${open ? "rotate-90" : ""}`}>›</span>
+        </button>
+      </div>
+      <div hidden={!open}>{items.slice(headingIndex + 1)}</div>
     </section>
   );
 }

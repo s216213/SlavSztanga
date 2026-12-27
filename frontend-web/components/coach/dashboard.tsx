@@ -9,6 +9,7 @@ import { LocationStatsCard, PendingSessionsCard } from "@/components/sessions";
 import { PremiumDatePicker } from "@/components/date-picker";
 import { RecordSubmissions } from "@/components/record-submissions";
 import { Modal } from "@/components/modal";
+import { CollapsibleBlock } from "@/components/collapsible";
 import { Badge, Banner, Button, Card, Empty, Field, Initials, PageTitle, Pending, fieldClass } from "@/components/ui";
 import type { PlanListItem } from "@/lib/types";
 import { api } from "@/lib/api";
@@ -217,7 +218,7 @@ export function DashboardScreen() {
         <PendingSessionsCard />
         <ProgressionPanel compact />
       </div>
-      <h2 className="mb-3 text-base font-bold">{isToday ? "Zawodnicy dziś" : `Zawodnicy: ${when}`}</h2>
+      <CollapsibleBlock title={isToday ? "Zawodnicy dziś" : `Zawodnicy: ${when}`} count={rows?.length}>
       <div className="grid gap-3 lg:grid-cols-2">
         {rows?.length === 0 ? <Empty className="lg:col-span-2" title={t.noTraining} text="Na ten dzień nie ma przypisanego treningu ani zawodników do pokazania." href="/plans" action="Przypisz plan treningowy" /> : null}
         {rows?.map((row) => {
@@ -277,6 +278,7 @@ export function DashboardScreen() {
           );
         })}
       </div>
+      </CollapsibleBlock>
       <div className="mt-5">
         <LocationStatsCard />
       </div>
