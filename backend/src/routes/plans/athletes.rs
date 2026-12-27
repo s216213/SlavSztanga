@@ -298,7 +298,7 @@ pub(super) async fn duplicate_plan_tx(
            (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
             percent_exercise_id, tempo, complex_key, set_loads, set_load_types, set_reps, section)
            select $2, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
-                  percent_exercise_id, tempo, complex_key, set_loads, set_load_types, section
+                  percent_exercise_id, tempo, complex_key, set_loads, set_load_types, set_reps, section
            from plan_items where plan_id = $1"#, source.id, id)?;
     Ok(id)
 }

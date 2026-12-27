@@ -48,6 +48,8 @@ fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp),
         ) {
+            // Kalkulator działa lokalnie, niezależnie od danych rankingu.
+            item { SinclairCalculatorCard() }
             if (model.loading && model.ranking.isEmpty()) {
                 item { SkeletonList() }
             } else if (model.ranking.isEmpty()) {

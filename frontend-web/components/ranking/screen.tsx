@@ -11,6 +11,7 @@ import { formatKg } from "@/lib/format";
 import { lifts, t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
 import type { RankRow } from "@/lib/types";
+import { SinclairCalculator } from "./calculator";
 import { periodTabs, hasPeriodResult, periodEmptyText, TeamSinclairCard } from "./team";
 import type { PeriodRow, PeriodTab } from "./team";
 
@@ -35,6 +36,7 @@ export function RankingScreen() {
 
   const coach = session.mode === "coach" || session.mode === "admin";
   const myId = session.athlete?.user_id ?? session.user?.id;
+  const myRow = rows.find((row) => row.athlete_id === myId);
   const groups = [...new Set(rows.flatMap((row) => athleteGroupNames(row)))];
   const visibleRows = groupFilter ? rows.filter((row) => athleteGroupNames(row).includes(groupFilter)) : rows;
   const podium = visibleRows.filter((row) => row.sinclair != null).slice(0, 3);
@@ -83,6 +85,15 @@ export function RankingScreen() {
               Według punktów Sinclaira — dwubój przeliczony na masę ciała. Zaznacz do 3
               zawodników, aby ich porównać.
             </p>
+            <SinclairCalculator
+              initial={{
+                sex: session.athlete?.sex ?? session.user?.sex,
+                bodyWeightKg: myRow?.body_weight_kg,
+                snatchKg: myRow?.snatch,
+                cleanAndJerkKg: myRow?.clean_and_jerk,
+                totalKg: myRow?.total,
+              }}
+            />
           </div>
           <dl className="flex items-stretch gap-2.5" aria-label="Statystyki rankingu">
             {(

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.ui.RankingPodium
+import pl.cksslavia.slavsztanga.ui.SinclairCalculatorCard
 import pl.cksslavia.slavsztanga.ui.CoachStage2Section
 import pl.cksslavia.slavsztanga.ui.MonthlyReportCard
 import pl.cksslavia.slavsztanga.ui.warningColor
@@ -184,6 +185,8 @@ private fun RankingPage(model: TrainerViewModel) {
     val ranked = model.ranking.filter { it.sinclair != null }
     val unranked = model.ranking.filter { it.sinclair == null }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Kalkulator działa lokalnie, niezależnie od danych rankingu.
+        SinclairCalculatorCard()
         TeamSinclairSection(model)
         if (ranked.isNotEmpty()) {
             RankingPodium(ranked.take(3))

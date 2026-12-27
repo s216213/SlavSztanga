@@ -8,6 +8,13 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.9.46 — 2026-12-27
+
+- Kalkulator Sinclair w webie i obu apkach Android: płeć, masa, rwanie/podrzut albo dwubój, scenariusze co-jeśli.
+- Treningi dodatkowe zawodników poza planami, strona dodatkowych treningów dla trenera.
+- Mieszane serie kg i % oraz osobne powtórzenia każdej serii.
+- Usunięty kalkulator talerzy. Trener uzupełnia rekordy zawodników w webie i apce.
+
 ## 1.9.45 — 2026-12-26
 
 - Apka trenera: osobny ciężar każdej serii w planie, w kg albo % rekordu.
