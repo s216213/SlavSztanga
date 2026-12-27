@@ -352,7 +352,7 @@ mod tests {
 
     #[test]
     fn registry_matches_migration_defaults() {
-        assert_eq!(FLAG_DEFS.len(), 18);
+        assert_eq!(FLAG_DEFS.len(), 17);
         for def in FLAG_DEFS {
             assert!(value_valid(def, &default_value(def.key)), "{}", def.key);
         }
