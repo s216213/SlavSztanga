@@ -8,3 +8,10 @@
 -keep class com.google.gson.reflect.TypeToken { *; }
 -keep class * extends com.google.gson.reflect.TypeToken
 -keepattributes Signature, *Annotation*
+# SinclairSex (pakiet util, poza keepami wyżej): nazwa wpisu trafia do
+# rememberSaveable i wraca przez valueOf — R8 nie może jej zmieniać.
+-keep class pl.cksslavia.slavsztanga.util.SinclairSex { *; }
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

@@ -24,7 +24,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-internal class ExtraSessionsViewModel @Inject constructor(
+class ExtraSessionsViewModel @Inject constructor(
     private val api: TrainerApi,
 ) : ViewModel() {
     var rows by mutableStateOf<List<ExtraSessionRow>?>(null)
