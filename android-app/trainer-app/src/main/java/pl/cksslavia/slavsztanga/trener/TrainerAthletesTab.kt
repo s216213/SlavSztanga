@@ -296,14 +296,6 @@ private fun AthletesContent(model: TrainerViewModel) {
     }
 }
 
-private val recordLifts = listOf(
-    "snatch" to "Rwanie",
-    "clean_and_jerk" to "Podrzut",
-    "back_squat" to "Przysiad tylny",
-    "front_squat" to "Przysiad przedni",
-    "deadlift" to "Martwy ciąg",
-)
-
 @Composable
 private fun AddRecordSheet(
     athleteName: String,
