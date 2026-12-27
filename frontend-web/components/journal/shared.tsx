@@ -5,9 +5,13 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNod
 import { Icon } from "@/components/ui";
 import type { LogSet, NoteAudience } from "@/lib/types";
 
-export function useAthleteQuery() {
+export function useAthleteId() {
   const params = useSearchParams();
-  const id = params.get("athlete");
+  return params.get("athlete");
+}
+
+export function useAthleteQuery() {
+  const id = useAthleteId();
   return id ? `athlete_id=${id}` : "";
 }
 

@@ -95,6 +95,14 @@ data class MutedAthletesOut(
 
 data class MutedBody(val muted: Boolean)
 
+/** Trener uzupełnia rekord zawodnika (backend: POST /records). */
+data class AddRecordBody(
+    @SerializedName("athlete_id") val athleteId: String,
+    val lift: String,
+    @SerializedName("weight_kg") val weightKg: Double,
+    @SerializedName("achieved_on") val achievedOn: String,
+)
+
 /** Wkład jednego zawodnika w sumę Sinclair drużyny. */
 data class TeamSinclairRow(
     @SerializedName("athlete_id") val athleteId: String = "",

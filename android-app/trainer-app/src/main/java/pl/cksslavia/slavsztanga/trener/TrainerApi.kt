@@ -159,6 +159,9 @@ interface TrainerApi {
     @GET("api/v1/records")
     suspend fun records(@Query("athlete_id") athleteId: String): RecordsOut
 
+    @POST("api/v1/records")
+    suspend fun addRecord(@Body body: AddRecordBody)
+
     @POST("api/v1/plans/{id}/assign")
     suspend fun assign(@Path("id") id: String, @Body body: AssignBody): AssignedOut
 

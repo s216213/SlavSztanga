@@ -488,6 +488,30 @@ class TrainerViewModel @Inject constructor(
     suspend fun athleteForm(athleteId: String): AthleteForm? =
         runCatching { api.athleteForm(athleteId) }.getOrNull()
 
+    /** Trener uzupełnia rekord zawodnika; onDone odświeża kartę zawodnika. */
+    fun addRecord(
+        athleteId: String,
+        lift: String,
+        weightKg: Double,
+        achievedOn: String,
+        onDone: () -> Unit,
+    ) {
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                api.addRecord(AddRecordBody(athleteId, lift, weightKg, achievedOn))
+                toast("Rekord zapisany.")
+                onDone()
+                refresh()
+            } catch (e: Exception) {
+                toast(ApiErrors.message(e, "Nie udało się zapisać rekordu."))
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     /** Wylogowanie wyrejestrowuje token FCM tego konta w aplikacji trenera. */
     fun logout() {
         val token = session.pushToken()

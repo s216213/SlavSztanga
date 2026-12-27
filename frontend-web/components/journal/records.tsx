@@ -13,9 +13,10 @@ import { parseKg } from "@/lib/numbers";
 import { filterWeightRange, weightForecast, weightRanges, type WeightRange } from "@/lib/weight-goal";
 import { lifts, t } from "@/lib/i18n/pl";
 import type { RecordsView } from "@/lib/types";
-import { useAthleteQuery } from "./shared";
+import { useAthleteId, useAthleteQuery } from "./shared";
 
 export function RecordsScreen() {
+  const athleteId = useAthleteId();
   const query = useAthleteQuery();
   const [data, setData] = useState<RecordsView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +69,12 @@ export function RecordsScreen() {
     try {
       await api("/records", {
         method: "POST",
-        body: JSON.stringify({ lift, weight_kg: parsed.value, achieved_on: achievedOn }),
+        body: JSON.stringify({
+          athlete_id: athleteId,
+          lift,
+          weight_kg: parsed.value,
+          achieved_on: achievedOn,
+        }),
       });
       setKg("");
       setInfo(t.saved);
@@ -85,7 +91,7 @@ export function RecordsScreen() {
     try {
       await api("/body-weight", {
         method: "POST",
-        body: JSON.stringify({ weight_kg: kg, recorded_on: recordedOn }),
+        body: JSON.stringify({ athlete_id: athleteId, weight_kg: kg, recorded_on: recordedOn }),
       });
       setInfo(t.saved);
       feedback.toast(t.saved);
@@ -105,7 +111,6 @@ export function RecordsScreen() {
     }
     setBodyError(null);
     try {
-      const athleteId = query ? query.split("=")[1] : null;
       await api("/body-weight/target", {
         method: "POST",
         body: JSON.stringify({
@@ -237,7 +242,7 @@ export function RecordsScreen() {
         />
         {bodyError ? <p className="mt-2 text-sm text-danger">{bodyError}</p> : null}
       </Card>
-      <RecordSubmissions variant="athlete" />
+      {athleteId ? null : <RecordSubmissions variant="athlete" />}
       <Card>
         <form onSubmit={addRecord} className="flex flex-wrap items-end gap-3">
           <Field label={t.records}>

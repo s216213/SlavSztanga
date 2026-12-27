@@ -1,6 +1,7 @@
 package pl.cksslavia.slavsztanga.trener
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -23,10 +27,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.ui.Pill
@@ -47,6 +53,7 @@ import pl.cksslavia.slavsztanga.ui.StatusDot
 import pl.cksslavia.slavsztanga.ui.WeighStatusChip
 import java.time.LocalDate
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 internal fun androidx.compose.foundation.lazy.LazyListScope.athletesTab(model: TrainerViewModel) {
     item { AthletesContent(model) }
@@ -58,6 +65,8 @@ private fun AthletesContent(model: TrainerViewModel) {
     var selected by remember { mutableStateOf<AthleteRow?>(null) }
     var reminder by remember { mutableStateOf("") }
     var form by remember { mutableStateOf<AthleteForm?>(null) }
+    var recordFormOpen by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(selected?.userId) {
         form = selected?.let { model.athleteForm(it.userId) }
     }
@@ -164,6 +173,12 @@ private fun AthletesContent(model: TrainerViewModel) {
                             fontSize = 13.sp,
                         )
                     }
+                    OutlinedButton(
+                        onClick = { recordFormOpen = true },
+                        enabled = !model.busy,
+                        shape = Pill,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) { Text("Dodaj rekord", fontWeight = FontWeight.Bold) }
                     val trendPoints = form?.trend.orEmpty().filter { it.sinclair != null }
                     if (trendPoints.size >= 2) {
                         ChartHeader(
@@ -263,8 +278,98 @@ private fun AthletesContent(model: TrainerViewModel) {
                         shape = Pill,
                     ) { Text("Wyślij przypomnienie", fontWeight = FontWeight.Bold) }
                 }
+                if (recordFormOpen) {
+                    AddRecordSheet(
+                        athleteName = athlete.displayName,
+                        busy = model.busy,
+                        onDismiss = { recordFormOpen = false },
+                        onSave = { lift, weightKg, achievedOn ->
+                            model.addRecord(athlete.userId, lift, weightKg, achievedOn) {
+                                recordFormOpen = false
+                                scope.launch { form = model.athleteForm(athlete.userId) }
+                            }
+                        },
+                    )
+                }
             }
         }
+    }
+}
+
+private val recordLifts = listOf(
+    "snatch" to "Rwanie",
+    "clean_and_jerk" to "Podrzut",
+    "back_squat" to "Przysiad tylny",
+    "front_squat" to "Przysiad przedni",
+    "deadlift" to "Martwy ciąg",
+)
+
+@Composable
+private fun AddRecordSheet(
+    athleteName: String,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (lift: String, weightKg: Double, achievedOn: String) -> Unit,
+) {
+    var lift by remember { mutableStateOf(recordLifts.first().first) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var weight by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf(LocalDate.now().toString()) }
+    val parsedWeight = weight.replace(',', '.').toDoubleOrNull()
+    val weightValid = parsedWeight != null && parsedWeight in 0.5..500.0
+    val dateValid = runCatching { LocalDate.parse(date) }.isSuccess
+    MinimalSheet(title = "Dodaj rekord — $athleteName", onDismiss = onDismiss) {
+        Box {
+            OutlinedButton(
+                onClick = { menuOpen = true },
+                shape = Pill,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) { Text(liftLabel(lift), fontWeight = FontWeight.Bold) }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
+            ) {
+                recordLifts.forEach { (key, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = {
+                            lift = key
+                            menuOpen = false
+                        },
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            weight,
+            { weight = it },
+            label = { Text("Ciężar (kg)") },
+            isError = weight.isNotBlank() && !weightValid,
+            supportingText = {
+                if (weight.isNotBlank() && !weightValid) Text("Podaj ciężar 0,5–500 kg.")
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+        )
+        OutlinedTextField(
+            date,
+            { date = it },
+            label = { Text("Data (RRRR-MM-DD)") },
+            isError = !dateValid,
+            supportingText = { if (!dateValid) Text("Podaj datę w formacie RRRR-MM-DD.") },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+        )
+        Button(
+            onClick = { if (weightValid && dateValid) onSave(lift, parsedWeight!!, date) },
+            enabled = !busy && weightValid && dateValid,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = Pill,
+        ) { Text("Zapisz rekord", fontWeight = FontWeight.Bold) }
     }
 }
 
