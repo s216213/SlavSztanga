@@ -226,16 +226,6 @@ private fun PlanHub(
                 CollapsibleHeaderRow(programsOpen, togglePrograms, "Bloki", count = model.programs.size)
             }
             if (programsOpen) {
-            item {
-                CreatorHero(
-                    title = "Bloki",
-                    body = "Programy wielotygodniowe z blokami i progresją. Tutaj widzisz listę i realizację; " +
-                        "układanie i publikowanie programu odbywa się w wersji webowej, a treningi z programu " +
-                        "trafiają do zawodnika jako treningi jednodniowe.",
-                    actionLabel = "Odśwież programy",
-                    onAction = { model.loadPrograms() },
-                )
-            }
             if (model.programsLoading && model.programs.isEmpty()) {
                 items(3) { CreatorSkeleton() }
             } else if (model.programsError != null && model.programs.isEmpty()) {
@@ -342,14 +332,6 @@ private fun PlanHub(
             CollapsibleHeaderRow(dayPlansOpen, toggleDayPlans, "Plany dnia", count = visiblePlans.size)
         }
         if (dayPlansOpen) {
-        item {
-            CreatorHero(
-                title = "Plany dnia",
-                body = "Plany dnia i szablony tygodnia: układaj ćwiczenia przeciąganiem i przypisuj je zawodnikom z powiadomieniem.",
-                actionLabel = "Odśwież",
-                onAction = { model.refresh() },
-            )
-        }
         item {
             OutlinedTextField(
                 value = query,
