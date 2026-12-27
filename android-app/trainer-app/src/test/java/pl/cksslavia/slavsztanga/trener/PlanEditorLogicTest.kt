@@ -123,7 +123,14 @@ class PlanEditorLogicTest {
         assertEquals(listOf(70.0, 70.0, 70.0), enabled.setLoads)
         val custom = enabled.copy(setLoads = listOf(65.0, 70.0, 75.0))
         assertNull(PlanEditorLogic.validateItem(custom).load)
-        assertEquals("65/70/75%", PlanEditorLogic.loadLabel(custom))
+        // Mieszane serie kg/%: każda seria ma własną jednostkę w etykiecie.
+        assertEquals("65% / 70% / 75%", PlanEditorLogic.loadLabel(custom))
+        assertEquals(
+            "65% / 70 kg / 75%",
+            PlanEditorLogic.loadLabel(
+                custom.copy(setLoadTypes = listOf("percent", "kg", "percent")),
+            ),
+        )
         assertEquals(
             listOf(65.0, 70.0, 75.0, 75.0),
             PlanEditorLogic.resizeSetLoads(custom, 4).setLoads,
@@ -136,6 +143,6 @@ class PlanEditorLogicTest {
         )
         val kg = item(loadType = "kg", loadValue = "60").copy(setLoads = listOf(50.0, 55.0, 60.0))
         assertNull(PlanEditorLogic.validateItem(kg).load)
-        assertEquals("50/55/60 kg", PlanEditorLogic.loadLabel(kg))
+        assertEquals("50 kg / 55 kg / 60 kg", PlanEditorLogic.loadLabel(kg))
     }
 }
