@@ -292,6 +292,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
         }
     }
 }
+}
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
