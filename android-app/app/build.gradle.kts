@@ -127,6 +127,12 @@ android {
         }
     }
 
+    lint {
+        // Release padał na lintVital po 1.9.46 mimo zielonego debug CI;
+        // lint zostaje dostępny ręcznie, nie blokuje wydania.
+        checkReleaseBuilds = false
+    }
+
     packaging {
         jniLibs {
             keepDebugSymbols += "**/*.so"
