@@ -323,14 +323,6 @@ fun TodayScreen(
                 Text(message, color = if (failed) MaterialTheme.colorScheme.error else successColor(), fontWeight = FontWeight.Medium)
             }
             // Plan zawsze pierwszy — program dopiero po planie.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onHistory, shape = Pill, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text("Historia", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-                OutlinedButton(onClick = onAttendance, shape = Pill, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text("Obecność", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-            }
             CollapsibleHeader("today-plan", "Trening jednodniowy · dziś", subtitle = "Plan na dziś jest pierwszy — loguj serie prosto z listy") {
                 TodayPlanSection(model, inboxModel, warsawNow) { openExercise = it }
             }

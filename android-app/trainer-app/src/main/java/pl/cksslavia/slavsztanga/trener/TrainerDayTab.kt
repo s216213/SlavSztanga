@@ -90,13 +90,18 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     }
     item {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("Zawodnicy", dash.summary.total, Modifier.weight(1f))
-            StatCard("W trakcie", dash.summary.inProgress, Modifier.weight(1f))
             StatCard("Skończyło", dash.summary.finished, Modifier.weight(1f))
-            StatCard("Nieobecni", dash.summary.absent, Modifier.weight(1f))
+            StatCard("W trakcie", dash.summary.inProgress, Modifier.weight(1f))
+            StatCard("Do zrobienia", dash.summary.total - dash.summary.finished - dash.summary.inProgress, Modifier.weight(1f))
         }
     }
     val unreadRequests = model.requests.filter { it.readAt == null }
+    val queueCount = unreadRequests.size + model.pendingSessions.size + model.alerts.size
+    if (!model.salaMode && queueCount > 0) {
+        item {
+            Text("Do zrobienia ($queueCount)", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+        }
+    }
     if (!model.salaMode && unreadRequests.isNotEmpty()) {
         item {
             CollapsibleHeader("trainer-day-requests", "Prośby i zgłoszenia", count = unreadRequests.size) {
@@ -168,7 +173,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     }
     if (!model.salaMode && activeStats.isNotEmpty()) {
         item {
-            CollapsibleHeader("trainer-day-location", "Frekwencja i objętość wg miejsca", count = activeStats.size) {
+            CollapsibleHeader("trainer-day-location", "Frekwencja i objętość wg miejsca", count = activeStats.size, defaultOpen = false) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             activeStats.forEach { stat ->
             Card {
@@ -191,7 +196,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
         }
     if (!model.salaMode && model.programRealizations.isNotEmpty()) {
         item {
-            CollapsibleHeader("trainer-day-programs", "Realizacja programów", count = model.programRealizations.size) {
+            CollapsibleHeader("trainer-day-programs", "Realizacja programów", count = model.programRealizations.size, defaultOpen = false) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             model.programRealizations.forEach { realization ->
             Card {

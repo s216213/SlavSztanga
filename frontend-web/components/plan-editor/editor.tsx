@@ -103,7 +103,6 @@ export function PlanEditor({ id }: { id: string }) {
       const errors: Record<string, string> = {};
       const sets = parsePositiveInt(item.sets, "Serie", 1, 50);
       const reps = parsePositiveInt(item.reps, "Powtórzenia", 1, 100);
-      const rest = parsePositiveInt(item.rest_seconds || "0", "Przerwa", 0, 3600);
       const same = !item.percent_exercise_id || item.percent_exercise_id === item.exercise_id;
       const load =
         item.load_type === "percent"
@@ -111,7 +110,6 @@ export function PlanEditor({ id }: { id: string }) {
           : parseKg(item.load_value, "Obciążenie", 0.5, 500);
       if ("error" in sets) errors.sets = sets.error;
       if ("error" in reps) errors.reps = reps.error;
-      if ("error" in rest) errors.rest = rest.error;
       if ("error" in load) errors.load = load.error;
       const setLoads = item.set_loads.map((set) =>
         set.type === "percent" ? parsePercent(set.value, same) : parseKg(set.value, "Ciężar serii", 0.5, 500));
@@ -119,8 +117,8 @@ export function PlanEditor({ id }: { id: string }) {
       if (setLoads.some((row) => "error" in row)) errors.load = "Popraw ciężary poszczególnych serii.";
       if (item.set_loads.some((set) => !/^\d+$/.test(set.reps) || Number(set.reps) < 1 || Number(set.reps) > 100)) errors.load = "Powtórzenia serii: 1–100.";
       if (Object.keys(errors).length) nextErrors[item.key] = errors;
-      else if (!("error" in sets) && !("error" in reps) && !("error" in rest) && !("error" in load)) {
-        payload.push({ item, sets: sets.value, reps: reps.value, rest: rest.value, load: load.value, same, setLoads: setLoads.map((row) => "value" in row ? row.value : 0) });
+      else if (!("error" in sets) && !("error" in reps) && !("error" in load)) {
+        payload.push({ item, sets: sets.value, reps: reps.value, load: load.value, same, setLoads: setLoads.map((row) => "value" in row ? row.value : 0) });
       }
     }
     setFieldErrors(nextErrors);
@@ -150,7 +148,6 @@ export function PlanEditor({ id }: { id: string }) {
             set_loads: row.item.set_loads.length ? row.setLoads : null,
             set_load_types: row.item.set_loads.length ? row.item.set_loads.map((set) => set.type) : null,
             set_reps: row.item.set_loads.length ? row.item.set_loads.map((set) => Number(set.reps)) : null,
-            rest_seconds: row.rest,
             notes: row.item.notes,
             tempo: row.item.tempo,
             complex_key: row.item.complex_key,
@@ -250,7 +247,6 @@ export function PlanEditor({ id }: { id: string }) {
                   load_type: "kg",
                   load_value: "20",
                   percent_exercise_id: exercise.id,
-                  rest_seconds: "120",
                   notes: "",
                   tempo: "",
                   complex_key: "",
@@ -304,7 +300,6 @@ export function PlanEditor({ id }: { id: string }) {
               load_type: "percent" as const,
               load_value: "70",
               percent_exercise_id: exercise!.id,
-              rest_seconds: "120",
               notes: "",
               tempo: "",
               complex_key: "",
@@ -331,7 +326,6 @@ export function PlanEditor({ id }: { id: string }) {
               <li key={item.key} className="rounded-xl border border-line px-3 py-2 text-sm">
                 {index + 1}. {item.exercise_name} · {item.sets}×{item.reps}
                 {item.set_loads.length ? ` · ${item.set_loads.map((set) => set.type === "percent" ? `${set.reps}×${set.value}%` : `${set.reps}×${set.value} kg`).join(" / ")}` : item.load_type === "percent" ? ` · ${item.load_value}%` : ` · ${item.load_value} kg`}
-                {item.rest_seconds ? ` · przerwa ${item.rest_seconds}s` : ""}
               </li>
             ))}
           </ol>

@@ -107,8 +107,7 @@ internal fun PlanItemRow(
                 )
                 Text(
                     "${item.sets.ifBlank { "?" }}×${item.reps.ifBlank { "?" }} · ${PlanEditorLogic.loadLabel(item)}" +
-                        (resolved?.let { " · ${PlanEditorLogic.formatNumber(it)} kg" } ?: "") +
-                        if ((item.restSeconds.toIntOrNull() ?: 0) > 0) " · przerwa ${item.restSeconds}s" else "",
+                        (resolved?.let { " · ${PlanEditorLogic.formatNumber(it)} kg" } ?: ""),
                     color = if (errors.hasErrors) {
                         MaterialTheme.colorScheme.error
                     } else {
@@ -249,28 +248,6 @@ internal fun PlanItemEditorSheet(
                         error = errors.reps,
                         modifier = Modifier.weight(1f),
                     ) { value -> onUpdate { it.copy(reps = value.filter { ch -> ch.isDigit() }.take(3)) } }
-                    NumberField(
-                        value = item.restSeconds,
-                        label = "Przerwa (s)",
-                        error = errors.rest,
-                        modifier = Modifier.weight(1f),
-                    ) { value -> onUpdate { it.copy(restSeconds = value.filter { ch -> ch.isDigit() }.take(4)) } }
-                }
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(60, 90, 120, 180, 240).forEach { seconds ->
-                        FilterChip(
-                            selected = item.restSeconds == seconds.toString(),
-                            onClick = { onUpdate { it.copy(restSeconds = seconds.toString()) } },
-                            label = { Text("${seconds}s") },
-                            shape = Pill,
-                            modifier = Modifier.height(48.dp),
-                        )
-                    }
-                }
-
                 SegmentedChoice(
                     options = listOf("percent" to "% rekordu", "kg" to "Kilogramy"),
                     selected = item.loadType,

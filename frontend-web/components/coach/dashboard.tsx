@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { MiniBars, athleteStatusMeta } from "@/components/premium";
+import { athleteStatusMeta } from "@/components/premium";
 import { ProgressionPanel } from "@/components/stage2";
 import { TeamSinclairCard } from "@/components/ranking";
 import { LocationStatsCard, PendingSessionsCard } from "@/components/sessions";
@@ -140,30 +140,12 @@ export function DashboardScreen() {
         </Field>
       </div>
       {error ? <Banner kind="error">{error}</Banner> : null}
-      {weekly.length ? (
-        <Card className="mb-5">
-          <p className="font-bold">Podsumowanie tygodnia</p>
-          <p className="text-sm text-mute">Tydzień od {weekly[0].week_start} · generowane w poniedziałek rano</p>
-          <p className="mt-2 whitespace-pre-line text-sm">{weekly[0].summary}</p>
-          {weekly.length > 1 ? (
-            <details className="mt-3">
-              <summary className="cursor-pointer text-sm text-mute">Poprzednie tygodnie</summary>
-              {weekly.slice(1).map((item) => (
-                <div key={item.week_start} className="mt-3">
-                  <p className="text-sm font-semibold">Tydzień od {item.week_start}</p>
-                  <p className="whitespace-pre-line text-sm">{item.summary}</p>
-                </div>
-              ))}
-            </details>
-          ) : null}
-        </Card>
-      ) : null}
       {!data ? <Pending /> : null}
       {data ? (
         <>
           <Card className="mb-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="font-bold">Oś czasu treningu {data.training_start}–{data.training_end}</p>
+              <p className="text-lg font-black">Trening dziś · {data.training_start}–{data.training_end}</p>
               <p className="text-sm text-mute">
                 {isToday ? `teraz ${data.now}` : when} · skończyło {data.summary.finished}/{data.summary.total}
               </p>
@@ -175,17 +157,10 @@ export function DashboardScreen() {
               <span>{data.training_start} start</span>
               <span>{data.training_end} koniec</span>
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_16rem] sm:items-end">
-              <div>
-                <p className="mb-1 text-xs font-semibold tracking-wide text-faint uppercase">Obciążenie drużyny — tydzień (kg)</p>
-                <MiniBars points={data.team_week_load} label="Obciążenie drużyny w tygodniu" />
-              </div>
-              <div className="grid grid-cols-4 gap-2 text-center">
-                <div><p className="text-2xl font-black text-good">{data.summary.finished}</p><p className="text-xs text-mute">skończyło</p></div>
-                <div><p className="text-2xl font-black text-info">{data.summary.in_progress}</p><p className="text-xs text-mute">w trakcie</p></div>
-                <div><p className="text-2xl font-black text-warn">{data.summary.not_started}</p><p className="text-xs text-mute">nie zaczęło</p></div>
-                <div><p className="text-2xl font-black text-danger">{data.summary.absent}</p><p className="text-xs text-mute">nieobecni</p></div>
-              </div>
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              <div><p className="text-2xl font-black text-good">{data.summary.finished}</p><p className="text-xs text-mute">skończyło</p></div>
+              <div><p className="text-2xl font-black text-info">{data.summary.in_progress}</p><p className="text-xs text-mute">w trakcie</p></div>
+              <div><p className="text-2xl font-black text-warn">{data.summary.not_started + data.summary.absent}</p><p className="text-xs text-mute">do zrobienia</p></div>
             </div>
           </Card>
           {alerts.length ? (
@@ -208,16 +183,13 @@ export function DashboardScreen() {
           ) : null}
         </>
       ) : null}
-      <div className="mb-5 empty:mb-0">
-        <RecordSubmissions variant="review" />
-      </div>
-      <div className="mb-5">
-        <TeamSinclairCard />
-      </div>
-      <div className="mb-5 grid gap-5">
-        <PendingSessionsCard />
-        <ProgressionPanel compact />
-      </div>
+      <CollapsibleBlock title="Do zrobienia">
+        <div className="grid gap-5">
+          <RecordSubmissions variant="review" />
+          <PendingSessionsCard />
+          <ProgressionPanel compact />
+        </div>
+      </CollapsibleBlock>
       <CollapsibleBlock title={isToday ? "Zawodnicy dziś" : `Zawodnicy: ${when}`} count={rows?.length}>
       <div className="grid gap-3 lg:grid-cols-2">
         {rows?.length === 0 ? <Empty className="lg:col-span-2" title={t.noTraining} text="Na ten dzień nie ma przypisanego treningu ani zawodników do pokazania." href="/plans" action="Przypisz plan treningowy" /> : null}
@@ -235,22 +207,15 @@ export function DashboardScreen() {
                     </Link>
                     {row.status === "in_progress" ? <span className="live-dot h-2.5 w-2.5 rounded-full bg-info" aria-label="trening w trakcie" /> : null}
                   </p>
-                  <div className="mt-1 flex flex-wrap gap-1.5">
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
                     <Badge tone={meta.tone}>{meta.label}</Badge>
-                    {row.has_plan || row.status !== "no_plan" ? (
-                      <Badge tone={row.has_plan ? "good" : "neutral"}>
-                        {row.has_plan ? `${t.hasPlan}${row.exercise_count ? ` · ${row.exercise_count} ćw.` : ""}` : t.noPlan}
-                      </Badge>
-                    ) : null}
-                    {row.wellbeing ? <Badge tone="info">Samopoczucie {row.wellbeing}/5</Badge> : null}
-                    {row.volume_kg ? <Badge tone="neutral">{Math.round(row.volume_kg)} kg dziś</Badge> : null}
+                    <span className="text-xs text-mute">
+                      {[row.has_plan ? `${t.hasPlan}${row.exercise_count ? ` · ${row.exercise_count} ćw.` : ""}` : t.noPlan,
+                        row.volume_kg ? `${Math.round(row.volume_kg)} kg dziś` : null,
+                        row.wellbeing ? `samopoczucie ${row.wellbeing}/5` : null].filter(Boolean).join(" · ")}
+                    </span>
                   </div>
                 </div>
-                {row.week_load?.length ? (
-                  <div className="hidden w-28 shrink-0 sm:block">
-                    <MiniBars points={row.week_load} label={`Obciążenie tygodnia: ${row.display_name}`} />
-                  </div>
-                ) : null}
               </div>
               {row.sets_planned ? (
                 <div className="mt-3">
@@ -279,9 +244,28 @@ export function DashboardScreen() {
         })}
       </div>
       </CollapsibleBlock>
-      <div className="mt-5">
-        <LocationStatsCard />
+      {weekly.length ? (
+        <Card className="mb-5">
+          <p className="font-bold">Podsumowanie tygodnia</p>
+          <p className="text-sm text-mute">Tydzień od {weekly[0].week_start} · generowane w poniedziałek rano</p>
+          <p className="mt-2 whitespace-pre-line text-sm">{weekly[0].summary}</p>
+          {weekly.length > 1 ? (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm text-mute">Poprzednie tygodnie</summary>
+              {weekly.slice(1).map((item) => (
+                <div key={item.week_start} className="mt-3">
+                  <p className="text-sm font-semibold">Tydzień od {item.week_start}</p>
+                  <p className="whitespace-pre-line text-sm">{item.summary}</p>
+                </div>
+              ))}
+            </details>
+          ) : null}
+        </Card>
+      ) : null}
+      <div className="mb-5">
+        <TeamSinclairCard hideContributions />
       </div>
+      <LocationStatsCard />
       <Modal open={Boolean(assignFor)} onClose={() => setAssignFor(null)} title="Przypisz plan" hint={assignFor?.display_name}>
         <div className="grid gap-3">
           <Field label="Plan dnia">

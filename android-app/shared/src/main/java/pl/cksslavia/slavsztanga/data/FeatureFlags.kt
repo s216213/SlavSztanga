@@ -30,7 +30,6 @@ data class FeatureFlags(
     val weighInReminders: Boolean = true,
     val stats: Boolean = true,
     val startHistory: Boolean = true,
-    val restTimerBackground: Boolean = true,
     /** Pozostałe klucze z mapy (np. nowe flagi backendu) bez utraty. */
     val extra: Map<String, String> = emptyMap(),
 ) {
@@ -46,7 +45,6 @@ data class FeatureFlags(
         "weigh_in_reminders", "weigh_in", "weighin" -> weighInReminders
         "stats", "statistics" -> stats
         "start_history", "starts" -> startHistory
-        "rest_timer_background" -> restTimerBackground
         else -> extra[key]?.let { parseFlagBool(it) } ?: true
     }
 }
@@ -58,7 +56,6 @@ object FeatureFlagParser {
         "club_record_notification", "weekly_summary", "offline", "widget",
         "maintenance_mode", "maintenance_message", "weigh_in_reminders",
         "weigh_in", "weighin", "stats", "statistics", "start_history", "starts",
-        "rest_timer_background",
     )
 
     /**
@@ -99,7 +96,6 @@ object FeatureFlagParser {
             ),
             stats = bool("stats", "statistics", fallback = base.stats),
             startHistory = bool("start_history", "starts", fallback = base.startHistory),
-            restTimerBackground = bool("rest_timer_background", fallback = base.restTimerBackground),
             extra = extra,
         )
     }

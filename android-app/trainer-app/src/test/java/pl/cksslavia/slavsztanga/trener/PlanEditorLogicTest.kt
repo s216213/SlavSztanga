@@ -15,7 +15,6 @@ class PlanEditorLogicTest {
         percentExerciseRecordLift: String? = null,
         sets: String = "3",
         reps: String = "3",
-        rest: String = "120",
     ) = DraftItem(
         key = "k1",
         exerciseId = exerciseId,
@@ -28,7 +27,6 @@ class PlanEditorLogicTest {
         percentExerciseId = percentExerciseId,
         percentExerciseName = percentExerciseId?.let { "Ciąg rwaniowy" },
         percentExerciseRecordLift = percentExerciseRecordLift,
-        restSeconds = rest,
     )
 
     @Test

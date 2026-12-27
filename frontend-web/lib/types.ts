@@ -156,7 +156,6 @@ export type PlanItem = {
   percent_basis: string | null;
   percent_exercise_id?: string | null;
   percent_exercise_name?: string | null;
-  rest_seconds: number;
   notes: string;
   tempo?: string;
   complex_key?: string;
@@ -227,7 +226,6 @@ export type ScheduleItem = {
   set_load_types?: string[];
   set_reps?: number[];
   set_resolved_kg?: (number | null)[];
-  rest_seconds: number;
   notes: string;
   source_name?: string | null;
   section?: string;

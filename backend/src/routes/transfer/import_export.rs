@@ -31,7 +31,6 @@ pub(super) fn preview_json(
                 "load_value": item.load_value,
                 "percent_basis": item.percent_basis,
                 "percent_basis_label": item.percent_basis.as_deref().map(basis_label),
-                "rest_seconds": item.rest_seconds,
                 "notes": item.notes,
             })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
@@ -103,8 +102,8 @@ pub(super) async fn import_plans(
                 tx tx,
                 r#"insert into plan_items
                    (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value,
-                    percent_basis, rest_seconds, notes, percent_exercise_id, tempo, complex_key, set_loads)
-                   values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, null, '', '', '')"#,
+                    percent_basis, notes, percent_exercise_id, tempo, complex_key, set_loads)
+                   values ($1, $2, $3, $4, $5, $6, $7, $8, $9, null, '', '', '')"#,
                 plan_id,
                 item.exercise_id,
                 i32::try_from(index).unwrap_or(0),
@@ -113,7 +112,6 @@ pub(super) async fn import_plans(
                 &item.load_type,
                 item.load_value,
                 item.percent_basis.as_deref(),
-                item.rest_seconds,
                 &item.notes
             )?;
         }

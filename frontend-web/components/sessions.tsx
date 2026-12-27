@@ -260,6 +260,7 @@ export function LocationStatsCard({ athletes }: { athletes?: Athlete[] }) {
   const active = (rows ?? []).filter(
     (row) => row.planned_sessions > 0 || row.log_entries > 0 || row.attendance_marked > 0,
   );
+  if (rows != null && active.length === 0 && !athletes) return null;
   return (
     <Card>
       <h2 className="text-xl font-semibold">Frekwencja i objętość wg miejsca</h2>

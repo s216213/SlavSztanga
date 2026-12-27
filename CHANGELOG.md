@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.9.49 — 2026-12-27
+
+- Sprzątanie układów (makiety 01–07): web trenera max 6 pozycji nawigacji z „Więcej”, pulpit z jedną kolejką „Do zrobienia”, segment Plany Dzień/Bloki, filtry zawodników Moi/Cały klub/Bez rekordu, wydarzenie w modalu, ranking bez dublowania podium, profil z wynikiem/Sinclair i motywem jasny/ciemny/systemowy + kolorem akcentu.
+- Android: zawodnik 4 zakładki (Dziś/Rekordy/Zawody/Profil, powiadomienia dzwonkiem), trener kolejka „Do zrobienia”, filtry zawodników, Plany Dzień/Bloki/Szablony i jeden „+ Plan”. Serie: Udana/Nieudana/Pominięta ze stepperami.
+- BREAKING: usunięty timer przerwy między seriami (web, Android, backend, flaga) — po serii od razu następna. Migracja 037 usuwa kolumnę rest_seconds; stara kolumna przerwy w imporcie jest ignorowana.
+
 ## 1.9.48 — 2026-12-27
 
 - Usuwanie rekordów na stałe w webie oraz apkach zawodnika i trenera, z potwierdzeniem. Archiwizacja rekordu w webie zostaje bez zmian.

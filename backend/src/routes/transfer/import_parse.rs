@@ -21,7 +21,6 @@ pub(super) struct ImportItem {
     pub(super) load_type: String,
     pub(super) load_value: f64,
     pub(super) percent_basis: Option<String>,
-    pub(super) rest_seconds: i32,
     pub(super) notes: String,
 }
 
@@ -259,7 +258,8 @@ pub(super) fn build_plans(
     let load_col = column(&["obciazenie", "kg", "wartosc", "ciezar"]);
     let type_col = column(&["typ", "jednostka", "rodzaj obciazenia"]);
     let basis_col = column(&["procent z", "baza", "baza procentu", "rekord"]);
-    let rest_col = column(&["przerwa s", "przerwa", "przerwa sekundy", "odpoczynek s"]);
+    // Kolumna „Przerwa_s” ze starych plików importu jest ignorowana
+    // (timer przerwy usunięty w 1.9.49).
     let notes_col = column(&["uwagi", "notatka", "uwaga"]);
     let missing: Vec<&str> = [
         (plan_col, "plan"),
@@ -386,18 +386,6 @@ pub(super) fn build_plans(
             }
             ("kg".to_string(), None)
         };
-        let rest_raw = cell(row, rest_col);
-        let rest_seconds = if rest_raw.is_empty() {
-            0
-        } else {
-            match parse_int(&rest_raw).filter(|v| (0..=3600).contains(v)) {
-                Some(value) => value,
-                None => {
-                    fail("Przerwa_s: liczba całkowita od 0 do 3600".into());
-                    continue;
-                }
-            }
-        };
         let notes = cell(row, notes_col);
         if notes.chars().count() > 500 {
             fail("Uwagi mogą mieć do 500 znaków".into());
@@ -411,7 +399,6 @@ pub(super) fn build_plans(
             load_type,
             load_value: crate::rules::round2(load_value),
             percent_basis,
-            rest_seconds,
             notes,
         };
         match plans.iter_mut().find(|plan| plan.name == plan_name) {

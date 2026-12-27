@@ -1,7 +1,6 @@
 "use client";
 import { CollapsibleBlock } from "@/components/collapsible";
 
-import Link from "next/link";
 import { useState } from "react";
 import { Banner, Button, Card, Empty, Icon, PageTitle, Pending } from "@/components/ui";
 import { Modal } from "@/components/modal";
@@ -21,7 +20,7 @@ export function TodayScreen() {
   const {
     schedule, drafts, setDrafts, wellbeing, setWellbeing, notes, setNotes, streak,
     error, info, candidates, celebrate, earned, pending, saving, saved, setSaved,
-    rest, setRest, selectedAssignment, setSelectedAssignment, program, readOnly,
+    selectedAssignment, setSelectedAssignment, program, readOnly,
     reload, requestPlan, patchSet, save, confirm,
   } = useToday();
   const { flags } = useFlags();
@@ -46,11 +45,6 @@ export function TodayScreen() {
       <ConfettiBurst active={celebrate} />
       <PageTitle title={t.today} hint={session ? weekdayPl(session.date) : undefined}
         action={<Button tone="line" onClick={() => setMoreOpen(true)}><Icon name="more" /> Więcej</Button>} />
-      <div className="flex flex-wrap gap-2">
-        <Link href="/history" className="inline-flex min-h-12 items-center rounded-full border border-line px-4 text-sm font-bold">Historia</Link>
-        <Link href="/attendance" className="inline-flex min-h-12 items-center rounded-full border border-line px-4 text-sm font-bold">Obecność</Link>
-        <Link href="/records" className="inline-flex min-h-12 items-center rounded-full border border-line px-4 text-sm font-bold">Rekordy</Link>
-      </div>
       {error ? <Banner kind="error">{error}</Banner> : null}
       {info ? <Banner kind="ok">{info}</Banner> : null}
       {earned.map((item) => <Banner key={item.id} kind="ok">{item.name}. {item.description}</Banner>)}
@@ -166,7 +160,7 @@ export function TodayScreen() {
           <div className="flex flex-col gap-4">
             {draft.item.notes ? <p className="text-sm text-mute">{draft.item.notes}</p> : null}
             {draft.item.load_type === "percent" && draft.item.resolved_kg == null ? (
-              <Banner kind="warn">Brak rekordu ćwiczenia źródłowego — ciężar wpisz ręcznie.</Banner>
+              <Banner kind="warn">Brak rekordu — plan pokazuje tylko procent. Wpisz faktyczny ciężar serii.</Banner>
             ) : null}
             <label className="flex min-h-12 items-center gap-2 text-sm font-semibold">
               <input type="checkbox" checked={draft.skipped} disabled={readOnly}
@@ -182,14 +176,23 @@ export function TodayScreen() {
                     className="min-h-12 w-24 rounded-xl border border-line bg-ink px-2 text-center text-lg font-semibold"
                     value={set.weight} onChange={(e) => patchSet(logging, setIndex, { weight: e.target.value })} />
                   <Button tone="line" disabled={readOnly} onClick={() => patchSet(logging, setIndex, { weight: String(adjustKg(Number(set.weight.replace(",", ".")) || 0, 1)).replace(".", ",") })}>+2,5</Button>
-                  <Button tone={set.success ? "accent" : "line"} disabled={readOnly} onClick={() => patchSet(logging, setIndex, { success: !set.success })}>
-                    {set.success ? t.success : t.failed}
-                  </Button>
+                  <span className="flex items-center gap-1">
+                    <Button tone="line" disabled={readOnly} aria-label="Mniej powtórzeń" onClick={() => patchSet(logging, setIndex, { reps: String(Math.max(1, (Number(set.reps) || 1) - 1)) })}>−</Button>
+                    <input aria-label={`Powtórzenia seria ${setIndex + 1}`} inputMode="numeric" disabled={readOnly}
+                      className="min-h-12 w-14 rounded-xl border border-line bg-ink px-2 text-center font-semibold"
+                      value={set.reps} onChange={(e) => patchSet(logging, setIndex, { reps: e.target.value })} />
+                    <Button tone="line" disabled={readOnly} aria-label="Więcej powtórzeń" onClick={() => patchSet(logging, setIndex, { reps: String((Number(set.reps) || 0) + 1) })}>+</Button>
+                  </span>
+                  <span className="flex flex-wrap gap-1" role="group" aria-label={`Wynik serii ${setIndex + 1}`}>
+                    <Button tone={!set.skipped && set.success ? "accent" : "line"} disabled={readOnly} onClick={() => patchSet(logging, setIndex, { success: true, skipped: false })}>Udana</Button>
+                    <Button tone={!set.skipped && !set.success ? "accent" : "line"} disabled={readOnly} onClick={() => patchSet(logging, setIndex, { success: false, skipped: false })}>Nieudana</Button>
+                    <Button tone={set.skipped ? "accent" : "line"} disabled={readOnly} onClick={() => patchSet(logging, setIndex, { skipped: true })}>Pominięta</Button>
+                  </span>
                 </div>
                 <details className="mt-2">
-                  <summary className="min-h-12 cursor-pointer py-2 text-sm font-semibold text-mute">Powtórzenia, RIR/RPE, notatka</summary>
+                  <summary className="min-h-12 cursor-pointer py-2 text-sm font-semibold text-mute">RIR/RPE, notatka</summary>
                   <div className="flex flex-wrap gap-3 pb-1">
-                    {([["reps", t.reps], ["rir", "RIR"], ["rpe", t.rpe]] as const).map(([key, label]) => (
+                    {([["rir", "RIR"], ["rpe", t.rpe]] as const).map(([key, label]) => (
                       <label key={key} className="text-sm text-mute">{label}
                         <input className="ml-2 w-16 rounded-xl border border-line bg-ink px-2 py-2" inputMode="decimal" disabled={readOnly}
                           value={set[key]} onChange={(e) => patchSet(logging, setIndex, { [key]: e.target.value })} />
@@ -202,18 +205,6 @@ export function TodayScreen() {
                 </details>
               </div>
             )) : null}
-            {draft.item.rest_seconds > 0 && !draft.skipped ? (
-              rest?.itemId === draft.item.item_id ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <p className={`text-3xl font-black ${rest.left <= 0 ? "text-good" : ""}`}>
-                    {String(Math.floor(Math.max(0, rest.left) / 60)).padStart(2, "0")}:{String(Math.max(0, rest.left) % 60).padStart(2, "0")}
-                  </p>
-                  <Button tone="line" onClick={() => setRest(null)}>{rest.left <= 0 ? "Następna seria" : "Stop"}</Button>
-                </div>
-              ) : (
-                <Button tone="line" onClick={() => setRest({ itemId: draft.item.item_id, left: draft.item.rest_seconds })}>Przerwa {draft.item.rest_seconds} s</Button>
-              )
-            ) : null}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => {
                 setLogged((cur) => new Set(cur).add(draft.item.item_id));

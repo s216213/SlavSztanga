@@ -39,7 +39,6 @@ data class ScheduleItem(
     @SerializedName("set_load_types") val setLoadTypes: List<String> = emptyList(),
     @SerializedName("set_reps") val setReps: List<Int> = emptyList(),
     @SerializedName("set_resolved_kg") val setResolvedKg: List<Double?> = emptyList(),
-    @SerializedName("rest_seconds") val restSeconds: Int = 0,
     @SerializedName("source_name") val sourceName: String? = null,
     val notes: String,
     /** Sekcja planu dnia: "warmup" albo "main" (stare API = main). */
@@ -142,7 +141,6 @@ data class PlanItemSaveBody(
     @SerializedName("load_value") val loadValue: Double,
     @SerializedName("percent_basis") val percentBasis: String? = null,
     @SerializedName("percent_exercise_id") val percentExerciseId: String? = null,
-    @SerializedName("rest_seconds") val restSeconds: Int = 0,
     val notes: String = "",
     val tempo: String = "",
     @SerializedName("complex_key") val complexKey: String = "",

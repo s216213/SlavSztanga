@@ -69,6 +69,10 @@ export function RankingScreen() {
   const liftValue = (value: number | null) => (value == null ? "brak rekordu" : `${formatKg(value)} kg`);
   // Podium w kolejności wizualnej 2 – 1 – 3 (brakujące miejsca pomijamy).
   const podiumOrder = [podium[1], podium[0], podium[2]].filter((row): row is RankRow => Boolean(row));
+  // Bez dublowania: gdy podium jest widoczne, lista zaczyna się od 4. miejsca.
+  const listRows = showRankingPodium(classified)
+    ? visibleRows.filter((row) => !podium.some((top) => top.athlete_id === row.athlete_id))
+    : visibleRows;
   const podiumHeight = (rank: number) => (rank === 1 ? "h-24 sm:h-32" : rank === 2 ? "h-16 sm:h-24" : "h-12 sm:h-[4.5rem]");
 
   return (
@@ -199,7 +203,7 @@ export function RankingScreen() {
 
           {/* Mobile: karty — nic nie ucieka poza ekran. */}
           <div className="grid gap-3 sm:hidden">
-            {visibleRows.map((row) => (
+            {listRows.map((row) => (
               <Card
                 key={row.athlete_id}
                 className={`rounded-[24px] p-4 ${row.athlete_id === myId ? "border-accent/60 shadow-[var(--shadow-accent)]" : ""}`}
@@ -253,7 +257,7 @@ export function RankingScreen() {
               <span>{t.sinclair}</span>
             </div>
             <div className="divide-y divide-line">
-              {visibleRows.map((row) => (
+              {listRows.map((row) => (
                 <div
                   key={row.athlete_id}
                   className={`grid grid-cols-[2.75rem_2.5rem_1.6fr_1fr_1fr_1fr_1fr] items-center gap-2 px-4 py-2.5 text-sm transition-colors ${
@@ -347,7 +351,7 @@ export function RankingScreen() {
         </Card>
       ) : null}
 
-      <CollapsibleBlock title="Rankingi okresowe" subtitle="Ten miesiąc">
+      <CollapsibleBlock title="Rankingi okresowe" subtitle="Ten miesiąc" defaultOpen={false}>
         <div className="scrollbar-none mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Rankingi okresowe">
           {periodTabs.map((item) => (
             <button

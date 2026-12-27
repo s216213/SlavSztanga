@@ -4,6 +4,7 @@ import { CollapsibleBlock } from "@/components/collapsible";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Banner, Button, Card, Empty, PageTitle, Pending } from "@/components/ui";
+import { Modal } from "@/components/modal";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import type { SportEvent } from "@/lib/types";
@@ -77,29 +78,28 @@ export function EventsScreen() {
             <Button
               onClick={() => {
                 setEditorDay(null);
-                setShowEditor((value) => !value);
+                setShowEditor(true);
               }}
             >
-              {showEditor ? "Ukryj formularz" : "Nowe wydarzenie"}
+              + Nowe wydarzenie
             </Button>
           ) : undefined
         }
       />
-      {staff && showEditor ? (
-        <Card>
-          <h2 className="mb-3 text-lg font-semibold">
-            Nowe wydarzenie{editorDay ? ` — ${dayTitle(editorDay)}` : ""}
-          </h2>
-          <EventEditor
-            key={editorDay ?? "bez-daty"}
-            initial={{
-              ...emptyForm,
-              starts_at: editorDay ?? "",
-            }}
-            onSaved={(event) => router.push(`/events/${event.id}`)}
-          />
-        </Card>
-      ) : null}
+      <Modal
+        open={staff && showEditor}
+        onClose={() => setShowEditor(false)}
+        title={`Nowe wydarzenie${editorDay ? ` — ${dayTitle(editorDay)}` : ""}`}
+      >
+        <EventEditor
+          key={editorDay ?? "bez-daty"}
+          initial={{
+            ...emptyForm,
+            starts_at: editorDay ?? "",
+          }}
+          onSaved={(event) => router.push(`/events/${event.id}`)}
+        />
+      </Modal>
 
       <Card>
         <div className="flex items-center justify-between gap-2">
@@ -236,8 +236,6 @@ export function EventsScreen() {
           <Empty
             title="Brak nadchodzących wydarzeń"
             text={staff ? "Dodaj zawody, zgrupowanie albo badania i zgłoś zawodników." : "Gdy trener opublikuje zawody, pojawią się tutaj i dostaniesz powiadomienie."}
-            action={staff ? "Dodaj wydarzenie" : undefined}
-            onAction={staff ? () => setShowEditor(true) : undefined}
           />
         ) : (
           upcoming.map((event) => <EventCard key={event.id} event={event} />)

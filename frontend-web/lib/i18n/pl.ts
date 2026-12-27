@@ -45,7 +45,6 @@ export const t = {
   rpe: "RPE",
   sets: "Serie",
   reps: "Powtórzenia",
-  rest: "Przerwa (s)",
   load: "Obciążenie",
   kg: "kg",
   percent: "% rekordu",

@@ -269,8 +269,8 @@ pub(super) async fn replace_items(
         }
         dbq!(execute, tx tx, r#"insert into plan_items
                (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis,
-                rest_seconds, notes, percent_exercise_id, tempo, complex_key, set_loads, set_load_types, set_reps, section)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)"#, id, item.exercise_id, i32::try_from(index).unwrap_or(0), item.sets, item.reps, &item.load_type, crate::rules::round2(item.load_value), basis.as_deref(), item.rest_seconds.unwrap_or(0), notes(item.notes.as_deref().unwrap_or(""))?, item.percent_exercise_id, tempo, complex, loads, load_types, set_reps, section)?;
+                notes, percent_exercise_id, tempo, complex_key, set_loads, set_load_types, set_reps, section)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)"#, id, item.exercise_id, i32::try_from(index).unwrap_or(0), item.sets, item.reps, &item.load_type, crate::rules::round2(item.load_value), basis.as_deref(), notes(item.notes.as_deref().unwrap_or(""))?, item.percent_exercise_id, tempo, complex, loads, load_types, set_reps, section)?;
     }
     dbq!(execute, tx tx, "update plans set updated_at = now() where id = $1", id)?;
     crate::access::audit_tx(

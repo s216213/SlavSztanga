@@ -75,15 +75,13 @@ function AthleteFormCard({ id }: { id: string }) {
   );
 }
 
-export function AthleteOverview({ id, records }: { id: string; records: RecordsView | null }) {
+export function AthleteOverview({ id }: { id: string; records?: RecordsView | null }) {
   const { flags } = useFlags();
   const [preview, setPreview] = useState<{
     today: { plan: string | null; exercises: string[]; visible: boolean };
     tomorrow: { plan: string | null; exercises: string[]; visible: boolean };
   } | null>(null);
   const [logs, setLogs] = useState<WorkoutLog[]>([]);
-  const [present, setPresent] = useState<number | null>(null);
-  const [marks, setMarks] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -95,15 +93,6 @@ export function AthleteOverview({ id, records }: { id: string; records: RecordsV
     api<WorkoutLog[]>(`/logs?athlete_id=${id}`)
       .then(setLogs)
       .catch((err: unknown) => setLoadError(err instanceof Error ? err.message : t.error));
-    api<{ marks: { present: boolean }[] }>(`/attendance?athlete_id=${id}`)
-      .then((data) => {
-        setMarks(data.marks.length);
-        setPresent(data.marks.filter((mark) => mark.present).length);
-      })
-      .catch(() => {
-        setMarks(null);
-        setPresent(null);
-      });
   }, [id]);
 
   const comment = logs.find((log) => log.comments && log.comments.length > 0)?.comments?.at(-1);
@@ -116,6 +105,7 @@ export function AthleteOverview({ id, records }: { id: string; records: RecordsV
           <Banner kind="error">Nie udało się wczytać podglądu: {loadError}</Banner>
         </div>
       ) : null}
+      {preview?.today.plan ? (
       <Card className="rounded-[24px] border-accent/25 p-4 sm:p-5">
         <p className="flex items-center gap-2 text-xs font-black tracking-[0.18em] text-accent-text uppercase">
           <Icon name="today" /> Dziś
@@ -123,6 +113,8 @@ export function AthleteOverview({ id, records }: { id: string; records: RecordsV
         <p className="mt-1 font-semibold">{preview?.today.plan ?? "Brak planu"}</p>
         <p className="text-sm text-mute">{preview?.today.exercises.join(" · ") || "Zawodnik nie zobaczy tu ćwiczeń."}</p>
       </Card>
+      ) : null}
+      {preview?.tomorrow.plan ? (
       <Card className="rounded-[24px] p-4 sm:p-5">
         <p className="flex items-center gap-2 text-xs font-black tracking-[0.18em] text-mute uppercase">
           <Icon name="today" /> Jutro
@@ -133,26 +125,7 @@ export function AthleteOverview({ id, records }: { id: string; records: RecordsV
           {preview?.tomorrow.exercises.length ? ` · ${preview.tomorrow.exercises.join(" · ")}` : ""}
         </p>
       </Card>
-      <Card className="rounded-[24px] p-4 sm:p-5">
-        <p className="flex items-center gap-2 text-xs font-black tracking-[0.18em] text-mute uppercase">
-          <Icon name="records" /> {t.sinclair}
-        </p>
-        <p className="mt-1 text-3xl font-black">{formatKg(records?.current.sinclair)}</p>
-        <p className="text-sm text-mute">
-          {lifts.snatch}: {formatKg(records?.current.snatch)} kg · {lifts.clean_and_jerk}:{" "}
-          {formatKg(records?.current.clean_and_jerk)} kg · {lifts.total}: {formatKg(records?.current.total)} kg
-        </p>
-        <p className="text-sm text-mute">
-          {t.bodyWeight}: {formatKg(records?.current.body_weight_kg)} kg
-        </p>
-      </Card>
-      <Card className="rounded-[24px] p-4 sm:p-5">
-        <p className="flex items-center gap-2 text-xs font-black tracking-[0.18em] text-mute uppercase">
-          <Icon name="attendance" /> {t.attendance}
-        </p>
-        <p className="mt-1 text-3xl font-black">{present == null || marks == null ? "—" : `${present}/${marks}`}</p>
-        <p className="text-sm text-mute">{comment ? `Ostatni komentarz: ${comment.body}` : "Brak komentarza trenera."}</p>
-      </Card>
+      ) : null}
       <Card className="rounded-[24px] p-4 sm:p-5 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-bold">
@@ -189,6 +162,7 @@ export function AthleteOverview({ id, records }: { id: string; records: RecordsV
           </ul>
         )}
       </Card>
+      {comment ? <p className="text-sm text-mute lg:col-span-2">Ostatni komentarz: {comment.body}</p> : null}
       <div className="lg:col-span-2">
         <h3 className="mb-3 text-lg font-bold tracking-[-0.01em]">Kalendarz obecności zawodnika</h3>
         <AthleteAttendanceCalendar athleteId={id} />

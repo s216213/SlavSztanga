@@ -139,7 +139,6 @@ internal fun PlanEditorScreen(
                         percentExerciseName = item.sourceName,
                         percentExerciseRecordLift = model.exercises
                             .firstOrNull { it.id == item.percentExerciseId }?.recordLift,
-                        restSeconds = item.restSeconds.toString(),
                         notes = item.notes,
                         tempo = item.tempo,
                         complexKey = item.complexKey,

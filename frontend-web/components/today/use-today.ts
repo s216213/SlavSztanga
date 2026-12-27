@@ -23,7 +23,6 @@ export function useToday() {
   const [pending, setPending] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [rest, setRest] = useState<{ itemId: string; left: number } | null>(null);
   const [selectedAssignment, setSelectedAssignment] = useState<string | null>(null);
   const [program, setProgram] = useState<MyProgram["program"]>(null);
   const readOnly = typeof window !== "undefined" && readView() != null;
@@ -98,29 +97,6 @@ export function useToday() {
     );
   }
 
-  useEffect(() => {
-    if (rest == null) return;
-    if (rest.left <= 0) {
-      navigator.vibrate?.([200, 100, 200]);
-      try {
-        const ctx = new AudioContext();
-        const osc = ctx.createOscillator();
-        osc.frequency.value = 880;
-        osc.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.35);
-      } catch {
-        /* dźwięk jest dodatkiem, wibracja zostaje */
-      }
-      const done = window.setTimeout(() => setRest(null), 4000);
-      return () => window.clearTimeout(done);
-    }
-    const timer = window.setTimeout(
-      () => setRest((value) => (value == null ? null : { ...value, left: value.left - 1 })),
-      1000,
-    );
-    return () => window.clearTimeout(timer);
-  }, [rest]);
 
   async function save() {
     const session =
@@ -133,6 +109,7 @@ export function useToday() {
     for (const draft of drafts) {
       if (draft.skipped) continue;
       for (const set of draft.sets) {
+        if (set.skipped) continue;
         if (!/^\d+$/.test(set.reps.trim()) || Number(set.reps) < 1) {
           setError("Powtórzenia: podaj liczbę całkowitą większą od zera.");
           setSaving(false);
@@ -151,12 +128,12 @@ export function useToday() {
         draft.sets.map((set, index) => ({
           exercise_id: draft.item.exercise_id,
           set_index: index + 1,
-          reps: draft.skipped ? 0 : Number(set.reps),
+          reps: draft.skipped || set.skipped ? 0 : Number(set.reps),
           weight_kg: Number(set.weight.replace(",", ".")),
           rpe: set.rpe ? Number(set.rpe.replace(",", ".")) : null,
           rir: set.rir ? Number(set.rir.replace(",", ".")) : null,
-          skipped: draft.skipped,
-          success: set.success && !draft.skipped,
+          skipped: draft.skipped || set.skipped,
+          success: set.success && !draft.skipped && !set.skipped,
           notes: set.note,
         })),
       );
@@ -215,8 +192,6 @@ export function useToday() {
     saving,
     saved,
     setSaved,
-    rest,
-    setRest,
     selectedAssignment,
     setSelectedAssignment,
     program,

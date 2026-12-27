@@ -183,7 +183,7 @@ export function TransferScreen() {
         <p className="mt-1 text-sm text-mute">
           Pierwszy wiersz to nagłówki:{" "}
           <code className="rounded bg-raised px-1.5 py-0.5 text-[13px] break-all">
-            plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;przerwa_s;uwagi
+            plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;uwagi
           </code>
           . Typ to <strong>kg</strong> albo <strong>procent</strong>; dla procentu kolumna{" "}
           <strong>procent_z</strong> wskazuje rekord (rwanie, podrzut, przysiad tylny, przysiad
@@ -250,7 +250,6 @@ export function TransferScreen() {
                         <span className="font-semibold break-words">{item.exercise_name}</span>
                         <span className="text-mute">
                           {item.sets}×{item.reps} · {importLoadLabel(item)}
-                          {item.rest_seconds > 0 ? ` · przerwa ${item.rest_seconds} s` : ""}
                           {item.notes ? ` · ${item.notes}` : ""}
                         </span>
                       </li>

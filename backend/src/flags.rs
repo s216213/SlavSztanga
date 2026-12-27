@@ -121,10 +121,6 @@ pub const FLAG_DEFS: &[FlagDef] = &[
     ),
     bool_flag("stats", "Statystyki zawodnika"),
     bool_flag("start_history", "Historia startów zawodnika"),
-    bool_flag(
-        "rest_timer_background",
-        "Timer przerwy zawodnika działa po zgaszeniu ekranu (powiadomienie, bez nowych uprawnień)",
-    ),
 ];
 
 pub fn flag_def(key: &str) -> Option<&'static FlagDef> {

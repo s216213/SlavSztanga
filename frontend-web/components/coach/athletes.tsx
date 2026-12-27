@@ -8,6 +8,8 @@ import { Banner, Button, Empty, Field, Icon, Initials, PageTitle, Pending, field
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
 import { GroupPicker } from "@/components/group-picker";
+import { Modal } from "@/components/modal";
+import { useSession } from "@/lib/session";
 import { athleteGroupsLabel } from "@/lib/groups";
 import { useApi } from "@/lib/use-api";
 import { t, visibilities } from "@/lib/i18n/pl";
@@ -15,20 +17,35 @@ import { ageGroupFor, ageGroupLabels, categoriesFor } from "@/lib/numbers";
 import type { Athlete, Group } from "@/lib/types";
 
 export function AthletesScreen() {
+  const session = useSession();
   const { data: rows, error, loading } = useApi<Athlete[]>("/athletes");
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"mine" | "club" | "no-record">("mine");
+  const [showNew, setShowNew] = useState(false);
+  const [classifiedIds, setClassifiedIds] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    api<{ rows: { athlete_id: string; sinclair: number | null }[] }>("/ranking")
+      .then((data) => setClassifiedIds(new Set(data.rows.filter((row) => row.sinclair != null).map((row) => row.athlete_id))))
+      .catch(() => setClassifiedIds(new Set()));
+  }, []);
   if (error) return <Banner kind="error">{error}</Banner>;
   if (loading && !rows) return <Pending />;
   if (!rows) return <Pending />;
   const needle = query.trim().toLowerCase();
+  const myId = session.user?.id;
+  const filtered = rows.filter((row) =>
+    filter === "mine" ? row.coach_id === myId
+    : filter === "no-record" ? classifiedIds != null && !classifiedIds.has(row.user_id)
+    : true,
+  );
   const visible = needle
-    ? rows.filter((row) =>
+    ? filtered.filter((row) =>
         [row.display_name, row.login, athleteGroupsLabel(row), row.club_name ?? ""]
           .join(" ")
           .toLowerCase()
           .includes(needle),
       )
-    : rows;
+    : filtered;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -36,9 +53,23 @@ export function AthletesScreen() {
           <h1 className="text-3xl font-black tracking-tight">{t.athletes}</h1>
           <p className="mt-1 text-sm text-mute">{rows.length} pod Twoją opieką</p>
         </div>
-        <Link href="/athletes/new" className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent">
+        <Button onClick={() => setShowNew(true)}>
           <Icon name="plus" /> {t.newAthlete}
-        </Link>
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filtr zawodników">
+        {([["mine", "Moi"], ["club", "Cały klub"], ["no-record", "Bez rekordu"]] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={filter === key}
+            onClick={() => setFilter(key)}
+            className={`min-h-12 rounded-full px-5 text-sm font-bold transition-colors duration-200 ${filter === key ? "bg-accent text-on-accent" : "border border-line bg-card text-mute hover:text-paper"}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       <div className="max-w-md">
         <Field label="Szukaj zawodnika">
@@ -49,8 +80,7 @@ export function AthletesScreen() {
         <Empty
           title={rows.length === 0 ? "Brak zawodników" : "Nikt nie pasuje do wyszukiwania"}
           text={rows.length === 0 ? "Dodaj pierwszego zawodnika, aby rozpisywać mu plany." : "Zmień frazę — szukamy po nazwisku, loginie, grupie i klubie."}
-          href={rows.length === 0 ? "/athletes/new" : undefined}
-          action={rows.length === 0 ? t.newAthlete : "Wyczyść wyszukiwanie"}
+          action={rows.length === 0 ? undefined : "Wyczyść wyszukiwanie"}
           onAction={rows.length === 0 ? undefined : () => setQuery("")}
         />
       ) : (
@@ -73,11 +103,14 @@ export function AthletesScreen() {
           ))}
         </div>
       )}
+      <Modal open={showNew} onClose={() => setShowNew(false)} title={t.newAthlete}>
+        <NewAthleteScreen embedded onDone={() => setShowNew(false)} />
+      </Modal>
     </div>
   );
 }
 
-export function NewAthleteScreen() {
+export function NewAthleteScreen({ embedded = false, onDone }: { embedded?: boolean; onDone?: () => void } = {}) {
   const router = useRouter();
   const [groups, setGroups] = useState<Group[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +166,7 @@ export function NewAthleteScreen() {
 
   return (
     <form onSubmit={onSubmit} className="flex max-w-xl flex-col gap-4">
-      <PageTitle title={t.newAthlete} />
+      {embedded ? null : <PageTitle title={t.newAthlete} />}
       {error ? <Banner kind="error">{error}</Banner> : null}
       {password ? (
         <Banner kind="ok">
@@ -194,8 +227,8 @@ export function NewAthleteScreen() {
       </Field>
       <div className="flex gap-3">
         <Button type="submit">{t.save}</Button>
-        <Button tone="line" onClick={() => router.push("/athletes")}>
-          {t.athletes}
+        <Button tone="line" onClick={() => (onDone ? onDone() : router.push("/athletes"))}>
+          {embedded ? "Zamknij" : t.athletes}
         </Button>
       </div>
     </form>

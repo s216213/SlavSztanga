@@ -102,14 +102,13 @@ pub(super) async fn export(
             f64,
             Option<String>,
             Option<Uuid>,
-            i32,
             String,
             String,
             String,
             String
         ),
         r#"select id, plan_id, exercise_id, sort_order, sets, reps, load_type, load_value,
-                  percent_basis, percent_exercise_id, rest_seconds, notes, tempo, complex_key,
+                  percent_basis, percent_exercise_id, notes, tempo, complex_key,
                   set_loads
            from plan_items order by plan_id, sort_order"#
     )?;
@@ -355,11 +354,11 @@ pub(super) async fn export(
             "id": id, "coach_id": coach_id, "name": name, "kind": kind, "notes": notes,
             "archived": archived_at.is_some(), "archived_at": archived_at
         })).collect::<Vec<_>>(),
-        "plan_items": plan_items.into_iter().map(|(id, plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, percent_exercise_id, rest_seconds, notes, tempo, complex_key, set_loads)| json!({
+        "plan_items": plan_items.into_iter().map(|(id, plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, percent_exercise_id, notes, tempo, complex_key, set_loads)| json!({
             "id": id, "plan_id": plan_id, "exercise_id": exercise_id, "sort_order": sort_order,
             "sets": sets, "reps": reps, "load_type": load_type, "load_value": load_value,
             "percent_basis": percent_basis, "percent_exercise_id": percent_exercise_id,
-            "rest_seconds": rest_seconds, "notes": notes, "tempo": tempo,
+            "notes": notes, "tempo": tempo,
             "complex_key": complex_key, "set_loads": set_loads
         })).collect::<Vec<_>>(),
         "plan_assignments": assignments.into_iter().map(|(id, plan_id, athlete_id, assigned_date, group_id, archived_at)| json!({

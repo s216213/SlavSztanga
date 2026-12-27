@@ -34,8 +34,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     paletteInputRef,
     online,
     offlineDataAt,
-    navSections,
-    allItems,
     bottomItems,
     sheetItems,
     sheetActive,
@@ -106,16 +104,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </p>
         </div>
         <nav aria-label="Główne" className="scrollbar-none flex-1 overflow-y-auto px-3 pb-4">
-          {navSections.map((section) => (
-            <div key={section.title} className="mt-4 first:mt-0">
-              <p className="px-3 pb-2 text-[11px] font-bold tracking-[0.14em] text-faint uppercase">{section.title}</p>
-              <div className="flex flex-col gap-1">
-                {section.items.map((item) => (
-                  <SidebarLink key={item.href} item={item} pathname={pathname} unread={unread} />
-                ))}
-              </div>
+          <div className="flex flex-col gap-1">
+            {bottomItems.map((item) => (
+              <SidebarLink key={item.href} item={item} pathname={pathname} unread={unread} />
+            ))}
+          </div>
+          <details className="group mt-3" open={sheetActive}>
+            <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3.5 rounded-full px-4.5 text-[15px] font-semibold text-mute transition-colors duration-200 hover:bg-ink hover:text-paper [&::-webkit-details-marker]:hidden">
+              <Icon name="more" />
+              <span className="min-w-0 flex-1 truncate">Więcej</span>
+              <span aria-hidden className="transition-transform duration-200 group-open:rotate-180">⌄</span>
+            </summary>
+            <div className="mt-1 flex flex-col gap-1">
+              {sheetItems.map((item) => (
+                <SidebarLink key={item.href} item={item} pathname={pathname} unread={unread} />
+              ))}
             </div>
-          ))}
+          </details>
         </nav>
         <div className="border-t border-line px-4 py-4">
           {modeSelect ? <div className="mb-3">{modeSelect}</div> : null}
@@ -170,9 +175,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
           S
         </Link>
         <nav aria-label="Główne" className="scrollbar-none mt-4 flex flex-1 flex-col items-center gap-1 overflow-y-auto px-1 pb-2">
-          {allItems.map((item) => (
+          {bottomItems.map((item) => (
             <RailLink key={item.href} item={item} pathname={pathname} unread={unread} />
           ))}
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            aria-expanded={sheetOpen}
+            aria-label="Więcej sekcji"
+            className={`flex min-h-16 w-[72px] flex-col items-center justify-center gap-1.5 rounded-2xl px-1 py-1.5 text-[11px] leading-tight transition-colors duration-200 ${ease} ${sheetActive ? "font-bold text-paper" : "font-semibold text-mute hover:text-paper"}`}
+          >
+            <span className={`grid h-9 w-16 place-items-center rounded-full ${sheetActive ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]" : ""}`}>
+              <Icon name="more" />
+            </span>
+            Więcej
+          </button>
         </nav>
         <div className="flex shrink-0 flex-col items-center gap-1 pb-4">
           <span title={`${displayName} · ${role}`}>
@@ -301,7 +318,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         aria-label="Główne"
         className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 rounded-[32px] border border-line bg-card shadow-[var(--shadow-overlay)] md:hidden"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-6 px-1.5 py-1">
+        <div className="mx-auto grid max-w-xl px-1.5 py-1" style={{ gridTemplateColumns: `repeat(${bottomItems.length + 1}, minmax(0, 1fr))` }}>
           {bottomItems.map((item) => {
             const active = isActive(pathname, item.href);
             return (
@@ -349,7 +366,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       {/* ── Arkusz „Więcej" (telefon) ──────────────────────────────── */}
       {sheetOpen ? (
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Więcej sekcji">
+        <div className="fixed inset-0 z-50 min-[1440px]:hidden" role="dialog" aria-modal="true" aria-label="Więcej sekcji">
           <button
             type="button"
             aria-label="Zamknij menu"

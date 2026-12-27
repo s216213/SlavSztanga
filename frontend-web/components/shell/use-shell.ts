@@ -8,6 +8,7 @@ import { homePath, useSession } from "@/lib/session";
 import { pathAllowed } from "@/lib/routes";
 import type { Note, NoteUnread } from "@/lib/types";
 import { sections, bottomHrefs, isActive } from "./nav";
+import { applyTheme, readThemePref, resolvedTheme } from "@/lib/theme";
 import type { NavItem, PaletteResult, PaletteEntry } from "./nav";
 
 export function useShell() {
@@ -16,7 +17,7 @@ export function useShell() {
   const router = useRouter();
   const [unread, setUnread] = useState(0);
   const [theme, setTheme] = useState(() =>
-    typeof window === "undefined" ? "light" : (localStorage.getItem("slavsztanga.theme") ?? "light"),
+    typeof window === "undefined" ? "light" : resolvedTheme(readThemePref()),
   );
   const [viewAs, setViewAs] = useState<string | null>(() => (typeof window === "undefined" ? null : readView()));
   // Arkusz/paleta otwarte tylko dla bieżącej ścieżki — nawigacja sama je zamyka.
@@ -215,9 +216,17 @@ export function useShell() {
   function toggleTheme() {
     const next = theme === "light" ? "dark" : "light";
     setTheme(next);
-    localStorage.setItem("slavsztanga.theme", next);
-    document.documentElement.dataset.theme = next;
+    applyTheme(next);
   }
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => {
+      if (readThemePref() === "system") setTheme(resolvedTheme("system"));
+    };
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   function openPalette() {
     setPaletteQuery("");

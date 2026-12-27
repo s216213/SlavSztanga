@@ -75,6 +75,7 @@ export function ProgressionPanel({ compact = false }: { compact?: boolean }) {
   }
 
   const visible = compact ? (proposals ?? []).slice(0, 5) : (proposals ?? []);
+  if (compact && proposals != null && proposals.length === 0 && !error) return null;
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-2">

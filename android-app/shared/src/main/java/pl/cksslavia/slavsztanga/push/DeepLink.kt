@@ -88,7 +88,7 @@ fun athleteTabFor(route: String?): String = when (route) {
     "today", "attendance" -> "today"
     "records" -> "records"
     "events" -> "events"
-    "inbox" -> "inbox"
+    "inbox" -> "today"
     else -> "profile"
 }
 

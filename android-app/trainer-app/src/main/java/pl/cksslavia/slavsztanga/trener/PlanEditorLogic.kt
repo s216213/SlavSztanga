@@ -23,7 +23,6 @@ data class DraftItem(
     val percentExerciseId: String? = null,
     val percentExerciseName: String? = null,
     val percentExerciseRecordLift: String? = null,
-    val restSeconds: String = "120",
     val notes: String = "",
     val tempo: String = "",
     val complexKey: String = "",
@@ -46,9 +45,8 @@ data class ItemErrors(
     val sets: String? = null,
     val reps: String? = null,
     val load: String? = null,
-    val rest: String? = null,
 ) {
-    val hasErrors: Boolean get() = sets != null || reps != null || load != null || rest != null
+    val hasErrors: Boolean get() = sets != null || reps != null || load != null
 }
 
 object PlanEditorLogic {
@@ -86,7 +84,6 @@ object PlanEditorLogic {
     fun validateItem(item: DraftItem): ItemErrors {
         val sets = item.sets.trim().toIntOrNull()
         val reps = item.reps.trim().toIntOrNull()
-        val rest = item.restSeconds.trim().toIntOrNull()
         val load = parseKg(item.loadValue)
         val loadError = when {
             load == null -> "Wpisz liczbę, np. 70 albo 62,5"
@@ -121,7 +118,6 @@ object PlanEditorLogic {
             sets = if (sets == null || sets !in 1..50) "Serie: 1–50" else null,
             reps = if (reps == null || reps !in 1..100) "Powtórzenia: 1–100" else null,
             load = loadError ?: setLoadError,
-            rest = if (rest == null || rest !in 0..3600) "Przerwa: 0–3600 s" else null,
         )
     }
 

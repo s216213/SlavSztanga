@@ -87,6 +87,7 @@ export function TeamSinclairCard({ hideContributions = false }: { hideContributi
   }, [reload]);
 
   const rows = data ? [...data.rows].sort((a, b) => (b.sinclair ?? -1) - (a.sinclair ?? -1)) : [];
+  if (data && data.classified_count === 0 && !error) return null;
 
   return (
     <Card className="relative overflow-hidden rounded-[28px] p-5 shadow-[var(--shadow-raised)] sm:p-7">

@@ -82,7 +82,7 @@ async fn flags_maintenance_and_dev_tools() {
     assert_eq!(flags["flags"]["maintenance_message"], "");
     assert_eq!(flags["flags"]["antispam_question"], 5);
     assert_eq!(flags["flags"].as_object().expect("mapa").len(), 18);
-    assert_eq!(flags["flags"]["rest_timer_background"], true);
+    assert!(flags["flags"].get("rest_timer_background").is_none());
 
     // PATCH tylko superadmin; walidacja kluczy/typów/zakresów.
     let (status, _) = call(

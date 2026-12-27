@@ -2,7 +2,7 @@
 
 import type { ScheduleItem } from "@/lib/types";
 
-export type SetDraft = { reps: string; weight: string; rpe: string; rir: string; success: boolean; note: string };
+export type SetDraft = { reps: string; weight: string; rpe: string; rir: string; success: boolean; skipped: boolean; note: string };
 
 export type ItemDraft = { item: ScheduleItem; sets: SetDraft[]; skipped: boolean };
 
@@ -16,6 +16,7 @@ export function draftsFrom(items: ScheduleItem[]): ItemDraft[] {
       rpe: "",
       rir: "",
       success: true,
+      skipped: false,
       note: "",
     })),
   }));

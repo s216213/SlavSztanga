@@ -65,7 +65,6 @@ pub(super) struct ItemOut {
     pub(super) set_load_types: Vec<String>,
     pub(super) set_resolved_kg: Vec<Option<f64>>,
     pub(super) set_reps: Vec<i32>,
-    pub(super) rest_seconds: i32,
     pub(super) notes: String,
     pub(super) source_name: Option<String>,
     /// Sekcja planu dnia: "warmup" albo "main".
@@ -104,7 +103,6 @@ pub(super) struct SchedRow {
     pub(super) record_lift: Option<String>,
     pub(super) source_name: Option<String>,
     pub(super) source_lift: Option<String>,
-    pub(super) rest_seconds: Option<i32>,
     pub(super) item_notes: Option<String>,
     pub(super) section: Option<String>,
     pub(super) set_loads: Option<String>,
@@ -292,7 +290,7 @@ pub(super) async fn schedule(
                   p.notes as plan_notes, pi.id as item_id, e.id as exercise_id, e.name as exercise_name,
                   e.category, pi.sets, pi.reps, pi.load_type, pi.load_value, pi.percent_basis,
                   e.record_lift, src.name as source_name, src.record_lift as source_lift,
-                  pi.rest_seconds, pi.notes as item_notes, pi.section, pi.set_loads, pi.set_load_types, pi.set_reps
+                  pi.notes as item_notes, pi.section, pi.set_loads, pi.set_load_types, pi.set_reps
            from plan_assignments pa
            left join programs pr on pr.id = pa.program_id
            left join program_blocks pb on pb.id = pa.program_block_id
@@ -442,7 +440,6 @@ pub(super) async fn schedule(
                 set_resolved_kg,
                 set_reps: serde_json::from_str(row.set_reps.as_deref().unwrap_or(""))
                     .unwrap_or_default(),
-                rest_seconds: row.rest_seconds.unwrap_or_default(),
                 notes: row.item_notes.unwrap_or_default(),
                 source_name: row.source_name,
                 section: row.section.unwrap_or_else(|| "main".to_string()),

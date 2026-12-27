@@ -389,7 +389,6 @@ internal fun TodayPlanSection(
                                         },
                                         emphasized = true,
                                     )
-                                    if (item.restSeconds > 0) InfoChip("przerwa ${item.restSeconds}s")
                                 }
                                 if (item.loadType == "percent" && item.resolvedKg == null) {
                                     Text(

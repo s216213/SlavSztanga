@@ -238,7 +238,7 @@ pub(super) async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, App
         r#"select i.id, i.exercise_id, e.name as exercise_name, e.category, e.record_lift,
                   i.sets, i.reps, i.load_type, i.load_value, i.percent_basis,
                   i.percent_exercise_id, src.name as percent_exercise_name,
-                  i.rest_seconds, i.notes, i.tempo, i.complex_key, i.set_loads, i.set_load_types, i.set_reps, i.section
+                  i.notes, i.tempo, i.complex_key, i.set_loads, i.set_load_types, i.set_reps, i.section
            from plan_items i
            join exercises e on e.id = i.exercise_id
            left join exercises src on src.id = i.percent_exercise_id
@@ -268,7 +268,6 @@ pub(super) async fn load_plan(state: &AppState, id: Uuid) -> Result<PlanDto, App
                 percent_basis: item.percent_basis,
                 percent_exercise_id: item.percent_exercise_id,
                 percent_exercise_name: item.percent_exercise_name,
-                rest_seconds: item.rest_seconds,
                 notes: item.notes,
                 tempo: item.tempo,
                 complex_key: item.complex_key,
@@ -295,9 +294,9 @@ pub(super) async fn duplicate_plan_tx(
     let id: Uuid = dbq!(scalar_one, tx tx, r#"insert into plans (coach_id, name, kind, notes)
            values ($1, $2, $3, $4) returning id"#, coach_id, name, kind, &source.notes)?;
     dbq!(execute, tx tx, r#"insert into plan_items
-           (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
+           (plan_id, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, notes,
             percent_exercise_id, tempo, complex_key, set_loads, set_load_types, set_reps, section)
-           select $2, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, rest_seconds, notes,
+           select $2, exercise_id, sort_order, sets, reps, load_type, load_value, percent_basis, notes,
                   percent_exercise_id, tempo, complex_key, set_loads, set_load_types, set_reps, section
            from plan_items where plan_id = $1"#, source.id, id)?;
     Ok(id)

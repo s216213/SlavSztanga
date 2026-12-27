@@ -1,138 +1,41 @@
 "use client";
 
-/**
- * Plany (premium 2.0): jedna strona, dwie wyraźne funkcje.
- * 1) Treningi jednodniowe (/plans) — plany dnia rozpisywane na bieżąco:
- *    przypisania na dzień, kreator planu dnia, szablony tygodnia.
- * 2) Plany długoterminowe (/programs) — programy i bloki na tygodnie/miesiące:
- *    progresja, oś tygodni, generowanie sesji, publikacja etapami.
- * Zakładki są linkami, więc deep linki i przycisk wstecz działają jak dotąd.
- */
+/** Plany: jeden segment Dzień/Bloki (szablony są zakładką planów dnia), bez hero-kart. */
 
 import Link from "next/link";
-import { Icon } from "@/components/ui";
 import { PlansScreen } from "@/components/plans";
 import { ProgramsScreen } from "@/components/programs";
 
 export type PlansTab = "day" | "long";
 
-const TABS: {
-  key: PlansTab;
-  href: string;
-  icon: string;
-  title: string;
-  hint: string;
-  points: string[];
-}[] = [
-  {
-    key: "day",
-    href: "/plans",
-    icon: "today",
-    title: "Treningi jednodniowe",
-    hint: "Rozpisywane na bieżąco, dzień po dniu.",
-    points: ["Przypisania na wybrany dzień", "Kreator planu dnia", "Szablony tygodnia i kopiowanie"],
-  },
-  {
-    key: "long",
-    href: "/programs",
-    icon: "progress",
-    title: "Plany długoterminowe",
-    hint: "Programy i bloki na tygodnie oraz miesiące.",
-    points: ["Bloki i progresja tygodni", "Generowanie sesji z szablonu", "Publikacja etapami i realizacja"],
-  },
+const TABS: { key: PlansTab; href: string; label: string }[] = [
+  { key: "day", href: "/plans", label: "Dzień" },
+  { key: "long", href: "/programs", label: "Bloki" },
 ];
 
 export function PlansHub({ tab }: { tab: PlansTab }) {
   return (
-    <div className="flex flex-col gap-6">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
-        <div className="relative">
-          <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
-            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
-            Planowanie
-          </p>
-          <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">
-            Plany treningowe
-          </h1>
-          <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-mute">
-            Dwie funkcje w jednym miejscu: treningi jednodniowe rozpisujesz na bieżąco,
-            a plany długoterminowe układają bloki i progresję na całe tygodnie.
-          </p>
-
-          <nav aria-label="Rodzaj planów" className="mt-6 grid gap-3 sm:grid-cols-2">
-            {TABS.map((item) => {
-              const active = item.key === tab;
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`group relative overflow-hidden rounded-[24px] border p-4 transition-all duration-300 ease-[cubic-bezier(.22,1,.36,1)] sm:p-5 ${
-                    active
-                      ? "border-accent/60 bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))] shadow-[var(--shadow-accent)]"
-                      : "border-line bg-ink hover:-translate-y-0.5 hover:border-[var(--line-strong)] hover:bg-raised"
-                  }`}
-                >
-                  {active ? (
-                    <span
-                      aria-hidden
-                      className="absolute inset-x-0 top-0 h-[3px] bg-[linear-gradient(90deg,transparent,var(--accent),transparent)]"
-                    />
-                  ) : null}
-                  <span className="flex items-start gap-3.5">
-                    <span
-                      aria-hidden
-                      className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl border transition ${
-                        active
-                          ? "border-accent bg-accent text-on-accent shadow-[var(--shadow-accent)]"
-                          : "border-line bg-raised text-mute group-hover:border-[var(--line-strong)] group-hover:text-accent-text"
-                      }`}
-                    >
-                      <Icon name={item.icon} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-lg leading-tight font-extrabold tracking-[-0.01em]">
-                          {item.title}
-                        </span>
-                        {active ? (
-                          <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-black tracking-[0.14em] text-on-accent uppercase">
-                            Aktywna
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="mt-1 block text-sm text-mute">{item.hint}</span>
-                      <span className="mt-3 flex flex-wrap gap-1.5">
-                        {item.points.map((point) => (
-                          <span
-                            key={point}
-                            className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                              active
-                                ? "border-accent/40 bg-accent/10 text-accent-text"
-                                : "border-line bg-raised text-mute"
-                            }`}
-                          >
-                            {point}
-                          </span>
-                        ))}
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden
-                      className={`mt-1 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 ${
-                        active ? "text-accent-text" : "text-faint"
-                      }`}
-                    >
-                      <Icon name="arrowRight" />
-                    </span>
-                  </span>
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
+    <div className="flex flex-col gap-5">
+      <header>
+        <h1 className="text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">Plany</h1>
+        <nav aria-label="Rodzaj planów" className="mt-4 inline-flex rounded-full border border-line bg-card p-1">
+          {TABS.map((item) => {
+            const active = item.key === tab;
+            return (
+              <Link
+                key={item.key}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-12 items-center rounded-full px-6 text-[15px] font-bold transition-colors duration-200 ${
+                  active ? "bg-accent text-on-accent" : "text-mute hover:text-paper"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
       </header>
-
       {tab === "day" ? <PlansScreen /> : <ProgramsScreen />}
     </div>
   );

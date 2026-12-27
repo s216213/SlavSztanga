@@ -33,7 +33,7 @@ const progression: NavItem = { href: "/progression", label: "Automatyczna progre
 
 const report: NavItem = { href: "/report", label: "Raport miesięczny", short: "Raport", icon: "progress" };
 
-const dayPlans: NavItem = { href: "/plans", label: "Treningi jednodniowe", short: "Plany dnia", icon: "today" };
+const dayPlans: NavItem = { href: "/plans", label: "Plany", short: "Plany", icon: "today" };
 
 const extraSessions: NavItem = { href: "/extra-sessions", label: "Treningi dodatkowe", short: "Dodatkowe", icon: "today" };
 
@@ -44,7 +44,7 @@ export const sections: Record<Mode, NavSection[]> = {
     {
       title: "Trening",
       items: [
-        { href: "/dashboard", label: "Pulpit dnia", short: "Pulpit", icon: "dashboard" },
+        { href: "/dashboard", label: "Dziś", short: "Dziś", icon: "dashboard" },
         { href: "/athletes", label: t.athletes, short: "Zawodnicy", icon: "athletes" },
         dayPlans,
         extraSessions,
@@ -56,7 +56,7 @@ export const sections: Record<Mode, NavSection[]> = {
     },
     {
       title: "Komunikacja",
-      items: [inbox, { href: "/ranking", label: "Analityka", short: "Analityka", icon: "progress" }],
+      items: [inbox, { href: "/ranking", label: "Ranking", short: "Ranking", icon: "ranking" }],
     },
     {
       title: "Klub",
@@ -92,7 +92,7 @@ export const sections: Record<Mode, NavSection[]> = {
         { href: "/ranking", label: t.ranking, short: "Ranking", icon: "ranking" },
       ],
     },
-    { title: "Konto", items: [{ href: "/account", label: "Konto", short: "Konto", icon: "settings" }] },
+    { title: "Konto", items: [{ href: "/account", label: "Profil", short: "Profil", icon: "settings" }] },
   ],
   admin: [
     {
@@ -115,10 +115,11 @@ export const sections: Record<Mode, NavSection[]> = {
 };
 
 /** Pozycje dolnej nawigacji na telefonie (reszta trafia do arkusza „Więcej"). */
+/** Główne pozycje (makiety 01–02): maks. 6 z „Więcej", reszta w arkuszu/sekcji Więcej. */
 export const bottomHrefs: Record<Mode, string[]> = {
-  coach: ["/dashboard", "/athletes", "/plans", "/events", "/notifications"],
-  athlete: ["/today", "/attendance", "/records", "/events", "/notifications"],
-  admin: ["/admin", "/admin/users", "/events", "/notifications", "/admin/settings"],
+  coach: ["/dashboard", "/athletes", "/plans", "/events", "/ranking"],
+  athlete: ["/today", "/records", "/events", "/account"],
+  admin: ["/admin", "/admin/users", "/events", "/ranking", "/admin/settings"],
 };
 
 export const ease = "ease-[cubic-bezier(.2,0,0,1)]";

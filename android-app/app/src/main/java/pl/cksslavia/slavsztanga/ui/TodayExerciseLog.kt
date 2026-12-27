@@ -69,52 +69,10 @@ internal fun ExerciseLog(
     val draft = model.drafts.getOrNull(index) ?: return
     val item = draft.item
     val context = LocalContext.current
-    var restLeft by remember(item.itemId) { mutableIntStateOf(0) }
-    var restRunning by remember(item.itemId) { mutableStateOf(false) }
     var expandedNotes by remember(item.itemId) { mutableStateOf<Set<Int>>(emptySet()) }
     // Tryb skupienia: jedna seria na ekranie, chipsy przełączają serię.
     var currentSet by remember(item.itemId) { mutableIntStateOf(0) }
-    var restFinished by remember(item.itemId) { mutableStateOf(false) }
     val saveState = model.saveStates[item.itemId] ?: ItemSaveState.IDLE
-    val restBackground = LocalFeatureFlags.current.isEnabled("rest_timer_background")
-    LaunchedEffect(item.itemId) {
-        if (!restBackground) return@LaunchedEffect
-        val restored = RestTimerStore.remainingSeconds(context, item.itemId)
-        if (restored > 0) {
-            restLeft = restored
-            restRunning = true
-            restFinished = false
-        }
-    }
-    LaunchedEffect(restRunning) {
-        if (restRunning && restBackground && restLeft > 0) {
-            RestTimerStore.start(context, item.itemId, restLeft)
-        }
-    }
-    LaunchedEffect(restRunning, restLeft) {
-        if (!restRunning || restLeft <= 0) return@LaunchedEffect
-        delay(1000)
-        val next = if (restBackground) RestTimerStore.remainingSeconds(context, item.itemId) else restLeft - 1
-        restLeft = next
-        if (next == 0) {
-            restRunning = false
-            restFinished = true
-            if (restBackground) RestTimerStore.clear(context)
-            signalRest(context)
-        } else if (restBackground) {
-            RestTimerStore.notify(context, next)
-        }
-    }
-    // Po zapisaniu ćwiczenia automatycznie proponujemy/startujemy przerwę.
-    LaunchedEffect(saveState) {
-        if ((saveState == ItemSaveState.SAVED || saveState == ItemSaveState.SAVED_OFFLINE) &&
-            item.restSeconds > 0 && restLeft == 0
-        ) {
-            restLeft = item.restSeconds
-            restFinished = false
-            restRunning = true
-        }
-    }
     val targetKg = item.resolvedKg
         ?: draft.sets.firstOrNull()?.let { parseKg(it.weightText) }
         ?: if (item.loadType == "kg") item.loadValue else null
@@ -225,7 +183,6 @@ internal fun ExerciseLog(
                         },
                         emphasized = true,
                     )
-                    if (item.restSeconds > 0) InfoChip("przerwa ${item.restSeconds}s")
                 }
                 if (item.notes.isNotBlank()) {
                     Text(item.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
@@ -297,18 +254,10 @@ internal fun ExerciseLog(
             index, model, item, draft, targetKg, currentSet, expandedNotes,
             onCurrentSetChange = { currentSet = it },
             onExpandedNotesChange = { expandedNotes = it },
-            onStartRest = {
-                restLeft = item.restSeconds
-                restFinished = false
-                restRunning = true
-            },
         )
-        ExerciseRestTimer(
-            index, model, item, draft, currentSet, restLeft, restRunning, restFinished,
+        ExerciseNextStep(
+            index, model, draft, currentSet,
             onCurrentSetChange = { currentSet = it },
-            onRestLeftChange = { restLeft = it },
-            onRestRunningChange = { restRunning = it },
-            onRestFinishedChange = { restFinished = it },
             onOpenExercise = onOpenExercise,
         )
         // Podsumowanie + zapis

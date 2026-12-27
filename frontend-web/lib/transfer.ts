@@ -8,7 +8,6 @@ export type ImportPreviewItem = {
   load_value: number;
   percent_basis: string | null;
   percent_basis_label: string | null;
-  rest_seconds: number;
   notes: string;
 };
 
@@ -21,11 +20,11 @@ export type ImportPreview = {
 
 /** Szablon CSV do pobrania — nagłówki i przykładowe wiersze po polsku. */
 export const IMPORT_TEMPLATE_CSV = [
-  "plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;przerwa_s;uwagi",
-  "Poniedziałek;Rwanie;5;2;70;procent;;120;technika",
-  "Poniedziałek;Ciągi rwaniowe;4;3;120;procent;rwanie;180;",
-  "Środa;Zarzut + podrzut;5;2;75;procent;;180;",
-  "Środa;Przysiad tylny;5;5;100;kg;;180;",
+  "plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;uwagi",
+  "Poniedziałek;Rwanie;5;2;70;procent;;technika",
+  "Poniedziałek;Ciągi rwaniowe;4;3;120;procent;rwanie;",
+  "Środa;Zarzut + podrzut;5;2;75;procent;;",
+  "Środa;Przysiad tylny;5;5;100;kg;;",
   "",
 ].join("\n");
 

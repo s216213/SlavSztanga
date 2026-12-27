@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
@@ -194,7 +195,7 @@ private fun PlanHub(
                 FilterChip(
                     selected = section == "day",
                     onClick = { section = "day" },
-                    label = { Text("Treningi jednodniowe", fontWeight = FontWeight.Bold) },
+                    label = { Text("Dzień", fontWeight = FontWeight.Bold) },
                     shape = Pill,
                     modifier = Modifier.weight(1f).height(48.dp),
                 )
@@ -204,20 +205,30 @@ private fun PlanHub(
                         section = "longterm"
                         model.loadPrograms()
                     },
-                    label = { Text("Plany długoterminowe", fontWeight = FontWeight.Bold) },
+                    label = { Text("Bloki", fontWeight = FontWeight.Bold) },
+                    shape = Pill,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                )
+                FilterChip(
+                    selected = section == "templates",
+                    onClick = { section = "templates" },
+                    label = { Text("Szablony", fontWeight = FontWeight.Bold) },
                     shape = Pill,
                     modifier = Modifier.weight(1f).height(48.dp),
                 )
             }
+            Button(onClick = onNewPlan, shape = Pill, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("+ Plan", fontWeight = FontWeight.Bold)
+            }
         }
         if (section == "longterm") {
             item {
-                CollapsibleHeaderRow(programsOpen, togglePrograms, "Plany długoterminowe", count = model.programs.size)
+                CollapsibleHeaderRow(programsOpen, togglePrograms, "Bloki", count = model.programs.size)
             }
             if (programsOpen) {
             item {
                 CreatorHero(
-                    title = "Plany długoterminowe",
+                    title = "Bloki",
                     body = "Programy wielotygodniowe z blokami i progresją. Tutaj widzisz listę i realizację; " +
                         "układanie i publikowanie programu odbywa się w wersji webowej, a treningi z programu " +
                         "trafiają do zawodnika jako treningi jednodniowe.",
@@ -328,15 +339,15 @@ private fun PlanHub(
         }
         if (section == "day") {
         item {
-            CollapsibleHeaderRow(dayPlansOpen, toggleDayPlans, "Treningi jednodniowe", count = visiblePlans.size)
+            CollapsibleHeaderRow(dayPlansOpen, toggleDayPlans, "Plany dnia", count = visiblePlans.size)
         }
         if (dayPlansOpen) {
         item {
             CreatorHero(
-                title = "Treningi jednodniowe",
+                title = "Plany dnia",
                 body = "Plany dnia i szablony tygodnia: układaj ćwiczenia przeciąganiem i przypisuj je zawodnikom z powiadomieniem.",
-                actionLabel = "Nowy plan",
-                onAction = onNewPlan,
+                actionLabel = "Odśwież",
+                onAction = { model.refresh() },
             )
         }
         item {
@@ -409,6 +420,8 @@ private fun PlanHub(
             }
         }
         }
+        }
+        if (section == "templates") {
         item {
             CollapsibleHeaderRow(
                 templatesOpen, toggleTemplates, "Szablony tygodnia",

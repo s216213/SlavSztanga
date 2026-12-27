@@ -168,8 +168,8 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         &format!("/api/v1/plans/{plan_id}/items"),
         Some(&admin),
         Some(json!({"items": [
-            {"exercise_id": snatch, "sets": 1, "reps": 1, "load_type": "percent", "load_value": 70, "rest_seconds": 90},
-            {"exercise_id": clean, "sets": 1, "reps": 1, "load_type": "kg", "load_value": 50, "rest_seconds": 120}
+            {"exercise_id": snatch, "sets": 1, "reps": 1, "load_type": "percent", "load_value": 70},
+            {"exercise_id": clean, "sets": 1, "reps": 1, "load_type": "kg", "load_value": 50}
         ]})),
     )
     .await;
@@ -1298,7 +1298,7 @@ async fn coach_plan_athlete_log_record_and_sinclair() {
         &format!("/api/v1/plans/{future_plan_id}/items"),
         Some(&admin),
         Some(json!({"items": [
-            {"exercise_id": snatch, "sets": 4, "reps": 1, "load_type": "kg", "load_value": 80, "rest_seconds": 120}
+            {"exercise_id": snatch, "sets": 4, "reps": 1, "load_type": "kg", "load_value": 80}
         ]})),
     )
     .await;

@@ -325,12 +325,6 @@ pub(super) fn plan_kind(value: &str) -> Result<String, AppError> {
 pub(super) fn validate_item(item: &ItemIn) -> Result<(), AppError> {
     validate::positive_int(item.sets, 1, 50, "Serie")?;
     validate::positive_int(item.reps, 1, 100, "Powtórzenia")?;
-    let rest = item.rest_seconds.unwrap_or(0);
-    if !(0..=3600).contains(&rest) {
-        return Err(AppError::validation(
-            "Przerwa: liczba całkowita od 0 do 3600 sekund".into(),
-        ));
-    }
     if item.load_type != "kg" && item.load_type != "percent" {
         return Err(AppError::validation("Obciążenie: kg albo percent".into()));
     }

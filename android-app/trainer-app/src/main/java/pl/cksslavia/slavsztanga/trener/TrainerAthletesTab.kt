@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -64,6 +65,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.athletesTab(model: T
 @Composable
 private fun AthletesContent(model: TrainerViewModel) {
     var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("mine") }
     var selected by remember { mutableStateOf<AthleteRow?>(null) }
     var reminder by remember { mutableStateOf("") }
     var form by remember { mutableStateOf<AthleteForm?>(null) }
@@ -76,14 +78,31 @@ private fun AthletesContent(model: TrainerViewModel) {
         form = selected?.let { model.athleteForm(it.userId) }
         recordHistory = selected?.let { model.athleteRecords(it.userId) } ?: emptyList()
     }
-    val filtered = model.athletes.filter {
-        query.isBlank() ||
-            it.displayName.contains(query, ignoreCase = true) ||
-            it.login.contains(query, ignoreCase = true)
+    val classifiedIds = model.ranking.filter { it.sinclair != null }.mapNotNull { it.athleteId }.toSet()
+    val filtered = model.athletes.filter { athlete ->
+        val matchesFilter = when (filter) {
+            "mine" -> athlete.coachId == model.me?.user?.id
+            "no-record" -> athlete.userId !in classifiedIds
+            else -> true
+        }
+        matchesFilter && (query.isBlank() ||
+            athlete.displayName.contains(query, ignoreCase = true) ||
+            athlete.login.contains(query, ignoreCase = true))
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Zawodnicy", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
         MinimalSearchField(query, { query = it }, "Szukaj zawodnika")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("mine" to "Moi", "club" to "Cały klub", "no-record" to "Bez rekordu").forEach { (key, label) ->
+                FilterChip(
+                    selected = filter == key,
+                    onClick = { filter = key },
+                    label = { Text(label, fontWeight = FontWeight.Bold) },
+                    shape = Pill,
+                    modifier = Modifier.height(48.dp),
+                )
+            }
+        }
         if (filtered.isEmpty()) {
             MinimalEmptyState(
                 Icons.Filled.People,

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CollapsibleBlock } from "@/components/collapsible";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AchievementsScreen } from "@/components/journal";
@@ -422,7 +423,9 @@ export function AthleteScreen({ id }: { id: string }) {
           Ważenie
         </Link>
       </div>
-      <AchievementsScreen athleteId={athleteId} />
+      <CollapsibleBlock title="Osiągnięcia" defaultOpen={false}>
+        <AchievementsScreen athleteId={athleteId} />
+      </CollapsibleBlock>
     </div>
   );
 }

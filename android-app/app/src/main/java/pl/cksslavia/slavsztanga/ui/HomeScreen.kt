@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -56,7 +55,6 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
         BottomTab("today", "Dziś", Icons.Filled.FitnessCenter),
         BottomTab("records", "Rekordy", Icons.Filled.EmojiEvents),
         BottomTab("events", "Zawody", Icons.Filled.CalendarMonth),
-        BottomTab("inbox", "Powiadomienia", Icons.Filled.Notifications, inboxModel.unreadCount),
         BottomTab("profile", "Profil", Icons.Filled.Person),
     )
     fun openTab(route: String) {
@@ -118,12 +116,12 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
                     onProfile = { openTab("profile") },
                     onProgress = { nav.navigate("progress") { launchSingleTop = true } },
                     onAchievements = { nav.navigate("achievements") { launchSingleTop = true } },
-                    onInbox = { openTab("inbox") },
+                    onInbox = { nav.navigate("inbox") { launchSingleTop = true } },
                     onEvents = { openTab("events") },
                     onHistory = { nav.navigate("history") { launchSingleTop = true } },
                 )
             }
-            composable("inbox") { InboxScreen(onBack = { openTab("today") }, showBack = false, audience = "athlete") }
+            composable("inbox") { InboxScreen(onBack = { nav.popBackStack() }, audience = "athlete") }
             composable("events") { EventsScreen(trainer = false) }
             composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
             composable("records") { RecordsScreen(onBack = { openTab("today") }) }

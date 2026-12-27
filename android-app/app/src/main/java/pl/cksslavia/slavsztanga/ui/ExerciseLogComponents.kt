@@ -55,23 +55,7 @@ internal fun loadLine(item: ScheduleItem): String {
     } else {
         "${item.loadValue} kg"
     }
-    val rest = if (item.restSeconds > 0) " · przerwa ${item.restSeconds}s" else ""
-    return "${item.sets} × ${item.reps} · $load$rest"
-}
-
-internal fun signalRest(context: Context) {
-    val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-    if (vibrator != null) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(400)
-        }
-    }
-    val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
-    tone.startTone(ToneGenerator.TONE_PROP_BEEP, 180)
-    tone.release()
+    return "${item.sets} × ${item.reps} · $load"
 }
 
 @Composable

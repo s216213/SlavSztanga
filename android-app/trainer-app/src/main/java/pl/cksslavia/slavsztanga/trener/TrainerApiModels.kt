@@ -33,6 +33,7 @@ data class DashboardOut(
 data class AthleteRow(
     @SerializedName("user_id") val userId: String,
     @SerializedName("display_name") val displayName: String,
+    @SerializedName("coach_id") val coachId: String? = null,
     val login: String = "",
     @SerializedName("weight_category") val weightCategory: String? = null,
     @SerializedName("group_name") val groupName: String? = null,

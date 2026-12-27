@@ -9,7 +9,7 @@ import {
 } from "./transfer.ts";
 
 test("szablon importu ma polskie nagłówki i przykłady", () => {
-  assert.match(IMPORT_TEMPLATE_CSV, /^plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;przerwa_s;uwagi/m);
+  assert.match(IMPORT_TEMPLATE_CSV, /^plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;uwagi/m);
   assert.match(IMPORT_TEMPLATE_CSV, /Ciągi rwaniowe;4;3;120;procent;rwanie/);
 });
 
@@ -29,7 +29,6 @@ test("etykieta obciążenia procentowego i kg", () => {
     load_value: 70,
     percent_basis: "snatch",
     percent_basis_label: "rwanie",
-    rest_seconds: 120,
     notes: "",
   };
   assert.equal(importLoadLabel({ ...base, load_type: "percent" }), "70% (rwanie)");

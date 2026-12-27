@@ -32,7 +32,6 @@ pub(super) struct ItemIn {
     pub(super) percent_basis: Option<String>,
     #[serde(default)]
     pub(super) percent_exercise_id: Option<Uuid>,
-    pub(super) rest_seconds: Option<i32>,
     pub(super) notes: Option<String>,
     #[serde(default)]
     pub(super) tempo: Option<String>,
@@ -172,7 +171,6 @@ pub(super) struct PlanItemDto {
     pub(super) percent_basis: Option<String>,
     pub(super) percent_exercise_id: Option<Uuid>,
     pub(super) percent_exercise_name: Option<String>,
-    pub(super) rest_seconds: i32,
     pub(super) notes: String,
     pub(super) tempo: String,
     pub(super) complex_key: String,
@@ -252,7 +250,6 @@ pub(super) struct ItemRow {
     pub(super) percent_basis: Option<String>,
     pub(super) percent_exercise_id: Option<Uuid>,
     pub(super) percent_exercise_name: Option<String>,
-    pub(super) rest_seconds: i32,
     pub(super) notes: String,
     pub(super) tempo: String,
     pub(super) complex_key: String,

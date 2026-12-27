@@ -97,12 +97,7 @@ internal fun PlanAthletePreview(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(item.exerciseName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(
-                            "${item.sets}×${item.reps} · ${PlanEditorLogic.loadLabel(item)}" +
-                                if ((item.restSeconds.toIntOrNull() ?: 0) > 0) {
-                                    " · przerwa ${item.restSeconds}s"
-                                } else {
-                                    ""
-                                },
+                            "${item.sets}×${item.reps} · ${PlanEditorLogic.loadLabel(item)}",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,
                         )

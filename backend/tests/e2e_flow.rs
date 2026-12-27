@@ -148,7 +148,7 @@ async fn e2e_login_plan_notification_event_and_platform() {
         &format!("/api/v1/plans/{plan_id}/items"),
         Some(&admin),
         Some(json!({"items": [
-            {"exercise_id": snatch, "sets": 3, "reps": 2, "load_type": "kg", "load_value": 60, "rest_seconds": 90}
+            {"exercise_id": snatch, "sets": 3, "reps": 2, "load_type": "kg", "load_value": 60}
         ]})),
     )
     .await;

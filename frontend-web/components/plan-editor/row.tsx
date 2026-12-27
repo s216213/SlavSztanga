@@ -27,7 +27,6 @@ export type Draft = {
   load_type: "kg" | "percent";
   load_value: string;
   percent_exercise_id: string;
-  rest_seconds: string;
   notes: string;
   tempo: string;
   complex_key: string;
@@ -45,7 +44,6 @@ export function fromPlan(plan: Plan): Draft[] {
     load_type: item.load_type === "percent" ? "percent" : "kg",
     load_value: String(item.load_value),
     percent_exercise_id: item.percent_exercise_id ?? item.exercise_id,
-    rest_seconds: String(item.rest_seconds),
     notes: item.notes,
     tempo: item.tempo ?? "",
     complex_key: item.complex_key ?? "",
@@ -105,9 +103,6 @@ export function SortableRow({
         </Field>
         <Field label={t.reps} error={errors.reps}>
           <input className={fieldClass} inputMode="numeric" value={draft.reps} onChange={(e) => onChange({ reps: e.target.value })} />
-        </Field>
-        <Field label={t.rest} error={errors.rest}>
-          <input className={fieldClass} inputMode="numeric" value={draft.rest_seconds} onChange={(e) => onChange({ rest_seconds: e.target.value })} />
         </Field>
         <Field label={t.load}>
           <select className={fieldClass} value={draft.load_type} onChange={(e) => onChange({ load_type: e.target.value as Draft["load_type"] })}>

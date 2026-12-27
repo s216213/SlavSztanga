@@ -53,7 +53,6 @@ internal fun ExerciseSetCard(
     expandedNotes: Set<Int>,
     onCurrentSetChange: (Int) -> Unit,
     onExpandedNotesChange: (Set<Int>) -> Unit,
-    onStartRest: () -> Unit,
 ) {
     // Karta bieżącej serii (tryb skupienia)
     draft.sets.forEachIndexed { setIndex, set ->
@@ -299,9 +298,6 @@ internal fun ExerciseSetCard(
                                 model.saveItem(index)
                             } else {
                                 onCurrentSetChange(setIndex + 1)
-                                if (item.restSeconds > 0) {
-                                    onStartRest()
-                                }
                             }
                         },
                         shape = Pill,
@@ -316,8 +312,7 @@ internal fun ExerciseSetCard(
                             if (isLastSet) {
                                 " Udana — zapisz ćwiczenie"
                             } else {
-                                " Udana — następna seria" +
-                                    if (item.restSeconds > 0) " i start przerwy" else ""
+                                " Udana — następna seria"
                             },
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
