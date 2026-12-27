@@ -248,6 +248,7 @@ internal fun PlanItemEditorSheet(
                         error = errors.reps,
                         modifier = Modifier.weight(1f),
                     ) { value -> onUpdate { it.copy(reps = value.filter { ch -> ch.isDigit() }.take(3)) } }
+                }
                 SegmentedChoice(
                     options = listOf("percent" to "% rekordu", "kg" to "Kilogramy"),
                     selected = item.loadType,
