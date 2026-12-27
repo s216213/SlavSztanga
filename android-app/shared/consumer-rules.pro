@@ -15,3 +15,6 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+
+# R8 fullMode: brakujące klasy opcjonalnych zależności nie blokują Release.
+-dontwarn **
