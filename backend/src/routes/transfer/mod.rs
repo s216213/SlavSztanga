@@ -1,7 +1,7 @@
 //! Import planów z CSV/XLSX (podgląd + zapis) i eksport dziennika do CSV.
 //!
 //! Format importu (pierwszy wiersz = nagłówki, nazwy polskie):
-//! `plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;przerwa_s;uwagi`
+//! `plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;uwagi`
 //! - `typ`: `kg` albo `procent` (można też dopisać `%` do obciążenia),
 //! - `procent_z`: rwanie / podrzut / przysiad tylny / przysiad przedni /
 //!   martwy ciąg (puste = rekord przypisany do ćwiczenia),

@@ -276,7 +276,7 @@ pub(super) fn build_plans(
         errors.push(RowError {
             row: 1,
             message: format!(
-                "Brakuje kolumn: {}. Nagłówki mają być: plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;przerwa_s;uwagi",
+                "Brakuje kolumn: {}. Nagłówki mają być: plan;ćwiczenie;serie;powtórzenia;obciążenie;typ;procent_z;uwagi",
                 missing.join(", ")
             ),
         });
