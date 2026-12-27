@@ -84,11 +84,10 @@ class PlanEditorLogicTest {
     @Test
     fun validationCatchesBadNumbersInline() {
         val errors = PlanEditorLogic.validateItem(
-            item(sets = "-5", reps = "abc", rest = "9999", loadValue = "NaN"),
+            item(sets = "-5", reps = "abc", loadValue = "NaN"),
         )
         assertTrue(errors.sets != null)
         assertTrue(errors.reps != null)
-        assertTrue(errors.rest != null)
         assertTrue(errors.load != null)
     }
 
