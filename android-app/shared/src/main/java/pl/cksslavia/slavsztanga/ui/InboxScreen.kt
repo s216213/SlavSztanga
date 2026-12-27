@@ -102,7 +102,10 @@ fun InboxScreen(
     val snackbar = remember { SnackbarHostState() }
     var filter by remember { mutableStateOf("all") }
     var tab by remember { mutableStateOf("inbox") }
-    val groupOpen = listOf("Dziś", "Wczoraj", "Wcześniejsze").associateWith { rememberSectionOpen("inbox-$it") }
+    val todayOpen = rememberSectionOpen("inbox-Dziś")
+    val yesterdayOpen = rememberSectionOpen("inbox-Wczoraj")
+    val earlierOpen = rememberSectionOpen("inbox-Wcześniejsze")
+    val groupOpen = mapOf("Dziś" to todayOpen, "Wczoraj" to yesterdayOpen, "Wcześniejsze" to earlierOpen)
     var confirmClear by remember { mutableStateOf(false) }
     var replyTo by remember { mutableStateOf<NotificationRow?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
