@@ -75,7 +75,7 @@ class DeepLinkTest {
         assertEquals("profile", athleteTabFor("achievements"))
         assertEquals("profile", athleteTabFor("history"))
         assertEquals("events", athleteTabFor("events"))
-        assertEquals("inbox", athleteTabFor("inbox"))
+        assertEquals("today", athleteTabFor("inbox"))
         assertEquals("profile", athleteTabFor(null))
     }
 }
