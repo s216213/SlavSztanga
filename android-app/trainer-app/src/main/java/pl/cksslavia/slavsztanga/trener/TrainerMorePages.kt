@@ -45,7 +45,7 @@ import pl.cksslavia.slavsztanga.ui.successColor
 import pl.cksslavia.slavsztanga.ui.warningColor
 import java.util.Locale
 
-/** Suma Sinclair drużyny: suma pkt, sklasyfikowani X/Y i wkłady zawodników. */
+/** Suma Sinclair drużyny: suma pkt i sklasyfikowani X/Y (bez listy wkładów). */
 @Composable
 internal fun TeamSinclairSection(model: TrainerViewModel) {
     val team = model.teamSinclair
@@ -82,41 +82,15 @@ internal fun TeamSinclairSection(model: TrainerViewModel) {
                 }
             }
         }
-        if (team != null) {
-            val contributions = team.rows.filter { it.sinclair != null }
-                .sortedByDescending { it.sinclair }
-            if (contributions.isEmpty()) {
-                Text(
-                    "Nikt nie jest jeszcze sklasyfikowany — wkłady pojawią się, " +
-                        "gdy zawodnicy będą mieli rekordy dwuboju i masę ciała.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
-                )
-            } else {
-                contributions.forEach { row ->
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Avatar(row.displayName, size = 36)
-                        Column(Modifier.weight(1f)) {
-                            Text(row.displayName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(
-                                "Dwubój ${kg(row.total)} · masa ${kg(row.bodyWeightKg)}",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 12.sp,
-                            )
-                        }
-                        Text(
-                            "+%.1f pkt".format(Locale("pl"), row.sinclair),
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                        )
-                    }
-                }
-            }
+        // Bez listy wkładów: klasyfikacja poniżej pokazuje każdego zawodnika raz,
+        // więc lider nie powtarza się w karcie sumy, na podium i w klasyfikacji.
+        if (team != null && team.classifiedCount == 0) {
+            Text(
+                "Nikt nie jest jeszcze sklasyfikowany — suma pojawi się, " +
+                    "gdy zawodnicy będą mieli rekordy dwuboju i masę ciała.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
         }
     }
 }

@@ -65,7 +65,7 @@ type TeamSinclair = {
  * Pokazywana na dashboardzie trenera i na stronie rankingu (tylko trener/admin,
  * bo endpoint jest trenerski). Wkłady sortujemy malejąco niezależnie od kolejności API.
  */
-export function TeamSinclairCard() {
+export function TeamSinclairCard({ hideContributions = false }: { hideContributions?: boolean } = {}) {
   const [data, setData] = useState<TeamSinclair | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -130,7 +130,7 @@ export function TeamSinclairCard() {
           rekordów rwania i podrzutu.
         </p>
       ) : null}
-      {rows.length ? (
+      {rows.length && !hideContributions ? (
         <ul className="relative mt-4 grid gap-2">
           {rows.map((row, index) => {
             const share =

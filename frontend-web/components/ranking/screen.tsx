@@ -9,6 +9,7 @@ import { athleteHref } from "@/lib/athletes";
 import { athleteGroupNames, athleteGroupsLabel } from "@/lib/groups";
 import { formatKg } from "@/lib/format";
 import { lifts, t } from "@/lib/i18n/pl";
+import { showRankingPodium } from "@/lib/ranking";
 import { useSession } from "@/lib/session";
 import type { RankRow } from "@/lib/types";
 import { SinclairCalculator } from "./calculator";
@@ -156,7 +157,7 @@ export function RankingScreen() {
         />
       ) : (
         <>
-          {podium.length > 0 ? (
+          {showRankingPodium(classified) ? (
             <section aria-label="Podium" className="relative overflow-hidden rounded-[28px] border border-line bg-card px-4 pt-6 shadow-[var(--shadow-raised)] sm:px-8">
               <div className="relative mx-auto grid max-w-2xl grid-cols-3 items-end gap-2 sm:gap-4">
                 {podiumOrder.map((row) => (
@@ -291,7 +292,7 @@ export function RankingScreen() {
         </>
       )}
 
-      {coach ? <TeamSinclairCard /> : null}
+      {coach ? <TeamSinclairCard hideContributions /> : null}
 
       {compared.length >= 2 ? (
         <Card className="rounded-[24px] p-4 sm:p-6">

@@ -40,19 +40,20 @@ private fun RankingBadge(text: String, color: Color) {
     }
 }
 
+/** Podium ma sens dopiero przy pełnej trójce sklasyfikowanych zawodników. */
+fun showRankingPodium(classifiedCount: Int): Boolean = classifiedCount >= 3
+
 /** Podium top 3: środek najwyższy (1), po bokach 2 i 3. */
 @Composable
 fun RankingPodium(top: List<RankRow>) {
-    if (top.isEmpty()) return
-    val order = listOfNotNull(top.getOrNull(1), top.getOrNull(0), top.getOrNull(2))
-    val places = listOf(2, 1, 3)
+    if (!showRankingPodium(top.size)) return
+    val order = listOf(top[1] to 2, top[0] to 1, top[2] to 3)
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        order.forEachIndexed { slot, row ->
-            val place = places[slot]
+        order.forEach { (row, place) ->
             val medalColor = when (place) {
                 1 -> Color(0xFFFFC107)
                 2 -> Color(0xFFB0BEC5)
