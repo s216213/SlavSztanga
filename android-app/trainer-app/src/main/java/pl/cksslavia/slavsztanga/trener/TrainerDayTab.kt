@@ -127,6 +127,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     }
             }
         }
+    }
     if (!model.salaMode && model.pendingSessions.isNotEmpty()) {
         item {
             CollapsibleHeader("trainer-day-pending", "Sesje pozaklubowe do potwierdzenia", count = model.pendingSessions.size) {
@@ -168,6 +169,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     }
             }
         }
+    }
     val activeStats = model.locationStats.filter {
         it.plannedSessions > 0 || it.volumeKg > 0 || it.attendanceMarked > 0
     }
@@ -194,6 +196,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     }
             }
         }
+    }
     if (!model.salaMode && model.programRealizations.isNotEmpty()) {
         item {
             CollapsibleHeader("trainer-day-programs", "Realizacja programów", count = model.programRealizations.size, defaultOpen = false) {
@@ -229,6 +232,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     }
             }
         }
+    }
     if (!model.salaMode && model.alerts.isNotEmpty()) {
         item {
             CollapsibleHeader("trainer-day-alerts", "Alerty", count = model.alerts.size) {
@@ -247,6 +251,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     }
             }
         }
+    }
     item {
         CollapsibleHeader("trainer-day-athletes", "Zawodnicy dziś", count = dash.athletes.size) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -291,8 +296,6 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
         }
         }
     }
-}
-}
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
