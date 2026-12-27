@@ -162,6 +162,9 @@ interface TrainerApi {
     @POST("api/v1/records")
     suspend fun addRecord(@Body body: AddRecordBody)
 
+    @PATCH("api/v1/records/{id}")
+    suspend fun editRecord(@Path("id") id: String, @Body body: EditRecordBody)
+
     @POST("api/v1/plans/{id}/assign")
     suspend fun assign(@Path("id") id: String, @Body body: AssignBody): AssignedOut
 

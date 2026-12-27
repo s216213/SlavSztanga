@@ -66,9 +66,12 @@ private fun AthletesContent(model: TrainerViewModel) {
     var reminder by remember { mutableStateOf("") }
     var form by remember { mutableStateOf<AthleteForm?>(null) }
     var recordFormOpen by remember { mutableStateOf(false) }
+    var recordHistory by remember { mutableStateOf<List<RecordHistoryRow>>(emptyList()) }
+    var editingRecord by remember { mutableStateOf<RecordHistoryRow?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(selected?.userId) {
         form = selected?.let { model.athleteForm(it.userId) }
+        recordHistory = selected?.let { model.athleteRecords(it.userId) } ?: emptyList()
     }
     val filtered = model.athletes.filter {
         query.isBlank() ||
@@ -179,6 +182,11 @@ private fun AthletesContent(model: TrainerViewModel) {
                         shape = Pill,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) { Text("Dodaj rekord", fontWeight = FontWeight.Bold) }
+                    RecordHistorySection(
+                        records = recordHistory,
+                        busy = model.busy,
+                        onEdit = { editingRecord = it },
+                    )
                     val trendPoints = form?.trend.orEmpty().filter { it.sinclair != null }
                     if (trendPoints.size >= 2) {
                         ChartHeader(
@@ -278,6 +286,23 @@ private fun AthletesContent(model: TrainerViewModel) {
                         shape = Pill,
                     ) { Text("Wyślij przypomnienie", fontWeight = FontWeight.Bold) }
                 }
+                editingRecord?.let { record ->
+                    EditRecordSheet(
+                        athleteName = athlete.displayName,
+                        record = record,
+                        busy = model.busy,
+                        onDismiss = { editingRecord = null },
+                        onSave = { weightKg, achievedOn ->
+                            model.editRecord(record.id, weightKg, achievedOn) {
+                                editingRecord = null
+                                scope.launch {
+                                    form = model.athleteForm(athlete.userId)
+                                    recordHistory = model.athleteRecords(athlete.userId)
+                                }
+                            }
+                        },
+                    )
+                }
                 if (recordFormOpen) {
                     AddRecordSheet(
                         athleteName = athlete.displayName,
@@ -286,7 +311,10 @@ private fun AthletesContent(model: TrainerViewModel) {
                         onSave = { lift, weightKg, achievedOn ->
                             model.addRecord(athlete.userId, lift, weightKg, achievedOn) {
                                 recordFormOpen = false
-                                scope.launch { form = model.athleteForm(athlete.userId) }
+                                scope.launch {
+                                    form = model.athleteForm(athlete.userId)
+                                    recordHistory = model.athleteRecords(athlete.userId)
+                                }
                             }
                         },
                     )
@@ -373,7 +401,7 @@ private fun MiniStat(label: String, value: String) {
     }
 }
 
-private fun liftLabel(lift: String): String = when (lift) {
+internal fun liftLabel(lift: String): String = when (lift) {
     "snatch" -> "Rwanie"
     "clean_and_jerk" -> "Podrzut"
     "back_squat" -> "Przysiad tylny"

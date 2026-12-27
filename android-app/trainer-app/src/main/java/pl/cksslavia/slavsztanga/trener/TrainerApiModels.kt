@@ -103,6 +103,12 @@ data class AddRecordBody(
     @SerializedName("achieved_on") val achievedOn: String,
 )
 
+/** Trener edytuje stary rekord zawodnika (backend: PATCH /records/{id}). */
+data class EditRecordBody(
+    @SerializedName("weight_kg") val weightKg: Double,
+    @SerializedName("achieved_on") val achievedOn: String,
+)
+
 /** Wkład jednego zawodnika w sumę Sinclair drużyny. */
 data class TeamSinclairRow(
     @SerializedName("athlete_id") val athleteId: String = "",

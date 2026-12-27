@@ -127,7 +127,18 @@ data class RecordsCurrent(
     ).toMap()
 }
 
-data class RecordsOut(val current: RecordsCurrent = RecordsCurrent())
+data class RecordHistoryRow(
+    val id: String = "",
+    val lift: String = "",
+    @SerializedName("weight_kg") val weightKg: Double = 0.0,
+    @SerializedName("achieved_on") val achievedOn: String = "",
+    val archived: Boolean = false,
+)
+
+data class RecordsOut(
+    val current: RecordsCurrent = RecordsCurrent(),
+    val history: List<RecordHistoryRow> = emptyList(),
+)
 
 data class FormCurrent(
     val snatch: Double? = null,
