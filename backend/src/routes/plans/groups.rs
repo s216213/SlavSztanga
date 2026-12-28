@@ -247,15 +247,23 @@ pub(super) async fn set_group_members(
         }
     }
     let mut tx = state.pool.begin().await?;
+    // Członkowie niewidoczni na liście (ukryci/zablokowani/zarchiwizowani)
+    // nie są usuwani przez zapis składu, którego ich nie zawierał —
+    // klient ich nie widzi, więc nie mógł ich świadomie wypisać.
     let current: Vec<Uuid> = dbq!(
         fetch_all,
         tx tx,
         (Uuid,),
         r#"select a.user_id from athletes a
-           where a.group_id = $1
+           join users u on u.id = a.user_id
+           where (a.group_id = $1
               or exists (select 1 from athlete_groups ag
-                         where ag.athlete_id = a.user_id and ag.group_id = $1)"#,
-        id
+                         where ag.athlete_id = a.user_id and ag.group_id = $1))
+             and u.blocked = false and u.archived_at is null
+             and (u.hidden = false or a.user_id = $2 or $3::bool)"#,
+        id,
+        actor.id,
+        actor.is_superadmin()
     )?
     .into_iter()
     .map(|(user_id,)| user_id)
@@ -297,7 +305,8 @@ pub(super) async fn list_athletes(
         crate::access::AthleteRow,
         r#"select a.user_id, a.coach_id, a.group_id, a.weight_category, a.plan_visibility,
                   u.display_name, u.login, u.sex, g.name as group_name,
-                  a.birth_date, a.training_days, a.club_id, c.name as club_name, a.slug, u.hidden
+                  a.birth_date, a.training_days, a.club_id, c.name as club_name, a.slug, u.hidden,
+                  u.blocked, u.archived_at is not null as archived
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id

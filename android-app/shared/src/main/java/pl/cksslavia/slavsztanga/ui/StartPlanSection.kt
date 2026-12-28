@@ -3,7 +3,6 @@ package pl.cksslavia.slavsztanga.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -112,7 +111,7 @@ private fun draftsFromPlan(plan: StartPlan): List<StepDraft> = plan.steps.filter
 private fun draftsFromSuggestion(plan: StartPlan): List<StepDraft> = buildList {
     plan.suggestions.forEach { suggestion ->
         suggestion.attemptsKg.forEach { attempt ->
-            add(StepDraft(suggestion.lift, "attempt", stage2KgLabel(attempt), "1", ""))
+            add(StepDraft(suggestion.lift, "attempt", kgTextLabel(attempt), "1", ""))
         }
     }
 }
@@ -142,7 +141,7 @@ private fun StartPlanTimeline(plan: StartPlan) {
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                "Próba ${index + 1}: ${stage2KgLabel(step.weightKg)} kg" +
+                                "Próba ${index + 1}: ${kgTextLabel(step.weightKg)} kg" +
                                     if (index == 0) " · deklarowana" else "",
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -154,7 +153,7 @@ private fun StartPlanTimeline(plan: StartPlan) {
                 Text(
                     "Brak zapisanych prób." +
                         (suggestion?.attemptsKg?.takeIf { it.isNotEmpty() }?.let {
-                            " Podpowiedź: ${it.joinToString(" / ") { kg -> stage2KgLabel(kg) }} kg."
+                            " Podpowiedź: ${it.joinToString(" / ") { kg -> kgTextLabel(kg) }} kg."
                         } ?: ""),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp,
@@ -193,7 +192,7 @@ fun StartPlanSection(
     CollapsibleHeader(
         "start-plan-$eventId-$athleteId", "Plan startu",
         subtitle = plan?.let {
-            (if (it.saved) "Zapisany" else "Tylko podpowiedź") + " · Gryf ${stage2KgLabel(it.barKg)} kg"
+            (if (it.saved) "Zapisany" else "Tylko podpowiedź") + " · Gryf ${kgTextLabel(it.barKg)} kg"
         },
         action = if (canManage && plan != null) {
             {
@@ -204,7 +203,7 @@ fun StartPlanSection(
             }
         } else null,
     ) {
-    Stage2Card {
+    SectionCard {
         model.message?.let {
             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
@@ -275,9 +274,12 @@ fun StartPlanSection(
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         )
-                                        IconButton(onClick = {
-                                            drafts = drafts.filterIndexed { i, _ -> i != index }
-                                        }) {
+                                        IconButton(
+                                            onClick = {
+                                                drafts = drafts.filterIndexed { i, _ -> i != index }
+                                            },
+                                            modifier = Modifier.size(48.dp),
+                                        ) {
                                             Icon(
                                                 Icons.Filled.Delete,
                                                 contentDescription = "Usuń krok",

@@ -1,3 +1,10 @@
+# Rotacja logów kontenerów: maks. 3 pliki po 10 MB na usługę.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16
@@ -9,11 +16,13 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    logging: *default-logging
 
   redis:
     image: redis:7
     ports:
       - "6379:6379"
+    logging: *default-logging
 
 volumes:
   pgdata:

@@ -155,7 +155,7 @@ internal fun CalendarGrid(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onMonthChange(month.minusMonths(1))
                     },
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(Icons.Filled.ChevronLeft, contentDescription = "Poprzedni miesiąc")
                 }
@@ -177,7 +177,7 @@ internal fun CalendarGrid(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onMonthChange(month.plusMonths(1))
                     },
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(Icons.Filled.ChevronRight, contentDescription = "Następny miesiąc")
                 }

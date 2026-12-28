@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { tabListKeyDown } from "@/components/tabs";
 import { useState } from "react";
 import { CollapsibleSection } from "@/components/collapsible";
 import { Banner, Button, Icon, Pending } from "@/components/ui";
@@ -126,14 +127,15 @@ export function NotificationsScreen() {
         </div>
       </header>
 
-      <div className="grid grid-cols-3 gap-1 rounded-full border border-line bg-ink p-1" role="tablist" aria-label="Sekcje powiadomień">
+      <div className="grid grid-cols-3 gap-1 rounded-full border border-line bg-ink p-1" role="tablist" onKeyDown={tabListKeyDown} aria-label="Sekcje powiadomień">
         {([["send", "Wysyłka"], ["inbox", "Skrzynka"], ["history", "Historia"]] as const).map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+          <button key={key} type="button" role="tab" aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
             className={`inline-flex min-h-12 items-center justify-center rounded-full px-2 text-sm font-bold transition-colors duration-200 ${tab === key ? "bg-[var(--accent-container)] text-[var(--on-accent-container)]" : "text-mute hover:bg-raised hover:text-paper"}`}>
             {label}{key === "inbox" && unread > 0 ? ` (${unread})` : ""}
           </button>
         ))}
       </div>
+      <div role="tabpanel" aria-label="Wybrana sekcja skrzynki" className="flex flex-col gap-4">
       {tab === "send" ? (mode === "athlete" ? <CoachContactCard /> : <CoachSendPanel />) : null}
 
       {error ? (
@@ -345,7 +347,7 @@ export function NotificationsScreen() {
                         <NoteActions note={row} />
                         <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-line/60 pt-3">
                           <Link
-                            href={noteHref(row)}
+                            href={noteHref(row, mode)}
                             onClick={() => void readOne(row)}
                             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0"
                           >
@@ -387,6 +389,7 @@ export function NotificationsScreen() {
       })}
       </>) : null}
       {tab === "history" && mode !== "athlete" ? <SentHistory /> : null}
+      </div>
     </div>
   );
 }

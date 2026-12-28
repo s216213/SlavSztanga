@@ -216,7 +216,9 @@ pub(super) async fn list_starts(
         fetch_all,
         pool & state.pool,
         StartRow,
-        &format!("{START_SELECT} where athlete_id = $1 order by date desc, created_at desc"),
+        &format!(
+            "{START_SELECT} where athlete_id = $1 order by date desc, created_at desc limit 500"
+        ),
         athlete.user_id
     )?;
     Ok(Json(json!({

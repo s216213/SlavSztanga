@@ -29,9 +29,19 @@ class ExtraSessionsViewModel @Inject constructor(
 ) : ViewModel() {
     var rows by mutableStateOf<List<ExtraSessionRow>?>(null)
         private set
+    var error by mutableStateOf<String?>(null)
+        private set
     fun load() {
         viewModelScope.launch {
-            rows = runCatching { api.extraSessions().sessions }.getOrDefault(emptyList())
+            // Błąd sieci to nie pusty stan.
+            runCatching { api.extraSessions().sessions }
+                .onSuccess { rows = it; error = null }
+                .onFailure {
+                    error = pl.cksslavia.slavsztanga.data.ApiErrors.message(
+                        it, "Nie udało się wczytać treningów dodatkowych.",
+                    )
+                    if (rows == null) rows = emptyList()
+                }
         }
     }
 }
@@ -42,6 +52,12 @@ internal fun ExtraSessionsPage(model: ExtraSessionsViewModel = hiltViewModel()) 
     val rows = model.rows
     when {
         rows == null -> Text("Ładowanie…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        model.error != null && rows.isEmpty() -> EmptyState(
+            Icons.Filled.FitnessCenter,
+            "Nie udało się wczytać treningów",
+            model.error ?: "Sprawdź połączenie i spróbuj ponownie.",
+            "Spróbuj ponownie",
+        ) { model.load() }
         rows.isEmpty() -> EmptyState(
             Icons.Filled.FitnessCenter,
             "Brak treningów dodatkowych",

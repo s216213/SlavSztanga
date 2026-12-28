@@ -1,7 +1,9 @@
 package pl.cksslavia.slavsztanga.data
 
 import com.google.gson.Gson
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import pl.cksslavia.slavsztanga.data.db.CacheDao
 import pl.cksslavia.slavsztanga.data.db.OfflineCacheEntity
@@ -67,11 +69,14 @@ class OfflineStore @Inject constructor(
      */
     suspend fun enqueue(kind: String, clientId: String, payload: Any): Boolean {
         if (!flagStore.current.offline) return false
+        // Bez konta nie kolejkujemy: wpis bez właściciela mógłby wysłać się
+        // pod cudzym kontem albo wisieć bez możliwości usunięcia.
+        val userId = session.userId()?.takeIf { it.isNotBlank() } ?: return false
         outbox.insert(
             OutboxEntity(
                 clientId = clientId,
                 payload = gson.toJson(payload),
-                userId = session.userId(),
+                userId = userId,
                 kind = kind,
                 createdAt = System.currentTimeMillis(),
             ),
@@ -79,12 +84,31 @@ class OfflineStore @Inject constructor(
         return true
     }
 
-    fun pendingFlow(): Flow<Int> =
-        session.userId()?.let { outbox.countFlow(it) } ?: flowOf(0)
+    // Strumienie podążają za bieżącym kontem (zmiana konta bez restartu
+    // nie pokazuje ani nie wysyła cudzej kolejki).
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun pendingFlow(): Flow<Int> = session.userIdFlow.flatMapLatest { userId ->
+        userId?.let { outbox.countFlow(it) } ?: flowOf(0)
+    }
 
-    fun conflictFlow(): Flow<Int> =
-        session.userId()?.let { outbox.conflictCountFlow(it) } ?: flowOf(0)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun conflictFlow(): Flow<Int> = session.userIdFlow.flatMapLatest { userId ->
+        userId?.let { outbox.conflictCountFlow(it) } ?: flowOf(0)
+    }
 
-    fun lastUpdatedFlow(): Flow<Long?> =
-        session.userId()?.let { cache.lastUpdatedFlow(it) } ?: flowOf(null)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun failedFlow(): Flow<List<OutboxEntity>> = session.userIdFlow.flatMapLatest { userId ->
+        userId?.let { outbox.failedFlow(it) } ?: flowOf(emptyList())
+    }
+
+    /** Ręczne usunięcie wpisu z błędem (tylko własnego konta). */
+    suspend fun deleteFailed(clientId: String) {
+        val userId = session.userId() ?: return
+        outbox.deleteForUser(clientId, userId)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun lastUpdatedFlow(): Flow<Long?> = session.userIdFlow.flatMapLatest { userId ->
+        userId?.let { cache.lastUpdatedFlow(it) } ?: flowOf(null)
+    }
 }

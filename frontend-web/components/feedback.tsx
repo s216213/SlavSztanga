@@ -19,7 +19,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((text: string, undo?: () => void) => {
     const id = Date.now() + Math.random();
-    setToasts((current) => [...current, { id, text, undo }]);
+    // Ten sam komunikat dwa razy z rzędu = jeden toast, nie stos duplikatów.
+    setToasts((current) => [...current.filter((item) => item.text !== text), { id, text, undo }]);
     window.setTimeout(() => {
       setToasts((current) => current.filter((item) => item.id !== id));
     }, 5000);

@@ -42,15 +42,21 @@ pub struct Actor {
 }
 
 impl Actor {
+    /// Podgląd jako zawodnik (x-view-as) celowo NIE jest personelem:
+    /// staff GET-y (użytkownicy, eksport, hasło tymczasowe) nie mogą
+    /// przeciekać przez nagłówek podglądu.
     pub fn is_superadmin(&self) -> bool {
-        self.role == "superadmin"
+        self.preview_as.is_none() && self.role == "superadmin"
     }
 
     pub fn is_staff(&self) -> bool {
-        self.role == "superadmin" || self.role == "coach"
+        self.preview_as.is_none() && (self.role == "superadmin" || self.role == "coach")
     }
 
     pub fn is_club_admin(&self, club_id: Option<Uuid>) -> bool {
+        if self.preview_as.is_some() {
+            return false;
+        }
         match club_id {
             Some(club_id) => self
                 .clubs
@@ -61,10 +67,13 @@ impl Actor {
     }
 
     pub fn is_club_admin_any(&self) -> bool {
-        self.clubs.iter().any(|club| club.club_role == "club_admin")
+        self.preview_as.is_none() && self.clubs.iter().any(|club| club.club_role == "club_admin")
     }
 
     pub fn club_role(&self, club_id: Uuid) -> Option<&str> {
+        if self.preview_as.is_some() {
+            return None;
+        }
         self.clubs
             .iter()
             .find(|club| club.club_id == club_id)
@@ -74,7 +83,10 @@ impl Actor {
     /// Czy aktor zarządza zasobami danego trenera: superadmin wszystko,
     /// trener swoje, admin klubu zasoby trenerów swojego klubu.
     pub fn can_manage_coach(&self, coach_id: Uuid) -> bool {
-        self.is_superadmin() || coach_id == self.id || self.managed_coach_ids.contains(&coach_id)
+        self.preview_as.is_none()
+            && (self.is_superadmin()
+                || coach_id == self.id
+                || self.managed_coach_ids.contains(&coach_id))
     }
 
     /// Pierwszy klub aktora (kontekst domyślny przy tworzeniu grup/kont).
@@ -285,6 +297,21 @@ pub async fn user_archived(state: &AppState, id: Uuid) -> Result<bool, AppError>
     Ok(archived.unwrap_or(false))
 }
 
+/// Czy hasło tymczasowe konta wygasło (brak daty = wygasłe; admin
+/// resetuje hasło, żeby wydać nowe z pełną ważnością).
+pub async fn temp_password_expired(state: &AppState, user_id: Uuid) -> Result<bool, AppError> {
+    let expires: Option<Option<chrono::DateTime<Utc>>> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        "select temp_password_expires_at from users where id = $1",
+        user_id
+    )?;
+    Ok(match expires.flatten() {
+        Some(at) => at <= Utc::now(),
+        None => true,
+    })
+}
+
 pub async fn load_user_by_login(
     state: &AppState,
     login: &str,
@@ -383,6 +410,18 @@ pub async fn revoke_all(state: &AppState, user_id: Uuid) -> Result<(), AppError>
     dbq!(
         execute,
         pool & state.pool,
+        r#"update refresh_tokens set revoked_at = now()
+           where user_id = $1 and revoked_at is null"#,
+        user_id
+    )?;
+    Ok(())
+}
+
+/// Unieważnienie sesji w tej samej transakcji co zmiana konta i audyt.
+pub async fn revoke_all_tx(tx: &mut crate::pg::Tx<'_>, user_id: Uuid) -> Result<(), AppError> {
+    dbq!(
+        execute,
+        tx tx,
         r#"update refresh_tokens set revoked_at = now()
            where user_id = $1 and revoked_at is null"#,
         user_id

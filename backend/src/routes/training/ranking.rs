@@ -5,6 +5,43 @@ pub(super) async fn ranking(
     Ready(actor): Ready,
     Query(query): Query<RankQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
+    if let Some(sex) = &query.sex
+        && !matches!(sex.as_str(), "male" | "female")
+    {
+        return Err(AppError::validation("Płeć: male albo female".into()));
+    }
+    if let Some(category) = &query.category
+        && !validate::WEIGHT_CATEGORIES.contains(&category.as_str())
+    {
+        return Err(AppError::validation(
+            "Nieznana kategoria wagowa PZPC 2026".into(),
+        ));
+    }
+    for age in [query.min_age, query.max_age].into_iter().flatten() {
+        if !(0..=100).contains(&age) {
+            return Err(AppError::validation("Wiek: od 0 do 100 lat".into()));
+        }
+    }
+    if query
+        .min_age
+        .zip(query.max_age)
+        .is_some_and(|(min, max)| min > max)
+    {
+        return Err(AppError::validation(
+            "Minimalny wiek nie może być większy od maksymalnego".into(),
+        ));
+    }
+    if let Some(group_id) = query.group_id {
+        let exists: Option<Uuid> = dbq!(
+            scalar_opt,
+            pool & state.pool,
+            "select id from groups where id = $1",
+            group_id
+        )?;
+        if exists.is_none() {
+            return Err(AppError::validation("Wybrana grupa nie istnieje".into()));
+        }
+    }
     // Podgląd jako zawodnik = ranking widziany oczami tego zawodnika
     // (jego grupa), nie zakres trenera.
     let athlete_mode = !actor.is_staff() || actor.preview_as.is_some();
@@ -213,17 +250,43 @@ pub(super) async fn ranking(
             "sinclair": sinclair,
         }));
     }
+    // Remis Sinclaira = ta sama lokata (1, 1, 3); kolejność w remisie
+    // deterministyczna: dwubój malejąco, potem nazwisko.
     ranked.sort_by(|a, b| {
-        let left = a.get("sinclair").and_then(|v| v.as_f64()).unwrap_or(-1.0);
-        let right = b.get("sinclair").and_then(|v| v.as_f64()).unwrap_or(-1.0);
-        right
-            .partial_cmp(&left)
+        let sinclair =
+            |row: &serde_json::Value| row.get("sinclair").and_then(|v| v.as_f64()).unwrap_or(-1.0);
+        let total =
+            |row: &serde_json::Value| row.get("total").and_then(|v| v.as_f64()).unwrap_or(-1.0);
+        sinclair(b)
+            .partial_cmp(&sinclair(a))
             .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| {
+                total(b)
+                    .partial_cmp(&total(a))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .then_with(|| {
+                a.get("display_name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .cmp(
+                        b.get("display_name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or_default(),
+                    )
+            })
     });
+    let mut rank = 0_i64;
+    let mut previous: Option<f64> = None;
     for (index, row) in ranked.iter_mut().enumerate() {
+        let sinclair = row.get("sinclair").and_then(|v| v.as_f64());
+        if sinclair != previous {
+            rank = i64::try_from(index + 1).unwrap_or(i64::MAX);
+            previous = sinclair;
+        }
         row.as_object_mut()
             .expect("obiekt")
-            .insert("rank".into(), json!(index + 1));
+            .insert("rank".into(), json!(rank));
     }
     Ok(Json(json!({"rows": ranked})))
 }
@@ -307,7 +370,7 @@ pub(super) async fn list_attendance(
             ),
             r#"select session_date, present, late, excused, note, assignment_id, location_type, auto
                from attendance
-               where athlete_id = $1 order by session_date desc"#,
+               where athlete_id = $1 order by session_date desc limit 1000"#,
             athlete_id
         )?;
         let marks: Vec<(NaiveDate, bool, bool, bool)> = rows

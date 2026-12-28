@@ -158,7 +158,7 @@ export function CoachSendPanel() {
   const [openPanel, setOpenPanel] = useState<"reminder" | "announcement" | null>(null);
 
   useEffect(() => {
-    api<Athlete[]>("/athletes").then(setAthletes).catch(() => setAthletes([]));
+    api<Athlete[]>("/athletes").then((rows) => setAthletes(rows.filter((row) => !row.hidden))).catch(() => setAthletes([]));
     api<Group[]>("/groups").then(setGroups).catch(() => setGroups([]));
   }, []);
 

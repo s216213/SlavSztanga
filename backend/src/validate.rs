@@ -246,6 +246,27 @@ pub fn kg(value: f64, label: &str) -> Result<f64, AppError> {
     Ok(crate::rules::round2(value))
 }
 
+/// Rekord: ściśle dodatni (0 kg to nie rekord) i data nie z przyszłości.
+pub fn record_kg(value: f64, label: &str) -> Result<f64, AppError> {
+    let weight = kg(value, label)?;
+    if weight <= 0.0 {
+        return Err(AppError::validation(format!(
+            "{label} musi być większy od zera"
+        )));
+    }
+    Ok(weight)
+}
+
+pub fn past_date(value: &str, label: &str) -> Result<NaiveDate, AppError> {
+    let parsed = date(value)?;
+    if parsed > crate::rules::warsaw_now().date_naive() {
+        return Err(AppError::validation(format!(
+            "{label} nie może być z przyszłości"
+        )));
+    }
+    Ok(parsed)
+}
+
 pub fn body_kg(value: f64) -> Result<f64, AppError> {
     if !value.is_finite() || value <= 20.0 || value >= 300.0 {
         return Err(AppError::validation(

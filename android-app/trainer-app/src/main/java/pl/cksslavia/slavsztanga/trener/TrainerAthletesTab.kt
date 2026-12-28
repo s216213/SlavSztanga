@@ -2,7 +2,6 @@ package pl.cksslavia.slavsztanga.trener
 
 import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,14 +11,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,12 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.AttendanceHeatmap
-import pl.cksslavia.slavsztanga.ui.ChartHeader
 import pl.cksslavia.slavsztanga.ui.GradientLineChart
 import pl.cksslavia.slavsztanga.ui.HeatmapDay
 import pl.cksslavia.slavsztanga.ui.infoColor
@@ -73,12 +66,34 @@ private fun AthletesContent(model: TrainerViewModel) {
     var form by remember { mutableStateOf<AthleteForm?>(null) }
     var recordFormOpen by remember { mutableStateOf(false) }
     var recordHistory by remember { mutableStateOf<List<RecordHistoryRow>>(emptyList()) }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var recordsError by remember { mutableStateOf<String?>(null) }
     var editingRecord by remember { mutableStateOf<RecordHistoryRow?>(null) }
     var deletingRecord by remember { mutableStateOf<RecordHistoryRow?>(null) }
     val scope = rememberCoroutineScope()
+    suspend fun reloadAthlete(athleteId: String) {
+        // Błąd sieci != brak rekordów: osobny komunikat i ponowienie.
+        runCatching { model.athleteForm(athleteId) }
+            .onSuccess { form = it; formError = null }
+            .onFailure {
+                formError = pl.cksslavia.slavsztanga.data.ApiErrors.message(
+                    it, "Nie udało się wczytać formy zawodnika.",
+                )
+            }
+        runCatching { model.athleteRecords(athleteId) }
+            .onSuccess { recordHistory = it; recordsError = null }
+            .onFailure {
+                recordsError = pl.cksslavia.slavsztanga.data.ApiErrors.message(
+                    it, "Nie udało się wczytać historii rekordów.",
+                )
+            }
+    }
     LaunchedEffect(selected?.userId) {
-        form = selected?.let { model.athleteForm(it.userId) }
-        recordHistory = selected?.let { model.athleteRecords(it.userId) } ?: emptyList()
+        form = null
+        recordHistory = emptyList()
+        formError = null
+        recordsError = null
+        selected?.let { reloadAthlete(it.userId) }
     }
     val classifiedIds = model.ranking.filter { it.sinclair != null }.mapNotNull { it.athleteId }.toSet()
     val filtered = model.athletes.filter { athlete ->
@@ -92,7 +107,6 @@ private fun AthletesContent(model: TrainerViewModel) {
             athlete.login.contains(query, ignoreCase = true))
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Zawodnicy", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
         MinimalSearchField(query, { query = it }, "Szukaj zawodnika")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("mine" to "Moi", "club" to "Cały klub", "no-record" to "Bez rekordu").forEach { (key, label) ->
@@ -196,6 +210,15 @@ private fun AthletesContent(model: TrainerViewModel) {
                             }
                             }
                         }
+                    } else if (formError != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(formError ?: "", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                            OutlinedButton(
+                                onClick = { scope.launch { reloadAthlete(athlete.userId) } },
+                                shape = Pill,
+                                modifier = Modifier.height(48.dp),
+                            ) { Text("Spróbuj ponownie", fontWeight = FontWeight.Bold) }
+                        }
                     } else {
                         Text(
                             "Brak rekordów — forma pojawi się po zalogowaniu treningów.",
@@ -212,6 +235,8 @@ private fun AthletesContent(model: TrainerViewModel) {
                     RecordHistorySection(
                         records = recordHistory,
                         busy = model.busy,
+                        error = recordsError,
+                        onRetry = { scope.launch { reloadAthlete(athlete.userId) } },
                         onEdit = { editingRecord = it },
                         onDelete = { deletingRecord = it },
                     )
@@ -232,7 +257,7 @@ private fun AthletesContent(model: TrainerViewModel) {
                     }
                     val heatmap = form?.attendance?.heatmap.orEmpty()
                     if (heatmap.isNotEmpty()) {
-                        CollapsibleHeader("athlete-heatmap-${athlete.userId}", "Heatmapa obecności") {
+                        CollapsibleHeader("athlete-heatmap-${athlete.userId}", "Mapa obecności") {
                         AttendanceHeatmap(
                             marks = heatmap.mapNotNull { mark ->
                                 runCatching { LocalDate.parse(mark.date) }.getOrNull()?.let { date ->
@@ -324,10 +349,7 @@ private fun AthletesContent(model: TrainerViewModel) {
                         onSave = { weightKg, achievedOn ->
                             model.editRecord(record.id, weightKg, achievedOn) {
                                 editingRecord = null
-                                scope.launch {
-                                    form = model.athleteForm(athlete.userId)
-                                    recordHistory = model.athleteRecords(athlete.userId)
-                                }
+scope.launch { reloadAthlete(athlete.userId) }
                             }
                         },
                     )
@@ -373,10 +395,7 @@ private fun AthletesContent(model: TrainerViewModel) {
                         onSave = { lift, weightKg, achievedOn ->
                             model.addRecord(athlete.userId, lift, weightKg, achievedOn) {
                                 recordFormOpen = false
-                                scope.launch {
-                                    form = model.athleteForm(athlete.userId)
-                                    recordHistory = model.athleteRecords(athlete.userId)
-                                }
+scope.launch { reloadAthlete(athlete.userId) }
                             }
                         },
                     )
@@ -385,109 +404,3 @@ private fun AthletesContent(model: TrainerViewModel) {
         }
     }
 }
-
-@Composable
-private fun AddRecordSheet(
-    athleteName: String,
-    busy: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (lift: String, weightKg: Double, achievedOn: String) -> Unit,
-) {
-    var lift by remember { mutableStateOf(recordLifts.first().first) }
-    var menuOpen by remember { mutableStateOf(false) }
-    var weight by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now().toString()) }
-    val parsedWeight = weight.replace(',', '.').toDoubleOrNull()
-    val weightValid = parsedWeight != null && parsedWeight in 0.5..500.0
-    val dateValid = runCatching { LocalDate.parse(date) }.isSuccess
-    MinimalSheet(title = "Dodaj rekord — $athleteName", onDismiss = onDismiss) {
-        Box {
-            OutlinedButton(
-                onClick = { menuOpen = true },
-                shape = Pill,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) { Text(liftLabel(lift), fontWeight = FontWeight.Bold) }
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f),
-            ) {
-                recordLifts.forEach { (key, label) ->
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        onClick = {
-                            lift = key
-                            menuOpen = false
-                        },
-                    )
-                }
-            }
-        }
-        OutlinedTextField(
-            weight,
-            { weight = it },
-            label = { Text("Ciężar (kg)") },
-            isError = weight.isNotBlank() && !weightValid,
-            supportingText = {
-                if (weight.isNotBlank() && !weightValid) Text("Podaj ciężar 0,5–500 kg.")
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            singleLine = true,
-        )
-        OutlinedTextField(
-            date,
-            { date = it },
-            label = { Text("Data (RRRR-MM-DD)") },
-            isError = !dateValid,
-            supportingText = { if (!dateValid) Text("Podaj datę w formacie RRRR-MM-DD.") },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            singleLine = true,
-        )
-        Button(
-            onClick = { if (weightValid && dateValid) onSave(lift, parsedWeight!!, date) },
-            enabled = !busy && weightValid && dateValid,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = Pill,
-        ) { Text("Zapisz rekord", fontWeight = FontWeight.Bold) }
-    }
-}
-
-@Composable
-private fun MiniStat(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
-    }
-}
-
-internal fun liftLabel(lift: String): String = when (lift) {
-    "snatch" -> "Rwanie"
-    "clean_and_jerk" -> "Podrzut"
-    "back_squat" -> "Przysiad tylny"
-    "front_squat" -> "Przysiad przedni"
-    "deadlift" -> "Martwy ciąg"
-    "total" -> "Dwubój"
-    else -> lift
-}
-
-@Composable
-internal fun AttendanceActions(model: TrainerViewModel, athleteId: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { model.mark(athleteId, true) }, enabled = !model.busy, shape = Pill, modifier = Modifier.weight(1f).height(48.dp)) {
-            Text("Obecny", color = successColor(), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        }
-        OutlinedButton(onClick = { model.mark(athleteId, false) }, enabled = !model.busy, shape = Pill, modifier = Modifier.weight(1f).height(48.dp)) {
-            Text("Nieobecny", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        }
-        OutlinedButton(onClick = { model.mark(athleteId, false, excused = true) }, enabled = !model.busy, shape = Pill, modifier = Modifier.weight(1f).height(48.dp)) {
-            Text("Uspraw.", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Więcej: hub kategorii i osobne strony (ranking/obecność/grupy/…)
-// ---------------------------------------------------------------------------

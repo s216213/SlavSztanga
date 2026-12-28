@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: SlavSztanga
-  version: 1.9.0
-  description: Dziennik treningowy dwuboju olimpijskiego CKS Slavia. Kontrakt 1.8.x/1.9.0; paginacja kursorowa jest addytywna.
+  version: 1.9.49
+  description: "Dziennik treningowy dwuboju olimpijskiego CKS Slavia. Kontrakt 1.9.49 (zakresowy). Paginacja kursorowa addytywna. Bez usuniętych funkcji: gotowości/check-inów, rozgrzewki w planie startu, kalkulatora talerzy, timera i Glass jako endpointów."
 servers:
   - url: /api/v1
 paths:
@@ -324,9 +324,16 @@ paths:
         "200": { description: Sesje albo komunikat Brak zajęć }
   /logs:
     get:
-      summary: Historia
+      summary: Dziennik treningów (historia)
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer }
+        - in: query
+          name: cursor
+          schema: { type: string, format: uuid }
       responses:
-        "200": { description: Lista }
+        "200": { description: Tablica wpisów; bez limit/cursor jak w 1.8.x }
     post:
       summary: Zapis treningu
       responses:
@@ -414,9 +421,16 @@ paths:
         "200": { description: Lista }
   /notifications:
     get:
-      summary: Powiadomienia
+      summary: Skrzynka powiadomień
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer }
+        - in: query
+          name: cursor
+          schema: { type: string, format: uuid }
       responses:
-        "200": { description: Lista }
+        "200": { description: notifications, unread, next_cursor }
   /notifications/read:
     post:
       summary: Oznaczenie jako przeczytane
@@ -573,11 +587,6 @@ paths:
       summary: Harmonogram treningów zawodnika
       responses:
         "200": { description: Harmonogram }
-  /sync:
-    post:
-      summary: Kolejka offline treningów
-      responses:
-        "200": { description: Wynik per wpis }
   /ws/ticket:
     post:
       summary: Bilet WebSocket
@@ -620,30 +629,82 @@ paths:
       summary: Pytanie zawodnika do trenera
       responses:
         "200": { description: Wysłano }
-  /logs:
+  /search:
     get:
-      summary: Dziennik treningów
-      parameters:
-        - in: query
-          name: limit
-          schema: { type: integer }
-        - in: query
-          name: cursor
-          schema: { type: string, format: uuid }
+      summary: Szybkie wyszukiwanie (zawodnicy, plany, ćwiczenia)
       responses:
-        "200": { description: Tablica wpisów; bez limit/cursor jak w 1.8.x }
-  /notifications:
+        "200": { description: Wyniki }
+  /record-submissions:
     get:
-      summary: Skrzynka powiadomień
-      parameters:
-        - in: query
-          name: limit
-          schema: { type: integer }
-        - in: query
-          name: cursor
-          schema: { type: string, format: uuid }
+      summary: Zgłoszenia rekordów do akceptacji trenera
       responses:
-        "200": { description: notifications, unread, next_cursor }
+        "200": { description: Lista zgłoszeń }
+    post:
+      summary: Zgłoszenie rekordu przez zawodnika
+      responses:
+        "200": { description: Zgłoszenie }
+  /record-submissions/{id}:
+    patch:
+      summary: Akceptacja/odrzucenie zgłoszenia rekordu (trener)
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Zgłoszenie }
+  /sessions/extra:
+    get:
+      summary: Dodatkowe treningi zawodników poza planami
+      responses:
+        "200": { description: Lista }
+    post:
+      summary: Dodanie treningu dodatkowego
+      responses:
+        "200": { description: Wpis }
+  /sessions/own:
+    get:
+      summary: Własne sesje zawodnika
+      responses:
+        "200": { description: Lista }
+  /events/{id}/departure:
+    get:
+      summary: Wyjazd na zawody (godzina, miejsce zbiórki)
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Wyjazd }
+  /events/{id}/withdraw:
+    post:
+      summary: Wycofanie zgłoszenia na zawody (za zgodą trenera)
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: OK }
+  /athletes/{id}/starts:
+    get:
+      summary: Historia startów zawodnika
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Lista startów }
+  /coach/weekly-summary:
+    get:
+      summary: Tygodniowe podsumowanie trenera
+      responses:
+        "200": { description: Podsumowanie }
+  /coach/team-sinclair:
+    get:
+      summary: Suma Sinclair ekipy (prognozy ligowe)
+      responses:
+        "200": { description: Suma }
+  /system/backup-report:
+    post:
+      summary: Raport backupu (x-report-token, scripts/backup.sh)
+      responses:
+        "200": { description: OK }
+  /system/uptime-alert:
+    post:
+      summary: Alert uptime (x-report-token, scripts/uptime-check.sh)
+      responses:
+        "200": { description: OK }
 components:
   parameters:
     Id:

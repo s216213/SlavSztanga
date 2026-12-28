@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { api, readAccess, readView, wsUrl } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
 import { homePath, useSession } from "@/lib/session";
-import { pathAllowed } from "@/lib/routes";
+import { pathAllowed, routeFor } from "@/lib/routes";
+import { useFeedback } from "@/components/feedback";
 import type { Note, NoteUnread } from "@/lib/types";
 import { sections, bottomHrefs, isActive } from "./nav";
 import { applyTheme, readThemePref, resolvedTheme } from "@/lib/theme";
@@ -13,6 +14,8 @@ import type { NavItem, PaletteResult, PaletteEntry } from "./nav";
 
 export function useShell() {
   const session = useSession();
+  const feedback = useFeedback();
+  const bouncedRef = useRef<string | null>(null);
   const pathname = usePathname();
   const router = useRouter();
   const [unread, setUnread] = useState(0);
@@ -61,9 +64,19 @@ export function useShell() {
     if (session.status === "ready" && session.user?.must_change_password) {
       router.replace("/change-password");
     } else if (session.status === "ready" && pathname && !pathAllowed(session.mode, pathname)) {
+      // Zamiast cichego odbicia: powiedz, dlaczego ekran się nie otworzył.
+      if (bouncedRef.current !== pathname) {
+        bouncedRef.current = pathname;
+        const label = routeFor(pathname)?.label;
+        feedback.toast(
+          label
+            ? `Sekcja „${label}" nie jest dostępna w trybie ${session.mode === "athlete" ? "zawodnika" : session.mode === "coach" ? "trenera" : "superadmina"}.`
+            : "Ta strona nie jest dostępna w bieżącym trybie.",
+        );
+      }
       router.replace(homePath(session.mode));
     }
-  }, [session.status, session.user, session.mode, pathname, router]);
+  }, [session.status, session.user, session.mode, pathname, router, feedback]);
 
   useEffect(() => {
     if (session.status !== "ready" || session.user?.must_change_password) return;
@@ -195,11 +208,23 @@ export function useShell() {
       api<PaletteResult>(`/search?q=${encodeURIComponent(query)}`)
         .then((data) => {
           if (!live) return;
+          // Tylko linki otwieralne w bieżącym trybie (bez martwych) i bez
+          // ukrytych kont (chyba że superadmin).
+          const canAthletes = pathAllowed(session.mode, "/athletes");
+          const canPlans = pathAllowed(session.mode, "/plans");
+          const canDictionary = pathAllowed(session.mode, "/dictionary");
+          const isSuperadmin = session.user?.role === "superadmin";
           setPaletteHits([
-            ...data.athletes.slice(0, 5).map((row) => ({ href: athleteHref(row.slug, row.id), label: row.name, hint: "Zawodnik", icon: "athletes" })),
-            ...data.plans.slice(0, 5).map((row) => ({ href: `/plans/${row.id}`, label: row.name, hint: "Plan", icon: "plans" })),
+            ...(canAthletes
+              ? data.athletes.filter((row) => isSuperadmin || !row.hidden).slice(0, 5).map((row) => ({ href: athleteHref(row.slug, row.id), label: row.name, hint: "Zawodnik", icon: "athletes" }))
+              : []),
+            ...(canPlans
+              ? data.plans.slice(0, 5).map((row) => ({ href: `/plans/${row.id}`, label: row.name, hint: "Plan", icon: "plans" }))
+              : []),
             ...(data.logs ?? []).slice(0, 3).map((row) => ({ href: `/history/${row.id}`, label: row.name, hint: `Wpis dziennika${row.date ? ` · ${row.date}` : ""}`, icon: "history" })),
-            ...data.exercises.slice(0, 3).map((row) => ({ href: "/dictionary", label: row.name, hint: "Ćwiczenie", icon: "dictionary" })),
+            ...(canDictionary
+              ? data.exercises.slice(0, 3).map((row) => ({ href: "/dictionary", label: row.name, hint: "Ćwiczenie", icon: "dictionary" }))
+              : []),
             ...(data.events ?? []).slice(0, 3).map((row) => ({ href: `/events/${row.id}`, label: row.name, hint: `Wydarzenie${row.date ? ` · ${row.date}` : ""}`, icon: "events" })),
           ]);
         })
@@ -211,7 +236,7 @@ export function useShell() {
       live = false;
       clearTimeout(timer);
     };
-  }, [paletteOpen, paletteQuery]);
+  }, [paletteOpen, paletteQuery, session.mode, session.user]);
 
   function toggleTheme() {
     const next = theme === "light" ? "dark" : "light";

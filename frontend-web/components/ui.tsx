@@ -2,7 +2,7 @@
 
 import { Children, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import Link from "next/link";
-import { collapsibleId, useCollapsible } from "@/components/collapsible";
+import { useCollapsible } from "@/components/collapsible";
 import { t } from "@/lib/i18n/pl";
 import { apiOrigin } from "@/lib/api";
 import { APP_VERSION } from "@/lib/version";
@@ -43,9 +43,10 @@ function headingTitle(node: ReactNode): string | null {
 }
 
 /**
- * Karta platformy. Gdy ma nagłówek i treść pod nim, nagłówek dostaje
- * strzałkę zwijania — każdy duży element strony da się zwinąć do tytułu.
- * Treść zostaje zamontowana (hidden), więc formularze nie tracą stanu.
+ * Karta platformy. Zwijanie tylko przy jawnym collapseId (per ekran/konto):
+ * zgadywanie sekcji po tytule dzieliło stan między ekranami i kontami
+ * oraz potrafiło zwinąć plan na Dziś. Treść zostaje zamontowana
+ * (hidden), więc formularze nie tracą stanu.
  */
 export function Card({
   children,
@@ -61,12 +62,12 @@ export function Card({
   defaultOpen?: boolean;
 }) {
   const items = Children.toArray(children);
-  const headingIndex = collapsible && !/\b(flex|grid)\b/.test(className)
+  const headingIndex = collapsible && collapseId && !/\b(flex|grid)\b/.test(className)
     ? items.findIndex((item) => headingTitle(item) != null)
     : -1;
   const title = headingIndex >= 0 ? headingTitle(items[headingIndex]) : null;
   const canCollapse = Boolean(title) && headingIndex < items.length - 1;
-  const { open, toggle } = useCollapsible(collapseId ?? `card-${collapsibleId(title ?? "karta")}`, defaultOpen);
+  const { open, toggle } = useCollapsible(collapseId ?? "card-bez-zwijania", defaultOpen);
   if (!canCollapse) {
     return (
       <section className={`app-card border border-line bg-card p-5 sm:p-7 ${className}`}>
@@ -232,6 +233,9 @@ export function Button({
   onClick,
   className = "",
   form,
+  role,
+  selected,
+  tabIndex,
 }: {
   children: ReactNode;
   type?: "button" | "submit";
@@ -240,6 +244,9 @@ export function Button({
   onClick?: () => void;
   className?: string;
   form?: string;
+  role?: string;
+  selected?: boolean;
+  tabIndex?: number;
 }) {
   const styles = {
     accent:
@@ -253,6 +260,9 @@ export function Button({
     <button
       type={type}
       form={form}
+      role={role}
+      aria-selected={selected}
+      tabIndex={tabIndex}
       disabled={disabled}
       onClick={onClick}
       className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 py-2.5 text-center text-[15px] leading-snug font-bold outline-none transition-[background-color,border-color,box-shadow,transform,opacity] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 ${styles} ${className}`}

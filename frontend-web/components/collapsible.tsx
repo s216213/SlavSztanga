@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { offlineOwner } from "@/lib/offline";
 
 /** Stabilny identyfikator sekcji z tytułu (stan zwinięcia w localStorage). */
 export function collapsibleId(title: string) {
@@ -13,9 +14,13 @@ export function collapsibleId(title: string) {
     .slice(0, 80) || "sekcja";
 }
 
-/** Stan zwinięcia sekcji: domyślnie otwarta, wybór zapamiętany lokalnie. */
+/**
+ * Stan zwinięcia sekcji: domyślnie otwarta, wybór zapamiętany lokalnie
+ * per konto i jawny identyfikator ekranu/sekcji — ta sama nazwa sekcji
+ * na innym ekranie albo innym koncie nie dzieli stanu.
+ */
 export function useCollapsible(id: string, defaultOpen = true) {
-  const key = `slav-collapsed:${id}`;
+  const key = `slav-collapsed:${offlineOwner() ?? "anon"}:${id}`;
   const saved = useSyncExternalStore(
     () => () => {},
     () => {
@@ -27,11 +32,12 @@ export function useCollapsible(id: string, defaultOpen = true) {
     },
     () => null,
   );
-  const [override, setOverride] = useState<boolean | null>(null);
+  const [overrideState, setOverrideState] = useState<{ key: string; value: boolean } | null>(null);
+  const override = overrideState?.key === key ? overrideState.value : null;
   const open = override ?? (saved != null ? saved === "1" : defaultOpen);
   function toggle() {
     const next = !open;
-    setOverride(next);
+    setOverrideState({ key, value: next });
     try {
       window.localStorage.setItem(key, next ? "1" : "0");
     } catch {}
@@ -111,6 +117,7 @@ export function CollapsibleBlock({
   defaultOpen = true,
   className = "",
 }: {
+  /** Jawny identyfikator per ekran (np. "dashboard-todo"); bez niego brak zwijania. */
   id?: string;
   title: string;
   subtitle?: string;
@@ -120,7 +127,24 @@ export function CollapsibleBlock({
   defaultOpen?: boolean;
   className?: string;
 }) {
-  const { open, toggle } = useCollapsible(id ?? collapsibleId(title), defaultOpen);
+  const { open, toggle } = useCollapsible(id ?? `bez-zwijania-${collapsibleId(title)}`, defaultOpen);
+  if (!id) {
+    return (
+      <section aria-label={title} className={className}>
+        <div className="flex min-h-14 items-center gap-2 px-1">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">{title}</span>
+            {subtitle ? <span className="block truncate text-sm text-mute">{subtitle}</span> : null}
+          </span>
+          {count != null ? (
+            <span className="shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-[11px] font-black text-mute tabular-nums">{count}</span>
+          ) : null}
+          {action}
+        </div>
+        <div className="mt-3">{children}</div>
+      </section>
+    );
+  }
   return (
     <section aria-label={title} className={className}>
       <div className="flex min-h-14 items-center gap-2 px-1">

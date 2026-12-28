@@ -29,7 +29,7 @@ Pierwszy workflow Deploy sam klonuje repozytorium do `$HOME/slavsztanga`, gdy te
 ```bash
 git clone <adres-repozytorium> slavsztanga
 cd slavsztanga
-cp .env.deploy .env
+cp .env.example .env
 ```
 
 W `.env` ustaw:
@@ -57,20 +57,12 @@ Po zmianie `.env` na serwerze:
 docker compose -f infra/docker-compose.yml --env-file .env up -d
 ```
 
-## 4. Kopia bazy
+## 4. Kopia bazy, cron i rollback
 
-```bash
-sudo tee /etc/cron.daily/slavsztanga-backup >/dev/null <<'EOF'
-#!/bin/sh
-mkdir -p /var/backups/slavsztanga
-docker compose -f /home/ubuntu/slavsztanga/infra/docker-compose.yml exec -T db \
-  pg_dump -U slavsztanga slavsztanga | gzip > /var/backups/slavsztanga/$(date +%F).sql.gz
-find /var/backups/slavsztanga -mtime +14 -delete
-EOF
-sudo chmod +x /etc/cron.daily/slavsztanga-backup
-```
-
-Odtworzenie: `gunzip -c plik.sql.gz | docker compose -f infra/docker-compose.yml exec -T db psql -U slavsztanga slavsztanga`.
+Jedyna procedura: [OPERACJE.md](OPERACJE.md) — backup
+(`bash scripts/backup.sh` z walidacją dumpu), cron na VM
+z healthcheckiem, deploy po SHA, rollback i rotacja logów/cache.
+Nie zakładaj osobnego `/etc/cron.daily` z własnym `pg_dump`.
 
 ## 5. Wdrożenie z GitHuba
 
@@ -78,7 +70,7 @@ Po pierwszym przygotowaniu VM kolejne wersje wdraża workflow `Deploy`. Uruchami
 
 **Backend kompiluje się na OCI**. CI na Actions sprawdza zgodność wersji, `cargo fmt`, `cargo clippy --all-targets -- -D warnings` i pełne `cargo test` (w tym `api_flow`, `club_permissions`, `offline_sync` i `e2e_flow`). `docker compose … --build` w `infra/deploy.sh` buduje obraz Rusta na VM. Workflow `Backend check` powtarza clippy i testy w nocy albo ręcznie. Deploy startuje tylko po zielonym CI na `main`.
 
-Na maszynie, gdy brakuje katalogu, workflow klonuje `main`. Potem zostaje `git pull --ff-only origin main` i `sh infra/deploy.sh` (przebudowa Compose i sprawdzenie `/health`). Plik `.env` jest tylko na serwerze i nie jest nadpisywany. Bez niego wdrożenie kończy się błędem zanim wstanie Docker.
+Na maszynie, gdy brakuje katalogu, workflow klonuje repozytorium. Właściwy deploy ma iść po SHA commita z zielonego CI, nie po bieżącym HEAD `main`: `bash infra/deploy.sh <SHA>` (backup przed migracją, tagi obrazów po SHA, sprawdzenie `/health`). Fragment workflow do wklejenia: [WORKFLOW-DO-WKLEJENIA.md](WORKFLOW-DO-WKLEJENIA.md). Plik `.env` jest tylko na serwerze i nie jest nadpisywany. Bez niego wdrożenie kończy się błędem zanim wstanie Docker.
 
 W repozytorium GitHub ustaw sekrety (Settings → Secrets and variables → Actions):
 
@@ -90,16 +82,17 @@ W repozytorium GitHub ustaw sekrety (Settings → Secrets and variables → Acti
 | `DEPLOY_PATH` | opcjonalnie katalog klonu; domyślnie `$HOME/slavsztanga` |
 | `DEPLOY_PORT` | opcjonalnie port SSH; domyślnie 22 |
 
-`git pull` na VM musi przejść bez pytania o hasło. Repozytorium publiczne wystarcza. Przy prywatnym zapisz na maszynie klucz deploy albo inny dostęp tylko do odczytu.
+`git fetch` na VM musi przejść bez pytania o hasło. Repozytorium publiczne wystarcza. Przy prywatnym zapisz na maszynie klucz deploy albo inny dostęp tylko do odczytu.
 
 Ręczne wdrożenie z katalogu na serwerze, gdy Actions nie jest jeszcze podpięty:
 
 ```bash
-git pull --ff-only origin main
-sh infra/deploy.sh
+git fetch origin
+bash infra/deploy.sh <SHA-z-zielonego-CI>
 ```
 
-Migracje wykonują się przy starcie backendu.
+Migracje wykonują się przy starcie backendu, dlatego deploy robi
+backup bazy przed przebudową (patrz [OPERACJE.md](OPERACJE.md)).
 
 ## 6. Android
 

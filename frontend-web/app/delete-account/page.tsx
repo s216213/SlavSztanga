@@ -58,7 +58,7 @@ export default function DeleteAccountPage() {
         webowej. Obowiązuje od 21 grudnia 2026 r.
       </p>
       {sections.map((section) => (
-        <CollapsibleBlock key={section.title} title={section.title} className="mb-8">
+        <CollapsibleBlock key={section.title} id={`delete-account-${section.title}`} title={section.title} className="mb-8">
           {section.body.map((paragraph) => (
             <p key={paragraph.slice(0, 40)} className="mb-3 leading-relaxed">
               {paragraph}

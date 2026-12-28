@@ -2,124 +2,22 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/ui";
-import { t } from "@/lib/i18n/pl";
+import { bottomItems, navSections, type NavItem, type NavSection } from "@/lib/routes";
 import type { Mode } from "@/lib/types";
 
-export type NavItem = {
-  href: string;
-  label: string;
-  short: string;
-  icon: string;
-  badge?: boolean;
-};
+export type { NavItem, NavSection };
 
-type NavSection = { title: string; items: NavItem[] };
-
-const inbox: NavItem = { href: "/notifications", label: "Skrzynka", short: "Skrzynka", icon: "inbox", badge: true };
-
-const events: NavItem = { href: "/events", label: "Zawody i wydarzenia", short: "Zawody", icon: "events" };
-
-const dictionary: NavItem = { href: "/dictionary", label: "Słownik ćwiczeń", short: "Słownik", icon: "dictionary" };
-
-const archive: NavItem = { href: "/archive", label: t.archiveList, short: "Archiwum", icon: "history" };
-
-const groups: NavItem = { href: "/groups", label: "Grupy", short: "Grupy", icon: "athletes" };
-
-const club: NavItem = { href: "/club", label: "Panel klubu", short: "Klub", icon: "athletes" };
-
-const transfer: NavItem = { href: "/transfer", label: "Import i eksport", short: "Import", icon: "plans" };
-
-const progression: NavItem = { href: "/progression", label: "Automatyczna progresja", short: "Progresja", icon: "ranking" };
-
-const report: NavItem = { href: "/report", label: "Raport miesięczny", short: "Raport", icon: "progress" };
-
-const dayPlans: NavItem = { href: "/plans", label: "Plany", short: "Plany", icon: "today" };
-
-const extraSessions: NavItem = { href: "/extra-sessions", label: "Treningi dodatkowe", short: "Dodatkowe", icon: "today" };
-
-const programs: NavItem = { href: "/programs", label: "Plany długoterminowe", short: "Programy", icon: "progress" };
-
+/** Nawigacja wynika z jednej tabeli tras (lib/routes.ts) — tu tylko wygląd. */
 export const sections: Record<Mode, NavSection[]> = {
-  coach: [
-    {
-      title: "Trening",
-      items: [
-        { href: "/dashboard", label: "Dziś", short: "Dziś", icon: "dashboard" },
-        { href: "/athletes", label: t.athletes, short: "Zawodnicy", icon: "athletes" },
-        dayPlans,
-        extraSessions,
-        programs,
-        events,
-        progression,
-        report,
-      ],
-    },
-    {
-      title: "Komunikacja",
-      items: [inbox, { href: "/ranking", label: "Ranking", short: "Ranking", icon: "ranking" }],
-    },
-    {
-      title: "Klub",
-      items: [
-        club,
-        { href: "/attendance", label: t.attendance, short: "Obecność", icon: "attendance" },
-        groups,
-        transfer,
-        dictionary,
-        archive,
-      ],
-    },
-    { title: "Konto", items: [{ href: "/account", label: "Konto", short: "Konto", icon: "settings" }] },
-  ],
-  athlete: [
-    {
-      title: "Trening",
-      items: [
-        { href: "/today", label: t.today, short: "Dziś", icon: "today" },
-        { href: "/attendance", label: t.attendance, short: "Obecność", icon: "attendance" },
-        { href: "/records", label: t.records, short: "Rekordy", icon: "records" },
-        { href: "/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" },
-        events,
-        report,
-      ],
-    },
-    { title: "Komunikacja", items: [inbox] },
-    {
-      title: "Klub",
-      items: [
-        { href: "/history", label: t.history, short: "Historia", icon: "history" },
-        { href: "/progress", label: "Statystyki i starty", short: "Statystyki", icon: "progress" },
-        { href: "/ranking", label: t.ranking, short: "Ranking", icon: "ranking" },
-      ],
-    },
-    { title: "Konto", items: [{ href: "/account", label: "Profil", short: "Profil", icon: "settings" }] },
-  ],
-  admin: [
-    {
-      title: "Platforma",
-      items: [
-        { href: "/admin", label: t.admin, short: "Platforma", icon: "admin" },
-        { href: "/admin/users", label: t.users, short: "Konta", icon: "users" },
-        { href: "/admin/settings", label: t.settings, short: "Ustawienia", icon: "settings" },
-        { href: "/admin/audit", label: t.audit, short: "Audyt", icon: "audit" },
-        { href: "/admin/dev", label: t.devTools, short: "Dev tools", icon: "dev" },
-      ],
-    },
-    {
-      title: "Trening",
-      items: [club, dayPlans, extraSessions, programs, events, progression, report, groups, transfer, dictionary, { href: "/admin/achievements", label: t.achievements, short: "Osiągnięcia", icon: "achievements" }, archive],
-    },
-    { title: "Komunikacja", items: [inbox] },
-    { title: "Konto", items: [{ href: "/account", label: "Konto", short: "Konto", icon: "settings" }] },
-  ],
+  coach: navSections("coach"),
+  athlete: navSections("athlete"),
+  admin: navSections("admin"),
 };
 
-/** Pozycje dolnej nawigacji na telefonie (reszta trafia do arkusza „Więcej"). */
-/** Główne pozycje (makiety 01–02): maks. 6 z „Więcej", reszta w arkuszu/sekcji Więcej. */
 export const bottomHrefs: Record<Mode, string[]> = {
-  coach: ["/dashboard", "/athletes", "/plans", "/events", "/ranking"],
-  athlete: ["/today", "/records", "/events", "/account"],
-  admin: ["/admin", "/admin/users", "/events", "/ranking", "/admin/settings"],
+  coach: bottomItems("coach").map((item) => item.href),
+  athlete: bottomItems("athlete").map((item) => item.href),
+  admin: bottomItems("admin").map((item) => item.href),
 };
 
 export const ease = "ease-[cubic-bezier(.2,0,0,1)]";
@@ -186,7 +84,7 @@ export function RailLink({ item, pathname, unread }: { item: NavItem; pathname: 
   );
 }
 
-type PaletteHit = { id: string; slug?: string | null; name: string; date?: string };
+type PaletteHit = { id: string; slug?: string | null; name: string; date?: string; hidden?: boolean };
 
 export type PaletteResult = { exercises: PaletteHit[]; athletes: PaletteHit[]; plans: PaletteHit[]; logs?: PaletteHit[]; events?: PaletteHit[] };
 

@@ -11,6 +11,7 @@ import { t } from "@/lib/i18n/pl";
 
 export type PeriodRow = {
   athlete_id: string;
+  hidden?: boolean;
   slug?: string | null;
   display_name: string;
   total_before: number | null;

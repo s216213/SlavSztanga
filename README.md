@@ -50,3 +50,6 @@ Jedyna wersja platformy jest w [`VERSION.toml`](VERSION.toml). Po jej podniesien
 - [API](docs/API.md)
 - [Wdrożenie na OCI](docs/deploy.md)
 - [Wersjonowanie i updater](docs/VERSIONING.md)
+- [Operacje VM: backup, cron, deploy po SHA, rollback](docs/OPERACJE.md)
+- [Google Play (tylko aplikacja zawodnika)](docs/google-play/README.md)
+- [Breaking changes](docs/BREAKING-CHANGES.md)

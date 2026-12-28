@@ -54,7 +54,7 @@ export function TransferScreen() {
   useEffect(() => {
     api<Athlete[]>("/athletes")
       .then((rows) => {
-        setAthletes(rows);
+        setAthletes(rows.filter((row) => !row.hidden));
         setAthleteId((current) => current || rows[0]?.user_id || "");
       })
       .catch(() => setAthletes([]));
@@ -169,7 +169,7 @@ export function TransferScreen() {
           Zaimportowano {done.imported_plans}{" "}
           {done.imported_plans === 1 ? "plan" : "planów"} ({done.imported_rows} wierszy):{" "}
           {done.created.map((plan) => `${plan.name} (${plan.item_count} ćw.)`).join(", ")}. Plany
-          znajdziesz w Kreatorze planów.
+          znajdziesz w sekcji Plany.
         </Banner>
       ) : null}
 
@@ -311,7 +311,7 @@ export function TransferScreen() {
               Zapiszesz <strong className="text-paper">{preview.plans.length}</strong> {" "}
               {preview.plans.length === 1 ? "plan" : "planów"} ({preview.valid_rows} wierszy): {" "}
               {preview.plans.map((plan) => plan.name).join(", ")}. Import zapisuje się
-              transakcyjnie — wszystko albo nic. Plany znajdziesz potem w Kreatorze planów.
+              transakcyjnie — wszystko albo nic. Plany znajdziesz potem w sekcji Plany.
             </p>
             {error ? <Banner kind="error">{error}</Banner> : null}
             <div className="flex flex-wrap gap-2">

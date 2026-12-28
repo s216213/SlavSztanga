@@ -4,20 +4,20 @@
 
 ```toml
 [slavsztanga]
-version = "0.9.0"
-athlete_android_version_code = 29
-trainer_android_version_code = 29
-min_athlete_android_version_code = 29
-min_trainer_android_version_code = 29
+version = "1.9.49"
+athlete_android_version_code = 109049
+trainer_android_version_code = 109049
+min_athlete_android_version_code = 108005
+min_trainer_android_version_code = 108005
 ```
 
 - `version` — semver całej platformy (backend `/health`, web, Android `versionName`, tag Git `vX.Y.Z`).
-- `athlete_android_version_code` / `trainer_android_version_code` — **osobny** rosnący kod każdej aplikacji. Podnoś tylko kod tej aplikacji, która się zmieniła; przy jej wydaniu musi być większy niż poprzedni, inaczej system odrzuci aktualizację.
+- `athlete_android_version_code` / `trainer_android_version_code` — kod każdej aplikacji wyliczany z wersji: `major*100000 + minor*1000 + patch` (1.9.49 = 109049), ten sam dla obu aplikacji; musi rosnąć przy każdym wydaniu, inaczej system odrzuci aktualizację.
 - `min_*_android_version_code` — najniższy obsługiwany kod (kompatybilność API). Backend zwraca je w `GET /health` (`min_client`), a starsza aplikacja pokazuje komunikat wymaganej aktualizacji z przyciskiem sprawdzenia update'u. Podnoś `min_*` tylko, gdy stare API przestaje być wspierane.
 
 ## Wydanie
 
-1. Podnieś `version` i kody zmienionych aplikacji w `VERSION.toml` (oraz `version` w `backend/Cargo.toml` i `frontend-web/package.json`, muszą być takie same).
+1. Podnieś `version` i kody obu aplikacji (wzór wyżej) w `VERSION.toml` oraz zsynchronizuj `version` w `backend/Cargo.toml` i `frontend-web/package.json`; dopisz sekcję `CHANGELOG.md` (notatki Play maks. 500 znaków — patrz `docs/google-play/README.md`).
 2. Wypchnij na `main`. **Release** od razu buduje podpisane APK/AAB. Publikacja tagu `vX.Y.Z` i GitHub Release (pliki `slavsztanga.apk`, `slavsztanga-trener.apk` oraz `.aab`) czeka na zielony CI tego commita. **Deploy** buduje backend i web na OCI (`docker compose --build`) też dopiero po zielonym CI.
 3. Jeśli tag już istnieje, budowa i publikacja release są pomijane.
 

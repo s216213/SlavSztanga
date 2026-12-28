@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SlavSztanga — web
 
-## Getting Started
+Next.js + React + TypeScript + Tailwind, menedżer pakietów **pnpm**.
+Klient API backendu (`../backend`); trener pracuje tu na desktopie,
+zawodnik może korzystać z tej samej strony na telefonie, superadmin
+istnieje tylko w webie. Bez publicznej rejestracji — konta zakłada
+trener/administrator.
 
-First, run the development server:
+## Dev lokalnie
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Całą platformę (backend SQLite + web) stawia z korzenia repo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sam web (backend musi już działać na `http://127.0.0.1:8080`):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+pnpm install
+pnpm dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Strona: http://localhost:3000. `NEXT_PUBLIC_API_URL` zostaw puste —
+przeglądarka woła API pod tą samą domeną (w dev przez proxy Next).
 
-## Learn More
+## Testy i build
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+pnpm test
+pnpm lint
+pnpm build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Produkcja
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Obraz buduje `Dockerfile` w tym katalogu (standalone Next), deploy
+robi `infra/deploy.sh` na VM po zielonym CI — patrz
+[`../docs/deploy.md`](../docs/deploy.md) i
+[`../docs/OPERACJE.md`](../docs/OPERACJE.md). Wersja aplikacji
+pochodzi z `../VERSION.toml`, nie z `package.json` ręcznie.

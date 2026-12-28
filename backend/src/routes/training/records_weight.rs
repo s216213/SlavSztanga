@@ -59,6 +59,7 @@ pub(super) async fn list_records(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct ManualBody {
     pub(super) athlete_id: Option<Uuid>,
     pub(super) lift: String,
@@ -79,13 +80,8 @@ pub(super) async fn manual_record(
             "Dwubój liczy się z rwania i podrzutu".into(),
         ));
     }
-    let weight = validate::kg(body.weight_kg, "Rekord")?;
-    if weight <= 0.0 {
-        return Err(AppError::validation(
-            "Rekord musi być większy od zera".into(),
-        ));
-    }
-    let date = validate::date(&body.achieved_on)?;
+    let weight = validate::record_kg(body.weight_kg, "Rekord")?;
+    let date = validate::past_date(&body.achieved_on, "Data rekordu")?;
     let mut tx = state.pool.begin().await?;
     let is_pr = records::insert_history(&mut tx, athlete_id, &lift, weight, date).await?;
     let club_check = is_pr && matches!(lift.as_str(), "snatch" | "clean_and_jerk");
@@ -109,6 +105,7 @@ pub(super) async fn manual_record(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct ConfirmBody {
     pub(super) log_set_id: Uuid,
 }
@@ -188,6 +185,7 @@ pub(super) struct ConfirmRow {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct WeightBody {
     pub(super) athlete_id: Option<Uuid>,
     pub(super) weight_kg: f64,
@@ -201,14 +199,15 @@ pub(super) async fn list_weight(
 ) -> Result<Json<serde_json::Value>, AppError> {
     let athlete_id = resolve_athlete(&state, &actor, query.athlete_id).await?;
     require_athlete(&state, &actor, athlete_id).await?;
-    let rows = dbq!(
+    let mut rows = dbq!(
         fetch_all,
         pool & state.pool,
         (NaiveDate, f64),
         r#"select recorded_on, weight_kg from body_weight_entries
-           where athlete_id = $1 order by recorded_on"#,
+           where athlete_id = $1 order by recorded_on desc limit 1000"#,
         athlete_id
     )?;
+    rows.reverse();
     let target: Option<Option<f64>> = dbq!(
         scalar_opt,
         pool & state.pool,
@@ -224,6 +223,7 @@ pub(super) async fn list_weight(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct WeightTargetBody {
     pub(super) athlete_id: Option<Uuid>,
     /// null czyści cel masy.
@@ -270,7 +270,7 @@ pub(super) async fn add_weight(
     let athlete_id = resolve_athlete(&state, &actor, body.athlete_id).await?;
     require_athlete(&state, &actor, athlete_id).await?;
     let weight = validate::body_kg(body.weight_kg)?;
-    let date = validate::date(&body.recorded_on)?;
+    let date = validate::past_date(&body.recorded_on, "Data pomiaru masy")?;
     let mut tx = state.pool.begin().await?;
     dbq!(
         execute,

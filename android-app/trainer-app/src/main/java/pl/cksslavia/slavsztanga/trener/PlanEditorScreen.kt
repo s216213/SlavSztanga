@@ -34,6 +34,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -182,6 +183,14 @@ internal fun PlanEditorScreen(
         mutate(items.map { if (it.key == key) transform(it) else it })
     }
 
+    // Wstecz: najpierw zamknij podgląd, potem (z potwierdzeniem) edytor.
+    BackHandler {
+        when {
+            preview -> preview = false
+            dirty -> confirmLeave = true
+            else -> onBack()
+        }
+    }
     val planError = PlanEditorLogic.validatePlan(name, items)
     val totalSets = items.sumOf { it.sets.trim().toIntOrNull() ?: 0 }
 

@@ -51,8 +51,8 @@ const stepsByMode: Record<Mode, Step[]> = {
     },
     {
       icon: "plans",
-      title: "Plany dnia i programy",
-      text: "Treningi jednodniowe układaj w Plany dnia, dłuższe cykle w Programach. Procenty liczą się od rekordów zawodnika.",
+      title: "Plany i programy",
+      text: "Treningi jednodniowe układaj w Planach, dłuższe cykle w Programach. Procenty liczą się od rekordów zawodnika.",
       href: "/plans",
       action: "Przejdź do planów",
     },

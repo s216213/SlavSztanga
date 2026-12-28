@@ -129,17 +129,29 @@ class PlanCreatorViewModel @Inject constructor(
             if (plans.isEmpty()) loading = true
             try {
                 plans = api.plans(includeArchived = true)
-                templates = runCatching { api.weekTemplates() }.getOrDefault(emptyList())
-                exercises = runCatching { api.exercises() }.getOrDefault(emptyList())
-                tags = runCatching { api.tags().filter { !it.archived } }.getOrDefault(emptyList())
-                athletes = runCatching { api.athletes() }.getOrDefault(emptyList())
-                groups = runCatching { api.groups() }.getOrDefault(emptyList())
-                loadError = null
+                // Częściowy błąd nie kasuje danych do pustych list: zostają
+                // poprzednie, a loadError mówi wprost, co się nie wczytało.
+                val failed = mutableListOf<String>()
+                suspend fun <T> part(name: String, current: T, fetch: suspend () -> T): T =
+                    runCatching { fetch() }.getOrElse { failed += name; current }
+                templates = part("szablony tygodnia", templates) { api.weekTemplates() }
+                exercises = part("słownik ćwiczeń", exercises) { api.exercises() }
+                tags = part("tagi", tags) { api.tags().filter { !it.archived } }
+                athletes = part("zawodnicy", athletes) { api.athletes() }
+                groups = part("grupy", groups) { api.groups() }
+                loadError = if (failed.isEmpty()) {
+                    null
+                } else {
+                    "Nie udało się wczytać: ${failed.joinToString(", ")}. " +
+                        "Pokazuję poprzednie dane — sprawdź połączenie i odśwież."
+                }
                 fromCache = false
-                offline.write(
-                    "creator_snapshot",
-                    CreatorSnapshot(plans, templates, exercises, tags, athletes, groups),
-                )
+                if (failed.isEmpty()) {
+                    offline.write(
+                        "creator_snapshot",
+                        CreatorSnapshot(plans, templates, exercises, tags, athletes, groups),
+                    )
+                }
             } catch (e: Exception) {
                 // Kreator offline: plany i słownik z ostatniego pobrania.
                 val hit = offline.read("creator_snapshot", CreatorSnapshot::class.java)
@@ -176,7 +188,11 @@ class PlanCreatorViewModel @Inject constructor(
 
     suspend fun recordsFor(athleteId: String): Map<String, Double> {
         recordsCache[athleteId]?.let { return it }
-        val records = runCatching { api.records(athleteId).current.asMap() }.getOrDefault(emptyMap())
+        val records = runCatching { api.records(athleteId).current.asMap() }
+            .getOrElse {
+                toast("Nie udało się wczytać rekordów zawodnika — podgląd kg może być niepełny.")
+                emptyMap()
+            }
         recordsCache[athleteId] = records
         return records
     }

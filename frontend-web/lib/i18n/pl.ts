@@ -25,7 +25,7 @@ export const t = {
   progress: "Postępy",
   ranking: "Ranking",
   achievements: "Osiągnięcia",
-  notifications: "Powiadomienia",
+  notifications: "Skrzynka",
   dashboard: "Dzień",
   athletes: "Zawodnicy",
   plans: "Plany",

@@ -8,11 +8,15 @@ target/
 *.sqlite-wal
 *.sqlite-shm
 
-# Sekrety
+# Sekrety — NIGDY nie commituj .env ani .env.deploy (mogą zawierać prawdziwe
+# sekrety produkcyjne; szablonem jest wyłącznie .env.example).
 .env
 .env.*
 !.env.example
-!.env.deploy
+.env.deploy
+backups/
+.deployed-sha
+.last-good-sha
 *.pem
 google-services.json
 

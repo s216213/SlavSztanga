@@ -16,6 +16,9 @@ test("cache'ujemy odczyty danych, nie auth", () => {
   assert.equal(shouldCacheGet("/auth/login"), false);
   assert.equal(shouldCacheGet("/auth/refresh"), false);
   assert.equal(shouldCacheGet("/ws"), false);
+  // Endpointy admina nigdy offline.
+  assert.equal(shouldCacheGet("/admin/users"), false);
+  assert.equal(shouldCacheGet("/admin/logs?limit=100"), false);
 });
 
 test("klucz cache rozdziela konto podglądu i ścieżkę", () => {

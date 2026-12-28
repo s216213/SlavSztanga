@@ -48,6 +48,16 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                 SkeletonBlock(200.dp)
                 SkeletonBlock(120.dp)
             } else {
+                model.loadError?.let { error ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(error, color = MaterialTheme.colorScheme.error)
+                        androidx.compose.material3.Button(
+                            onClick = { model.loadProgress() },
+                            shape = Pill,
+                            modifier = Modifier.height(48.dp),
+                        ) { Text("Spróbuj ponownie") }
+                    }
+                }
                 CollapsibleHeader("progress-week-load", "Obciążenie tygodnia") {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,7 +165,7 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     }
                 }
                 }
-                CollapsibleHeader("progress-attendance-heatmap", "Heatmapa obecności") {
+                CollapsibleHeader("progress-attendance-heatmap", "Mapa obecności") {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (model.progressAttendance.isEmpty()) {

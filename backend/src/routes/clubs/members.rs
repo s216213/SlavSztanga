@@ -1,6 +1,7 @@
 use super::*;
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct NewClubAthlete {
     pub(super) login: String,
     pub(super) display_name: String,
@@ -88,6 +89,7 @@ pub(super) async fn require_club_coach(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct AddMember {
     /// Istniejące konto: po id albo po loginie (zaproszenie do klubu).
     pub(super) user_id: Option<Uuid>,
@@ -120,12 +122,45 @@ pub(super) async fn add_member(
         }
     };
     check_role_compatible(&user.role, user.has_athlete_profile, &body.club_role)?;
+    if user.blocked || auth::user_archived(&state, user.id).await? {
+        return Err(AppError::validation(
+            "Nie można dodać zablokowanego ani zarchiwizowanego konta".into(),
+        ));
+    }
+    // Bez kradzieży zawodnika/trenera: konto należące już do innego
+    // klubu może przenieść tylko superadmin albo samo konto; admin
+    // klubu dodaje wyłącznie konta bez klubu (albo już swoje).
+    // Istniejąca przynależność do TEGO klubu = konflikt, rolę zmienia
+    // PATCH członka, nie ponowne dodanie.
+    let memberships: Vec<Uuid> = dbq!(
+        scalar_all,
+        pool & state.pool,
+        "select club_id from club_members where user_id = $1",
+        user.id
+    )?;
+    if memberships.contains(&id) {
+        return Err(AppError::conflict(
+            "Konto jest już członkiem tego klubu — rolę zmień edycją członka".into(),
+        ));
+    }
+    let athlete_club: Option<Option<Uuid>> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        "select club_id from athletes where user_id = $1",
+        user.id
+    )?;
+    let belongs_elsewhere =
+        !memberships.is_empty() || athlete_club.flatten().is_some_and(|club_id| club_id != id);
+    if belongs_elsewhere && !actor.is_superadmin() && actor.id != user.id {
+        return Err(AppError::conflict(
+            "Konto należy już do innego klubu — najpierw musi zostać z niego usunięte albo przenieść je może superadmin".into(),
+        ));
+    }
     let mut tx = state.pool.begin().await?;
     dbq!(
         execute,
         tx tx,
-        r#"insert into club_members (club_id, user_id, club_role) values ($1, $2, $3)
-           on conflict (club_id, user_id) do update set club_role = excluded.club_role"#,
+        r#"insert into club_members (club_id, user_id, club_role) values ($1, $2, $3)"#,
         id,
         user.id,
         body.club_role
@@ -173,6 +208,7 @@ pub(super) fn check_role_compatible(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct PatchMember {
     pub(super) club_role: String,
 }

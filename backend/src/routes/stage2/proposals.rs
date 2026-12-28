@@ -34,6 +34,22 @@ pub(super) async fn accept_proposal(
         proposal.exercise_id
     )?;
     let mut tx = state.pool.begin().await?;
+    // Atomowe przejęcie decyzji przed klonowaniem planów: równoległa
+    // akceptacja/odrzucenie przegrywa i nie stosuje ciężaru drugi raz.
+    let claimed = dbq!(
+        execute,
+        tx tx,
+        r#"update progression_proposals set status = 'accepted',
+               decided_by = $2, decided_at = now(), updated_at = now()
+           where id = $1 and status = 'pending'"#,
+        id,
+        actor.id
+    )?;
+    if claimed.rows_affected() == 0 {
+        return Err(AppError::validation(
+            "Ta propozycja została już rozstrzygnięta".into(),
+        ));
+    }
     let mut applied = 0_i32;
     if proposal.direction != "hold" {
         for (assignment_id, plan_id, _date, plan_name) in &assignments {
@@ -84,13 +100,9 @@ pub(super) async fn accept_proposal(
     dbq!(
         execute,
         tx tx,
-        r#"update progression_proposals set status = 'accepted',
-               applied_assignments = $2, decided_by = $3, decided_at = now(),
-               updated_at = now()
-           where id = $1 and status = 'pending'"#,
+        "update progression_proposals set applied_assignments = $2 where id = $1",
         id,
-        applied,
-        actor.id
+        applied
     )?;
     access::audit_tx(
         &mut tx,
@@ -150,17 +162,23 @@ pub(super) async fn reject_proposal(
             "Ta propozycja została już rozstrzygnięta".into(),
         ));
     }
-    dbq!(
+    let mut tx = state.pool.begin().await?;
+    let claimed = dbq!(
         execute,
-        pool & state.pool,
+        tx tx,
         r#"update progression_proposals set status = 'rejected',
                decided_by = $2, decided_at = now(), updated_at = now()
            where id = $1 and status = 'pending'"#,
         id,
         actor.id
     )?;
-    access::audit(
-        &state,
+    if claimed.rows_affected() == 0 {
+        return Err(AppError::validation(
+            "Ta propozycja została już rozstrzygnięta".into(),
+        ));
+    }
+    access::audit_tx(
+        &mut tx,
         actor.id,
         "reject",
         "progression_proposal",
@@ -168,6 +186,7 @@ pub(super) async fn reject_proposal(
         json!({"athlete_id": proposal.athlete_id, "exercise_id": proposal.exercise_id}),
     )
     .await?;
+    tx.commit().await?;
     Ok(Json(json!({"proposal": load_proposal(&state, id).await?})))
 }
 

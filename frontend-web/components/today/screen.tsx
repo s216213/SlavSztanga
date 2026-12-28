@@ -1,7 +1,7 @@
 "use client";
-import { CollapsibleBlock } from "@/components/collapsible";
 
 import { useState } from "react";
+import { tabListKeyDown } from "@/components/tabs";
 import { Banner, Button, Card, Empty, Icon, PageTitle, Pending } from "@/components/ui";
 import { Modal } from "@/components/modal";
 import { SessionBadge } from "@/components/sessions";
@@ -11,7 +11,6 @@ import { MyProgramCard } from "@/components/programs";
 import { adjustKg, formatKg, shiftDate, todayIso, weekdayPl } from "@/lib/format";
 import { useFlags } from "@/lib/flags-context";
 import { lifts, t } from "@/lib/i18n/pl";
-import { draftsFrom } from "./shared";
 import { OwnTrainingCard } from "./own-training";
 import { AthleteTrainingScheduleCard } from "./training-schedule-card";
 import { useToday } from "./use-today";
@@ -19,13 +18,12 @@ import { useToday } from "./use-today";
 export function TodayScreen() {
   const {
     schedule, drafts, setDrafts, wellbeing, setWellbeing, notes, setNotes, streak,
-    error, info, candidates, celebrate, earned, pending, saving, saved, setSaved,
-    selectedAssignment, setSelectedAssignment, program, readOnly,
+    error, info, candidates, celebrate, earned, pending, saving, saved,
+    selectedAssignment, selectSession, loggedIds, markLogged, program, readOnly,
     reload, requestPlan, patchSet, save, confirm,
   } = useToday();
   const { flags } = useFlags();
   const [logging, setLogging] = useState<number | null>(null);
-  const [logged, setLogged] = useState<Set<string>>(new Set());
   const [finishOpen, setFinishOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [started, setStarted] = useState(false);
@@ -35,9 +33,9 @@ export function TodayScreen() {
   const session = todaySessions.find((item) => item.assignment_id === selectedAssignment) ?? todaySessions[0] ?? null;
   const tomorrowSessions = schedule?.sessions.filter((item) => item.date === shiftDate(todayIso(), 1)) ?? [];
   const tomorrow = tomorrowSessions[0];
-  const doneCount = drafts.filter((d) => d.skipped || logged.has(d.item.item_id)).length;
+  const doneCount = drafts.filter((d) => d.skipped || loggedIds.has(d.item.item_id)).length;
   const progress = drafts.length ? Math.round((doneCount / drafts.length) * 100) : 0;
-  const nextIndex = drafts.findIndex((d) => !d.skipped && !logged.has(d.item.item_id));
+  const nextIndex = drafts.findIndex((d) => !d.skipped && !loggedIds.has(d.item.item_id));
   const draft = logging != null ? drafts[logging] : null;
 
   return (
@@ -67,10 +65,10 @@ export function TodayScreen() {
       ) : (
         <>
           {todaySessions.length > 1 ? (
-            <div className="scrollbar-none flex gap-2 overflow-x-auto" role="tablist" aria-label="Sesje na dziś">
+            <div className="scrollbar-none flex gap-2 overflow-x-auto" role="tablist" onKeyDown={tabListKeyDown} aria-label="Sesje na dziś">
               {todaySessions.map((row) => (
-                <button key={row.assignment_id} type="button" role="tab" aria-selected={session.assignment_id === row.assignment_id}
-                  onClick={() => { setSelectedAssignment(row.assignment_id); setDrafts(draftsFrom(row.items)); setSaved(false); setLogged(new Set()); }}
+                <button key={row.assignment_id} type="button" role="tab" aria-selected={session.assignment_id === row.assignment_id} tabIndex={session.assignment_id === row.assignment_id ? 0 : -1}
+                  onClick={() => selectSession(row)}
                   className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-semibold ${session.assignment_id === row.assignment_id ? "bg-accent text-on-accent" : "border border-line text-mute"}`}>
                   {row.plan_name}
                 </button>
@@ -78,6 +76,7 @@ export function TodayScreen() {
             </div>
           ) : null}
 
+          <div role="tabpanel" aria-label={`Sesja: ${session.plan_name}`} className="flex flex-col gap-4">
           <Card className="rounded-[28px] p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
@@ -115,9 +114,10 @@ export function TodayScreen() {
             {readOnly ? <p className="mt-2 text-xs text-faint">Podgląd jako zawodnik — tylko odczyt.</p> : null}
           </Card>
 
-          <CollapsibleBlock title="Ćwiczenia" count={drafts.length} className="flex flex-col gap-2">
+          <section aria-label="Ćwiczenia" className="flex flex-col gap-2">
+            <h2 className="px-1 text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">Ćwiczenia <span className="text-sm font-bold text-mute">({drafts.length})</span></h2>
             {drafts.map((row, index) => {
-              const done = logged.has(row.item.item_id);
+              const done = loggedIds.has(row.item.item_id);
               const status = row.skipped ? "Pominięte" : done ? "Zalogowane" : index === nextIndex && started ? "Następne" : "Do wykonania";
               const dot = row.skipped ? "bg-faint text-faint" : done ? "bg-good text-good" : index === nextIndex ? "bg-accent text-accent" : "bg-line text-line";
               return (
@@ -141,12 +141,13 @@ export function TodayScreen() {
                 </div>
               );
             })}
-          </CollapsibleBlock>
+          </section>
 
           <Button tone="line" className="min-h-12" disabled={readOnly} onClick={() => setFinishOpen(true)}>
             {saved ? "Zapisano — zakończ / popraw" : "Zakończ i zapisz trening"}
           </Button>
           {tomorrow ? <p className="text-sm text-mute">Jutro: <strong className="text-paper">{tomorrow.plan_name}</strong></p> : null}
+          </div>
         </>
       )}
 
@@ -207,8 +208,8 @@ export function TodayScreen() {
             )) : null}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => {
-                setLogged((cur) => new Set(cur).add(draft.item.item_id));
-                const next = drafts.findIndex((row, i) => i > logging && !row.skipped && !logged.has(row.item.item_id));
+                markLogged(draft.item.item_id);
+                const next = drafts.findIndex((row, i) => i > logging && !row.skipped && !loggedIds.has(row.item.item_id));
                 if (next >= 0) setLogging(next); else { setLogging(null); setFinishOpen(true); }
               }}>Gotowe — następne</Button>
               <Button tone="ghost" onClick={() => setLogging(null)}>Zamknij</Button>
@@ -217,13 +218,14 @@ export function TodayScreen() {
         ) : null}
       </Modal>
 
-      <Modal open={finishOpen} onClose={() => setFinishOpen(false)} title="Zakończ trening" hint="Samopoczucie i notatka dla trenera." icon="check">
+      <Modal open={finishOpen} onClose={() => { if (!saving) setFinishOpen(false); }} title="Zakończ trening" hint="Ocena samopoczucia po treningu i notatka dla trenera." icon="check">
         <div className="flex flex-col gap-4">
           <div>
-            <p className="mb-2 text-sm font-semibold text-mute">{t.wellbeing}</p>
-            <div className="flex gap-2">
+            <p className="mb-1 text-sm font-semibold text-mute">Samopoczucie po treningu</p>
+            <p className="mb-2 text-xs text-faint">Skala 1–5: 1 = słabe, 5 = świetne. To ocena po treningu, nie poranny check-in.</p>
+            <div className="flex gap-2" role="group" aria-label="Samopoczucie po treningu, skala 1 do 5">
               {[1, 2, 3, 4, 5].map((value) => (
-                <button key={value} type="button" aria-pressed={wellbeing === value} onClick={() => setWellbeing(value)}
+                <button key={value} type="button" aria-pressed={wellbeing === value} aria-label={`Samopoczucie ${value} z 5`} onClick={() => setWellbeing(value)}
                   className={`min-h-12 min-w-12 rounded-xl font-bold ${wellbeing === value ? "bg-accent text-on-accent" : "border border-line"}`}>{value}</button>
               ))}
             </div>
@@ -232,7 +234,7 @@ export function TodayScreen() {
             <textarea className="min-h-24 rounded-2xl border border-line bg-ink p-3 text-paper" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
           {error ? <Banner kind="error">{error}</Banner> : null}
-          <Button disabled={saving || readOnly} onClick={() => void save().then(() => setFinishOpen(false))}>
+          <Button disabled={saving || readOnly} onClick={() => void save().then((ok) => { if (ok) setFinishOpen(false); })}>
             {saving ? t.loading : saved ? "Zapisz poprawki" : t.save}
           </Button>
         </div>

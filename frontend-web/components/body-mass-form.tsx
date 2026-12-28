@@ -10,7 +10,7 @@
 import { FormEvent, useState } from "react";
 import { PremiumDatePicker } from "@/components/date-picker";
 import { Button, Field, fieldClass } from "@/components/ui";
-import { todayIso } from "@/lib/format";
+import { futureDateError, todayIso } from "@/lib/format";
 import { parseKg } from "@/lib/numbers";
 
 export function BodyMassForm({
@@ -33,6 +33,7 @@ export function BodyMassForm({
   const [mass, setMass] = useState(initialKg);
   const [date, setDate] = useState(todayIso());
   const [error, setError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -41,7 +42,13 @@ export function BodyMassForm({
       setError(parsed.error);
       return;
     }
+    const badDate = futureDateError(date, "Data wpisu masy");
+    if (badDate) {
+      setDateError(badDate);
+      return;
+    }
     setError(null);
+    setDateError(null);
     await onSave(parsed.value, date);
   }
 
@@ -50,8 +57,8 @@ export function BodyMassForm({
       {hint ? <p className="text-sm text-mute">{hint}</p> : null}
       <div className="flex flex-wrap items-end gap-3">
         {showDate ? (
-          <Field label="Data">
-            <PremiumDatePicker value={date} onChange={setDate} />
+          <Field label="Data" error={dateError}>
+            <PremiumDatePicker value={date} onChange={(value) => { setDate(value); setDateError(null); }} />
           </Field>
         ) : null}
         <Field label="Masa ciała (kg)" error={error}>
@@ -60,8 +67,9 @@ export function BodyMassForm({
             inputMode="decimal"
             autoFocus={!showDate}
             placeholder="np. 64,5"
+            aria-invalid={Boolean(error)}
             value={mass}
-            onChange={(e) => setMass(e.target.value)}
+            onChange={(e) => { setMass(e.target.value); setError(null); }}
           />
         </Field>
       </div>

@@ -9,7 +9,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 if [ ! -f .env ] || [ ! -f .env.staging ]; then
-  echo "Brak .env albo .env.staging — najpierw uruchom sh infra/deploy.sh." >&2
+  echo "Brak .env albo .env.staging — najpierw uruchom bash infra/deploy.sh." >&2
   exit 1
 fi
 

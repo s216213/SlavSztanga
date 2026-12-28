@@ -39,7 +39,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,8 +52,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import pl.cksslavia.slavsztanga.ui.LocalFeatureFlags
 import pl.cksslavia.slavsztanga.util.formatKgInput
 import pl.cksslavia.slavsztanga.util.parseKg
 
@@ -282,7 +279,7 @@ internal fun ExerciseLog(
                     Text(
                         when (saveState) {
                             ItemSaveState.SAVED -> "Zapisano"
-                            ItemSaveState.SAVED_OFFLINE -> "Offline"
+                            ItemSaveState.SAVED_OFFLINE -> "Bez sieci"
                             ItemSaveState.SAVING -> "Zapisuję…"
                             ItemSaveState.ERROR -> "Błąd"
                             ItemSaveState.IDLE -> "Niezapisane"
@@ -317,7 +314,7 @@ internal fun ExerciseLog(
                 Text(
                     when (saveState) {
                         ItemSaveState.SAVED -> "Zapisano"
-                        ItemSaveState.SAVED_OFFLINE -> "Zapisano offline"
+                        ItemSaveState.SAVED_OFFLINE -> "Zapisano bez sieci"
                         ItemSaveState.ERROR -> "Zapisz ponownie"
                         else -> "Zapisz wykonanie"
                     },

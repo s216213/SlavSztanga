@@ -43,3 +43,21 @@ a nie przemycana w zwykłym wydaniu.
   z UUID działają i przekierowują.
 - Archiwum samo usuwa pozycje po 30 dniach.
 - System flag funkcji steruje zachowaniem klientów z serwera.
+
+## Checklista wydania breaking
+
+1. Sekcja **BREAKING CHANGES** w `CHANGELOG.md`, sedno w pierwszych
+   ~450 znakach (limit notatek Google Play: 500 znaków).
+2. Minor/major w górę, kody Androida z wzoru wersji; `min_*` podnieś
+   tylko, gdy stare aplikacje faktycznie przestają działać — starsza
+   aplikacja dostaje komunikat wymaganej aktualizacji z `/health`.
+3. Migracje jednokierunkowe, usuwane dane nazwane wprost; deploy robi
+   backup przed migracją (`docs/OPERACJE.md`), a rollback kodu nie
+   cofa schematu — przy niezgodności wstecznej planem jest restore
+   z backupu, nie sam stary SHA.
+4. Usunięte funkcje znikają też z dokumentacji sklepowej i API
+   w tym samym wydaniu (przykład: gotowość/check-iny w 1.8.5,
+   rozgrzewka planu startu w 1.8.8) — opis w Google Play nie może
+   obiecywać funkcji, której nie ma.
+5. Do Google Play idzie tylko aplikacja zawodnika; breaking change
+   w aplikacji trenera ogłaszaj w GitHub Release, nie w Play.

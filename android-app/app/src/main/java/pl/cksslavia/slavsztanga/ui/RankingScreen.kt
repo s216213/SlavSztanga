@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -54,6 +55,18 @@ fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
             item { SinclairCalculatorCard() }
             if (model.loading && model.ranking.isEmpty()) {
                 item { SkeletonList() }
+            } else if (model.ranking.isEmpty() && model.loadError != null) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Nie udało się wczytać rankingu", fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                        Text(model.loadError ?: "", color = MaterialTheme.colorScheme.error)
+                        androidx.compose.material3.Button(
+                            onClick = { model.loadRanking() },
+                            shape = Pill,
+                            modifier = Modifier.height(48.dp),
+                        ) { Text("Spróbuj ponownie") }
+                    }
+                }
             } else if (model.ranking.isEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

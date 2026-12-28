@@ -58,7 +58,7 @@ export function ProgramsScreen() {
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
-              Plany długoterminowe
+              Programy
             </p>
             <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">
               Programy i bloki
@@ -445,7 +445,7 @@ export function ProgramsScreen() {
         </div>
       </Modal>
 
-      <CollapsibleBlock title="Twoje programy" subtitle="Biblioteka" count={programs?.length} className="flex flex-col gap-4">
+      <CollapsibleBlock id="programs-library" title="Twoje programy" subtitle="Biblioteka" count={programs?.length} className="flex flex-col gap-4">
       {programs?.length === 0 ? (
         <Empty
           title="Brak programów"

@@ -88,13 +88,15 @@ pub(super) async fn patch_athlete(
         Some(value) => Some(validate::trimmed(&value, 2, 80, "Imię i nazwisko")?),
         None => None,
     };
-    if let Some(sex) = &body.sex {
+    if let Some(Some(sex)) = &body.sex {
         if sex != "male" && sex != "female" {
             return Err(AppError::validation("Płeć: male albo female".into()));
         }
     }
-    let birth_date = match body.birth_date.as_deref() {
-        Some(raw) => Some(parse_birth_date(Some(raw))?),
+    // birth_date: brak = zachowaj, null/pusty = wyczyść, data = ustaw.
+    let birth_date = match &body.birth_date {
+        Some(Some(raw)) => Some(parse_birth_date(Some(raw))?),
+        Some(None) => Some(None),
         None => None,
     };
     let training_days = parse_training_days(body.training_days.as_deref())?;
@@ -115,8 +117,8 @@ pub(super) async fn patch_athlete(
     let visibility_change = body.plan_visibility.clone();
     let profile_changed = body
         .sex
-        .as_deref()
-        .is_some_and(|sex| Some(sex) != current.sex.as_deref())
+        .as_ref()
+        .is_some_and(|sex| sex.as_deref() != current.sex.as_deref())
         || birth_date.is_some_and(|birth| birth != current.birth_date)
         // Pełny formularz profilu (web) wysyła płeć, datę i kategorię
         // razem — pusta kategoria znaczy tam „wyczyść”.
@@ -145,9 +147,10 @@ pub(super) async fn patch_athlete(
     // starą (web czyści pole), zamiast ją przywracać.
     crate::accounts::save_profile_tx(&mut tx, id, birth_date, training_days).await?;
     let weight_category = match body.weight_category {
-        Some(value) if !value.trim().is_empty() => Some(value),
-        _ if profile_changed => None,
-        _ => current.weight_category,
+        Some(Some(value)) if !value.trim().is_empty() => Some(value),
+        Some(_) => None,
+        None if profile_changed => None,
+        None => current.weight_category,
     };
     // group_ids obecne = pełna lista członkostw (pusta czyści grupy,
     // główna = group_id albo pierwsza z listy). Samo group_id ze
@@ -156,9 +159,13 @@ pub(super) async fn patch_athlete(
     let primary = match &body.group_ids {
         Some(ids) => body
             .group_id
+            .flatten()
             .filter(|group_id| ids.contains(group_id))
             .or_else(|| ids.first().copied()),
-        None => body.group_id.or(current.group_id),
+        None => match body.group_id {
+            Some(group_id) => group_id,
+            None => current.group_id,
+        },
     };
     crate::accounts::ensure_athlete_tx(
         &mut tx,
@@ -209,16 +216,8 @@ pub(super) async fn reset_athlete_password(
     let id = crate::access::resolve_athlete_id(&state, &id).await?;
     crate::access::require_athlete(&state, &actor, id).await?;
     let password = crate::auth::generate_password();
-    crate::accounts::set_password(&state, id, &password, true).await?;
-    crate::access::audit(
-        &state,
-        actor.id,
-        "reset_password",
-        "user",
-        Some(id),
-        serde_json::json!({}),
-    )
-    .await?;
+    crate::accounts::set_password_audited(&state, id, &password, true, actor.id, "reset_password")
+        .await?;
     Ok(Json(serde_json::json!({"temporary_password": password})))
 }
 
@@ -322,14 +321,21 @@ pub(super) async fn resolve_athletes(
         if !actor.can_manage_coach(owner) {
             return Err(AppError::NotFound);
         }
+        // Ukryty/zablokowany/zarchiwizowany członek grupy jest pomijany,
+        // zamiast wywalać całe przypisanie grupy błędem require_athlete.
         let members: Vec<Uuid> = dbq!(
             scalar_all,
             pool & state.pool,
             r#"select a.user_id from athletes a
-               where a.group_id = $1
+               join users u on u.id = a.user_id
+               where (a.group_id = $1
                   or exists (select 1 from athlete_groups ag
-                             where ag.athlete_id = a.user_id and ag.group_id = $1)"#,
-            group_id
+                             where ag.athlete_id = a.user_id and ag.group_id = $1))
+                 and u.blocked = false and u.archived_at is null
+                 and (u.hidden = false or a.user_id = $2 or $3::bool)"#,
+            group_id,
+            actor.id,
+            actor.is_superadmin()
         )?;
         ids.extend(members);
     }

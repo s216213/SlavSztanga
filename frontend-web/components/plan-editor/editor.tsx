@@ -35,6 +35,8 @@ export function PlanEditor({ id }: { id: string }) {
   const feedback = useFeedback();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const [undo, setUndo] = useState<Draft[] | null>(null);
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty = baseline != null && JSON.stringify(items) !== baseline;
   const [athletePreview, setAthletePreview] = useState(false);
   const previewId = selected.length === 1 ? selected[0] : null;
   const prs = loadedPrs?.id === previewId ? loadedPrs.values : null;
@@ -71,7 +73,9 @@ export function PlanEditor({ id }: { id: string }) {
       .then(([nextPlan, nextExercises, nextAthletes, nextGroups]) => {
         if (!live) return;
         setPlan(nextPlan);
-        setItems(fromPlan(nextPlan));
+        const loaded = fromPlan(nextPlan);
+        setItems(loaded);
+        setBaseline(JSON.stringify(loaded));
         setExercises(nextExercises);
         setAthletes(nextAthletes);
         setGroups(nextGroups);
@@ -84,6 +88,22 @@ export function PlanEditor({ id }: { id: string }) {
       live = false;
     };
   }, [id]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  async function confirmDiscard(action: string): Promise<boolean> {
+    if (!dirty) return true;
+    return feedback.confirm(
+      `Masz niezapisane zmiany w planie. ${action} użyje ostatniej zapisanej wersji — zmiany zostaną utracone. Kontynuować?`,
+    );
+  }
 
   function onDragEnd(event: DragEndEvent) {
     const { active, over } = event;
@@ -156,8 +176,9 @@ export function PlanEditor({ id }: { id: string }) {
         }),
       });
       setPlan(next);
-      setItems(fromPlan(next));
-      setInfo(t.saved);
+      const savedItems = fromPlan(next);
+      setItems(savedItems);
+      setBaseline(JSON.stringify(savedItems));
       feedback.toast(t.saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
@@ -165,6 +186,7 @@ export function PlanEditor({ id }: { id: string }) {
   }
 
   async function assign() {
+    if (!(await confirmDiscard("Przypisanie"))) return;
     setError(null);
     setInfo(null);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -196,13 +218,13 @@ export function PlanEditor({ id }: { id: string }) {
         ? ` Plan jest ukryty dla: ${hidden.map((athlete) => athlete.display_name).join(", ")}.`
         : "";
       setInfo(`Przypisano: ${result.assigned}.${warn}`);
-      feedback.toast(`Przypisano: ${result.assigned}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
     }
   }
 
   async function copy() {
+    if (!(await confirmDiscard("Kopia"))) return;
     setError(null);
     try {
       const next = await api<Plan>(`/plans/${id}/copy`, { method: "POST", body: "{}" });
@@ -218,6 +240,12 @@ export function PlanEditor({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle title={plan.name} hint={plan.notes} />
+      {dirty ? (
+        <Banner kind="warn">
+          Niezapisane zmiany w planie — zapisz je przyciskiem „Zapisz zmiany”, zanim przypiszesz plan
+          zawodnikom albo wyjdziesz z edytora.
+        </Banner>
+      ) : null}
       {error ? <Banner kind="error">{error}</Banner> : null}
       {info ? <Banner kind="ok">{info}</Banner> : null}
       <Card>
@@ -331,10 +359,20 @@ export function PlanEditor({ id }: { id: string }) {
           </ol>
         </Card>
       ) : null}
-      <div className="sticky bottom-20 z-10 flex gap-3 bg-ink py-2 md:bottom-4">
-        <Button onClick={() => void save()}>{t.save}</Button>
+      <div className="sticky bottom-20 z-10 flex flex-wrap gap-3 bg-ink py-2 md:bottom-4">
+        <Button onClick={() => void save()}>{dirty ? "Zapisz zmiany" : t.save}</Button>
         <Button tone="line" onClick={() => void copy()}>
           {t.copy}
+        </Button>
+        <Button
+          tone="ghost"
+          onClick={() => {
+            void confirmDiscard("Wyjście").then((ok) => {
+              if (ok) router.push("/plans");
+            });
+          }}
+        >
+          Wróć do planów
         </Button>
       </div>
       <Card>
@@ -357,7 +395,7 @@ export function PlanEditor({ id }: { id: string }) {
           <fieldset>
             <legend className="mb-2 text-sm text-mute">{t.athletes}</legend>
             <div className="grid gap-2">
-              {athletes.map((athlete) => (
+              {athletes.filter((athlete) => !athlete.hidden).map((athlete) => (
                 <label key={athlete.user_id} className="flex items-center gap-2">
                   <input
                     type="checkbox"

@@ -76,15 +76,16 @@ pub(super) async fn athlete_stats(
            order by achieved_on, created_at"#,
         athlete_id
     )?;
-    let body_weights = dbq!(
+    let mut body_weights = dbq!(
         fetch_all,
         pool & state.pool,
         (NaiveDate, f64),
         r#"select recorded_on, weight_kg from body_weight_entries
-           where athlete_id = $1 order by recorded_on"#,
+           where athlete_id = $1 order by recorded_on desc limit 2000"#,
         athlete_id
     )?;
-    let starts = dbq!(
+    body_weights.reverse();
+    let mut starts = dbq!(
         fetch_all,
         pool & state.pool,
         (
@@ -97,9 +98,10 @@ pub(super) async fn athlete_stats(
         ),
         r#"select date, snatch_result_kg, cj_result_kg, total_kg, sinclair,
                   competition_name
-           from athlete_starts where athlete_id = $1 order by date"#,
+           from athlete_starts where athlete_id = $1 order by date desc limit 1000"#,
         athlete_id
     )?;
+    starts.reverse();
 
     let sex = athlete.sex.as_deref().and_then(Sex::parse);
     // Seria Sinclaira/dwuboju: punkty z historii rekordów + starty.

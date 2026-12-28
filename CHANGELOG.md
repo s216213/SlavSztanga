@@ -8,6 +8,10 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.9.50 — 2026-12-27
+
+Audyt 1-9: naprawione bindy SQL i lista sesji/zgłoszeń, Dziś nie nadpisuje zapisanego treningu, rekordy i zgłoszenia domknięte, trasy weba bez martwych linków, Android: jeden nagłówek, wstecz, offline per konto, edycja rekordów, backup/deploy po SHA, dokumentacja Play i API aktualne, zwijanie sekcji jawne i błędy zamiast pustych stanów.
+
 ## 1.9.49 — 2026-12-27
 
 - Sprzątanie układów (makiety 01–07): web trenera max 6 pozycji nawigacji z „Więcej”, pulpit z jedną kolejką „Do zrobienia”, segment Plany Dzień/Bloki, filtry zawodników Moi/Cały klub/Bez rekordu, wydarzenie w modalu, ranking bez dublowania podium, profil z wynikiem/Sinclair i motywem jasny/ciemny/systemowy + kolorem akcentu.

@@ -2,7 +2,6 @@ package pl.cksslavia.slavsztanga.trener
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ContentCopy
@@ -47,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,55 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.rememberReducedMotion
-import pl.cksslavia.slavsztanga.ui.SlavTokens
 import pl.cksslavia.slavsztanga.ui.premiumCardBorder
 import pl.cksslavia.slavsztanga.ui.premiumCardElevation
 import pl.cksslavia.slavsztanga.ui.successColor
-
-@Composable
-internal fun CreatorHero(title: String, body: String, actionLabel: String, onAction: () -> Unit) {
-    // Hero premium: gradient czerwieni Slavii, biały tekst, przycisk
-    // w bieli — jeden wygląd w jasnym i ciemnym motywie.
-    val heroBrush = Brush.linearGradient(
-        listOf(SlavTokens.BrandRed, SlavTokens.BrandRedDeep),
-    )
-    val heroText = Color.White
-    Surface(
-        shape = RoundedCornerShape(SlavTokens.CardRadiusLarge),
-        modifier = Modifier.fillMaxWidth(),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-        shadowElevation = premiumCardElevation(),
-    ) {
-        Box(Modifier.background(heroBrush).padding(20.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Filled.FitnessCenter, contentDescription = null, tint = Color.White)
-                    }
-                    Text(title, color = heroText, fontWeight = FontWeight.ExtraBold, fontSize = 25.sp)
-                }
-                Text(body, color = heroText.copy(alpha = 0.92f), fontSize = 14.sp)
-                Button(
-                    onClick = onAction,
-                    shape = Pill,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = SlavTokens.BrandRed,
-                    ),
-                    modifier = Modifier.height(52.dp),
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(actionLabel, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun PlanCard(

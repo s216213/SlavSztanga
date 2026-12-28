@@ -20,10 +20,11 @@ pub(super) async fn export(
             bool,
             bool,
             bool,
-            Option<chrono::DateTime<chrono::Utc>>
+            Option<chrono::DateTime<chrono::Utc>>,
+            bool
         ),
         r#"select id, login, display_name, role, sex, must_change_password, blocked,
-                  has_athlete_profile, archived_at
+                  has_athlete_profile, archived_at, hidden
            from users order by login"#
     )?;
     let athletes = dbq!(
@@ -36,17 +37,20 @@ pub(super) async fn export(
             Option<String>,
             String,
             Option<chrono::NaiveDate>,
-            String
+            String,
+            Option<Uuid>,
+            Option<String>,
+            Option<f64>
         ),
         r#"select user_id, coach_id, group_id, weight_category, plan_visibility,
-                  birth_date, training_days
+                  birth_date, training_days, club_id, slug, target_weight_kg
            from athletes order by user_id"#
     )?;
     let groups = dbq!(
         fetch_all,
         pool & state.pool,
-        (Uuid, Uuid, String),
-        "select id, coach_id, name from groups order by name"
+        (Uuid, Uuid, String, Option<Uuid>),
+        "select id, coach_id, name, club_id from groups order by name"
     )?;
     let tags = dbq!(
         fetch_all,
@@ -321,14 +325,15 @@ pub(super) async fn export(
         "exported_at": chrono::Utc::now(),
         "log_count": log_count,
         "settings": load_settings(&state).await?,
-        "users": users.into_iter().map(|(id, login, display_name, role, sex, must_change_password, blocked, has_athlete_profile, archived_at)| json!({
+        "users": users.into_iter().map(|(id, login, display_name, role, sex, must_change_password, blocked, has_athlete_profile, archived_at, hidden)| json!({
             "id": id, "login": login, "display_name": display_name, "role": role, "sex": sex,
-            "must_change_password": must_change_password, "blocked": blocked,
+            "must_change_password": must_change_password, "blocked": blocked, "hidden": hidden,
             "has_athlete_profile": has_athlete_profile, "archived": archived_at.is_some(),
             "archived_at": archived_at
         })).collect::<Vec<_>>(),
-        "athletes": athletes.into_iter().map(|(user_id, coach_id, group_id, weight_category, plan_visibility, birth_date, training_days)| json!({
+        "athletes": athletes.into_iter().map(|(user_id, coach_id, group_id, weight_category, plan_visibility, birth_date, training_days, club_id, slug, target_weight_kg)| json!({
             "user_id": user_id, "coach_id": coach_id, "group_id": group_id,
+            "club_id": club_id, "slug": slug, "target_weight_kg": target_weight_kg,
             "group_ids": group_map.get(&user_id).map(|groups| groups.iter().map(|(id, _)| *id).collect::<Vec<_>>()).unwrap_or_default(),
             "weight_category": weight_category, "plan_visibility": plan_visibility,
             "birth_date": birth_date, "training_days": training_days
@@ -336,8 +341,8 @@ pub(super) async fn export(
         "athlete_groups": group_map.iter().flat_map(|(athlete_id, groups)| groups.iter().map(move |(group_id, _)| json!({
             "athlete_id": athlete_id, "group_id": group_id
         }))).collect::<Vec<_>>(),
-        "groups": groups.into_iter().map(|(id, coach_id, name)| json!({
-            "id": id, "coach_id": coach_id, "name": name
+        "groups": groups.into_iter().map(|(id, coach_id, name, club_id)| json!({
+            "id": id, "coach_id": coach_id, "name": name, "club_id": club_id
         })).collect::<Vec<_>>(),
         "tags": tags.into_iter().map(|(id, name, archived_at)| json!({
             "id": id, "name": name, "archived": archived_at.is_some(), "archived_at": archived_at
@@ -484,6 +489,7 @@ pub(super) async fn export(
                     .collect(),
             ),
         );
+        super::export_tables::append_domain_tables(&state, object).await?;
     }
     Ok(Json(export))
 }

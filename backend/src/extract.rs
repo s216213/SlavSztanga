@@ -7,10 +7,21 @@ use axum::{
     extract::{FromRequest, FromRequestParts, Request},
     http::{header, request::Parts},
 };
+use serde::Deserialize as _;
 use std::net::SocketAddr;
 use uuid::Uuid;
 
 pub struct ValidatedJson<T>(pub T);
+
+/// PATCH: rozróżnia brak pola (None) od jawnego null (Some(None) =
+/// wyczyść). Zwykłe Option<Option<T>> gubi tę różnicę w serde.
+pub fn double_option<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    T: serde::Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    Ok(Some(Option::<T>::deserialize(deserializer)?))
+}
 
 impl<S, T> FromRequest<S> for ValidatedJson<T>
 where
@@ -67,12 +78,10 @@ impl FromRequestParts<AppState> for ClientIp {
 
 fn forwarded_ip(parts: &Parts) -> Option<String> {
     let raw = parts.headers.get("x-forwarded-for")?.to_str().ok()?;
-    let ip = raw.split(',').next()?.trim();
-    if ip.is_empty() {
-        None
-    } else {
-        Some(ip.to_string())
-    }
+    // Ostatni wpis dopisał nasz proxy; pierwszy może podrobić klient
+    // (omijanie limitera logowania rotacją nagłówka).
+    let ip = raw.rsplit(',').next()?.trim();
+    ip.parse::<std::net::IpAddr>().ok().map(|_| ip.to_string())
 }
 
 impl FromRequestParts<AppState> for Auth {
@@ -112,6 +121,14 @@ impl FromRequestParts<AppState> for Ready {
             let athlete_id = Uuid::parse_str(raw)
                 .map_err(|_| AppError::validation("Niepoprawny podgląd zawodnika".into()))?;
             crate::access::require_athlete(state, &actor, athlete_id).await?;
+            // Podgląd jest tylko do odczytu: mutacje w imieniu
+            // oglądanego zawodnika są zabronione na poziomie extractora.
+            if !matches!(
+                parts.method,
+                axum::http::Method::GET | axum::http::Method::HEAD
+            ) {
+                return Err(AppError::Forbidden);
+            }
             actor.preview_as = Some(athlete_id);
         }
         Ok(Self(actor))

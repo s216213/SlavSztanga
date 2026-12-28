@@ -231,7 +231,7 @@ export function EventsScreen() {
         </div>
       ) : null}
 
-      <CollapsibleBlock title="Nadchodzące" count={upcoming.length} className="flex flex-col gap-3">
+      <CollapsibleBlock id="events-upcoming" title="Nadchodzące" count={upcoming.length} className="flex flex-col gap-3">
         {upcoming.length === 0 ? (
           <Empty
             title="Brak nadchodzących wydarzeń"
@@ -243,7 +243,7 @@ export function EventsScreen() {
       </CollapsibleBlock>
 
       {past.length > 0 ? (
-        <CollapsibleBlock title="Minione i wyniki" count={past.length} className="flex flex-col gap-3">
+        <CollapsibleBlock id="events-past" title="Minione i wyniki" count={past.length} className="flex flex-col gap-3">
           {past.map((event) => (
             <EventCard key={event.id} event={event} />
           ))}

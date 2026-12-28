@@ -300,15 +300,17 @@ export function AthleteScreen({ id }: { id: string }) {
               type="button"
               className={quickAction}
               onClick={() => {
+                // Podgląd zawsze w trybie zawodnika — inaczej guard
+                // odbijał /today z powrotem na pulpit trenera.
                 writeView(athleteId);
-                if (session.modes.includes("athlete")) session.setMode("athlete");
+                session.setMode("athlete");
                 router.push("/today");
               }}
             >
               <Icon name="eye" />
               {t.preview}
             </button>
-            <Link href={`/report`} className={quickAction}>
+            <Link href={`/report?athlete=${athleteId}`} className={quickAction}>
               <Icon name="progress" />
               Raport miesięczny
             </Link>
@@ -423,7 +425,7 @@ export function AthleteScreen({ id }: { id: string }) {
           Ważenie
         </Link>
       </div>
-      <CollapsibleBlock title="Osiągnięcia" defaultOpen={false}>
+      <CollapsibleBlock id="athlete-card-achievements" title="Osiągnięcia" defaultOpen={false}>
         <AchievementsScreen athleteId={athleteId} />
       </CollapsibleBlock>
     </div>

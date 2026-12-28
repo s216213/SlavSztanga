@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # Zewnętrzny monitoring uptime: sprawdza /health i przy zmianie stanu
 # zgłasza alert do platformy (superadmin dostaje powiadomienie).
 # Uruchamiaj z INNEGO hosta niż produkcja (cron co 5 min), bo gdy VM
@@ -8,7 +8,7 @@
 # Env: UPTIME_URL (domyślnie https://slav-sztanga.duckdns.org/health)
 #      MONITOR_REPORT_URL, MONITOR_TOKEN (jak w .env backendu)
 #      UPTIME_STATE_FILE (domyślnie /tmp/slavsztanga-uptime.state)
-set -eu
+set -euo pipefail
 URL="${UPTIME_URL:-https://slav-sztanga.duckdns.org/health}"
 STATE="${UPTIME_STATE_FILE:-/tmp/slavsztanga-uptime.state}"
 PREVIOUS="$(cat "$STATE" 2>/dev/null || echo up)"

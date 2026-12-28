@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { tabListKeyDown } from "@/components/tabs";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useFeedback } from "@/components/feedback";
@@ -51,7 +52,7 @@ export function PlansScreen() {
     ]).then(([nextPlans, nextTemplates, nextAthletes, nextGroups, nextAssignments]) => {
       setPlans(nextPlans);
       setTemplates(nextTemplates);
-      setAthletes(nextAthletes);
+      setAthletes(nextAthletes.filter((row) => !row.hidden));
       setGroups(nextGroups);
       setAssignments(nextAssignments.assignments);
     });
@@ -68,7 +69,7 @@ export function PlansScreen() {
       .then(([nextPlans, nextTemplates, nextAthletes, nextGroups, nextAssignments]) => {
         setPlans(nextPlans);
         setTemplates(nextTemplates);
-        setAthletes(nextAthletes);
+        setAthletes(nextAthletes.filter((row) => !row.hidden));
         setGroups(nextGroups);
         setAssignments(nextAssignments.assignments);
       })
@@ -146,7 +147,7 @@ export function PlansScreen() {
   return (
     <div className="flex flex-col gap-6">
       {error ? <Banner kind="error">{error}</Banner> : null}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Hub planów">
+      <div className="flex flex-wrap gap-2" role="tablist" onKeyDown={tabListKeyDown} aria-label="Hub planów">
         {([
           ["day", "Dzień"],
           ["library", "Biblioteka"],
@@ -157,7 +158,7 @@ export function PlansScreen() {
             key={id}
             type="button"
             role="tab"
-            aria-selected={hubTab === id}
+            aria-selected={hubTab === id} tabIndex={hubTab === id ? 0 : -1}
             onClick={() => setHubTab(id)}
             className={`min-h-12 rounded-full px-4 text-sm font-bold ${hubTab === id ? "bg-accent text-on-accent" : "border border-line text-mute"}`}
           >
@@ -165,10 +166,11 @@ export function PlansScreen() {
           </button>
         ))}
       </div>
+      <div role="tabpanel" aria-label="Wybrana sekcja planów" className="flex flex-col gap-4">
       {hubTab === "day" ? (
       <SectionHeading
         eyebrow="Treningi jednodniowe"
-        title="Przypisania na dzień"
+        collapseId="plans-day-assignments" title="Przypisania na dzień"
         hint="Kto trenuje wybranego dnia i według którego planu dnia."
       >
       <PendingSessionsCard />
@@ -251,7 +253,7 @@ export function PlansScreen() {
       {hubTab === "library" ? (
       <SectionHeading
         eyebrow="Kreator"
-        title="Plany dnia"
+        collapseId="plans-library" title="Plany"
         hint="Utwórz plan dnia, a potem rozpisz w nim ćwiczenia, serie i obciążenia."
       >
       <div className="flex flex-wrap items-center gap-3">
@@ -296,7 +298,7 @@ export function PlansScreen() {
       {hubTab === "templates" ? (
       <SectionHeading
         eyebrow="Tydzień"
-        title="Szablony tygodnia"
+        collapseId="plans-templates" title="Szablony tygodnia"
         hint="Złóż plany dnia w powtarzalny tydzień i przypisuj go zawodnikom lub grupom."
       >
       <Card className="rounded-[24px] p-4 sm:p-6">
@@ -416,6 +418,7 @@ export function PlansScreen() {
       </SectionHeading>
       ) : null}
       {hubTab === "copy" ? <CopyWeekCard athletes={athletes} onCopied={reload} /> : null}
+      </div>
       <Modal
         open={planModal}
         onClose={() => { if (!creatingPlan) setPlanModal(false); }}

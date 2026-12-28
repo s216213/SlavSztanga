@@ -8,7 +8,7 @@ import { PremiumDatePicker } from "@/components/date-picker";
 import { Banner, Button, Card, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFeedback } from "@/components/feedback";
-import { formatKg, todayIso } from "@/lib/format";
+import { formatKg, futureDateError, todayIso } from "@/lib/format";
 import { parseKg } from "@/lib/numbers";
 import { filterWeightRange, weightForecast, weightRanges, type WeightRange } from "@/lib/weight-goal";
 import { lifts, t } from "@/lib/i18n/pl";
@@ -20,7 +20,6 @@ export function RecordsScreen() {
   const query = useAthleteQuery();
   const [data, setData] = useState<RecordsView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
   const [kg, setKg] = useState("");
   const [achievedOn, setAchievedOn] = useState(todayIso());
   const [weights, setWeights] = useState<{ recorded_on: string; weight_kg: number }[]>([]);
@@ -32,6 +31,7 @@ export function RecordsScreen() {
   const [editDate, setEditDate] = useState("");
   const [lift, setLift] = useState("snatch");
   const [kgError, setKgError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const [bodyError, setBodyError] = useState<string | null>(null);
   const feedback = useFeedback();
 
@@ -65,7 +65,13 @@ export function RecordsScreen() {
       setKgError(parsed.error);
       return;
     }
+    const badDate = futureDateError(achievedOn, "Data rekordu");
+    if (badDate) {
+      setDateError(badDate);
+      return;
+    }
     setKgError(null);
+    setDateError(null);
     try {
       await api("/records", {
         method: "POST",
@@ -77,7 +83,6 @@ export function RecordsScreen() {
         }),
       });
       setKg("");
-      setInfo(t.saved);
       feedback.toast(t.saved);
       await reload();
     } catch (err) {
@@ -93,7 +98,6 @@ export function RecordsScreen() {
         method: "POST",
         body: JSON.stringify({ athlete_id: athleteId, weight_kg: kg, recorded_on: recordedOn }),
       });
-      setInfo(t.saved);
       feedback.toast(t.saved);
       await reload();
     } catch (err) {
@@ -159,7 +163,6 @@ export function RecordsScreen() {
     <div className="flex flex-col gap-5">
       <PageTitle title={t.records} />
       {error ? <Banner kind="error">{error}</Banner> : null}
-      {info ? <Banner kind="ok">{info}</Banner> : null}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((key) => (
           <Card key={key}>
@@ -255,12 +258,11 @@ export function RecordsScreen() {
           hint="Jeden wpis masy: w dniu ważenia przed zawodami (14/7/1 dzień) zalicza też checkpoint."
           onSave={addBody}
         />
-        {bodyError ? <p className="mt-2 text-sm text-danger">{bodyError}</p> : null}
       </Card>
       {athleteId ? null : <RecordSubmissions variant="athlete" />}
       <Card>
         <form onSubmit={addRecord} className="flex flex-wrap items-end gap-3">
-          <Field label={t.records}>
+          <Field label="Bój">
             <select className={fieldClass} value={lift} onChange={(e) => setLift(e.target.value)}>
               {Object.entries(lifts)
                 .filter(([key]) => key !== "total")
@@ -271,11 +273,11 @@ export function RecordsScreen() {
                 ))}
             </select>
           </Field>
-          <Field label={t.date}>
-            <PremiumDatePicker value={achievedOn} onChange={setAchievedOn} />
+          <Field label={t.date} error={dateError}>
+            <PremiumDatePicker value={achievedOn} onChange={(value) => { setAchievedOn(value); setDateError(null); }} />
           </Field>
           <Field label={t.kg} error={kgError}>
-            <input className={fieldClass} inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} />
+            <input className={fieldClass} inputMode="decimal" aria-invalid={Boolean(kgError)} value={kg} onChange={(e) => { setKg(e.target.value); setKgError(null); }} />
           </Field>
           <Button type="submit">{t.add}</Button>
         </form>
@@ -323,6 +325,12 @@ export function RecordsScreen() {
                     setKgError(parsed.error);
                     return;
                   }
+                  const badDate = futureDateError(editDate, "Data rekordu");
+                  if (badDate) {
+                    setDateError(badDate);
+                    return;
+                  }
+                  setDateError(null);
                   void api(`/records/${row.id}`, {
                     method: "PATCH",
                     body: JSON.stringify({ weight_kg: parsed.value, achieved_on: editDate }),
@@ -335,8 +343,12 @@ export function RecordsScreen() {
                     .catch((err: unknown) => setKgError(err instanceof Error ? err.message : t.error));
                 }}
               >
-                <PremiumDatePicker value={editDate} onChange={setEditDate} />
-                <input className={fieldClass} inputMode="decimal" value={editKg} onChange={(e) => setEditKg(e.target.value)} />
+                <Field label={t.date} error={dateError}>
+                  <PremiumDatePicker value={editDate} onChange={(value) => { setEditDate(value); setDateError(null); }} />
+                </Field>
+                <Field label={t.kg} error={kgError}>
+                  <input className={fieldClass} inputMode="decimal" aria-invalid={Boolean(kgError)} value={editKg} onChange={(e) => { setEditKg(e.target.value); setKgError(null); }} />
+                </Field>
                 <Button type="submit">{t.save}</Button>
               </form>
             ) : (

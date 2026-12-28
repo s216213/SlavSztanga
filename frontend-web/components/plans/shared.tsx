@@ -17,16 +17,19 @@ export function SectionHeading({
   eyebrow,
   title,
   hint,
+  collapseId,
   children,
 }: {
   eyebrow: string;
   title: string;
   hint?: string;
+  /** Jawny identyfikator zwijania per ekran; bez niego sekcja otwarta zawsze. */
+  collapseId?: string;
   children?: ReactNode;
 }) {
   if (children) {
     return (
-      <CollapsibleBlock title={title} subtitle={hint ?? eyebrow} className="flex flex-col gap-4">
+      <CollapsibleBlock id={collapseId} title={title} subtitle={hint ?? eyebrow} className="flex flex-col gap-4">
         <div className="flex flex-col gap-4">{children}</div>
       </CollapsibleBlock>
     );

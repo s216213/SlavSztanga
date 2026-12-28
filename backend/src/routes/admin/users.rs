@@ -52,21 +52,27 @@ pub(super) struct NewUser {
 pub(super) struct PatchUser {
     pub(super) display_name: Option<String>,
     pub(super) role: Option<String>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
     pub(super) sex: Option<Option<String>>,
     pub(super) blocked: Option<bool>,
     pub(super) has_athlete_profile: Option<bool>,
     pub(super) coach_id: Option<Uuid>,
-    pub(super) group_id: Option<Uuid>,
+    /// null czyści grupę główną (przy braku group_ids).
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) group_id: Option<Option<Uuid>>,
     /// Pełna lista grup zawodnika; brak = członkostwa bez zmian.
     #[serde(default)]
     pub(super) group_ids: Option<Vec<Uuid>>,
-    pub(super) weight_category: Option<String>,
+    /// null czyści kategorię wagową.
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) weight_category: Option<Option<String>>,
     pub(super) plan_visibility: Option<String>,
     /// Ukryte konto (tylko superadmin — cały PATCH jest superadmina).
     pub(super) hidden: Option<bool>,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct BlockBody {
     pub(super) blocked: bool,
 }
@@ -325,19 +331,24 @@ pub(super) async fn patch_user(
         let primary = match &body.group_ids {
             Some(ids) => body
                 .group_id
+                .flatten()
                 .filter(|group_id| ids.contains(group_id))
                 .or_else(|| ids.first().copied()),
-            None => body
-                .group_id
-                .or_else(|| current.as_ref().and_then(|row| row.group_id)),
+            // group_id: brak = zachowaj, null = wyczyść, wartość = ustaw.
+            None => match body.group_id {
+                Some(group_id) => group_id,
+                None => current.as_ref().and_then(|row| row.group_id),
+            },
         };
         accounts::ensure_athlete_tx(
             &mut tx,
             id,
             coach_id,
             primary,
-            body.weight_category
-                .or_else(|| current.as_ref().and_then(|row| row.weight_category.clone())),
+            match body.weight_category {
+                Some(category) => category,
+                None => current.as_ref().and_then(|row| row.weight_category.clone()),
+            },
             body.plan_visibility
                 .or_else(|| current.as_ref().map(|row| row.plan_visibility.clone())),
             None,
@@ -356,10 +367,10 @@ pub(super) async fn patch_user(
         json!({"hidden": body.hidden}),
     )
     .await?;
-    tx.commit().await?;
     if body.blocked.is_some() {
-        auth::revoke_all(&state, id).await?;
+        auth::revoke_all_tx(&mut tx, id).await?;
     }
+    tx.commit().await?;
     let fresh = auth::load_user_by_id(&state, id).await?;
     Ok(Json(json!({"user": UserDto::from(&fresh)})))
 }
@@ -386,9 +397,10 @@ pub(super) async fn apply_block(
             "Nie można zablokować własnego konta".into(),
         ));
     }
+    let mut tx = state.pool.begin().await?;
     let updated = dbq!(
         execute,
-        pool & state.pool,
+        tx tx,
         r#"update users
            set blocked = $2, session_version = session_version + 1, updated_at = now()
            where id = $1"#,
@@ -398,9 +410,9 @@ pub(super) async fn apply_block(
     if updated.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
-    auth::revoke_all(state, id).await?;
-    crate::access::audit(
-        state,
+    auth::revoke_all_tx(&mut tx, id).await?;
+    crate::access::audit_tx(
+        &mut tx,
         actor.id,
         if blocked { "block" } else { "unblock" },
         "user",
@@ -408,5 +420,6 @@ pub(super) async fn apply_block(
         json!({}),
     )
     .await?;
+    tx.commit().await?;
     Ok(())
 }

@@ -68,6 +68,16 @@ impl Config {
             _ if database_url.starts_with("sqlite:") => "development".into(),
             _ => "production".into(),
         };
+        // Literówka (np. "prodution") nie może udawać środowiska
+        // nieprodukcyjnego i włączać kont TEST na produkcji.
+        if !matches!(
+            environment.as_str(),
+            "production" | "staging" | "development" | "test"
+        ) {
+            return Err(anyhow!(
+                "ENVIRONMENT musi być production, staging, development albo test"
+            ));
+        }
         Ok(Self {
             database_url,
             redis_url: optional("REDIS_URL"),

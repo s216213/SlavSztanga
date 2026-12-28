@@ -162,6 +162,7 @@ class LoginViewModel @Inject constructor(
         password: String,
         allowedRoles: Set<String>? = null,
         deniedMessage: String? = null,
+        deniedMessages: Map<String, String> = emptyMap(),
     ) {
         if (busy) return
         viewModelScope.launch {
@@ -172,10 +173,10 @@ class LoginViewModel @Inject constructor(
                 if (allowedRoles != null && result.user.role !in allowedRoles) {
                     // Konto bez wymaganej roli (np. zawodnik w aplikacji
                     // trenera) nie dostaje sesji w tej aplikacji.
-                    error = deniedMessage ?: "To konto nie ma dostępu do tej aplikacji."
+                    error = deniedMessages[result.user.role] ?: deniedMessage ?: "To konto nie ma dostępu do tej aplikacji."
                     return@launch
                 }
-                session.save(result.accessToken, result.refreshToken, result.mustChangePassword, result.user.id)
+                session.save(result.accessToken, result.refreshToken, result.mustChangePassword, result.user.id, result.user.role)
             } catch (e: retrofit2.HttpException) {
                 error = when (e.code()) {
                     401, 403 -> "Błędny login lub hasło. Hasło tymczasowe rozróżnia małe i wielkie litery — sprawdź je znak po znaku. Jeśli dane są poprawne, konto może być zablokowane; skontaktuj się z trenerem."

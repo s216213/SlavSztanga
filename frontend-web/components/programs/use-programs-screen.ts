@@ -50,7 +50,7 @@ export function useProgramsScreen() {
       .then(([programData, athleteData, groupData, templateData, eventData]) => {
         if (!live) return;
         setPrograms(programData.programs);
-        setAthletes(athleteData);
+        setAthletes(athleteData.filter((row) => !row.hidden));
         setGroups(groupData);
         setTemplates(templateData);
         setEvents(eventData.events.filter((event) => event.kind === "competition"));

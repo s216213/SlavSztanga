@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,7 @@ internal fun NumberField(
     error: String?,
     modifier: Modifier = Modifier,
     decimal: Boolean = false,
+    onFocusLost: () -> Unit = {},
     onChange: (String) -> Unit,
 ) {
     OutlinedTextField(
@@ -79,7 +81,7 @@ internal fun NumberField(
             imeAction = ImeAction.Next,
         ),
         shape = RoundedCornerShape(14.dp),
-        modifier = modifier.height(72.dp),
+        modifier = modifier.height(72.dp).onFocusChanged { if (!it.isFocused) onFocusLost() },
     )
 }
 

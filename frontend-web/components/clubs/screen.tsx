@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Modal } from "@/components/modal";
 import { Badge, Button, Card, Empty, Field, Initials, Icon, Pending, fieldClass } from "@/components/ui";
 import { athleteHref } from "@/lib/athletes";
+import { pathAllowed } from "@/lib/routes";
 import { athleteGroupsLabel } from "@/lib/groups";
 import { categoryGroupsFor } from "@/lib/numbers";
 import { ClubHeader, ClubSummary, ClubSwitcher } from "./cards";
@@ -65,7 +66,7 @@ export function ClubsScreen() {
               <Card className="rounded-[24px] p-4 sm:p-6">
                 <h3 className="text-lg font-extrabold tracking-[-0.01em]">Trenerzy klubu</h3>
                 <div className="mt-3 grid gap-2">
-                  {detail.coaches.map((coach) => (
+                  {detail.coaches.filter((coach) => isSuperadmin || !coach.hidden).map((coach) => (
                     <div
                       key={coach.user_id}
                       className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-ink px-3.5 py-3"
@@ -128,9 +129,11 @@ export function ClubsScreen() {
                             Trener: {group.coach_name} · {group.athlete_count} zawodników
                           </p>
                         </div>
-                        <Link href="/groups" className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-bold text-accent-text transition hover:bg-accent/10">
-                          Zarządzaj
-                        </Link>
+                        {pathAllowed(session.mode, "/groups") ? (
+                          <Link href="/groups" className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-bold text-accent-text transition hover:bg-accent/10">
+                            Zarządzaj
+                          </Link>
+                        ) : null}
                       </div>
                     ))}
                     {detail.groups.length === 0 ? (
@@ -142,7 +145,7 @@ export function ClubsScreen() {
                 <Card className="rounded-[24px] p-4 sm:p-6">
                   <h3 className="text-lg font-extrabold tracking-[-0.01em]">Zawodnicy</h3>
                   <div className="mt-3 grid gap-2">
-                    {detail.athletes.map((athlete) => (
+                    {detail.athletes.filter((athlete) => isSuperadmin || !athlete.hidden).map((athlete) => (
                       <div
                         key={athlete.user_id}
                         className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-ink px-3.5 py-3"
@@ -157,12 +160,18 @@ export function ClubsScreen() {
                           </p>
                         </div>
                         {isSuperadmin && athlete.hidden ? <Badge tone="warn">Ukryte</Badge> : null}
-                        <Link
-                          href={athleteHref(athlete.slug, athlete.user_id)}
-                          className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-bold text-accent-text transition hover:bg-accent/10"
-                        >
-                          Profil
-                        </Link>
+                        {pathAllowed(session.mode, "/athletes") ? (
+                          <Link
+                            href={athleteHref(athlete.slug, athlete.user_id)}
+                            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-bold text-accent-text transition hover:bg-accent/10"
+                          >
+                            Karta zawodnika
+                          </Link>
+                        ) : athlete.user_id === session.user?.id ? (
+                          <Link href="/account" className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-bold text-accent-text transition hover:bg-accent/10">
+                            Profil
+                          </Link>
+                        ) : null}
                       </div>
                     ))}
                     {detail.athletes.length === 0 ? (
@@ -316,7 +325,7 @@ export function ClubsScreen() {
                           }
                           required
                         >
-                          {detail.coaches.map((coach) => (
+                          {detail.coaches.filter((coach) => isSuperadmin || !coach.hidden).map((coach) => (
                             <option key={coach.user_id} value={coach.user_id}>
                               {coach.display_name} ({roleLabel[coach.club_role]})
                             </option>

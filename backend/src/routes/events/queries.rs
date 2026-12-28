@@ -238,7 +238,7 @@ pub(super) async fn recipients(state: &AppState, event: &EventRow) -> Result<Vec
             pool & state.pool,
             (Uuid,),
             r#"select a.user_id from athletes a join users u on u.id = a.user_id
-               where a.coach_id = $1 and u.blocked = false
+               where a.coach_id = $1 and u.blocked = false and u.archived_at is null
                  and (a.group_id = $2
                       or exists (select 1 from athlete_groups ag
                                  where ag.athlete_id = a.user_id and ag.group_id = $2))"#,
@@ -258,7 +258,7 @@ pub(super) async fn recipients(state: &AppState, event: &EventRow) -> Result<Vec
                    select athlete_id from event_entries where event_id = $1
                ) chosen
                join users u on u.id = chosen.athlete_id
-               where u.blocked = false"#,
+               where u.blocked = false and u.archived_at is null"#,
             event.id
         )?
         .into_iter()
@@ -367,40 +367,80 @@ pub(super) async fn list_events(
 ) -> Result<Json<serde_json::Value>, AppError> {
     let from = optional_datetime(&query.from, "Od")?;
     let to = optional_datetime(&query.to, "Do")?;
+    if let Some(status) = &query.status
+        && !STATUSES.contains(&status.as_str())
+    {
+        return Err(AppError::validation("Nieznany status wydarzenia".into()));
+    }
+    if let Some(kind) = &query.kind
+        && !KINDS.contains(&kind.as_str())
+    {
+        return Err(AppError::validation("Nieznany typ wydarzenia".into()));
+    }
+    // Filtry i widoczność w SQL PRZED limitem, status zgłoszenia
+    // podzapytaniem — bez N+1 i bez gubienia wydarzeń za limitem 300.
     let rows = dbq!(
         fetch_all,
         pool & state.pool,
         EventRow,
         &format!(
-            "{EVENT_SELECT} where e.archived_at is null
+            "{EVENT_SELECT}
+             left join athletes me on me.user_id = $7
+             where e.archived_at is null
                and ($1::timestamptz is null or e.starts_at >= $1)
                and ($2::timestamptz is null or e.starts_at <= $2)
+               and ($3::text is null or e.status = $3)
+               and ($4::text is null or e.kind = $4)
+               and (
+                 ($5::bool and ($8::bool or e.coach_id = $6
+                   or exists (select 1 from club_members mine
+                              join club_members cm on cm.club_id = mine.club_id
+                              where mine.user_id = $6 and mine.club_role = 'club_admin'
+                                and cm.user_id = e.coach_id
+                                and cm.club_role in ('club_admin', 'coach'))))
+                 or (e.status <> 'draft' and (
+                   exists (select 1 from event_entries ee
+                           where ee.event_id = e.id and ee.athlete_id = $7)
+                   or (e.visibility = 'selected' and exists (
+                         select 1 from event_audience ea
+                         where ea.event_id = e.id and ea.athlete_id = $7))
+                   or (e.visibility = 'all' and me.coach_id = e.coach_id)
+                   or (e.visibility = 'group' and me.coach_id = e.coach_id
+                       and (me.group_id = e.group_id
+                            or exists (select 1 from athlete_groups ag
+                                       where ag.athlete_id = $7
+                                         and ag.group_id = e.group_id)))
+                 ))
+               )
              order by e.starts_at asc limit 300"
         ),
         from,
-        to
+        to,
+        query.status,
+        query.kind,
+        actor.is_staff(),
+        actor.id,
+        actor.effective_id(),
+        actor.is_superadmin()
     )?;
+    // my_entry_status dokładamy osobnym zapytaniem zbiorczym po id
+    // wydarzeń z listy (jeden SELECT zamiast N+1).
+    let my_entries: Vec<(Uuid, String)> = dbq!(
+        fetch_all,
+        pool & state.pool,
+        (Uuid, String),
+        "select event_id, status from event_entries where athlete_id = $1",
+        actor.effective_id()
+    )?;
+    let my_map: std::collections::HashMap<Uuid, String> = my_entries.into_iter().collect();
     let mut out = Vec::new();
     for event in rows {
-        if let Some(status) = query.status.as_deref()
-            && event.status != status
-        {
-            continue;
-        }
-        if let Some(kind) = query.kind.as_deref()
-            && event.kind != kind
-        {
-            continue;
-        }
-        let visible = staff_can_manage(&actor, &event)
-            || athlete_can_see(&state, &event, actor.effective_id()).await?;
-        if !visible {
-            continue;
-        }
-        let my_entry = my_entry_status(&state, event.id, actor.effective_id()).await?;
         let mut value = serde_json::to_value(&event).unwrap_or_else(|_| json!({}));
         if let Some(object) = value.as_object_mut() {
-            object.insert("my_entry_status".into(), json!(my_entry));
+            object.insert(
+                "my_entry_status".into(),
+                json!(my_map.get(&event.id).cloned()),
+            );
             object.insert("can_manage".into(), json!(staff_can_manage(&actor, &event)));
         }
         out.push(value);
@@ -513,9 +553,22 @@ pub(super) async fn my_entries(
         &format!("{ENTRY_SELECT} where ee.athlete_id = $1 order by ee.updated_at desc limit 100"),
         me
     )?;
+    // Wydarzenia jednym zapytaniem zbiorczym zamiast load_event per wpis.
+    let events = dbq!(
+        fetch_all,
+        pool & state.pool,
+        EventRow,
+        &format!(
+            "{EVENT_SELECT} where e.archived_at is null
+               and e.id in (select event_id from event_entries where athlete_id = $1)"
+        ),
+        me
+    )?;
+    let by_id: std::collections::HashMap<Uuid, EventRow> =
+        events.into_iter().map(|event| (event.id, event)).collect();
     let mut out = Vec::new();
     for entry in entries {
-        if let Some(event) = load_event(&state, entry.event_id).await? {
+        if let Some(event) = by_id.get(&entry.event_id) {
             out.push(json!({
                 "event": event,
                 "entry": entry_json(&entry),

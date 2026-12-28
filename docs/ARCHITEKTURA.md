@@ -43,6 +43,6 @@ Next.js jest cienkim klientem API. Teksty są w `frontend-web/lib/i18n/pl.ts`. A
 
 Moduły: `:shared` (API, sesja, motyw, logowanie, skrzynka, FCM, sync), `:app` zawodnika (`pl.cksslavia.slavsztanga`) i `:trainer-app` trenera (`pl.cksslavia.slavsztanga.trener`, logowanie tylko trener/superadmin). Ekran „Dziś” jest startowy. Zmiana ciężaru idzie co 2,5 kg. Zapis trafia najpierw do Room, a WorkManager wysyła kolejkę na `/api/v1/sync`. Wariant `nofcm` buduje się bez `google-services.json`. Wariant `fcm` rejestruje token urządzenia.
 
-## Poza zakresem 1.9.0
+## Poza zakresem 1.9.49
 
-Natywna aplikacja iOS, wideo i głos prób, czat, samopoczucie/check-iny, Web Push, kopia poza VM oraz publiczna strona klubu. Kalendarz startów, PDF raportu miesięcznego i zawody są już w platformie.
+Natywna aplikacja iOS (superadmin tylko web), wideo i głos prób, czat, Web Push, kopia poza VM oraz publiczna strona klubu. Gotowość/check-iny, rozgrzewka w planie startu i kalkulator talerzy zostały usunięte i nie wracają bez osobnej decyzji. Kalendarz startów, PDF raportu miesięcznego i zawody są już w platformie.

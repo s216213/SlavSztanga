@@ -1,5 +1,6 @@
 "use client";
 import { CollapsibleBlock } from "@/components/collapsible";
+import { tabListKeyDown } from "@/components/tabs";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -17,6 +18,28 @@ import { SinclairCalculator } from "./calculator";
 import { periodTabs, hasPeriodResult, periodEmptyText, TeamSinclairCard } from "./team";
 import type { PeriodRow, PeriodTab } from "./team";
 
+/** Nazwisko w rankingu: link do karty tylko dla sztabu (zawodnik: tekst). */
+function NameLink({
+  staff,
+  slug,
+  athleteId,
+  className,
+  children,
+}: {
+  staff: boolean;
+  slug?: string | null;
+  athleteId: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  if (!staff) return <span className={className}>{children}</span>;
+  return (
+    <Link href={athleteHref(slug, athleteId)} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 export function RankingScreen() {
   const session = useSession();
   const [rows, setRows] = useState<RankRow[] | null>(null);
@@ -27,12 +50,12 @@ export function RankingScreen() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api<{ rows: RankRow[] }>("/ranking")
-      .then((data) => setRows(data.rows))
+      .then((data) => setRows(data.rows.filter((row) => session.user?.role === "superadmin" || !row.hidden)))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : t.error));
     api<{ rows: PeriodRow[] }>("/ranking/period?period=month")
-      .then((data) => setPeriodRows(data.rows))
+      .then((data) => setPeriodRows(data.rows.filter((row) => session.user?.role === "superadmin" || !row.hidden)))
       .catch(() => setPeriodRows([]));
-  }, []);
+  }, [session.user?.role]);
   if (error && !rows) return <Banner kind="error">{error}</Banner>;
   if (!rows) return <Pending />;
 
@@ -161,21 +184,21 @@ export function RankingScreen() {
           onAction={() => setGroupFilter("")}
         />
       ) : (
-        <CollapsibleBlock title="Klasyfikacja" subtitle="Dwubój i punkty Sinclair" count={visibleRows.length} className="flex flex-col gap-5">
+        <CollapsibleBlock id="ranking-classification" title="Klasyfikacja" subtitle="Dwubój i punkty Sinclair" count={visibleRows.length} className="flex flex-col gap-5">
           {showRankingPodium(classified) ? (
             <section aria-label="Podium" className="relative overflow-hidden rounded-[28px] border border-line bg-card px-4 pt-6 shadow-[var(--shadow-raised)] sm:px-8">
               <div className="relative mx-auto grid max-w-2xl grid-cols-3 items-end gap-2 sm:gap-4">
                 {podiumOrder.map((row) => (
                   <div key={row.athlete_id} className="flex min-w-0 flex-col items-center text-center">
                     <Medal place={row.rank} />
-                    <Link
-                      href={athleteHref(row.slug, row.athlete_id)}
+                    <NameLink
+                      staff={coach} slug={row.slug} athleteId={row.athlete_id}
                       className={`mt-2.5 flex min-h-12 w-full items-center justify-center px-1 leading-snug font-extrabold tracking-[-0.01em] break-words underline-offset-2 hover:underline ${
                         row.rank === 1 ? "text-base sm:text-xl" : "text-sm sm:text-base"
                       } ${row.athlete_id === myId ? "text-accent-text" : ""}`}
                     >
                       {row.display_name}
-                    </Link>
+                    </NameLink>
                     <p className={`font-black tabular-nums ${row.rank === 1 ? "text-2xl text-accent-text sm:text-4xl" : "text-lg sm:text-2xl"}`}>
                       <AnimatedNumber value={row.sinclair} />
                       <span className="ml-1 text-xs font-bold text-mute">pkt</span>
@@ -210,10 +233,10 @@ export function RankingScreen() {
               >
                 <div className="flex items-center gap-2">
                   {place(row)}
-                  <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-12 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
+                  <NameLink staff={coach} slug={row.slug} athleteId={row.athlete_id} className="flex min-h-12 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
                     <span className="truncate">{row.display_name}</span>
                     {row.athlete_id === myId ? <span className="ml-2 shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">Ty</span> : null}
-                  </Link>
+                  </NameLink>
                   <label className="flex min-h-12 items-center gap-2 text-xs font-semibold text-mute">
                     <input
                       type="checkbox"
@@ -278,10 +301,10 @@ export function RankingScreen() {
                   </label>
                   {place(row)}
                   <span className="min-w-0">
-                    <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-12 items-center gap-2 font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
+                    <NameLink staff={coach} slug={row.slug} athleteId={row.athlete_id} className="flex min-h-12 items-center gap-2 font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
                       <span className="truncate">{row.display_name}</span>
                       {row.athlete_id === myId ? <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">Ty</span> : null}
-                    </Link>
+                    </NameLink>
                     {athleteGroupsLabel(row) ? <span className="-mt-2 block truncate text-xs text-faint">{athleteGroupsLabel(row)}</span> : null}
                   </span>
                   <span className="tabular-nums text-mute">{liftValue(row.snatch)}</span>
@@ -310,9 +333,9 @@ export function RankingScreen() {
                   <th className="py-2 pr-3 font-semibold">Miara</th>
                   {compared.map((row) => (
                     <th key={row.athlete_id} className="py-2 pr-3 font-semibold text-paper">
-                      <Link href={athleteHref(row.slug, row.athlete_id)} className="underline-offset-2 hover:underline">
+                      <NameLink staff={coach} slug={row.slug} athleteId={row.athlete_id} className="underline-offset-2 hover:underline">
                         {row.display_name}
-                      </Link>
+                      </NameLink>
                     </th>
                   ))}
                 </tr>
@@ -351,14 +374,14 @@ export function RankingScreen() {
         </Card>
       ) : null}
 
-      <CollapsibleBlock title="Rankingi okresowe" subtitle="Ten miesiąc" defaultOpen={false}>
-        <div className="scrollbar-none mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Rankingi okresowe">
+      <CollapsibleBlock id="ranking-period" title="Rankingi okresowe" subtitle="Ten miesiąc" defaultOpen={false}>
+        <div className="scrollbar-none mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" onKeyDown={tabListKeyDown} aria-label="Rankingi okresowe">
           {periodTabs.map((item) => (
             <button
               key={item.key}
               type="button"
               role="tab"
-              aria-selected={tab === item.key}
+              aria-selected={tab === item.key} tabIndex={tab === item.key ? 0 : -1}
               onClick={() => setTab(item.key)}
               className={`inline-flex min-h-12 shrink-0 items-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
                 tab === item.key
@@ -370,6 +393,7 @@ export function RankingScreen() {
             </button>
           ))}
         </div>
+        <div role="tabpanel" aria-label="Wybrany ranking okresowy">
         {rankedPeriod.length === 0 ? (
           <Empty
             title="Brak wyników w tym miesiącu"
@@ -396,9 +420,9 @@ export function RankingScreen() {
                   ) : (
                     <span className="grid h-7 w-7 shrink-0 place-items-center font-bold text-mute tabular-nums">{index + 1}</span>
                   )}
-                  <Link href={athleteHref(row.slug, row.athlete_id)} className="flex min-h-12 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
+                  <NameLink staff={coach} slug={row.slug} athleteId={row.athlete_id} className="flex min-h-12 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
                     <span className="truncate">{row.display_name}</span>
-                  </Link>
+                  </NameLink>
                 </div>
                 <p className={`mt-2 text-3xl font-black tracking-tight tabular-nums ${index === 0 ? "text-accent-text" : ""}`}>
                   {tab === "sinclair" ? (
@@ -426,6 +450,7 @@ export function RankingScreen() {
             Bez wyniku w tym okresie (bez miejsca): {unrankedPeriod.map((row) => row.display_name).join(", ")}
           </p>
         ) : null}
+        </div>
       </CollapsibleBlock>
     </div>
   );

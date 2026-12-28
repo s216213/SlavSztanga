@@ -91,7 +91,7 @@ export function EventEditor({
   // Lista zawodników dopiero, gdy widoczność = wybrani (jak w detail.tsx).
   useEffect(() => {
     if (form.visibility !== "selected" || athletes != null) return;
-    api<Athlete[]>("/athletes").then(setAthletes).catch(() => setAthletes([]));
+    api<Athlete[]>("/athletes").then((rows) => setAthletes(rows.filter((row) => !row.hidden))).catch(() => setAthletes([]));
   }, [form.visibility, athletes]);
   // Edycja eventu bez audience (np. z listy): dociągnij detail i uzupełnij
   // wybranych, o ile użytkownik jeszcze nic nie zaznaczył/odznaczył ręcznie.

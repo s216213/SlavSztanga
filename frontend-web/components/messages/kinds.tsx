@@ -1,7 +1,8 @@
 "use client";
 
 import { Icon } from "@/components/ui";
-import type { Note, NoteAudience } from "@/lib/types";
+import { pathAllowed } from "@/lib/routes";
+import type { Mode, Note, NoteAudience } from "@/lib/types";
 
 export type MessageResult = {
   recipients: number;
@@ -123,14 +124,22 @@ export function kindVisual(kind: string): KindVisual {
   return KIND_VISUALS[kind] ?? { icon: "notifications", ...NEUTRAL };
 }
 
-export function noteHref(note: Note): string {
-  if (note.deep_link) return note.deep_link;
-  if (note.kind === "plan" || note.kind === "plan_tomorrow" || note.kind === "reminder" || note.kind === "test") return "/today";
-  if (note.kind === "auto_absence" || note.kind === "presence") return "/attendance";
-  if (note.kind === "comment") return "/history";
-  if (note.kind === "achievement") return "/achievements";
-  if (note.kind === "plan_request") return "/plans";
-  return "/notifications";
+/**
+ * Cel powiadomienia zależny od trybu: link, którego guard by odbił
+ * (np. /today dla trenera, /plans dla zawodnika), zamieniamy na
+ * skrzynkę zamiast martwego odnośnika.
+ */
+export function noteHref(note: Note, mode: Mode = "athlete"): string {
+  const candidate = (() => {
+    if (note.deep_link) return note.deep_link;
+    if (note.kind === "plan" || note.kind === "plan_tomorrow" || note.kind === "reminder" || note.kind === "test") return "/today";
+    if (note.kind === "auto_absence" || note.kind === "presence") return "/attendance";
+    if (note.kind === "comment") return "/history";
+    if (note.kind === "achievement") return "/achievements";
+    if (note.kind === "plan_request") return "/plans";
+    return "/notifications";
+  })();
+  return pathAllowed(mode, candidate) ? candidate : "/notifications";
 }
 
 /** Kafelek z ikoną typu powiadomienia; nieprzeczytane mają czerwoną kropkę. */

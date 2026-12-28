@@ -219,6 +219,7 @@ pub async fn reminder_tick(state: &AppState) -> Result<(), AppError> {
            join plan_assignments pa on pa.athlete_id = a.user_id and pa.assigned_date = $1
              and pa.archived_at is null
            join plans p on p.id = pa.plan_id and p.archived_at is null
+           join users u on u.id = a.user_id and u.blocked = false and u.archived_at is null
            where not exists (
                select 1 from workout_logs wl
                where wl.athlete_id = a.user_id and wl.session_date = $1
@@ -233,9 +234,20 @@ pub async fn reminder_tick(state: &AppState) -> Result<(), AppError> {
            )"#,
         today
     )?;
-    let sent = athletes.len();
+    let mut sent = 0_i64;
     for (athlete_id, assignment_id) in athletes {
-        notify_user(
+        // Claim przed wysyłką: równoległy tick nie wyśle dubla.
+        let claimed = dbq!(
+            execute,
+            pool & state.pool,
+            "insert into reminder_sent (athlete_id, session_date) values ($1, $2) on conflict do nothing",
+            athlete_id,
+            today
+        )?;
+        if claimed.rows_affected() == 0 {
+            continue;
+        }
+        match notify_user(
             state,
             athlete_id,
             "reminder",
@@ -243,14 +255,21 @@ pub async fn reminder_tick(state: &AppState) -> Result<(), AppError> {
             "Po dzisiejszym treningu nie ma jeszcze dziennika.",
             Some(EntityRef::plan_assignment(assignment_id, today)),
         )
-        .await?;
-        dbq!(
-            execute,
-            pool & state.pool,
-            "insert into reminder_sent (athlete_id, session_date) values ($1, $2) on conflict do nothing",
-            athlete_id,
-            today
-        )?;
+        .await
+        {
+            Ok(_) => sent += 1,
+            Err(err) => {
+                // Zwolnij claim, żeby kolejny tick mógł ponowić.
+                let _ = dbq!(
+                    execute,
+                    pool & state.pool,
+                    "delete from reminder_sent where athlete_id = $1 and session_date = $2",
+                    athlete_id,
+                    today
+                );
+                return Err(err);
+            }
+        }
     }
     crate::platform::record_tick(state, "reminder", json!({ "sent": sent })).await;
     Ok(())
@@ -272,17 +291,27 @@ pub async fn tomorrow_tick(state: &AppState) -> Result<(), AppError> {
            from athletes a
            join plan_assignments pa on pa.athlete_id = a.user_id and pa.assigned_date = $1 and pa.archived_at is null
            join plans p on p.id = pa.plan_id and p.archived_at is null
+           join users u on u.id = a.user_id and u.blocked = false and u.archived_at is null
            where a.plan_visibility <> 'today_only'
              and not exists (
-               select 1 from notifications n
-               where n.user_id = a.user_id and n.kind = 'plan_tomorrow' and n.body like $2
+               select 1 from plan_tomorrow_sent pts
+               where pts.athlete_id = a.user_id and pts.session_date = $1
              )"#,
-        tomorrow,
-        format!("%{label}%")
+        tomorrow
     )?;
-    let sent = rows.len();
+    let mut sent = 0_i64;
     for (athlete_id, assignment_id, plan) in rows {
-        notify_user(
+        let claimed = dbq!(
+            execute,
+            pool & state.pool,
+            "insert into plan_tomorrow_sent (athlete_id, session_date) values ($1, $2) on conflict do nothing",
+            athlete_id,
+            tomorrow
+        )?;
+        if claimed.rows_affected() == 0 {
+            continue;
+        }
+        match notify_user(
             state,
             athlete_id,
             "plan_tomorrow",
@@ -290,7 +319,20 @@ pub async fn tomorrow_tick(state: &AppState) -> Result<(), AppError> {
             &format!("{plan} · {label}"),
             Some(EntityRef::plan_assignment(assignment_id, tomorrow)),
         )
-        .await?;
+        .await
+        {
+            Ok(_) => sent += 1,
+            Err(err) => {
+                let _ = dbq!(
+                    execute,
+                    pool & state.pool,
+                    "delete from plan_tomorrow_sent where athlete_id = $1 and session_date = $2",
+                    athlete_id,
+                    tomorrow
+                );
+                return Err(err);
+            }
+        }
     }
     crate::platform::record_tick(state, "plan_tomorrow", json!({ "sent": sent })).await;
     Ok(())

@@ -32,8 +32,9 @@ import pl.cksslavia.slavsztanga.ui.MinimalSheet
 import pl.cksslavia.slavsztanga.ui.Pill
 
 /** Historia rekordów zawodnika do edycji w karcie trenera. */
+/** Pełna historia rekordów; błąd sieci leci do wywołującego (nie pusta lista). */
 internal suspend fun TrainerViewModel.athleteRecords(athleteId: String): List<RecordHistoryRow> =
-    runCatching { api.records(athleteId).history }.getOrDefault(emptyList())
+    api.records(athleteId).history
 
 /** Trener uzupełnia rekord zawodnika; onDone odświeża kartę zawodnika. */
 internal fun TrainerViewModel.addRecord(
@@ -107,11 +108,20 @@ internal fun TrainerViewModel.deleteRecord(
 internal fun RecordHistorySection(
     records: List<RecordHistoryRow>,
     busy: Boolean,
+    error: String? = null,
+    onRetry: () -> Unit = {},
     onEdit: (RecordHistoryRow) -> Unit,
     onDelete: (RecordHistoryRow) -> Unit,
 ) {
     CollapsibleHeader("trainer-record-history", "Historia rekordów", count = records.size) {
-    if (records.isEmpty()) {
+    if (error != null && records.isEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+            OutlinedButton(onClick = onRetry, shape = Pill, modifier = Modifier.height(48.dp)) {
+                Text("Spróbuj ponownie", fontWeight = FontWeight.Bold)
+            }
+        }
+    } else if (records.isEmpty()) {
         Text(
             "Brak wpisanych rekordów.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,

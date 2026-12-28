@@ -94,20 +94,25 @@ class ListViewModel @Inject constructor(
     var body by mutableStateOf("")
     var info by mutableStateOf<String?>(null)
     var recordsError by mutableStateOf<String?>(null)
+    /** Błąd wczytania listy (historia/ranking/postępy) — nie pusty stan. */
+    var loadError by mutableStateOf<String?>(null)
     var savingBody by mutableStateOf(false)
     var deletingBodyDate by mutableStateOf<String?>(null)
     var deletingRecordId by mutableStateOf<String?>(null)
+    var editingRecordId by mutableStateOf<String?>(null)
     // true tylko do pierwszego wyniku; ekrany pokazują wtedy skeleton
     // zamiast mylącego stanu pustego („Brak wpisów" przed wczytaniem).
     var loading by mutableStateOf(true)
 
     fun loadLogs() = viewModelScope.launch {
         loading = true
-        cached(
+        loadError = null
+        val ok = cached(
             "logs",
             object : TypeToken<List<WorkoutLog>>() {}.type,
             { api.logs() },
         ) { logs = it }
+        if (!ok) loadError = "Nie udało się wczytać historii i brak danych offline."
         loading = false
     }
 
@@ -168,29 +173,53 @@ class ListViewModel @Inject constructor(
         }
     }
 
+    /** Edycja własnego rekordu; błąd sieci to komunikat, nie ciche zniknięcie. */
+    fun editRecord(id: String, weightKg: Double, achievedOn: String, onDone: () -> Unit) {
+        if (editingRecordId != null) return
+        viewModelScope.launch {
+            editingRecordId = id
+            info = null
+            runCatching {
+                api.editRecord(id, pl.cksslavia.slavsztanga.data.EditRecordBody(weightKg, achievedOn))
+            }.onSuccess {
+                info = "Zaktualizowano rekord."
+                onDone()
+                loadRecords()
+            }.onFailure {
+                info = "Nie udało się zaktualizować rekordu. Sprawdź połączenie i spróbuj ponownie."
+            }
+            editingRecordId = null
+        }
+    }
+
     fun loadRanking() = viewModelScope.launch {
         loading = true
-        cached(
+        loadError = null
+        val ok = cached(
             "ranking",
             pl.cksslavia.slavsztanga.data.RankResponse::class.java,
             { api.ranking() },
         ) { ranking = it.rows }
+        if (!ok) loadError = "Nie udało się wczytać rankingu i brak danych offline."
         loading = false
     }
 
     fun loadMedals() = viewModelScope.launch {
         loading = true
-        cached(
+        loadError = null
+        val ok = cached(
             "medals",
             pl.cksslavia.slavsztanga.data.MedalList::class.java,
             { api.achievements() },
         ) { medals = it.achievements }
+        if (!ok) loadError = "Nie udało się wczytać osiągnięć i brak danych offline."
         loading = false
     }
 
     fun loadProgress() = viewModelScope.launch {
         loading = true
-        cached(
+        loadError = null
+        val ok = cached(
             "progress",
             pl.cksslavia.slavsztanga.data.ProgressView::class.java,
             { api.progress() },
@@ -200,6 +229,7 @@ class ListViewModel @Inject constructor(
             sinclairHistory = it.sinclairHistory.orEmpty()
             progressAttendance = it.attendance.orEmpty()
         }
+        if (!ok) loadError = "Nie udało się wczytać postępów i brak danych offline."
         loading = false
     }
 
@@ -275,6 +305,14 @@ fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (model.loading && model.logs.isEmpty()) {
                 SkeletonList()
+            } else if (model.logs.isEmpty() && model.loadError != null) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Nie udało się wczytać historii", fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                        Text(model.loadError ?: "", color = MaterialTheme.colorScheme.error)
+                        Button(onClick = { model.loadLogs() }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = Pill) { Text("Spróbuj ponownie") }
+                    }
+                }
             } else if (model.logs.isEmpty()) {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -5,16 +5,20 @@ pub(super) struct EventBody {
     pub(super) name: Option<String>,
     pub(super) kind: Option<String>,
     pub(super) starts_at: Option<String>,
-    pub(super) ends_at: Option<String>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) ends_at: Option<Option<String>>,
     pub(super) location: Option<String>,
     pub(super) organizer: Option<String>,
     pub(super) description: Option<String>,
-    pub(super) url: Option<String>,
-    pub(super) registration_deadline: Option<String>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) url: Option<Option<String>>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) registration_deadline: Option<Option<String>>,
     pub(super) categories: Option<String>,
     pub(super) status: Option<String>,
     pub(super) visibility: Option<String>,
-    pub(super) group_id: Option<Uuid>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) group_id: Option<Option<Uuid>>,
     /// Wybrani zawodnicy przy visibility='selected' (widzą zawody przed
     /// zgłoszeniem). Brak pola przy edycji = lista bez zmian.
     pub(super) audience_athlete_ids: Option<Vec<Uuid>>,
@@ -71,7 +75,7 @@ pub(super) fn validate_event(
             .with_timezone(&chrono_tz::Europe::Warsaw)
             .date_naive();
         let raw_ends = match &body.ends_at {
-            Some(_) => optional_datetime(&body.ends_at, "Data do")?,
+            Some(value) => optional_datetime(value, "Data do")?,
             None => existing.and_then(|e| e.ends_at),
         };
         let ends_at = raw_ends.map(|ends| {
@@ -81,7 +85,7 @@ pub(super) fn validate_event(
         (warsaw_midnight(start_date), ends_at)
     } else {
         let ends_at = match &body.ends_at {
-            Some(_) => optional_datetime(&body.ends_at, "Koniec")?,
+            Some(value) => optional_datetime(value, "Koniec")?,
             None => existing.and_then(|e| e.ends_at),
         };
         (starts_at, ends_at)
@@ -94,7 +98,7 @@ pub(super) fn validate_event(
         ));
     }
     let registration_deadline = match &body.registration_deadline {
-        Some(_) => optional_datetime(&body.registration_deadline, "Termin zgłoszeń")?,
+        Some(value) => optional_datetime(value, "Termin zgłoszeń")?,
         None => existing.and_then(|e| e.registration_deadline),
     };
     if let Some(deadline) = registration_deadline {
@@ -130,16 +134,20 @@ pub(super) fn validate_event(
             "Nieznana widoczność wydarzenia".into(),
         ));
     }
-    let group_id = body.group_id.or_else(|| existing.and_then(|e| e.group_id));
+    let group_id = match body.group_id {
+        Some(group_id) => group_id,
+        None => existing.and_then(|e| e.group_id),
+    };
     if visibility == "group" && group_id.is_none() {
         return Err(AppError::validation(
             "Widoczność grupowa wymaga wybrania grupy".into(),
         ));
     }
-    let url = match body.url.as_deref().map(str::trim) {
+    let url = match &body.url {
         None => existing.and_then(|e| e.url.clone()),
-        Some("") => None,
-        Some(raw) => Some(validate::https_url(raw)?),
+        Some(None) => None,
+        Some(Some(raw)) if raw.trim().is_empty() => None,
+        Some(Some(raw)) => Some(validate::https_url(raw)?),
     };
     Ok(EventInput {
         name,

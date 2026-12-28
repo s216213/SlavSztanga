@@ -1,9 +1,7 @@
 package pl.cksslavia.slavsztanga.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.ui.draw.rotate
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,6 +72,8 @@ import pl.cksslavia.slavsztanga.push.NotificationDeepLink
 @Composable
 fun NotificationBell(onClick: () -> Unit, audience: String = "athlete", model: InboxViewModel = hiltViewModel()) {
     LaunchedEffect(audience) { model.load(audience = audience) }
+    // Wstecz zamyka skrzynkę, nie aplikację (gdy jest dokąd wrócić).
+    BackHandler(enabled = showBack) { onBack() }
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
         BadgedBox(
             badge = {
@@ -100,8 +100,8 @@ fun InboxScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val haptics = LocalHapticFeedback.current
     val snackbar = remember { SnackbarHostState() }
-    var filter by remember { mutableStateOf("all") }
-    var tab by remember { mutableStateOf("inbox") }
+    var filter by rememberSaveable { mutableStateOf("all") }
+    var tab by rememberSaveable { mutableStateOf("inbox") }
     val todayOpen = rememberSectionOpen("inbox-Dziś")
     val yesterdayOpen = rememberSectionOpen("inbox-Wczoraj")
     val earlierOpen = rememberSectionOpen("inbox-Wcześniejsze")

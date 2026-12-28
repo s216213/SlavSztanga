@@ -33,7 +33,9 @@ export function AthletesScreen() {
   if (!rows) return <Pending />;
   const needle = query.trim().toLowerCase();
   const myId = session.user?.id;
-  const filtered = rows.filter((row) =>
+  const isSuperadmin = session.user?.role === "superadmin";
+  const visibleRows = rows.filter((row) => isSuperadmin || !row.hidden);
+  const filtered = visibleRows.filter((row) =>
     filter === "mine" ? row.coach_id === myId
     : filter === "no-record" ? classifiedIds != null && !classifiedIds.has(row.user_id)
     : true,
@@ -51,19 +53,18 @@ export function AthletesScreen() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black tracking-tight">{t.athletes}</h1>
-          <p className="mt-1 text-sm text-mute">{rows.length} pod Twoją opieką</p>
+          <p className="mt-1 text-sm text-mute">{visibleRows.length} pod Twoją opieką</p>
         </div>
         <Button onClick={() => setShowNew(true)}>
           <Icon name="plus" /> {t.newAthlete}
         </Button>
       </div>
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filtr zawodników">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtr zawodników">
         {([["mine", "Moi"], ["club", "Cały klub"], ["no-record", "Bez rekordu"]] as const).map(([key, label]) => (
           <button
             key={key}
             type="button"
-            role="tab"
-            aria-selected={filter === key}
+            aria-pressed={filter === key}
             onClick={() => setFilter(key)}
             className={`min-h-12 rounded-full px-5 text-sm font-bold transition-colors duration-200 ${filter === key ? "bg-accent text-on-accent" : "border border-line bg-card text-mute hover:text-paper"}`}
           >
@@ -78,10 +79,10 @@ export function AthletesScreen() {
       </div>
       {visible.length === 0 ? (
         <Empty
-          title={rows.length === 0 ? "Brak zawodników" : "Nikt nie pasuje do wyszukiwania"}
-          text={rows.length === 0 ? "Dodaj pierwszego zawodnika, aby rozpisywać mu plany." : "Zmień frazę — szukamy po nazwisku, loginie, grupie i klubie."}
-          action={rows.length === 0 ? undefined : "Wyczyść wyszukiwanie"}
-          onAction={rows.length === 0 ? undefined : () => setQuery("")}
+          title={visibleRows.length === 0 ? "Brak zawodników" : "Nikt nie pasuje do wyszukiwania"}
+          text={visibleRows.length === 0 ? "Dodaj pierwszego zawodnika, aby rozpisywać mu plany." : "Zmień frazę — szukamy po nazwisku, loginie, grupie i klubie."}
+          action={visibleRows.length === 0 ? undefined : "Wyczyść wyszukiwanie"}
+          onAction={visibleRows.length === 0 ? undefined : () => setQuery("")}
         />
       ) : (
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

@@ -13,7 +13,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import pl.cksslavia.slavsztanga.data.AttendanceMe
-import pl.cksslavia.slavsztanga.data.ConfirmBody
 import pl.cksslavia.slavsztanga.data.DeviceBody
 import pl.cksslavia.slavsztanga.data.NewLog
 import pl.cksslavia.slavsztanga.data.NewSet
@@ -37,7 +36,6 @@ import pl.cksslavia.slavsztanga.data.OfflineStore
 import pl.cksslavia.slavsztanga.data.db.OutboxDao
 import pl.cksslavia.slavsztanga.data.db.OutboxEntity
 import pl.cksslavia.slavsztanga.push.PushRegistrar
-import pl.cksslavia.slavsztanga.util.adjustKg
 import pl.cksslavia.slavsztanga.util.formatKgInput
 import pl.cksslavia.slavsztanga.util.parseKg
 import java.io.IOException
@@ -72,7 +70,7 @@ sealed interface TodayState {
 
 @HiltViewModel
 class TodayViewModel @Inject constructor(
-    private val api: SlavApi,
+    internal val api: SlavApi,
     private val outbox: OutboxDao,
     private val offline: OfflineStore,
     private val gson: Gson,
@@ -89,6 +87,11 @@ class TodayViewModel @Inject constructor(
     var candidates by mutableStateOf<List<PrCandidate>>(emptyList())
     var pending by mutableIntStateOf(0)
     var conflicts by mutableIntStateOf(0)
+    /** Wpisy kolejki z błędem trwałym bieżącego konta (błąd + usuń). */
+    var failedQueue by mutableStateOf<List<pl.cksslavia.slavsztanga.data.db.OutboxEntity>>(emptyList())
+    fun deleteFailedQueue(clientId: String) {
+        viewModelScope.launch { offline.deleteFailed(clientId) }
+    }
     var lastUpdatedAt by mutableStateOf<Long?>(null)
     var fromCache by mutableStateOf(false)
     var weekSessions by mutableStateOf<List<ScheduleSession>>(emptyList())
@@ -120,6 +123,7 @@ class TodayViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { offline.conflictFlow().collect { conflicts = it } }
+        viewModelScope.launch { offline.failedFlow().collect { failedQueue = it } }
         viewModelScope.launch { offline.lastUpdatedFlow().collect { lastUpdatedAt = it } }
         registerPush()
         refresh()
@@ -343,50 +347,12 @@ class TodayViewModel @Inject constructor(
         }
     }
 
-    fun step(item: Int, set: Int, steps: Int) {
-        patchSet(item, set) { row ->
-            row.copy(weightText = formatKgInput(adjustKg(parseKg(row.weightText) ?: 0.0, steps)))
-        }
-    }
-
-    fun addSet(item: Int) {
-        drafts.getOrNull(item)?.let { markEdited(it.item.itemId) }
-        drafts = drafts.mapIndexed { index, draft ->
-            if (index != item) draft
-            else {
-                val last = draft.sets.lastOrNull()
-                draft.copy(
-                    sets = draft.sets + SetDraft(
-                        last?.repsText ?: draft.item.reps.toString(),
-                        last?.weightText ?: "",
-                    ),
-                )
-            }
-        }
-    }
-
-    fun skipExercise(item: Int) {
-        drafts.getOrNull(item)?.let { markEdited(it.item.itemId) }
-        drafts = drafts.mapIndexed { index, draft ->
-            if (index != item) draft
-            else draft.copy(sets = draft.sets.map { it.copy(outcome = SetOutcome.SKIPPED) })
-        }
-    }
-
-    fun patchSet(item: Int, set: Int, block: (SetDraft) -> SetDraft) {
-        drafts.getOrNull(item)?.let { markEdited(it.item.itemId) }
-        drafts = drafts.mapIndexed { index, draft ->
-            if (index != item) draft
-            else draft.copy(sets = draft.sets.mapIndexed { inner, row -> if (inner == set) block(row) else row })
-        }
-    }
-
     private fun setSaveState(itemId: String, state: ItemSaveState, message: String?) {
         saveStates = saveStates + (itemId to state)
         saveMessages = if (message == null) saveMessages - itemId else saveMessages + (itemId to message)
     }
 
-    private fun markEdited(itemId: String) {
+    internal fun markEdited(itemId: String) {
         val state = saveStates[itemId] ?: return
         if (state == ItemSaveState.SAVED || state == ItemSaveState.SAVED_OFFLINE || state == ItemSaveState.ERROR) {
             setSaveState(itemId, ItemSaveState.IDLE, null)
@@ -503,10 +469,4 @@ class TodayViewModel @Inject constructor(
         }
     }
 
-    fun confirm(candidate: PrCandidate) {
-        viewModelScope.launch {
-            runCatching { api.confirm(ConfirmBody(candidate.logSetId)) }.getOrNull()
-            candidates = candidates.filter { it.logSetId != candidate.logSetId }
-        }
-    }
 }

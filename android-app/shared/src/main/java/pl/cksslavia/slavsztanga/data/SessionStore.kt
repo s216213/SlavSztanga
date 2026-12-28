@@ -55,6 +55,13 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     }
     private val accessState = MutableStateFlow(prefs.getString("access", null))
     private val mustState = MutableStateFlow(prefs.getBoolean("must", false))
+    private val userIdState = MutableStateFlow(prefs.getString("user_id", null))
+    /** Bieżące konto jako strumień — kolejka offline przełącza się z kontem. */
+    val userIdFlow = userIdState.asStateFlow()
+    private val roleState = MutableStateFlow(prefs.getString("role", null))
+    /** Rola konta z logowania (np. superadmin nie wchodzi do apki trenera). */
+    val roleFlow = roleState.asStateFlow()
+    fun role(): String? = prefs.getString("role", null)
     val access = accessState.asStateFlow()
     val mustChange = mustState.asStateFlow()
 
@@ -77,13 +84,14 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         prefs.edit().putString("push_token", token).commit()
     }
 
-    fun save(accessToken: String, refreshToken: String, must: Boolean, userId: String? = null) {
+    fun save(accessToken: String, refreshToken: String, must: Boolean, userId: String? = null, role: String? = null) {
         val editor = prefs.edit()
             .putString("access", accessToken)
             .putString("refresh", refreshToken)
             .putBoolean("must", must)
         // Odświeżenie tokenu nie zna userId i nie może go kasować.
-        if (userId != null) editor.putString("user_id", userId)
+        if (userId != null) { editor.putString("user_id", userId); userIdState.value = userId }
+        if (role != null) { editor.putString("role", role); roleState.value = role }
         // commit(), nie apply(): rotacja refresh tokenu musi przetrwać
         // natychmiastowe zabicie procesu (np. aktualizację aplikacji).
         // Zapis asynchroniczny mógł zostawić stary, już unieważniony token,
@@ -95,6 +103,8 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
 
     fun clear() {
         prefs.edit().clear().commit()
+        userIdState.value = null
+        roleState.value = null
         accessState.value = null
         mustState.value = false
     }

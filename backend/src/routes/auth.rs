@@ -24,17 +24,20 @@ pub fn router() -> Router<AppState> {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct LoginBody {
     login: String,
     password: String,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RefreshBody {
     refresh_token: Option<String>,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct PasswordBody {
     /// Wymagane tylko przy zwykłej zmianie hasła. Przy wymuszonej zmianie
     /// hasła tymczasowego (must_change_password) nie jest potrzebne —
@@ -85,6 +88,9 @@ async fn login(
     // zablokowane konto odpowiadałoby szybciej niż złe hasło.
     let password_ok = auth::verify_password(body.password.trim(), &user.password_hash);
     if !password_ok || user.blocked || auth::user_archived(&state, user.id).await? {
+        return Err(AppError::InvalidCredentials);
+    }
+    if user.must_change_password && auth::temp_password_expired(&state, user.id).await? {
         return Err(AppError::InvalidCredentials);
     }
     // Tryb konserwacji: loguje się tylko superadmin (middleware puszcza
@@ -162,19 +168,22 @@ async fn change_password(
         }
     }
     let forced = user.must_change_password;
-    crate::accounts::set_password(&state, user.id, new_password, false).await?;
+    if forced && auth::temp_password_expired(&state, user.id).await? {
+        return Err(AppError::InvalidCredentials);
+    }
+    crate::accounts::set_password_audited(
+        &state,
+        user.id,
+        new_password,
+        false,
+        actor.id,
+        "change_password",
+    )
+    .await?;
     let user = auth::load_user_by_id(&state, actor.id).await?;
     let access = auth::issue_access(&state, &user)?;
     let refresh = auth::issue_refresh(&state, user.id, Uuid::new_v4()).await?;
-    crate::access::audit(
-        &state,
-        actor.id,
-        "change_password",
-        "user",
-        Some(actor.id),
-        serde_json::json!({"forced": forced}),
-    )
-    .await?;
+    let _ = forced;
     Ok(session_response(&state, &user, access, refresh))
 }
 

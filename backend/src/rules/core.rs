@@ -189,7 +189,10 @@ pub fn round2(value: f64) -> f64 {
 
 /// Ciężar wyliczony z procentu rekordu: pełne kg, zawsze w górę.
 pub fn ceil_kg(value: f64) -> f64 {
-    value.ceil()
+    // Błąd reprezentacji (np. 70% ze 90 kg = 63.00000000001) nie może
+    // podbijać ciężaru o cały kilogram.
+    let epsilon = 1e-9 * value.abs().max(1.0);
+    (value - epsilon).ceil()
 }
 
 pub fn round3(value: f64) -> f64 {
@@ -277,5 +280,18 @@ pub fn attendance_summary(
         full_week: has_full_week(&map),
         last_present: marks.iter().filter(|mark| mark.1).map(|mark| mark.0).max(),
         last_marked: marks.iter().map(|mark| mark.0).max(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ceil_kg;
+
+    #[test]
+    fn ceil_kg_ignores_float_noise_at_integer_boundary() {
+        assert_eq!(ceil_kg(63.00000000001), 63.0);
+        assert_eq!(ceil_kg(63.0), 63.0);
+        assert_eq!(ceil_kg(63.2), 64.0);
+        assert_eq!(ceil_kg(0.7 * 90.0), 63.0);
     }
 }

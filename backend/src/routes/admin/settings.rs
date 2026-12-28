@@ -113,6 +113,10 @@ pub(super) async fn load_settings(state: &AppState) -> Result<Value, AppError> {
     )?;
     let mut map = serde_json::Map::new();
     for (key, value) in rows {
+        // Markery seeda to stan wewnętrzny, nie ustawienie platformy.
+        if key.starts_with("seed:") {
+            continue;
+        }
         map.insert(key, value.0);
     }
     Ok(Value::Object(map))

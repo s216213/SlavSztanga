@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { tabListKeyDown } from "@/components/tabs";
 import { useSearchParams } from "next/navigation";
 import { Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -26,7 +27,7 @@ export function PerformanceScreen() {
   const [tab, setTab] = useState<Tab>(paramTab === "starts" || paramTab === "weigh" ? paramTab : "stats");
 
   useEffect(() => {
-    if (staff) api<Athlete[]>("/athletes").then(setAthletes).catch(() => setAthletes([]));
+    if (staff) api<Athlete[]>("/athletes").then((rows) => setAthletes(rows.filter((row) => !row.hidden))).catch(() => setAthletes([]));
   }, [staff]);
 
   const athleteId = paramAthlete ?? picked ?? session.athlete?.user_id ?? athletes[0]?.user_id ?? null;
@@ -60,20 +61,22 @@ export function PerformanceScreen() {
           href={staff ? "/athletes/new" : undefined} action={staff ? "Dodaj zawodnika" : undefined} />
       ) : (
         <>
-          <div className="scrollbar-none flex gap-2 overflow-x-auto" role="tablist" aria-label="Postępy">
+          <div className="scrollbar-none flex gap-2 overflow-x-auto" role="tablist" onKeyDown={tabListKeyDown} aria-label="Postępy">
             {tabs.map((item) => (
-              <button key={item.id} type="button" role="tab" aria-selected={active === item.id} onClick={() => setTab(item.id)}
+              <button key={item.id} type="button" role="tab" aria-selected={active === item.id} tabIndex={active === item.id ? 0 : -1} onClick={() => setTab(item.id)}
                 className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-semibold ${active === item.id ? "bg-accent text-on-accent" : "border border-line text-mute hover:text-paper"}`}>
                 {item.label}
               </button>
             ))}
           </div>
+          <div role="tabpanel" aria-label="Wybrana sekcja postępów">
           {active === "stats" ? <StatsSection key={`stats-${athleteId}`} athleteId={athleteId} /> : null}
           {active === "starts" ? <StartsSection key={`starts-${athleteId}`} athleteId={athleteId} canEdit={staff} /> : null}
           {active === "weigh" ? (
             <WeighInSection key={`weigh-${athleteId}`} athleteId={athleteId} own={own || !staff}
               category={athlete?.weight_category ?? session.athlete?.weight_category ?? null} />
           ) : null}
+          </div>
         </>
       )}
     </div>

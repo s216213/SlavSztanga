@@ -42,24 +42,40 @@ export default function ArchivePage() {
   const [achievements, setAchievements] = useState<ArchivedAchievement[]>([]);
   const [purgeOpen, setPurgeOpen] = useState(false);
   const [purging, setPurging] = useState(false);
+  // Sekcje, których nie udało się wczytać: licznik jest wtedy dolnym
+  // oszacowaniem („co najmniej"), a nie fałszywie dokładną liczbą.
+  const [failedSections, setFailedSections] = useState<string[]>([]);
 
   function load() {
-    return Promise.all([
-      api<PlanListItem[]>("/plans?archived=true"),
-      api<{ users: User[] }>("/admin/users?archived=true").catch(() => ({ users: [] as User[] })),
-      api<Exercise[]>("/exercises?include_archived=true"),
-      api<Tag[]>("/tags?include_archived=true"),
-      api<{ assignments: Assignment[] }>("/assignments?archived=true").catch(() => ({ assignments: [] as Assignment[] })),
-      api<{ achievements: ArchivedAchievement[] }>("/admin/achievements?include_archived=true").catch(() => ({
-        achievements: [] as ArchivedAchievement[],
-      })),
-    ]).then(([nextPlans, nextUsers, nextExercises, nextTags, nextAssignments, nextAchievements]) => {
-      setPlans(nextPlans);
-      setUsers(nextUsers.users);
-      setExercises(nextExercises.filter((item) => item.archived));
-      setTags(nextTags.filter((item) => item.archived));
-      setAssignments(nextAssignments.assignments);
-      setAchievements(nextAchievements.achievements.filter((item) => item.archived));
+    const sections = [
+      ["plany", () => api<PlanListItem[]>("/plans?archived=true")],
+      ["konta", () => api<{ users: User[] }>("/admin/users?archived=true")],
+      ["ćwiczenia", () => api<Exercise[]>("/exercises?include_archived=true")],
+      ["tagi", () => api<Tag[]>("/tags?include_archived=true")],
+      ["przypisania", () => api<{ assignments: Assignment[] }>("/assignments?archived=true")],
+      ["osiągnięcia", () => api<{ achievements: ArchivedAchievement[] }>("/admin/achievements?include_archived=true")],
+    ] as const;
+    return Promise.allSettled(sections.map(([, run]) => run())).then((results) => {
+      const failed: string[] = [];
+      results.forEach((result, index) => {
+        if (result.status === "rejected") failed.push(sections[index][0]);
+      });
+      setFailedSections(failed);
+      const value = <T,>(index: number, fallback: T): T =>
+        results[index].status === "fulfilled" ? (results[index].value as T) : fallback;
+      setPlans(value<PlanListItem[]>(0, []));
+      setUsers(value<{ users: User[] }>(1, { users: [] }).users);
+      setExercises(value<Exercise[]>(2, []).filter((item) => item.archived));
+      setTags(value<Tag[]>(3, []).filter((item) => item.archived));
+      setAssignments(value<{ assignments: Assignment[] }>(4, { assignments: [] }).assignments);
+      setAchievements(
+        value<{ achievements: ArchivedAchievement[] }>(5, { achievements: [] }).achievements.filter(
+          (item) => item.archived,
+        ),
+      );
+      if (failed.length === sections.length) {
+        throw new Error("Nie udało się wczytać archiwum.");
+      }
     });
   }
 
@@ -108,6 +124,8 @@ export default function ArchivePage() {
   }
 
   function deleteButton(kind: string, id: string, label: string) {
+    // Trwałe usuwanie wyłącznie superadmin (jak „Usuń wszystko").
+    if (!isSuperadmin) return null;
     return (
       <Button
         tone="danger"
@@ -134,7 +152,8 @@ export default function ArchivePage() {
   if (!plans && !error) return <Pending />;
   if (!plans) return <Banner kind="error">{error}</Banner>;
   const total = plans.length + users.length + exercises.length + tags.length + assignments.length + achievements.length;
-  const empty = total === 0;
+  const incomplete = failedSections.length > 0;
+  const empty = total === 0 && !incomplete;
   const breakdown = [
     ["konta", users.length],
     ["plany", plans.length],
@@ -151,7 +170,7 @@ export default function ArchivePage() {
         hint="Zarchiwizowane dane da się przywrócić albo usunąć na stałe (tylko superadmin)."
         action={
           isSuperadmin ? (
-            <Button tone="danger" disabled={empty} onClick={() => setPurgeOpen(true)}>
+            <Button tone="danger" disabled={empty || incomplete} onClick={() => setPurgeOpen(true)}>
               <Icon name="trash" />
               Usuń wszystko
             </Button>
@@ -176,6 +195,19 @@ export default function ArchivePage() {
           </div>
           <Button tone="line" onClick={() => setError(null)}>
             Zamknij
+          </Button>
+        </div>
+      ) : null}
+      {incomplete ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <Banner kind="warn">
+              Nie udało się wczytać części archiwum ({failedSections.join(", ")}). Widocznych pozycji: co
+              najmniej {total} — licznik może być wyższy. „Usuń wszystko” jest wstrzymane do pełnego wczytania.
+            </Banner>
+          </div>
+          <Button tone="line" onClick={() => void load().catch((err: unknown) => setError(err instanceof Error ? err.message : t.error))}>
+            Spróbuj ponownie
           </Button>
         </div>
       ) : null}

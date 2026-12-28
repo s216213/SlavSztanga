@@ -54,6 +54,29 @@ object SyncLogic {
     fun isConflictError(lastError: String?): Boolean =
         lastError?.startsWith("conflict:") == true
 
+    fun isInvalidError(lastError: String?): Boolean =
+        lastError?.startsWith("invalid:") == true
+
+    /** Wpis z błędem trwałym nie wysyła się sam ponownie — czeka na usunięcie. */
+    fun isBlockedError(lastError: String?): Boolean = !lastError.isNullOrBlank()
+
+    /** Czytelna etykieta rodzaju wpisu kolejki (lista błędów offline). */
+    fun kindLabel(kind: String): String = when (kind) {
+        "log" -> "Wpis treningu"
+        "plan_save" -> "Zapis planu"
+        "plan_assign" -> "Przypisanie planu"
+        "attendance" -> "Obecność"
+        else -> "Wpis kolejki"
+    }
+
+    /** Komunikat błędu bez technicznego prefiksu conflict:/invalid:. */
+    fun errorLabel(lastError: String?): String = when {
+        lastError.isNullOrBlank() -> "Nie udało się wysłać wpisu."
+        isInvalidError(lastError) -> lastError.removePrefix("invalid:")
+        isConflictError(lastError) -> lastError.removePrefix("conflict:")
+        else -> lastError
+    }
+
     /**
      * Etykieta paska stanu: null = nie pokazuj (online i pusta kolejka).
      * [updatedLabel] to np. "14:32" ostatniej synchronizacji danych.

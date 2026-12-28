@@ -45,6 +45,7 @@ struct PreparedAccount {
     must_change_password: bool,
     has_athlete_profile: bool,
     temp_password_enc: Option<String>,
+    temp_password_expires_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 fn prepare_account(account: NewAccount) -> Result<PreparedAccount, AppError> {
@@ -78,6 +79,7 @@ fn prepare_account(account: NewAccount) -> Result<PreparedAccount, AppError> {
         must_change_password: account.must_change_password,
         has_athlete_profile: account.has_athlete_profile,
         temp_password_enc: None,
+        temp_password_expires_at: None,
     })
 }
 
@@ -88,8 +90,8 @@ async fn insert_user_tx(tx: &mut Tx<'_>, account: &PreparedAccount) -> Result<Us
         UserRow,
         r#"insert into users
            (login, password_hash, display_name, role, sex, must_change_password, has_athlete_profile,
-            temp_password_enc)
-           values ($1, $2, $3, $4, $5, $6, $7, $8)
+            temp_password_enc, temp_password_expires_at)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
            returning id, login, password_hash, display_name, role, sex,
                      must_change_password, blocked, session_version, has_athlete_profile, hidden"#,
         account.login,
@@ -99,7 +101,8 @@ async fn insert_user_tx(tx: &mut Tx<'_>, account: &PreparedAccount) -> Result<Us
         account.sex,
         account.must_change_password,
         account.has_athlete_profile,
-        account.temp_password_enc
+        account.temp_password_enc,
+        account.temp_password_expires_at
     )?;
     Ok(row)
 }
@@ -138,6 +141,7 @@ pub async fn create_account(
         // Hasło tymczasowe do podejrzenia przez superadmina — tylko szyfrogram.
         prepared.temp_password_enc =
             Some(crate::temp_password::encrypt(&state.config, &plaintext)?);
+        prepared.temp_password_expires_at = Some(temp_password_expiry());
     }
     let mut tx = state.pool.begin().await?;
     let user = insert_user_tx(&mut tx, &prepared).await?;
@@ -187,6 +191,11 @@ pub async fn create_account(
     Ok(user)
 }
 
+/// Hasło tymczasowe żyje 7 dni od utworzenia/resetu.
+pub fn temp_password_expiry() -> chrono::DateTime<chrono::Utc> {
+    chrono::Utc::now() + chrono::Duration::days(7)
+}
+
 pub async fn set_password(
     state: &AppState,
     user_id: Uuid,
@@ -207,22 +216,96 @@ pub async fn set_password(
     } else {
         None
     };
-    dbq!(
+    let mut tx = state.pool.begin().await?;
+    set_password_tx(
+        &mut tx,
+        state,
+        user_id,
+        &hash,
+        must_change,
+        temp_password_enc,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Zmiana hasła + unieważnienie sesji w transakcji wywołującego
+/// (audyt w tej samej transakcji: albo wszystko, albo nic).
+pub async fn set_password_tx(
+    tx: &mut Tx<'_>,
+    _state: &AppState,
+    user_id: Uuid,
+    hash: &str,
+    must_change: bool,
+    temp_password_enc: Option<String>,
+) -> Result<(), AppError> {
+    let expires = must_change.then(temp_password_expiry);
+    let updated = dbq!(
         execute,
-        pool & state.pool,
+        tx tx,
         r#"update users
            set password_hash = $2,
                must_change_password = $3,
                temp_password_enc = $4,
+               temp_password_expires_at = $5,
                session_version = session_version + 1,
                updated_at = now()
            where id = $1"#,
         user_id,
         hash,
         must_change,
-        temp_password_enc
+        temp_password_enc,
+        expires
     )?;
-    auth::revoke_all(state, user_id).await?;
+    if updated.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    auth::revoke_all_tx(tx, user_id).await?;
+    Ok(())
+}
+
+/// Jak set_password, ale w transakcji z audytem wywołującego.
+pub async fn set_password_audited(
+    state: &AppState,
+    user_id: Uuid,
+    password: &str,
+    must_change: bool,
+    actor_id: Uuid,
+    action: &str,
+) -> Result<(), AppError> {
+    let password = password.trim();
+    if !auth::password_ok(password) {
+        return Err(AppError::validation(
+            "Hasło ma mieć 10–128 znaków, w tym literę i cyfrę".into(),
+        ));
+    }
+    let hash = hash_password(password)?;
+    let temp_password_enc = if must_change {
+        Some(crate::temp_password::encrypt(&state.config, password)?)
+    } else {
+        None
+    };
+    let mut tx = state.pool.begin().await?;
+    set_password_tx(
+        &mut tx,
+        state,
+        user_id,
+        &hash,
+        must_change,
+        temp_password_enc,
+    )
+    .await?;
+    crate::access::audit_tx(
+        &mut tx,
+        actor_id,
+        action,
+        "user",
+        Some(user_id),
+        serde_json::json!({}),
+    )
+    .await?;
+    tx.commit().await?;
     Ok(())
 }
 

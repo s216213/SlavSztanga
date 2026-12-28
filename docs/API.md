@@ -1,6 +1,6 @@
 # API
 
-Kontrakt jest w [openapi.yaml](openapi.yaml) (wersja 1.9.0). Prefiks: `/api/v1`. Błędy: `{ "error": "...", "code": "..." }`.
+Kontrakt jest w [openapi.yaml](openapi.yaml) (wersja 1.9.49, zakresowy — główne ścieżki). Prefiks: `/api/v1`. Błędy: `{ "error": "...", "code": "..." }`.
 
 `code` pojawia się przy blokadzie (`blocked`) i wymuszonej zmianie hasła (`password_change_required`).
 
@@ -37,9 +37,15 @@ Nagłówek: `Authorization: Bearer <access>`. Web wysyła ciasteczko (`credentia
 - urządzenia: `/devices`
 - superadmin: `/admin/users`, `/admin/audit`, `/admin/stats`, `/admin/settings`, `/admin/achievements`, `/admin/export`, `/admin/devices`, `/admin/notifications/test`
 - zawody i wydarzenia: `/events`, `/events/mine`, `/events/{id}/entries`, `/events/{id}/confirm`
-- plan startu (etap 2): `GET /events/{id}/start-plans` (trener: wszyscy zgłoszeni; zawodnik: tylko własny, z podpowiedziami prób z rekordów i formy), `PUT /events/{id}/entries/{athlete_id}/start-plan` (tylko trener; rozgrzewka + maks. 3 próby na bój, gryf 15/20 kg, zaciski; pierwsza próba aktualizuje deklarację, zawodnik dostaje powiadomienie personalne)
+- plan startu (etap 2): `GET /events/{id}/start-plans` (trener: wszyscy zgłoszeni; zawodnik: tylko własny, z podpowiedziami prób z rekordów i formy), `PUT /events/{id}/entries/{athlete_id}/start-plan` (tylko trener; maks. 3 próby na bój (bez planu rozgrzewki — usunięty w 1.8.8), gryf 15/20 kg, zaciski; pierwsza próba aktualizuje deklarację, zawodnik dostaje powiadomienie personalne)
 - automatyczna progresja (etap 2): `POST /progression/generate` (trener; propozycje z zaliczonych/nieudanych serii dziennika z 14 dni, bez zmiany planu), `GET /progression/proposals?status=pending|accepted|rejected|all`, `POST /progression/proposals/{id}/accept` (stosuje ciężar w przypisaniach zawodnika na najbliższe 7 dni przez klonowanie planu), `POST /progression/proposals/{id}/reject`
 - raport miesięczny (pozycja 8): `GET /athletes/{id}/monthly-report/summary?month=RRRR-MM` (podgląd: frekwencja, rekordy, Sinclair, objętość tygodniowa, top ćwiczenia) i `GET /athletes/{id}/monthly-report?month=RRRR-MM` (PDF generowany na backendzie, `application/pdf` jako załącznik, pobranie audytowane); dostęp: zawodnik, jego trener albo superadmin, miesiąc przyszły odrzucany
+- zgłoszenia rekordów: `/record-submissions` (zawodnik zgłasza, trener akceptuje/odrzuca)
+- treningi dodatkowe poza planami: `/sessions/extra`, własne sesje: `/sessions/own`
+- wyszukiwanie: `GET /search`; historia startów: `GET /athletes/{id}/starts`
+- trener: `GET /coach/weekly-summary`, `GET /coach/team-sinclair`, wyciszanie powiadomień zawodnika: `/coach/muted-athletes`
+- raporty systemowe (nagłówek `x-report-token`): `POST /system/backup-report`, `POST /system/uptime-alert`
 - zdrowie procesu: `GET /health` (poza prefiksem)
+- usunięte i nieobecne w kontrakcie: gotowość/check-iny (`/readiness/*`, `POST /messages/wellbeing`), rozgrzewka w planie startu, kalkulator talerzy, timer przerwy i styl Glass jako endpointy API
 
 Harmonogram zawodnika przycina daty po stronie serwera. Trener widzi pełny zakres, chyba że wyśle `as_athlete=true`.

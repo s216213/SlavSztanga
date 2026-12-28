@@ -6,6 +6,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,6 +56,8 @@ fun OfflineBanner(
     lastUpdatedAt: Long? = null,
     athlete: Boolean = false,
     modifier: Modifier = Modifier,
+    failed: List<pl.cksslavia.slavsztanga.data.db.OutboxEntity> = emptyList(),
+    onDeleteFailed: (String) -> Unit = {},
 ) {
     // Flaga offline=false: brak bannera offline/kolejki.
     if (!LocalFeatureFlags.current.offline) return
@@ -54,7 +67,13 @@ fun OfflineBanner(
     val updatedLabel = lastUpdatedAt?.takeIf { it > 0 }?.let {
         SimpleDateFormat("HH:mm", Locale.forLanguageTag("pl")).format(Date(it))
     }
-    val label = if (athlete) {
+    var showFailed by remember { mutableStateOf(false) }
+    val failedLabel = if (failed.isNotEmpty()) {
+        "Wpisy z błędem (${failed.size}) — tapnij, aby zobaczyć i usunąć"
+    } else {
+        null
+    }
+    val label = failedLabel ?: if (athlete) {
         SyncLogic.athleteQueueLabel(pending, conflicts)
             ?: SyncLogic.statusLabel(online, pending, conflicts, updatedLabel)
     } else {
@@ -67,7 +86,7 @@ fun OfflineBanner(
         modifier = modifier,
     ) {
         if (label != null) {
-            val conflict = conflicts > 0
+            val conflict = conflicts > 0 || failed.isNotEmpty()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -75,6 +94,8 @@ fun OfflineBanner(
                     .background(
                         if (conflict) SlavTokens.BrandRed else MaterialTheme.colorScheme.surfaceVariant,
                     )
+                    .then(if (failed.isNotEmpty()) Modifier.clickable { showFailed = true } else Modifier)
+                    .heightIn(min = 48.dp)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Icon(
@@ -92,5 +113,40 @@ fun OfflineBanner(
                 )
             }
         }
+    }
+    if (showFailed && failed.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { showFailed = false },
+            title = { Text("Wpisy kolejki z błędem") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        "Te wpisy nie wyślą się same. Usuń je, jeśli nie są już potrzebne — " +
+                            "usunięcie dotyczy tylko Twojego konta na tym telefonie.",
+                        fontSize = 13.sp,
+                    )
+                    failed.forEach { entry ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(SyncLogic.kindLabel(entry.kind), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(
+                                SyncLogic.errorLabel(entry.lastError),
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 13.sp,
+                            )
+                            OutlinedButton(
+                                onClick = { onDeleteFailed(entry.clientId) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Usuń wpis") }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showFailed = false }) { Text("Zamknij") }
+            },
+        )
     }
 }

@@ -19,9 +19,19 @@ export function offlineKey(path: string, view: string | null): string {
   return `${PREFIX}${view ?? ""}:${path}`;
 }
 
-/** Tylko odczyty danych; auth i strumienie nigdy nie trafiają do cache. */
+/**
+ * Tylko odczyty danych; auth, strumienie i endpointy admina nigdy nie
+ * trafiają do cache offline (dane platformy nie zostają na urządzeniu).
+ */
 export function shouldCacheGet(path: string): boolean {
-  return !path.startsWith("/auth/") && path !== "/ws";
+  const clean = path.split("?")[0];
+  return (
+    !clean.startsWith("/auth/") &&
+    !clean.startsWith("/admin/") &&
+    clean !== "/admin" &&
+    clean !== "/ws" &&
+    !clean.startsWith("/ws/")
+  );
 }
 
 export function parseEntry(raw: string | null): OfflineEntry | null {
@@ -119,4 +129,15 @@ export function offlineTimeLabel(at: number): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+/** Wylogowanie: kasuje cache powłoki SW, żeby nic po koncie nie zostało. */
+export async function clearShellCaches(): Promise<void> {
+  if (typeof window === "undefined" || !("caches" in window)) return;
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((key) => caches.delete(key)));
+  } catch {
+    /* cache jest opcjonalny */
+  }
 }

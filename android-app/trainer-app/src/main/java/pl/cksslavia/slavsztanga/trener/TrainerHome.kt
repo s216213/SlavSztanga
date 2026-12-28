@@ -42,6 +42,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,9 +77,13 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
-    var tab by remember { mutableStateOf("day") }
-    var morePage by remember { mutableStateOf<String?>(null) }
-    var inbox by remember { mutableStateOf(false) }
+    // rememberSaveable: obrót ekranu nie resetuje zakładki ani podstrony.
+    var tab by rememberSaveable { mutableStateOf("day") }
+    var morePage by rememberSaveable { mutableStateOf<String?>(null) }
+    var inbox by rememberSaveable { mutableStateOf(false) }
+    // Podstrona kreatora (edytor/przypisywanie/szablon) ma własny pasek —
+    // wtedy pasek aplikacji chowamy, żeby nagłówek był jeden.
+    var plansSubpage by rememberSaveable { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val deepLink by DeepLinkBus.pending.collectAsState()
     LaunchedEffect(deepLink) {
@@ -101,11 +108,42 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
         }
     }
     val snackbar = remember { SnackbarHostState() }
+    val sessionRole by model.session.roleFlow.collectAsState()
     LaunchedEffect(model) {
         model.toasts.collect { message ->
             snackbar.currentSnackbarData?.dismiss()
             snackbar.showSnackbar(message)
         }
+    }
+    // Wstecz: skrzynka -> podstrona Więcej -> zakładka Dzień -> dopiero wyjście.
+    // Edytor planu ma własny BackHandler (potwierdzenie wyjścia) i wygrywa jako głębszy.
+    BackHandler(enabled = inbox || morePage != null || tab != "day") {
+        when {
+            inbox -> { inbox = false; model.refresh() }
+            tab == "more" && morePage != null -> morePage = null
+            tab != "day" -> tab = "day"
+            else -> morePage = null
+        }
+    }
+    if (sessionRole == "superadmin" || model.me?.user?.role == "superadmin") {
+        // Istniejąca sesja superadmina: apka trenera nie jest dla niego (tylko web).
+        Column(
+            Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text("Superadmin tylko w wersji webowej", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Konto superadmina działa tylko w przeglądarce. Wyloguj się tutaj i zaloguj kontem trenera, " +
+                    "albo otwórz SlavSztangę w wersji webowej.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = { model.logout() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("Wyloguj", fontWeight = FontWeight.Bold)
+            }
+        }
+        return
     }
     if (inbox) {
         InboxScreen(onBack = { inbox = false; model.refresh() }, audience = "coach")
@@ -119,7 +157,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
         )
         if (tab == "events") {
             Column(Modifier.fillMaxSize()) {
-                OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
+                OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt, failed = model.failedQueue, onDeleteFailed = model::deleteFailedQueue)
                 Box(Modifier.weight(1f)) {
                     EventsScreen(
                 trainer = true,
@@ -133,13 +171,32 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
+              if (!(tab == "plans" && plansSubpage)) {
                 TopAppBar(
                     modifier = Modifier.premiumBarEdge(top = false),
+                    // Jeden nagłówek: pasek pokazuje bieżącą zakładkę/podstronę,
+                    // zakładki nie dokładają własnego wielkiego tytułu.
                     title = {
                         Column {
-                            Text("SlavSztanga Trener", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                            Text(
+                                when {
+                                    tab == "more" && morePage != null -> morePageTitle(morePage)
+                                    tab == "day" -> "Dzień"
+                                    tab == "athletes" -> "Zawodnicy"
+                                    tab == "plans" -> "Plany"
+                                    else -> "Więcej"
+                                },
+                                fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
+                            )
                             model.me?.user?.displayName?.let {
                                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        if (tab == "more" && morePage != null) {
+                            IconButton(onClick = { morePage = null }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć do kategorii")
                             }
                         }
                     },
@@ -154,6 +211,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 )
+              }
             },
             bottomBar = {
                 SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
@@ -161,7 +219,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
         ) { padding ->
             if (tab == "plans") {
                 Box(Modifier.fillMaxSize().padding(padding)) {
-                    PlanCreatorRoot()
+                    PlanCreatorRoot(onSubpageChange = { plansSubpage = it })
                 }
                 return@Scaffold
             }
@@ -175,7 +233,17 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item {
-                        OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt)
+                        OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt, failed = model.failedQueue, onDeleteFailed = model::deleteFailedQueue)
+                    }
+                    model.loadError?.let { error ->
+                        item {
+                            EmptyState(
+                                Icons.Filled.CalendarMonth,
+                                "Część danych się nie wczytała",
+                                error,
+                                "Odśwież",
+                            ) { model.refresh() }
+                        }
                     }
                     item { Spacer(Modifier.height(4.dp)) }
                     if (model.loading && model.dashboard == null) {
@@ -303,3 +371,22 @@ internal fun kg(value: Double?): String =
 // ---------------------------------------------------------------------------
 // Dzień trenera
 // ---------------------------------------------------------------------------
+
+/** Tytuł podstrony „Więcej” w jedynym pasku aplikacji trenera. */
+internal fun morePageTitle(page: String?): String = when (page) {
+    "ranking" -> "Ranking Sinclair"
+    "achievements" -> "Osiągnięcia zawodników"
+    "dictionary" -> "Słownik ćwiczeń"
+    "attendance" -> "Obecność"
+    "extra" -> "Treningi dodatkowe"
+    "schedule" -> "Harmonogram treningów"
+    "club" -> "Panel klubu"
+    "groups" -> "Grupy"
+    "progression" -> "Progresja"
+    "report" -> "Raport miesięczny"
+    "weekly" -> "Podsumowanie tygodnia"
+    "announcement" -> "Ogłoszenie do zawodników"
+    "appearance" -> "Wygląd"
+    "profile" -> "Profil i aplikacja"
+    else -> "Więcej"
+}

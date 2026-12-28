@@ -54,7 +54,7 @@ pub async fn auto_absence_run_at(
             }
             sessions += 1;
             let (session_marked, session_notified) =
-                mark_auto_absences(state, &schedule, date).await?;
+                mark_auto_absences(state, &schedule, date, weekday).await?;
             marked += session_marked;
             notified += session_notified;
         }
@@ -75,9 +75,11 @@ async fn mark_auto_absences(
     state: &AppState,
     schedule: &ScheduleRow,
     date: NaiveDate,
+    weekday: i16,
 ) -> Result<(i64, i64), AppError> {
     // Zawodnicy klubu (i grupy, jeśli wpis grupowy) bez obecności
-    // i bez dziennika na ten dzień.
+    // i bez dziennika na ten dzień — tylko ci, którzy tego dnia mają
+    // trening: dzień treningowy profilu albo przypisany plan na ten dzień.
     let missing = dbq!(
         fetch_all,
         pool & state.pool,
@@ -90,6 +92,13 @@ async fn mark_auto_absences(
                   or exists (select 1 from athlete_groups ag
                              where ag.athlete_id = a.user_id and ag.group_id = $2))
              and u.blocked = false and u.archived_at is null and u.hidden = false
+             and ((',' || a.training_days || ',') like '%,' || $4 || ',%'
+                  or exists (select 1 from plan_assignments pa
+                             join plans p on p.id = pa.plan_id and p.archived_at is null
+                             where pa.athlete_id = a.user_id
+                               and pa.assigned_date = $3
+                               and pa.archived_at is null
+                               and pa.confirmation_status <> 'rejected'))
              and not exists (
                  select 1 from attendance att
                  where att.athlete_id = a.user_id and att.session_date = $3)
@@ -99,7 +108,8 @@ async fn mark_auto_absences(
            order by u.display_name"#,
         schedule.club_id,
         schedule.group_id,
-        date
+        date,
+        weekday.to_string()
     )?;
     let mut marked = 0_i64;
     for (athlete_id, _name) in &missing {

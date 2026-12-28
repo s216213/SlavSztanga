@@ -46,9 +46,11 @@ class SyncWorker @AssistedInject constructor(
         if (session.accessToken().isNullOrBlank()) return Result.success()
         // Flaga offline=false: kolejka jest wyłączona, nic nie wysyłamy.
         if (!FlagStore.cached(applicationContext).offline) return Result.success()
-        val userId = session.userId()
-        val rows = dao.all().filter { it.userId == null || userId == null || it.userId == userId }
-            .filter { !SyncLogic.isConflictError(it.lastError) }
+        // Tylko wpisy bieżącego konta: bez userId nic nie wysyłamy, a wpisy
+        // bez właściciela (stare wersje) nigdy nie idą pod cudzym kontem.
+        val userId = session.userId()?.takeIf { it.isNotBlank() } ?: return Result.success()
+        val rows = dao.all().filter { it.userId == userId }
+            .filter { !SyncLogic.isBlockedError(it.lastError) }
         if (rows.isEmpty()) return Result.success()
 
         var retry = false
@@ -64,9 +66,16 @@ class SyncWorker @AssistedInject constructor(
 
     /** true = trzeba ponowić (sieć/serwer), false = rozstrzygnięte. */
     private suspend fun syncLogs(rows: List<OutboxEntity>): Boolean {
-        val parsed = rows.mapNotNull { row ->
-            runCatching { gson.fromJson(row.payload, NewLog::class.java) }.getOrNull()
-                ?.let { row to it }
+        val parsed = mutableListOf<Pair<OutboxEntity, NewLog>>()
+        for (row in rows) {
+            val log = runCatching { gson.fromJson(row.payload, NewLog::class.java) }.getOrNull()
+            if (log == null) {
+                // Nieparsowalny wpis: błąd trwały z możliwością usunięcia,
+                // zamiast cichego wiszenia w kolejce na zawsze.
+                dao.markError(row.clientId, "invalid:Uszkodzony wpis treningu — nie da się go wysłać. Możesz go usunąć.")
+            } else {
+                parsed += row to log
+            }
         }
         if (parsed.isEmpty()) return false
         val response = try {
@@ -102,6 +111,13 @@ class SyncWorker @AssistedInject constructor(
         return try {
             api.createLog(free)
             dao.delete(row.clientId)
+            false
+        } catch (_: com.google.gson.JsonParseException) {
+            dao.markError(row.clientId, "invalid:Uszkodzony wpis kolejki — nie da się go wysłać. Możesz go usunąć.")
+            false
+        } catch (_: NullPointerException) {
+            // Gson potrafi zwrócić null dla payloadu "null" — wpis uszkodzony.
+            dao.markError(row.clientId, "invalid:Uszkodzony wpis kolejki — nie da się go wysłać. Możesz go usunąć.")
             false
         } catch (_: IOException) {
             true
@@ -157,7 +173,7 @@ class SyncWorker @AssistedInject constructor(
                     api.markAttendanceQueued(body)
                 }
                 else -> {
-                    dao.markError(row.clientId, "Nieznany rodzaj wpisu kolejki")
+                    dao.markError(row.clientId, "invalid:Nieznany rodzaj wpisu kolejki — możesz go usunąć.")
                     return false
                 }
             }

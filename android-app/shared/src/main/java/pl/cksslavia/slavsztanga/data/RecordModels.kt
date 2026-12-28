@@ -38,6 +38,12 @@ data class RecordHistory(
 
 data class RecordsView(val current: RecordsCurrent, val history: List<RecordHistory>)
 
+/** Edycja rekordu (ciężar i data) — zawodnik własny, trener zawodnika. */
+data class EditRecordBody(
+    @SerializedName("weight_kg") val weightKg: Double,
+    @SerializedName("achieved_on") val achievedOn: String,
+)
+
 data class RankRow(
     val rank: Int,
     @SerializedName("athlete_id") val athleteId: String? = null,

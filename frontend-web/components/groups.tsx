@@ -33,7 +33,7 @@ export function GroupsScreen() {
         api<Athlete[]>("/athletes"),
       ]);
       setGroups(nextGroups);
-      setAthletes(nextAthletes);
+      setAthletes(nextAthletes.filter((row) => !row.hidden));
       setError(null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t.error);
@@ -47,7 +47,7 @@ export function GroupsScreen() {
       .then(([nextGroups, nextAthletes]) => {
         if (!live) return;
         setGroups(nextGroups);
-        setAthletes(nextAthletes);
+        setAthletes(nextAthletes.filter((row) => !row.hidden));
       })
       .catch((err: unknown) => {
         if (!live) return;

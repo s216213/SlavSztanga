@@ -10,16 +10,7 @@ pub(super) async fn reset_password(
         .await
         .map_err(|_| AppError::NotFound)?;
     let password = generate_password();
-    accounts::set_password(&state, id, &password, true).await?;
-    crate::access::audit(
-        &state,
-        actor.id,
-        "reset_password",
-        "user",
-        Some(id),
-        json!({}),
-    )
-    .await?;
+    accounts::set_password_audited(&state, id, &password, true, actor.id, "reset_password").await?;
     Ok(Json(
         json!({"temporary_password": password, "login": user.login}),
     ))
@@ -36,15 +27,25 @@ pub(super) async fn temporary_password(
     let row = dbq!(
         fetch_optional,
         pool & state.pool,
-        (bool, Option<String>, String),
-        "select must_change_password, temp_password_enc, login from users where id = $1",
+        (
+            bool,
+            Option<String>,
+            String,
+            Option<chrono::DateTime<chrono::Utc>>
+        ),
+        "select must_change_password, temp_password_enc, login, temp_password_expires_at from users where id = $1",
         id
     )?
     .ok_or(AppError::NotFound)?;
-    let (must_change, stored, login) = row;
+    let (must_change, stored, login, expires_at) = row;
     if !must_change {
         return Err(AppError::validation(
             "Użytkownik ustawił już własne hasło — hasło tymczasowe nie istnieje".into(),
+        ));
+    }
+    if expires_at.is_none_or(|at| at <= chrono::Utc::now()) {
+        return Err(AppError::validation(
+            "Hasło tymczasowe wygasło — zresetuj hasło, żeby wydać nowe".into(),
         ));
     }
     let Some(stored) = stored else {
@@ -63,7 +64,7 @@ pub(super) async fn temporary_password(
     )
     .await?;
     Ok(Json(
-        json!({"temporary_password": password, "login": login}),
+        json!({"temporary_password": password, "login": login, "expires_at": expires_at}),
     ))
 }
 
@@ -78,9 +79,10 @@ pub(super) async fn archive_user(
             "Nie można zarchiwizować własnego konta".into(),
         ));
     }
+    let mut tx = state.pool.begin().await?;
     let updated = dbq!(
         execute,
-        pool & state.pool,
+        tx tx,
         r#"update users
            set archived_at = now(), session_version = session_version + 1, updated_at = now()
            where id = $1 and archived_at is null"#,
@@ -89,8 +91,9 @@ pub(super) async fn archive_user(
     if updated.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
-    auth::revoke_all(&state, id).await?;
-    crate::access::audit(&state, actor.id, "archive", "user", Some(id), json!({})).await?;
+    auth::revoke_all_tx(&mut tx, id).await?;
+    crate::access::audit_tx(&mut tx, actor.id, "archive", "user", Some(id), json!({})).await?;
+    tx.commit().await?;
     Ok(Json(json!({"ok": true})))
 }
 
@@ -100,16 +103,18 @@ pub(super) async fn restore_user(
     Path(id): Path<Uuid>,
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
+    let mut tx = state.pool.begin().await?;
     let updated = dbq!(
         execute,
-        pool & state.pool,
-        "update users set archived_at = null, updated_at = now() where id = $1",
+        tx tx,
+        "update users set archived_at = null, updated_at = now() where id = $1 and archived_at is not null",
         id
     )?;
     if updated.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
-    crate::access::audit(&state, actor.id, "restore", "user", Some(id), json!({})).await?;
+    crate::access::audit_tx(&mut tx, actor.id, "restore", "user", Some(id), json!({})).await?;
+    tx.commit().await?;
     Ok(Json(json!({"ok": true})))
 }
 

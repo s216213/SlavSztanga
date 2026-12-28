@@ -130,8 +130,13 @@ class MainActivity : ComponentActivity() {
                 ) { screen ->
                     when (screen) {
                         0 -> LoginScreen(
-                            allowedRoles = setOf("coach", "superadmin"),
-                            deniedMessage = "To konto zawodnika — zaloguj się w aplikacji SlavSztanga. Aplikacja trenera jest tylko dla trenerów.",
+                            // Superadmin działa tylko w wersji webowej — nie loguje się do apki trenera.
+                            allowedRoles = setOf("coach"),
+                            deniedMessage = "To konto nie ma dostępu do aplikacji trenera. Aplikacja trenera jest tylko dla trenerów.",
+                            deniedMessages = mapOf(
+                                "superadmin" to "Konto superadmina działa tylko w wersji webowej SlavSztangi. Zaloguj się w przeglądarce — aplikacja trenera jest tylko dla trenerów.",
+                                "athlete" to "To konto zawodnika — zaloguj się w aplikacji SlavSztanga. Aplikacja trenera jest tylko dla trenerów.",
+                            ),
                             subtitle = "Aplikacja trenera",
                         )
                         1 -> PasswordScreen(mustChange = true)

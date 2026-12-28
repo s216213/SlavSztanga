@@ -1,6 +1,7 @@
 use super::*;
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct BlockIn {
     pub(super) kind: String,
     #[serde(default)]
@@ -12,6 +13,7 @@ pub(super) struct BlockIn {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct WeekIn {
     pub(super) week_no: i32,
     #[serde(default)]
@@ -31,6 +33,7 @@ pub(super) struct WeekIn {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct ProgramBody {
     pub(super) name: String,
     pub(super) weeks: i32,
@@ -54,15 +57,23 @@ pub(super) struct ProgramBody {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct PatchProgramBody {
     #[serde(default)]
     pub(super) name: Option<String>,
     #[serde(default)]
     pub(super) visibility: Option<String>,
-    #[serde(default)]
-    pub(super) notes: Option<String>,
+    /// null czyści notatki.
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) notes: Option<Option<String>>,
     #[serde(default)]
     pub(super) status: Option<String>,
+    /// null czyści zawody docelowe.
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) target_event_id: Option<Option<Uuid>>,
+    /// Edycja progresji tygodni (procenty/kg/serie/deload) po utworzeniu.
+    #[serde(default)]
+    pub(super) week_rows: Option<Vec<WeekIn>>,
 }
 
 pub(super) fn validate_program_body(body: &ProgramBody) -> Result<(NaiveDate, String), AppError> {

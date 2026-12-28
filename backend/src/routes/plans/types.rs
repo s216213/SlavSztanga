@@ -142,17 +142,20 @@ pub(super) struct NewAthlete {
 #[derive(Deserialize)]
 pub(super) struct PatchAthlete {
     pub(super) display_name: Option<String>,
-    pub(super) sex: Option<String>,
-    pub(super) weight_category: Option<String>,
-    pub(super) group_id: Option<Uuid>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) sex: Option<Option<String>>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) weight_category: Option<Option<String>>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) group_id: Option<Option<Uuid>>,
     /// Pełna lista grup; obecna (też pusta) ustawia członkostwa
     /// dokładnie, brak = członkostwa bez zmian (stary klient).
     #[serde(default)]
     pub(super) group_ids: Option<Vec<Uuid>>,
     pub(super) plan_visibility: Option<String>,
     pub(super) coach_id: Option<Uuid>,
-    #[serde(default)]
-    pub(super) birth_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
+    pub(super) birth_date: Option<Option<String>>,
     #[serde(default)]
     pub(super) training_days: Option<String>,
 }

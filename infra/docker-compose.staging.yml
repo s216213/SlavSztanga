@@ -5,6 +5,13 @@
 # Użycie: sh scripts/staging.sh up   (patrz docs/STAGING.md)
 name: slavsztanga-staging
 
+# Rotacja logów kontenerów: maks. 3 pliki po 10 MB na usługę.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16
@@ -20,10 +27,12 @@ services:
       timeout: 5s
       retries: 20
     restart: unless-stopped
+    logging: *default-logging
 
   redis:
     image: redis:7
     restart: unless-stopped
+    logging: *default-logging
 
   backend:
     build:
@@ -44,6 +53,7 @@ services:
       redis:
         condition: service_started
     restart: unless-stopped
+    logging: *default-logging
 
   web:
     build:
@@ -56,6 +66,7 @@ services:
     ports:
       - "127.0.0.1:${STAGING_WEB_PORT:-13000}:3000"
     restart: unless-stopped
+    logging: *default-logging
 
 volumes:
   staging_pgdata:

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { tabListKeyDown } from "@/components/tabs";
 import { useFeedback } from "@/components/feedback";
 import { Modal } from "@/components/modal";
 import { Badge, Banner, Button, Card, Empty, Field, Icon, Pending, fieldClass } from "@/components/ui";
@@ -221,18 +222,18 @@ export function AchievementAdmin() {
           onAction={() => setFormOpen(true)}
         />
       ) : null}
-      <div className="flex gap-2" role="tablist" aria-label="Osiągnięcia">
-        <Button tone={tab === "active" ? "accent" : "line"} onClick={() => setTab("active")}>
+      <div className="flex gap-2" role="tablist" onKeyDown={tabListKeyDown} aria-label="Osiągnięcia">
+        <Button role="tab" selected={tab === "active"} tabIndex={tab === "active" ? 0 : -1} tone={tab === "active" ? "accent" : "line"} onClick={() => setTab("active")}>
           Aktywne ({rows.filter((row) => !row.archived).length})
         </Button>
-        <Button tone={tab === "archived" ? "accent" : "line"} onClick={() => setTab("archived")}>
+        <Button role="tab" selected={tab === "archived"} tabIndex={tab === "archived" ? 0 : -1} tone={tab === "archived" ? "accent" : "line"} onClick={() => setTab("archived")}>
           Archiwum ({rows.filter((row) => row.archived).length})
         </Button>
       </div>
       {rows.filter((row) => (tab === "archived" ? row.archived : !row.archived)).length === 0 ? (
         <Empty title={tab === "archived" ? "Archiwum jest puste" : "Brak aktywnych osiągnięć"} text={tab === "archived" ? "Zarchiwizowane odznaki pojawią się tutaj." : "Dodaj nowe osiągnięcie albo przywróć z archiwum."} />
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2" role="tabpanel" aria-label={tab === "archived" ? "Archiwum osiągnięć" : "Aktywne osiągnięcia"}>
       {rows.filter((row) => (tab === "archived" ? row.archived : !row.archived)).map((row) => (
         <Card key={row.id} className={`rounded-[24px] p-4 sm:p-5 ${row.active ? "" : "opacity-60"}`}>
           <div className="flex items-start gap-3">

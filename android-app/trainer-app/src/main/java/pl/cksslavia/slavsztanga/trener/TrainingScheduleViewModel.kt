@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.trener
 
+import androidx.compose.foundation.layout.size
 import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -258,6 +259,7 @@ internal fun TrainingSchedulePage(
                                 showForm = true
                             },
                             enabled = !schedule.busy,
+                            modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
                                 Icons.Filled.Edit,
@@ -269,6 +271,7 @@ internal fun TrainingSchedulePage(
                         IconButton(
                             onClick = { deleteTarget = entry },
                             enabled = !schedule.busy,
+                            modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
                                 Icons.Filled.Delete,

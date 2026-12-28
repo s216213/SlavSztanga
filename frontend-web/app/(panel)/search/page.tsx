@@ -9,11 +9,14 @@ import { Banner, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/co
 import { api } from "@/lib/api";
 import { athleteHref } from "@/lib/athletes";
 import { t } from "@/lib/i18n/pl";
+import { pathAllowed } from "@/lib/routes";
+import { useSession } from "@/lib/session";
 
-type Hit = { id: string; slug?: string | null; name: string; date?: string; kind?: string };
+type Hit = { id: string; slug?: string | null; name: string; date?: string; kind?: string; hidden?: boolean };
 type Result = { exercises: Hit[]; athletes: Hit[]; plans: Hit[]; logs?: Hit[]; events?: Hit[] };
 
 function SearchBody() {
+  const session = useSession();
   const params = useSearchParams();
   const router = useRouter();
   const q = params.get("q") ?? "";
@@ -38,12 +41,16 @@ function SearchBody() {
   if (error) return <Banner kind="error">{error}</Banner>;
   const logs = data?.logs ?? [];
   const events = data?.events ?? [];
-  const groups: { title: string; rows: { href: string; label: string }[] }[] = data ? [
-    { title: "Zawodnicy", rows: data.athletes.map((r) => ({ href: athleteHref(r.slug, r.id), label: r.name })) },
-    { title: "Plany", rows: data.plans.map((r) => ({ href: `/plans/${r.id}`, label: r.name })) },
-    { title: "Wydarzenia", rows: events.map((r) => ({ href: `/events/${r.id}`, label: `${r.name}${r.date ? ` · ${r.date}` : ""}` })) },
-    { title: "Dziennik", rows: logs.map((r) => ({ href: `/history/${r.id}`, label: `${r.date ?? ""} · ${r.name}` })) },
-    { title: "Ćwiczenia", rows: data.exercises.map((r) => ({ href: "/dictionary", label: r.name })) },
+  // Link tylko, gdy tryb może otworzyć cel; inaczej zwykła karta bez
+  // martwego odnośnika. Ukryte konta widzi tylko superadmin.
+  const isSuperadmin = session.user?.role === "superadmin";
+  const link = (href: string) => (pathAllowed(session.mode, href) ? href : null);
+  const groups: { title: string; rows: { href: string | null; label: string }[] }[] = data ? [
+    { title: "Zawodnicy", rows: data.athletes.filter((r) => isSuperadmin || !r.hidden).map((r) => ({ href: link(athleteHref(r.slug, r.id)), label: r.name })) },
+    { title: "Plany", rows: data.plans.map((r) => ({ href: link(`/plans/${r.id}`), label: r.name })) },
+    { title: "Wydarzenia", rows: events.map((r) => ({ href: link(`/events/${r.id}`), label: `${r.name}${r.date ? ` · ${r.date}` : ""}` })) },
+    { title: "Dziennik", rows: logs.map((r) => ({ href: link(`/history/${r.id}`), label: `${r.date ?? ""} · ${r.name}` })) },
+    { title: "Ćwiczenia", rows: data.exercises.map((r) => ({ href: link("/dictionary"), label: r.name })) },
   ].filter((group) => group.rows.length) : [];
   return (
     <div className="flex flex-col gap-4">
@@ -62,10 +69,14 @@ function SearchBody() {
       {!data ? <Pending /> : groups.length === 0 ? (
         <Empty title={t.noResults} text="Spróbuj innej nazwy albo usuń zakres dat." action="Wyczyść wyszukiwanie" onAction={() => router.push("/search")} />
       ) : groups.map((group) => (
-        <CollapsibleBlock key={group.title} title={group.title} count={group.rows.length}>
+        <CollapsibleBlock key={group.title} id={`search-${group.title}`} title={group.title} count={group.rows.length}>
           <div className="grid gap-2">
             {group.rows.map((row, i) => (
-              <Link key={`${row.href}-${i}`} href={row.href}><Card className="py-3 font-semibold">{row.label}</Card></Link>
+              row.href ? (
+                <Link key={`${row.href}-${i}`} href={row.href}><Card className="py-3 font-semibold">{row.label}</Card></Link>
+              ) : (
+                <Card key={`${row.label}-${i}`} className="py-3 font-semibold">{row.label}</Card>
+              )
             ))}
           </div>
         </CollapsibleBlock>

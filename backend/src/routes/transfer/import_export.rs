@@ -151,10 +151,18 @@ pub(super) struct ExportQuery {
 }
 
 pub(super) fn csv_field(value: &str) -> String {
-    if value.contains([';', '"', '\n', '\r']) {
-        format!("\"{}\"", value.replace('"', "\"\""))
+    // CSV injection: komórka zaczynająca się od = + - @ (też po
+    // białych znakach) byłaby formułą w Excelu — neutralizujemy apostrofem.
+    let trimmed = value.trim_start_matches([' ', '\t', '\r']);
+    let guarded = if trimmed.starts_with(['=', '+', '-', '@']) {
+        format!("'{value}")
     } else {
         value.to_string()
+    };
+    if guarded.contains([';', '"', '\n', '\r']) {
+        format!("\"{}\"", guarded.replace('"', "\"\""))
+    } else {
+        guarded
     }
 }
 
@@ -369,5 +377,9 @@ mod tests {
         assert_eq!(csv_field("a\"b"), "\"a\"\"b\"");
         assert_eq!(csv_number(100.5), "100,50");
         assert_eq!(csv_number(100.0), "100");
+        // CSV injection: formuła neutralizowana apostrofem.
+        assert_eq!(csv_field("=2+2"), "'=2+2");
+        assert_eq!(csv_field(" @SUM(A1)"), "' @SUM(A1)");
+        assert_eq!(csv_field("-5"), "'-5");
     }
 }

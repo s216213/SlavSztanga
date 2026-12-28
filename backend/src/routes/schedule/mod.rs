@@ -232,6 +232,7 @@ async fn my_schedule(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct NewSchedule {
     club_id: Uuid,
     group_id: Option<Uuid>,
@@ -289,7 +290,9 @@ async fn load_schedule(state: &AppState, id: Uuid) -> Result<ScheduleRow, AppErr
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct PatchSchedule {
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
     group_id: Option<Option<Uuid>>,
     weekday: Option<i16>,
     start_time: Option<String>,

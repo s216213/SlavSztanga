@@ -320,7 +320,6 @@ function CoachAttendanceScreen() {
             })),
         }),
       });
-      setInfo(t.saved);
       feedback.toast(t.saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);

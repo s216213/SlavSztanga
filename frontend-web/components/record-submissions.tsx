@@ -5,7 +5,7 @@ import { PremiumDatePicker } from "@/components/date-picker";
 import { useFeedback } from "@/components/feedback";
 import { Badge, Banner, Button, Card, CardHead, Field, fieldClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import { formatKg, todayIso } from "@/lib/format";
+import { formatKg, futureDateError, todayIso } from "@/lib/format";
 import { lifts, t } from "@/lib/i18n/pl";
 import { parseKg } from "@/lib/numbers";
 import {
@@ -36,6 +36,7 @@ export function RecordSubmissions({ variant }: { variant: "athlete" | "review" }
   const [kg, setKg] = useState("");
   const [achievedOn, setAchievedOn] = useState(todayIso());
   const [kgError, setKgError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const canReview = session.mode === "coach" || session.mode === "admin";
 
@@ -83,7 +84,13 @@ export function RecordSubmissions({ variant }: { variant: "athlete" | "review" }
       setKgError(parsed.error);
       return;
     }
+    const badDate = futureDateError(achievedOn, "Data rekordu");
+    if (badDate) {
+      setDateError(badDate);
+      return;
+    }
     setKgError(null);
+    setDateError(null);
     setError(null);
     try {
       await api("/record-submissions", {
@@ -127,6 +134,14 @@ export function RecordSubmissions({ variant }: { variant: "athlete" | "review" }
 
   if (variant === "review") {
     const pending = (rows ?? []).filter((row) => row.status === "pending");
+    if (error && pending.length === 0) {
+      return (
+        <Card>
+          <CardHead kicker="Rekordy" title="Zgłoszenia do akceptacji" hint="Nie udało się wczytać zgłoszeń — to nie znaczy, że kolejka jest pusta." />
+          <Banner kind="error">{error}</Banner>
+        </Card>
+      );
+    }
     if (unavailable || pending.length === 0) return null;
     return (
       <Card>
@@ -168,16 +183,17 @@ export function RecordSubmissions({ variant }: { variant: "athlete" | "review" }
                   ))}
               </select>
             </Field>
-            <Field label={t.date}>
-              <PremiumDatePicker value={achievedOn} onChange={setAchievedOn} />
+            <Field label={t.date} error={dateError}>
+              <PremiumDatePicker value={achievedOn} onChange={(value) => { setAchievedOn(value); setDateError(null); }} />
             </Field>
             <Field label={t.kg} error={kgError}>
               <input
                 className={fieldClass}
                 inputMode="decimal"
                 placeholder="np. 84"
+                aria-invalid={Boolean(kgError)}
                 value={kg}
-                onChange={(e) => setKg(e.target.value)}
+                onChange={(e) => { setKg(e.target.value); setKgError(null); }}
               />
             </Field>
             <Button type="submit">Zgłoś rekord</Button>

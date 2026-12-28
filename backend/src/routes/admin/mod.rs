@@ -18,6 +18,7 @@ mod achievements;
 mod archive;
 mod devices;
 mod export;
+mod export_tables;
 mod settings;
 mod users;
 

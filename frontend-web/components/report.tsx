@@ -6,7 +6,8 @@
  * Trener wybiera zawodnika, zawodnik widzi własny raport.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Badge, Banner, Button, Card, Empty, Field, PageTitle, Pending, fieldClass } from "@/components/ui";
 import { LineChart } from "@/components/charts";
 import { useFeedback } from "@/components/feedback";
@@ -32,13 +33,15 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint: strin
   );
 }
 
-export function MonthlyReportScreen() {
+function MonthlyReportBody() {
   const { mode, user } = useSession();
   const feedback = useFeedback();
   const months = useMemo(() => monthOptions(12), []);
   const [month, setMonth] = useState(months[0]?.key ?? "");
   const [athletes, setAthletes] = useState<Athlete[]>([]);
-  const [selectedId, setSelectedId] = useState<string>("");
+  const params = useSearchParams();
+  // Z karty zawodnika: raport tego zawodnika, nie pierwszego z listy.
+  const [selectedId, setSelectedId] = useState<string>(() => params.get("athlete") ?? "");
   const [report, setReport] = useState<MonthlyReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
@@ -52,11 +55,14 @@ export function MonthlyReportScreen() {
     if (!staff || previewId) return;
     api<Athlete[]>("/athletes")
       .then((rows) => {
-        setAthletes(rows);
-        setSelectedId((current) => current || rows[0]?.user_id || "");
+        const visible = rows.filter((row) => user?.role === "superadmin" || !row.hidden);
+        setAthletes(visible);
+        setSelectedId((current) =>
+          visible.some((row) => row.user_id === current) ? current : (visible[0]?.user_id ?? ""),
+        );
       })
       .catch(() => setAthletes([]));
-  }, [staff, previewId]);
+  }, [staff, previewId, user?.role]);
 
   const load = useCallback(() => {
     if (!athleteId || !month) return;
@@ -301,5 +307,13 @@ export function MonthlyReportScreen() {
         </>
       ) : null}
     </div>
+  );
+}
+
+export function MonthlyReportScreen() {
+  return (
+    <Suspense fallback={<Pending />}>
+      <MonthlyReportBody />
+    </Suspense>
   );
 }

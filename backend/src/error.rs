@@ -103,6 +103,11 @@ impl From<sqlx::Error> for AppError {
                             .into(),
                     );
                 }
+                sqlx::error::ErrorKind::ForeignKeyViolation => {
+                    return Self::Conflict(
+                        "Powiązany zapis nie istnieje albo jest używany przez inne dane".into(),
+                    );
+                }
                 sqlx::error::ErrorKind::NotNullViolation => {
                     return Self::Validation("Brakuje wymaganej wartości".into());
                 }

@@ -331,12 +331,14 @@ pub(super) async fn load_comments(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct PatchRecord {
     pub(super) weight_kg: Option<f64>,
     pub(super) achieved_on: Option<String>,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct CommentBody {
     pub(super) body: String,
 }
@@ -362,19 +364,11 @@ pub(super) async fn patch_record(
         ));
     }
     let weight = match body.weight_kg {
-        Some(value) => {
-            let weight = validate::kg(value, "Rekord")?;
-            if weight <= 0.0 {
-                return Err(AppError::validation(
-                    "Rekord musi być liczbą większą od zera".into(),
-                ));
-            }
-            Some(weight)
-        }
+        Some(value) => Some(validate::record_kg(value, "Rekord")?),
         None => None,
     };
     let date = match body.achieved_on {
-        Some(value) => Some(validate::date(&value)?),
+        Some(value) => Some(validate::past_date(&value, "Data rekordu")?),
         None => None,
     };
     // Rekord klubu sprawdzamy tylko, gdy aktywny rekord rwania/podrzutu
@@ -394,6 +388,7 @@ pub(super) async fn patch_record(
         weight,
         date
     )?;
+    records::sync_total(&mut tx, row.0).await?;
     crate::access::audit_tx(
         &mut tx,
         actor.id,
@@ -419,6 +414,7 @@ pub(super) async fn archive_record(
     require_athlete(&state, &actor, row.0).await?;
     let mut tx = state.pool.begin().await?;
     dbq!(execute, tx tx, "update personal_records set archived_at = now() where id = $1", id)?;
+    records::sync_total(&mut tx, row.0).await?;
     crate::access::audit_tx(
         &mut tx,
         actor.id,
@@ -441,6 +437,7 @@ pub(super) async fn restore_record(
     require_athlete(&state, &actor, row.0).await?;
     let mut tx = state.pool.begin().await?;
     dbq!(execute, tx tx, "update personal_records set archived_at = null where id = $1", id)?;
+    records::sync_total(&mut tx, row.0).await?;
     crate::access::audit_tx(
         &mut tx,
         actor.id,
@@ -472,6 +469,7 @@ pub(super) async fn delete_record_permanent(
         "delete from personal_records where id = $1",
         id
     )?;
+    records::sync_total(&mut tx, row.0).await?;
     crate::access::audit_tx(
         &mut tx,
         actor.id,

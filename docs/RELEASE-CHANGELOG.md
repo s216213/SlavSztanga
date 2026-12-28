@@ -1,49 +1,22 @@
-# Prawdziwy changelog w GitHub Release i aplikacjach
+# Changelog w GitHub Release, aplikacjach i Google Play
 
-Opis wydania w GitHub Release (i w aplikacjach mobilnych, które go
-pokazują) ma pochodzić z sekcji bieżącej wersji w `CHANGELOG.md`
-w korzeniu repo, zamiast stałego tekstu z `--notes`.
+Stan wdrożony (1.9.49): opis GitHub Release pochodzi z sekcji
+bieżącej wersji w `CHANGELOG.md` (`--notes-file` w workflow Release,
+razem z APK i AAB obu aplikacji). Instrukcja wklejenia została
+wykonana i usunięta z dokumentacji.
 
-Integracja GitHub Muse nie może edytować `.github/workflows/`,
-więc poniższy fragment wkleja właściciel repo raz, ręcznie.
+## Zasady
 
-## Co zmienić w `.github/workflows/release.yml`
-
-W kroku „Tag i GitHub Release” zamień ostatnie wywołanie
-`gh release create ... --notes "..."` na wersję z `--notes-file`:
-
-```yaml
-          VERSION="${{ steps.ver.outputs.version }}"
-          awk -v ver="$VERSION" '
-            $0 ~ "^## " ver " " {found=1; next}
-            found && /^## / {exit}
-            found {print}
-          ' CHANGELOG.md > /tmp/release-notes.md
-          if [ ! -s /tmp/release-notes.md ]; then
-            echo "Wydanie platformy $VERSION." > /tmp/release-notes.md
-          fi
-          {
-            echo ""
-            echo "APK podpisany tym samym keystore co poprzednie wydania — wymagane do aktualizacji w aplikacji."
-          } >> /tmp/release-notes.md
-          gh release create "${{ steps.ver.outputs.tag }}" \
-            slavsztanga.apk \
-            slavsztanga-trener.apk \
-            --title "SlavSztanga ${{ steps.ver.outputs.version }}" \
-            --notes-file /tmp/release-notes.md
-```
-
-Uwagi:
-
-- Jeśli w `CHANGELOG.md` nie ma sekcji bieżącej wersji, opisem będzie
-  krótki tekst zastępczy — wydanie się nie wysypie.
-- Sekcja wersji w `CHANGELOG.md` ma format `## X.Y.Z — RRRR-MM-DD`;
-  awk wycina wszystko od tego nagłówka do następnego `## `.
-- Przy okazji tego samego wklejania warto domknąć fragmenty AAB
-  i android-36 ze ściągi Google Play (`docs/google-play/README.md`,
-  sekcja 5), jeśli jeszcze nie są wklejone.
-
-## Zasada na przyszłość
-
-Każde wydanie dopisuje sekcję na górze `CHANGELOG.md` (najnowsza
-pierwsza) w tym samym commicie co podbicie wersji w `VERSION.toml`.
+- Każde wydanie dopisuje sekcję na górze `CHANGELOG.md` (najnowsza
+  pierwsza) w tym samym commicie co podbicie wersji w `VERSION.toml`.
+- Format nagłówka: `## X.Y.Z — RRRR-MM-DD`; workflow wycina sekcję
+  do następnego `## `. Brak sekcji = krótki tekst zastępczy, wydanie
+  się nie wysypuje.
+- Sekcja ma być czytelna dla zawodnika: co się zmieniło w użyciu,
+  nie lista commitów. Breaking changes oznaczaj sekcją
+  **BREAKING CHANGES** (patrz [BREAKING-CHANGES.md](BREAKING-CHANGES.md)).
+- **Google Play: notatki wydania maks. 500 znaków.** Workflow
+  Play publish przycina tekst do 499 znaków, ale przycięcie w połowie
+  zdania wygląda źle — sekcję changeloga pisz tak, by jej sedno
+  mieściło się w pierwszych ~450 znakach. Szablon i instrukcja:
+  [google-play/README.md](google-play/README.md#notatki-wydania-google-play-maks-500-znaków).

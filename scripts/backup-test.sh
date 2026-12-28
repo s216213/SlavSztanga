@@ -1,9 +1,9 @@
-#!/bin/sh
+#!/bin/bash
 # Test odtwarzania backupu na danych tymczasowych (nie rusza produkcji):
 # tworzy bazę SQLite z danymi, robi backup skryptem produkcyjnym,
 # odtwarza do nowego pliku i sprawdza integralność oraz zawartość.
-# Użycie: sh scripts/backup-test.sh
-set -eu
+# Użycie: bash scripts/backup-test.sh
+set -euo pipefail
 cd "$(dirname "$0")/.."
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -17,12 +17,12 @@ sqlite3 "$WORK/zrodlo.sqlite" \
 
 DATABASE_URL="sqlite:$WORK/zrodlo.sqlite" \
 BACKUP_LOCAL_DIR="$WORK/backups" \
-  sh scripts/backup.sh
+  bash scripts/backup.sh
 
 BACKUP_FILE="$(ls "$WORK"/backups/slavsztanga-*.sqlite.gz | head -n 1)"
 [ -n "$BACKUP_FILE" ] || { echo "Brak pliku backupu" >&2; exit 1; }
 
-RESTORE_CONFIRM=yes sh scripts/restore.sh "$BACKUP_FILE" "sqlite:$WORK/odtworzona.sqlite"
+RESTORE_CONFIRM=yes bash scripts/restore.sh "$BACKUP_FILE" "sqlite:$WORK/odtworzona.sqlite"
 
 USERS="$(sqlite3 "$WORK/odtworzona.sqlite" 'select count(*) from users;')"
 TOTAL="$(sqlite3 "$WORK/odtworzona.sqlite" 'select sum(kg) from logs;')"

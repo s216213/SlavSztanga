@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -88,6 +89,8 @@ fun EventsScreen(
     var editing by remember { mutableStateOf<SportEvent?>(null) }
     var deleting by remember { mutableStateOf<SportEvent?>(null) }
     val detail = model.detail
+    // Wstecz z detalu wydarzenia wraca do kalendarza, nie zamyka apki.
+    BackHandler(enabled = detail != null) { model.closeDetail() }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -105,7 +108,7 @@ fun EventsScreen(
                 },
                 navigationIcon = {
                     if (detail != null) {
-                        IconButton(onClick = { model.closeDetail() }) {
+                        IconButton(onClick = { model.closeDetail() }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wstecz do kalendarza")
                         }
                     }

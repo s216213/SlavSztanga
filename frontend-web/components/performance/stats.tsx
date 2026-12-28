@@ -84,9 +84,9 @@ export function StatsSection({ athleteId }: { athleteId: string }) {
           </Card>
 
           <Card className="rounded-[24px]">
-            <div className="scrollbar-none mb-4 flex gap-2 overflow-x-auto" role="tablist" aria-label="Metryka wykresu">
+            <div className="scrollbar-none mb-4 flex gap-2 overflow-x-auto" role="group" aria-label="Metryka wykresu">
               {METRICS.map((item) => (
-                <button key={item.id} type="button" role="tab" aria-selected={metric === item.id} onClick={() => setMetric(item.id)}
+                <button key={item.id} type="button" aria-pressed={metric === item.id} onClick={() => setMetric(item.id)}
                   className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-semibold ${metric === item.id ? "bg-accent text-on-accent" : "border border-line text-mute hover:text-paper"}`}>
                   {item.label}
                 </button>

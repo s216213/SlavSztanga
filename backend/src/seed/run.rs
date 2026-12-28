@@ -1,13 +1,51 @@
 use super::*;
 
+/// Seed każdej sekcji tylko raz w życiu bazy: marker w
+/// platform_settings (migracja 038 ustawia je istniejącym bazom).
+/// Usunięte ćwiczenie/konto TEST/klub nie wskrzesza przy restarcie.
+async fn seed_once<F, Fut>(pool: &Db, key: &str, run: F) -> anyhow::Result<()>
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = anyhow::Result<()>>,
+{
+    let done: Option<String> = dbq!(
+        scalar_opt,
+        pool pool,
+        "select key from platform_settings where key = $1",
+        key
+    )?;
+    if done.is_some() {
+        return Ok(());
+    }
+    run().await?;
+    dbq!(
+        execute,
+        pool pool,
+        "insert into platform_settings (key, value) values ($1, $2) on conflict (key) do nothing",
+        key,
+        sqlx::types::Json(json!(true))
+    )?;
+    Ok(())
+}
+
 pub async fn run(pool: &Db, config: &Config) -> anyhow::Result<()> {
-    seed_tags(pool).await?;
-    seed_exercises(pool).await?;
-    seed_achievements(pool).await?;
-    seed_settings(pool).await?;
-    seed_owner(pool, config).await?;
-    seed_test_accounts(pool, config).await?;
-    seed_default_club(pool).await?;
+    seed_once(pool, "seed:tags", || seed_tags(pool)).await?;
+    seed_once(pool, "seed:exercises", || seed_exercises(pool)).await?;
+    seed_once(pool, "seed:achievements", || seed_achievements(pool)).await?;
+    seed_once(pool, "seed:settings", || seed_settings(pool)).await?;
+    seed_once(pool, "seed:owner", || seed_owner(pool, config)).await?;
+    // Konta TEST: marker dopiero po faktycznym zaseedowaniu, żeby
+    // włączenie SEED_TEST_DATA na świeżym stagingu nadal działało;
+    // produkcja nigdy nie seeduje (i ENVIRONMENT jest walidowane).
+    if config.seed_test_data && config.environment != "production" {
+        seed_once(pool, "seed:test_accounts", || {
+            seed_test_accounts(pool, config)
+        })
+        .await?;
+    } else if config.seed_test_data {
+        tracing::warn!("SEED_TEST_DATA=true na produkcji — pomijam konta TEST");
+    }
+    seed_once(pool, "seed:default_club", || seed_default_club(pool)).await?;
     Ok(())
 }
 

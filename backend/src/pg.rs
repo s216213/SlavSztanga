@@ -279,4 +279,229 @@ mod tests {
             "update t set a = (strftime('%Y-%m-%dT%H:%M:%fZ','now')) where id = ?1 and x = ?10 and (?2 or lower(name) like lower(?2))"
         );
     }
+    /// Statyczny skan wszystkich `dbq!` w src: liczba bindów musi
+    /// odpowiadać najwyższemu placeholderowi $n (Postgres odrzuca
+    /// zapytanie, SQLite potrafi je przepuścić — stąd test, nie runtime).
+    #[test]
+    fn dbq_binds_match_placeholders() {
+        fn collect(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).expect("katalog src") {
+                let path = entry.expect("wpis").path();
+                if path.is_dir() {
+                    collect(&path, out);
+                } else if path.extension().is_some_and(|ext| ext == "rs") {
+                    out.push(path);
+                }
+            }
+        }
+        fn string_end(s: &[u8], i: usize) -> Option<usize> {
+            if s[i] == b'"' {
+                let mut j = i + 1;
+                while j < s.len() {
+                    match s[j] {
+                        b'\\' => j += 2,
+                        b'"' => return Some(j + 1),
+                        _ => j += 1,
+                    }
+                }
+                return Some(s.len());
+            }
+            if s[i] == b'r' {
+                let mut hashes = 0;
+                while s.get(i + 1 + hashes) == Some(&b'#') {
+                    hashes += 1;
+                }
+                if s.get(i + 1 + hashes) == Some(&b'"') {
+                    let close: Vec<u8> = std::iter::once(b'"')
+                        .chain(std::iter::repeat_n(b'#', hashes))
+                        .collect();
+                    let start = i + 2 + hashes;
+                    let mut j = start;
+                    while j + close.len() <= s.len() {
+                        if &s[j..j + close.len()] == close.as_slice() {
+                            return Some(j + close.len());
+                        }
+                        j += 1;
+                    }
+                    return Some(s.len());
+                }
+            }
+            None
+        }
+        fn split_top(s: &str) -> Vec<String> {
+            let bytes = s.as_bytes();
+            let (mut paren, mut bracket, mut brace, mut angle) = (0i32, 0i32, 0i32, 0i32);
+            let mut parts = Vec::new();
+            let mut start = 0;
+            let mut i = 0;
+            while i < bytes.len() {
+                if let Some(end) = string_end(bytes, i)
+                    && (bytes[i] == b'"' || bytes[i] == b'r')
+                {
+                    i = end;
+                    continue;
+                }
+                match bytes[i] {
+                    b'(' => paren += 1,
+                    b')' => paren -= 1,
+                    b'[' => bracket += 1,
+                    b']' => bracket -= 1,
+                    b'{' => brace += 1,
+                    b'}' => brace -= 1,
+                    b'<' => angle += 1,
+                    b'>' => angle = (angle - 1).max(0),
+                    b',' if paren == 0 && bracket == 0 && brace == 0 && angle == 0 => {
+                        parts.push(s[start..i].trim().to_string());
+                        start = i + 1;
+                    }
+                    _ => {}
+                }
+                i += 1;
+            }
+            parts.push(s[start..].trim().to_string());
+            parts.into_iter().filter(|part| !part.is_empty()).collect()
+        }
+        fn unquote(token: &str) -> Option<String> {
+            let token = token.trim().trim_start_matches('&').trim();
+            let bytes = token.as_bytes();
+            if token.starts_with('"') {
+                return Some(token[1..token.len().saturating_sub(1)].to_string());
+            }
+            if token.starts_with('r') {
+                let end = string_end(bytes, 0)?;
+                let hashes = token
+                    .strip_prefix('r')?
+                    .chars()
+                    .take_while(|ch| *ch == '#')
+                    .count();
+                return Some(token[2 + hashes..end - 1 - hashes].to_string());
+            }
+            None
+        }
+
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut files = Vec::new();
+        collect(&root, &mut files);
+        let mut consts: std::collections::HashMap<String, String> = Default::default();
+        let mut sources: Vec<(std::path::PathBuf, String)> = Vec::new();
+        for file in files {
+            let text = std::fs::read_to_string(&file).expect("plik rs");
+            for (idx, _) in text.match_indices("const ") {
+                let rest = &text[idx + 6..];
+                let Some((name, after)) = rest.split_once(':') else {
+                    continue;
+                };
+                let name = name.trim();
+                if !name.chars().all(|ch| ch.is_ascii_uppercase() || ch == '_') {
+                    continue;
+                }
+                if let Some(eq) = after.find('=') {
+                    let value = after[eq + 1..].trim_start();
+                    if let Some(sql) = unquote(value.split(';').next().unwrap_or_default()) {
+                        consts.insert(name.to_string(), sql);
+                    }
+                }
+            }
+            sources.push((file, text));
+        }
+        let mut problems = Vec::new();
+        let mut total = 0;
+        for (file, text) in &sources {
+            let bytes = text.as_bytes();
+            for (idx, _) in text.match_indices(concat!("dbq", "!(")) {
+                total += 1;
+                let open = idx + 4;
+                let (mut depth, mut i) = (0i32, open);
+                while i < bytes.len() {
+                    if let Some(end) = string_end(bytes, i)
+                        && (bytes[i] == b'"' || bytes[i] == b'r')
+                    {
+                        i = end;
+                        continue;
+                    }
+                    match bytes[i] {
+                        b'(' => depth += 1,
+                        b')' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                let parts = split_top(&text[open + 1..i]);
+                let sql_index = if parts[0].starts_with("fetch_") { 3 } else { 2 };
+                let Some(token) = parts.get(sql_index) else {
+                    problems.push(format!("{}: za mało argumentów dbq!", file.display()));
+                    continue;
+                };
+                let binds = parts.len() - sql_index - 1;
+                let token = token.trim().trim_start_matches('&').trim();
+                // Metazmienna makra (np. $sql w export_tables): literał
+                // SQL stoi w miejscu wywołania makra i nie ma bindów.
+                if token.starts_with('$') {
+                    continue;
+                }
+                let sql = if let Some(inner) = token.strip_prefix("format!(") {
+                    let first = split_top(inner.trim_end_matches(')'))
+                        .into_iter()
+                        .next()
+                        .unwrap_or_default();
+                    unquote(&first).map(|mut sql| {
+                        for (name, value) in &consts {
+                            sql = sql.replace(&format!("{{{name}}}"), value);
+                        }
+                        sql
+                    })
+                } else if let Some(value) = consts.get(token) {
+                    Some(value.clone())
+                } else {
+                    unquote(token)
+                };
+                let Some(sql) = sql else {
+                    problems.push(format!(
+                        "{}: nierozwiązany SQL dbq!: {}",
+                        file.display(),
+                        &token[..token.len().min(80)]
+                    ));
+                    continue;
+                };
+                let mut placeholders: Vec<usize> = Vec::new();
+                let sql_bytes = sql.as_bytes();
+                let mut j = 0;
+                while j < sql_bytes.len() {
+                    if sql_bytes[j] == b'\'' {
+                        j += 1;
+                        while j < sql_bytes.len() && sql_bytes[j] != b'\'' {
+                            j += 1;
+                        }
+                    } else if sql_bytes[j] == b'$'
+                        && sql_bytes.get(j + 1).is_some_and(u8::is_ascii_digit)
+                    {
+                        let mut end = j + 1;
+                        while sql_bytes.get(end).is_some_and(u8::is_ascii_digit) {
+                            end += 1;
+                        }
+                        placeholders.push(sql[j + 1..end].parse().expect("numer"));
+                        j = end;
+                        continue;
+                    }
+                    j += 1;
+                }
+                let max = placeholders.iter().max().copied().unwrap_or(0);
+                let missing: Vec<usize> = (1..=max).filter(|n| !placeholders.contains(n)).collect();
+                if max != binds || !missing.is_empty() {
+                    let line = text[..idx].matches('\n').count() + 1;
+                    problems.push(format!(
+                        "{}:{line}: max=${max} bindów={binds} brakuje={missing:?}",
+                        file.display()
+                    ));
+                }
+            }
+        }
+        assert!(total > 500, "skan objął tylko {total} dbq!");
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
 }

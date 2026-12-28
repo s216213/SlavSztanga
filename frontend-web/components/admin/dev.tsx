@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { tabListKeyDown } from "@/components/tabs";
 import { Banner, Empty, PageTitle } from "@/components/ui";
 import { t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
@@ -34,10 +35,10 @@ export function DevToolsScreen() {
   return (
     <div className="flex flex-col gap-5">
       <PageTitle title={t.devTools} hint="Flagi, system, powiadomienia, zadania i inspekcja — tylko superadmin." />
-      <div className="scrollbar-none flex gap-2 overflow-x-auto" role="tablist" aria-label="Dev tools">
+      <div className="scrollbar-none flex gap-2 overflow-x-auto" role="tablist" onKeyDown={tabListKeyDown} aria-label="Dev tools">
         {TABS.map((item) => (
           <button
-            key={item.id} type="button" role="tab" aria-selected={tab === item.id}
+            key={item.id} type="button" role="tab" aria-selected={tab === item.id} tabIndex={tab === item.id ? 0 : -1}
             onClick={() => setTab(item.id)}
             className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-semibold transition ${tab === item.id ? "bg-accent text-on-accent" : "border border-line text-mute hover:text-paper"}`}
           >
@@ -45,12 +46,14 @@ export function DevToolsScreen() {
           </button>
         ))}
       </div>
+      <div role="tabpanel" aria-label="Wybrana sekcja Dev tools" className="flex flex-col gap-5">
       {tab === "flags" ? <FlagsEditor /> : null}
       {tab === "system" ? <PlatformPanel /> : null}
       {tab === "push" ? (<><PushTest /><NotificationsPanel /></>) : null}
       {tab === "tasks" ? <TasksPanel /> : null}
       {tab === "account" ? <AccountPanel /> : null}
       {tab === "data" ? <DataPanel /> : null}
+      </div>
       <Banner kind="warn">Akcje Dev tools działają na żywym backendzie. Reset TEST poza stagingiem archiwizuje tylko nazwane wpisy audytu.</Banner>
     </div>
   );

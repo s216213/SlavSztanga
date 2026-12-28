@@ -185,7 +185,7 @@ pub(super) async fn patch_program(
     ValidatedJson(body): ValidatedJson<PatchProgramBody>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     require_staff(&actor)?;
-    own_program(&state, &actor, id).await?;
+    let program = own_program(&state, &actor, id).await?;
     if let Some(visibility) = &body.visibility {
         if visibility != "14_days" && visibility != "block" {
             return Err(AppError::validation(
@@ -205,9 +205,46 @@ pub(super) async fn patch_program(
         None => None,
     };
     let notes = match &body.notes {
-        Some(value) => Some(validate::notes(value)?),
+        Some(Some(value)) => Some(validate::notes(value)?),
+        Some(None) => Some(String::new()),
         None => None,
     };
+    if let Some(Some(event_id)) = body.target_event_id {
+        let row: Option<(Uuid, String)> = dbq!(
+            fetch_optional,
+            pool & state.pool,
+            (Uuid, String),
+            "select coach_id, kind from events where id = $1 and archived_at is null",
+            event_id
+        )?;
+        match row {
+            Some((owner, kind)) if actor.can_manage_coach(owner) && kind == "competition" => {}
+            Some(_) => {
+                return Err(AppError::validation(
+                    "Zawody docelowe muszą być wydarzeniem typu zawody".into(),
+                ));
+            }
+            None => return Err(AppError::NotFound),
+        }
+    }
+    if let Some(week_rows) = &body.week_rows {
+        for week in week_rows {
+            if week.week_no < 1 || week.week_no > program.2 {
+                return Err(AppError::validation(
+                    "Tydzień programu poza zakresem programu".into(),
+                ));
+            }
+            WeekProgression {
+                percent_delta: week.percent_delta.unwrap_or(0.0),
+                kg_delta: week.kg_delta.unwrap_or(0.0),
+                sets_delta: week.sets_delta.unwrap_or(0),
+                reps_delta: week.reps_delta.unwrap_or(0),
+                deload_factor: week.deload_factor,
+                is_test: week.is_test.unwrap_or(false),
+            }
+            .validate()?;
+        }
+    }
     let mut tx = state.pool.begin().await?;
     dbq!(
         execute,
@@ -225,6 +262,42 @@ pub(super) async fn patch_program(
         &notes,
         &body.status
     )?;
+    if let Some(target_event_id) = body.target_event_id {
+        dbq!(
+            execute,
+            tx tx,
+            "update programs set target_event_id = $2, updated_at = now() where id = $1",
+            id,
+            target_event_id
+        )?;
+    }
+    if let Some(week_rows) = &body.week_rows {
+        for week in week_rows {
+            let updated = dbq!(
+                execute,
+                tx tx,
+                r#"update program_weeks
+                   set goal = coalesce($3, goal), percent_delta = $4, kg_delta = $5,
+                       sets_delta = $6, reps_delta = $7, deload_factor = $8,
+                       is_test = $9
+                   where program_id = $1 and week_no = $2"#,
+                id,
+                week.week_no,
+                &week.goal,
+                week.percent_delta.unwrap_or(0.0),
+                week.kg_delta.unwrap_or(0.0),
+                week.sets_delta.unwrap_or(0),
+                week.reps_delta.unwrap_or(0),
+                week.deload_factor,
+                week.is_test.unwrap_or(false)
+            )?;
+            if updated.rows_affected() == 0 {
+                return Err(AppError::validation(
+                    "Tydzień programu poza zakresem programu".into(),
+                ));
+            }
+        }
+    }
     crate::access::audit_tx(
         &mut tx,
         actor.id,

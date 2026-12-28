@@ -79,10 +79,15 @@ pub(super) async fn generate_program(
             scalar_all,
             pool & state.pool,
             r#"select a.user_id from athletes a
-               where a.group_id = $1
+               join users u on u.id = a.user_id
+               where (a.group_id = $1
                   or exists (select 1 from athlete_groups ag
-                             where ag.athlete_id = a.user_id and ag.group_id = $1)"#,
-            group_id
+                             where ag.athlete_id = a.user_id and ag.group_id = $1))
+                 and u.blocked = false and u.archived_at is null
+                 and (u.hidden = false or a.user_id = $2 or $3::bool)"#,
+            group_id,
+            actor.id,
+            actor.is_superadmin()
         )?;
         athletes.extend(members);
     }
@@ -393,10 +398,15 @@ pub(super) async fn publish_program(
             scalar_all,
             pool & state.pool,
             r#"select a.user_id from athletes a
-               where a.group_id = $1
+               join users u on u.id = a.user_id
+               where (a.group_id = $1
                   or exists (select 1 from athlete_groups ag
-                             where ag.athlete_id = a.user_id and ag.group_id = $1)"#,
-            group_id
+                             where ag.athlete_id = a.user_id and ag.group_id = $1))
+                 and u.blocked = false and u.archived_at is null
+                 and (u.hidden = false or a.user_id = $2 or $3::bool)"#,
+            group_id,
+            actor.id,
+            actor.is_superadmin()
         )?;
         athletes.extend(members);
     }

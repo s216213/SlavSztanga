@@ -155,18 +155,63 @@ impl WsHub {
 
 #[derive(Clone, Default)]
 pub struct LoginLimiter {
-    hits: Arc<DashMap<String, Vec<Instant>>>,
+    hits: Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<Instant>>>>,
 }
 
 impl LoginLimiter {
+    /// Atomowo sprawdza i zapisuje próbę dla konta i sieci: odrzucona
+    /// próba nie zjada limitu drugiej kategorii, a mapa nie rośnie
+    /// bez końca (wpisy po oknie są sprzątane, rozmiar jest ograniczony).
+    /// Pojedynczy klucz (np. raporty awarii per IP).
     pub fn allow(&self, key: &str, limit: u32, window: Duration) -> bool {
+        self.allow_pair(key, limit, key, limit, window)
+    }
+
+    pub fn allow_pair(
+        &self,
+        account: &str,
+        account_limit: u32,
+        network: &str,
+        network_limit: u32,
+        window: Duration,
+    ) -> bool {
         let now = Instant::now();
-        let mut entry = self.hits.entry(key.to_string()).or_default();
-        entry.retain(|stamp| now.saturating_duration_since(*stamp) < window);
-        if entry.len() >= usize::try_from(limit).unwrap_or(usize::MAX) {
+        let mut hits = self
+            .hits
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if hits.len() > 10_000 {
+            hits.retain(|_, stamps| {
+                stamps.retain(|stamp| now.saturating_duration_since(*stamp) < window);
+                !stamps.is_empty()
+            });
+            if hits.len() > 20_000 && !hits.contains_key(account) && !hits.contains_key(network) {
+                return false;
+            }
+        }
+        let fresh = |hits: &std::collections::HashMap<String, Vec<Instant>>, key: &str| {
+            hits.get(key)
+                .map(|stamps| {
+                    stamps
+                        .iter()
+                        .filter(|stamp| now.saturating_duration_since(**stamp) < window)
+                        .count()
+                })
+                .unwrap_or(0)
+        };
+        if fresh(&hits, account) >= usize::try_from(account_limit).unwrap_or(usize::MAX)
+            || fresh(&hits, network) >= usize::try_from(network_limit).unwrap_or(usize::MAX)
+        {
             return false;
         }
-        entry.push(now);
+        for (index, key) in [account, network].into_iter().enumerate() {
+            if index == 1 && account == network {
+                continue;
+            }
+            let entry = hits.entry(key.to_string()).or_default();
+            entry.retain(|stamp| now.saturating_duration_since(*stamp) < window);
+            entry.push(now);
+        }
         true
     }
 }
@@ -237,20 +282,26 @@ pub async fn allow_login(
     let network = format!("ip:{ip}");
     if let Some(redis) = &state.redis {
         let mut conn = redis.clone();
-        match (
-            redis_slot(&mut conn, &format!("login_rl:{account}"), per_account).await,
-            redis_slot(&mut conn, &format!("login_rl:{network}"), per_network).await,
-        ) {
-            (Ok(true), Ok(true)) => return Ok(()),
-            (Ok(_), Ok(_)) => return Err(AppError::RateLimited),
-            (Err(err), _) | (_, Err(err)) => {
+        match redis_pair(
+            &mut conn,
+            &format!("login_rl:{account}"),
+            per_account,
+            &format!("login_rl:{network}"),
+            per_network,
+        )
+        .await
+        {
+            Ok(true) => return Ok(()),
+            Ok(false) => return Err(AppError::RateLimited),
+            Err(err) => {
                 tracing::warn!(error = %err, "limit logowania spadł na pamięć");
             }
         }
     }
     let window = Duration::from_secs(60);
-    if state.limiter.allow(&account, per_account, window)
-        && state.limiter.allow(&network, per_network, window)
+    if state
+        .limiter
+        .allow_pair(&account, per_account, &network, per_network, window)
     {
         Ok(())
     } else {
@@ -271,24 +322,36 @@ fn login_bucket(login: &str) -> String {
     bucket
 }
 
-async fn redis_slot(
+async fn redis_pair(
     conn: &mut ConnectionManager,
-    key: &str,
-    limit: u32,
+    account_key: &str,
+    account_limit: u32,
+    network_key: &str,
+    network_limit: u32,
 ) -> Result<bool, redis::RedisError> {
-    // Atomowo (Lua): INCR i ustawienie TTL w jednym kroku — klucz bez TTL
-    // jest niemożliwy, nawet gdy połączenie padnie w trakcie. TTL ustawiamy
-    // przy pierwszym trafieniu (okno stałe, nie przesuwane każdym żądaniem)
-    // oraz naprawczo, gdyby klucz jakimś cudem nie miał TTL (-1).
+    // Atomowo (Lua): najpierw sprawdź oba liczniki, dopiero potem
+    // zwiększ oba — odrzucona próba nie zjada limitu drugiej kategorii,
+    // a klucz bez TTL jest niemożliwy.
     let script = redis::Script::new(
-        "local count = redis.call('INCR', KEYS[1]) \
-         if count == 1 or redis.call('TTL', KEYS[1]) == -1 then \
-           redis.call('EXPIRE', KEYS[1], 60) \
+        "local a = tonumber(redis.call('GET', KEYS[1]) or '0') \
+         local n = tonumber(redis.call('GET', KEYS[2]) or '0') \
+         if a >= tonumber(ARGV[1]) or n >= tonumber(ARGV[2]) then return 0 end \
+         for i = 1, 2 do \
+           local count = redis.call('INCR', KEYS[i]) \
+           if count == 1 or redis.call('TTL', KEYS[i]) == -1 then \
+             redis.call('EXPIRE', KEYS[i], 60) \
+           end \
          end \
-         return count",
+         return 1",
     );
-    let count: i64 = script.key(key).invoke_async(conn).await?;
-    Ok(count <= i64::from(limit))
+    let allowed: i64 = script
+        .key(account_key)
+        .key(network_key)
+        .arg(account_limit)
+        .arg(network_limit)
+        .invoke_async(conn)
+        .await?;
+    Ok(allowed == 1)
 }
 
 pub async fn cache_get(state: &AppState, key: &str) -> Option<String> {

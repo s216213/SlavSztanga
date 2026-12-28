@@ -102,6 +102,7 @@ pub(super) async fn list_clubs(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct NewClub {
     pub(super) name: String,
     pub(super) city: Option<String>,
@@ -287,6 +288,7 @@ pub(super) async fn club_detail(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct PatchClub {
     pub(super) name: Option<String>,
     pub(super) city: Option<String>,
@@ -348,6 +350,7 @@ pub(super) async fn patch_club(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct NewCoach {
     pub(super) login: String,
     pub(super) display_name: String,

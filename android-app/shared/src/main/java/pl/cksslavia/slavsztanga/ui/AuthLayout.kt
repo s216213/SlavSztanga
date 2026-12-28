@@ -210,6 +210,7 @@ fun LoginScreen(
     model: LoginViewModel = hiltViewModel(),
     allowedRoles: Set<String>? = null,
     deniedMessage: String? = null,
+    deniedMessages: Map<String, String> = emptyMap(),
     subtitle: String = "Aplikacja zawodnika",
 ) {
     var login by remember { mutableStateOf("") }
@@ -223,7 +224,7 @@ fun LoginScreen(
         loginTouched = true
         passwordTouched = true
         if (!model.busy && login.isNotBlank() && password.isNotEmpty()) {
-            model.submit(login, password, allowedRoles, deniedMessage)
+            model.submit(login, password, allowedRoles, deniedMessage, deniedMessages)
         }
     }
 

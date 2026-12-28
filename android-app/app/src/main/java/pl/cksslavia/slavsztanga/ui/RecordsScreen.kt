@@ -109,6 +109,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
         }
     }
     var deletingRecord by remember { mutableStateOf<pl.cksslavia.slavsztanga.data.RecordHistory?>(null) }
+    var editingRecord by remember { mutableStateOf<pl.cksslavia.slavsztanga.data.RecordHistory?>(null) }
     val bodyEntries = model.bodyEntries.sortedBy { it.recordedOn }
     val latestBody = bodyEntries.lastOrNull()
     val previousBody = bodyEntries.dropLast(1).lastOrNull()
@@ -340,7 +341,8 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                            history.take(12).forEachIndexed { index, row ->
+                            // Pełna historia, bez ucinania do 12 wpisów.
+                            history.forEachIndexed { index, row ->
                                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
                                 Row(
                                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -361,6 +363,12 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                                     }
                                     Text(kgText(row.weightKg), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                                     if (row.lift != "total") {
+                                        OutlinedButton(
+                                            onClick = { editingRecord = row },
+                                            enabled = model.editingRecordId == null,
+                                            shape = Pill,
+                                            modifier = Modifier.height(48.dp),
+                                        ) { Text("Edytuj", fontWeight = FontWeight.Bold) }
                                         OutlinedButton(
                                             onClick = { deletingRecord = row },
                                             enabled = model.deletingRecordId == null,
@@ -405,6 +413,63 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                     )
                 }
 
+                model.info?.let { message ->
+                    Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                }
+                editingRecord?.let { row ->
+                    var weight by remember(row.id) {
+                        mutableStateOf(row.weightKg.toString().replace('.', ','))
+                    }
+                    var date by remember(row.id) { mutableStateOf(row.achievedOn) }
+                    val parsedWeight = weight.replace(',', '.').toDoubleOrNull()
+                    val weightValid = parsedWeight != null && parsedWeight in 0.5..500.0
+                    val dateValid = runCatching { java.time.LocalDate.parse(date) }.isSuccess
+                    AlertDialog(
+                        onDismissRequest = { editingRecord = null },
+                        title = { Text("Edytuj rekord — ${liftLabel(row.lift)}") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                androidx.compose.material3.OutlinedTextField(
+                                    weight, { weight = it },
+                                    label = { Text("Ciężar (kg)") },
+                                    isError = weight.isNotBlank() && !weightValid,
+                                    supportingText = {
+                                        if (weight.isNotBlank() && !weightValid) Text("Podaj ciężar 0,5–500 kg.")
+                                    },
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                                    ),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                androidx.compose.material3.OutlinedTextField(
+                                    date, { date = it },
+                                    label = { Text("Data (RRRR-MM-DD)") },
+                                    isError = !dateValid,
+                                    supportingText = {
+                                        if (!dateValid) Text("Podaj datę w formacie RRRR-MM-DD.")
+                                    },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    if (weightValid && dateValid) {
+                                        model.editRecord(row.id, parsedWeight!!, date) { editingRecord = null }
+                                    }
+                                },
+                                enabled = model.editingRecordId == null && weightValid && dateValid,
+                                shape = Pill,
+                            ) { Text("Zapisz zmiany") }
+                        },
+                        dismissButton = {
+                            OutlinedButton(onClick = { editingRecord = null }, shape = Pill) { Text("Anuluj") }
+                        },
+                    )
+                }
                 RecordsBodyWeightSection(model, bodyEntries, latestBody, bodyDelta, current?.bodyWeightKg)
                 Spacer(Modifier.height(4.dp))
             }

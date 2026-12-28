@@ -59,7 +59,7 @@ class PasswordViewModel @Inject constructor(
             error = null
             try {
                 val result = api.changePassword(PasswordBody(current?.let(::normalizePasswordInput), normalizePasswordInput(next)))
-                session.save(result.accessToken, result.refreshToken, false, result.user.id)
+                session.save(result.accessToken, result.refreshToken, false, result.user.id, result.user.role)
                 done = true
             } catch (_: IOException) {
                 error = "Brak połączenia z serwerem"

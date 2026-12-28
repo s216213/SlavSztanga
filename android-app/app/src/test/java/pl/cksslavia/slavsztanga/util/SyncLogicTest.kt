@@ -50,6 +50,21 @@ class SyncLogicTest {
     }
 
     @Test
+    fun blockedEntriesWaitForManualDelete() {
+        // Uszkodzony/odrzucony wpis nie wysyła się sam w kółko.
+        assertTrue(SyncLogic.isBlockedError("invalid:Uszkodzony wpis"))
+        assertTrue(SyncLogic.isBlockedError("conflict:Plan zmienił się"))
+        assertTrue(SyncLogic.isBlockedError("Serwer odrzucił wpis"))
+        assertFalse(SyncLogic.isBlockedError(null))
+        assertFalse(SyncLogic.isBlockedError(""))
+        assertTrue(SyncLogic.isInvalidError("invalid:Uszkodzony wpis"))
+        assertEquals("Uszkodzony wpis", SyncLogic.errorLabel("invalid:Uszkodzony wpis"))
+        assertEquals("Plan zmienił się", SyncLogic.errorLabel("conflict:Plan zmienił się"))
+        assertEquals("Wpis treningu", SyncLogic.kindLabel("log"))
+        assertEquals("Przypisanie planu", SyncLogic.kindLabel("plan_assign"))
+    }
+
+    @Test
     fun cacheOnlyForOwner() {
         assertTrue(SyncLogic.cacheVisible("u1", "u1"))
         assertFalse(SyncLogic.cacheVisible("u1", "u2"))

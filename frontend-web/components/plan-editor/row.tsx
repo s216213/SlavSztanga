@@ -89,20 +89,20 @@ export function SortableRow({
       className="rounded-2xl border border-line bg-card p-4"
     >
       <div className="mb-3 flex items-center justify-between gap-3">
-        <button type="button" className="cursor-grab text-mute" aria-label="Zmień kolejność" {...attributes} {...listeners}>
+        <button type="button" className="grid min-h-11 min-w-11 cursor-grab place-items-center rounded-full text-mute" aria-label="Zmień kolejność" {...attributes} {...listeners}>
           ⋮⋮
         </button>
         <p className="flex-1 text-lg font-semibold">{draft.exercise_name}</p>
-        <button type="button" className="text-sm text-mute" onClick={onRemove}>
+        <button type="button" className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-mute" onClick={onRemove}>
           {t.archive}
         </button>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t.sets} error={errors.sets}>
-          <input className={fieldClass} inputMode="numeric" value={draft.sets} onChange={(e) => onChange({ sets: e.target.value })} />
+          <input className={fieldClass} inputMode="numeric" aria-invalid={Boolean(errors.sets)} value={draft.sets} onChange={(e) => onChange({ sets: e.target.value })} />
         </Field>
         <Field label={t.reps} error={errors.reps}>
-          <input className={fieldClass} inputMode="numeric" value={draft.reps} onChange={(e) => onChange({ reps: e.target.value })} />
+          <input className={fieldClass} inputMode="numeric" aria-invalid={Boolean(errors.reps)} value={draft.reps} onChange={(e) => onChange({ reps: e.target.value })} />
         </Field>
         <Field label={t.load}>
           <select className={fieldClass} value={draft.load_type} onChange={(e) => onChange({ load_type: e.target.value as Draft["load_type"] })}>
@@ -111,7 +111,7 @@ export function SortableRow({
           </select>
         </Field>
         <Field label={draft.load_type === "percent" ? "%" : t.kg} error={errors.load}>
-          <input className={fieldClass} inputMode="decimal" value={draft.load_value} onChange={(e) => onChange({ load_value: e.target.value })} />
+          <input className={fieldClass} inputMode="decimal" aria-invalid={Boolean(errors.load)} value={draft.load_value} onChange={(e) => onChange({ load_value: e.target.value })} />
           {preview ? <span className="text-sm font-semibold text-accent-text">{preview}</span> : null}
         </Field>
         {draft.load_type === "percent" ? (

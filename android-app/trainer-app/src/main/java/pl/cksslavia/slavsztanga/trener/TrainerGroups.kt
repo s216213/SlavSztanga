@@ -87,13 +87,16 @@ internal fun GroupsContent(model: TrainerViewModel) {
                             fontSize = 13.sp,
                         )
                     }
-                    IconButton(onClick = {
-                        renameTarget = group
-                        renameText = group.name
-                    }) {
+                    IconButton(
+                        onClick = {
+                            renameTarget = group
+                            renameText = group.name
+                        },
+                        modifier = Modifier.size(48.dp),
+                    ) {
                         Icon(Icons.Filled.Edit, contentDescription = "Zmień nazwę grupy ${group.name}")
                     }
-                    IconButton(onClick = { deleteTarget = group }) {
+                    IconButton(onClick = { deleteTarget = group }, modifier = Modifier.size(48.dp)) {
                         Icon(
                             Icons.Filled.Delete,
                             contentDescription = "Usuń grupę ${group.name}",

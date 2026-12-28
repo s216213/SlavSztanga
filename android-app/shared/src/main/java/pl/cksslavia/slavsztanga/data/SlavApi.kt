@@ -68,6 +68,10 @@ interface SlavApi {
     @POST("api/v1/records/confirm")
     suspend fun confirm(@Body body: ConfirmBody): LogWrite
 
+    /** Edycja własnego rekordu (ciężar i data). */
+    @PATCH("api/v1/records/{id}")
+    suspend fun editRecord(@Path("id") id: String, @Body body: EditRecordBody)
+
     /** Trwałe usunięcie własnego rekordu (backend: DELETE /records/{id}/permanent). */
     @DELETE("api/v1/records/{id}/permanent")
     suspend fun deleteRecord(@Path("id") id: String)

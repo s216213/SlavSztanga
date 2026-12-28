@@ -1,5 +1,6 @@
 package pl.cksslavia.slavsztanga.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -243,6 +244,8 @@ fun TodayScreen(
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("pl")) else it.toString() }
     }
     var openExercise by remember { mutableIntStateOf(-1) }
+    // Wstecz z detalu ćwiczenia wraca do planu dnia, nie zamyka apki.
+    BackHandler(enabled = openExercise >= 0) { openExercise = -1 }
     val reducedMotion = rememberReducedMotion()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -297,7 +300,7 @@ fun TodayScreen(
                 )
             } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt, athlete = true)
+            OfflineBanner(model.pending, model.conflicts, model.lastUpdatedAt, athlete = true, failed = model.failedQueue, onDeleteFailed = model::deleteFailedQueue)
             // Nagłówek dnia + status synchronizacji
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(dateLabel, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)

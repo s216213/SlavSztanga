@@ -29,6 +29,10 @@ pub struct AthleteRow {
     /// Generowany raz z display_name; zmiana nazwy go nie zmienia.
     pub slug: Option<String>,
     pub hidden: bool,
+    #[serde(skip)]
+    pub blocked: bool,
+    #[serde(skip)]
+    pub archived: bool,
 }
 
 /// Slug z imienia i nazwiska: małe litery, polskie znaki bez ogonków,
@@ -242,7 +246,8 @@ pub async fn load_athlete(
         AthleteRow,
         r#"select a.user_id, a.coach_id, a.group_id, a.weight_category, a.plan_visibility,
                   u.display_name, u.login, u.sex, g.name as group_name,
-                  a.birth_date, a.training_days, a.club_id, c.name as club_name, a.slug, u.hidden
+                  a.birth_date, a.training_days, a.club_id, c.name as club_name, a.slug, u.hidden,
+                  u.blocked, u.archived_at is not null as archived
            from athletes a
            join users u on u.id = a.user_id
            left join groups g on g.id = a.group_id
@@ -283,6 +288,12 @@ pub fn can_see_athlete(actor: &Actor, row: &AthleteRow) -> bool {
     }
     if actor.is_superadmin() {
         return true;
+    }
+    // Zablokowany/zarchiwizowany zawodnik nie dostaje planów ani
+    // powiadomień przez endpointy oparte o require_athlete; obsługuje
+    // go tylko superadmin (panel użytkowników: odblokowanie/przywrócenie).
+    if row.blocked || row.archived {
+        return false;
     }
     if row.hidden {
         return actor.id == row.user_id;

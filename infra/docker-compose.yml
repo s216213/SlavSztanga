@@ -1,3 +1,10 @@
+# Rotacja logów kontenerów: maks. 3 pliki po 10 MB na usługę.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16
@@ -13,12 +20,15 @@ services:
       timeout: 5s
       retries: 20
     restart: unless-stopped
+    logging: *default-logging
 
   redis:
     image: redis:7
     restart: unless-stopped
+    logging: *default-logging
 
   backend:
+    image: slavsztanga-backend:${IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: backend/Dockerfile
@@ -29,12 +39,15 @@ services:
       redis:
         condition: service_started
     restart: unless-stopped
+    logging: *default-logging
 
   web:
+    image: slavsztanga-web:${IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: frontend-web/Dockerfile
     restart: unless-stopped
+    logging: *default-logging
 
   caddy:
     image: caddy:2
@@ -52,6 +65,7 @@ services:
       - backend
       - web
     restart: unless-stopped
+    logging: *default-logging
 
   # Staging na tej samej maszynie co produkcja (profil staging):
   # osobna baza, Redis, backend i web; dane TEST oddzielone od produkcji.
@@ -74,14 +88,17 @@ services:
       retries: 20
     mem_limit: 512m
     restart: unless-stopped
+    logging: *default-logging
 
   staging-redis:
     image: redis:7
     profiles: ["staging"]
     mem_limit: 128m
     restart: unless-stopped
+    logging: *default-logging
 
   staging-backend:
+    image: slavsztanga-backend:${IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: backend/Dockerfile
@@ -104,8 +121,10 @@ services:
         condition: service_started
     mem_limit: 512m
     restart: unless-stopped
+    logging: *default-logging
 
   staging-web:
+    image: slavsztanga-web:${IMAGE_TAG:-latest}
     build:
       context: ..
       dockerfile: frontend-web/Dockerfile
@@ -116,6 +135,7 @@ services:
       - staging-backend
     mem_limit: 512m
     restart: unless-stopped
+    logging: *default-logging
 
 volumes:
   pgdata:

@@ -237,6 +237,7 @@ export function TrainingScheduleCard() {
 
   return (
     <CollapsibleBlock
+      id="attendance-schedule"
       title="Harmonogram treningów"
       subtitle="Automatyczne nieobecności po treningu"
       count={sorted.length}

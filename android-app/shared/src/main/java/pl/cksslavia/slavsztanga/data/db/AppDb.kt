@@ -72,6 +72,17 @@ interface OutboxDao {
 
     @Query("delete from outbox where clientId = :id")
     suspend fun delete(id: String)
+
+    /** Wpisy z błędem trwałym bieżącego konta (do pokazania i usunięcia). */
+    @Query(
+        "select * from outbox where userId = :userId and lastError is not null " +
+            "order by createdAt asc",
+    )
+    fun failedFlow(userId: String): Flow<List<OutboxEntity>>
+
+    /** Usunięcie tylko własnego wpisu — cudzej kolejki nie ruszamy. */
+    @Query("delete from outbox where clientId = :id and userId = :userId")
+    suspend fun deleteForUser(id: String, userId: String)
 }
 
 @Dao

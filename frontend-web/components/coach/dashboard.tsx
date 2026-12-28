@@ -48,6 +48,8 @@ export function DashboardScreen() {
   const [date, setDate] = useState(todayIso());
   const [data, setData] = useState<DashboardData | null>(null);
   const [alerts, setAlerts] = useState<CoachAlert[]>([]);
+  const [alertsError, setAlertsError] = useState<string | null>(null);
+  const [alertsReload, setAlertsReload] = useState(0);
   const [weekly, setWeekly] = useState<WeeklySummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [plans, setPlans] = useState<PlanListItem[]>([]);
@@ -83,10 +85,21 @@ export function DashboardScreen() {
   }, []);
 
   useEffect(() => {
+    let live = true;
     api<{ alerts: CoachAlert[] }>("/alerts")
-      .then((next) => setAlerts(next.alerts))
-      .catch(() => setAlerts([]));
-  }, []);
+      .then((next) => {
+        if (!live) return;
+        setAlerts(next.alerts);
+        setAlertsError(null);
+      })
+      .catch((err: unknown) => {
+        // Błąd alertów to nie „brak alertów" — pokazujemy go wprost.
+        if (live) setAlertsError(err instanceof Error ? err.message : t.error);
+      });
+    return () => {
+      live = false;
+    };
+  }, [alertsReload]);
 
   useEffect(() => {
     if (date !== todayIso() || !data) return;
@@ -100,7 +113,9 @@ export function DashboardScreen() {
     if (now < start || now > end) return;
     const timer = window.setInterval(() => {
       void loadDay().catch(() => undefined);
-      api<{ alerts: CoachAlert[] }>("/alerts").then((next) => setAlerts(next.alerts)).catch(() => undefined);
+      api<{ alerts: CoachAlert[] }>("/alerts")
+        .then((next) => { setAlerts(next.alerts); setAlertsError(null); })
+        .catch((err: unknown) => setAlertsError(err instanceof Error ? err.message : t.error));
     }, 25_000);
     return () => window.clearInterval(timer);
   }, [date, data, loadDay]);
@@ -163,6 +178,16 @@ export function DashboardScreen() {
               <div><p className="text-2xl font-black text-warn">{data.summary.not_started + data.summary.absent}</p><p className="text-xs text-mute">do zrobienia</p></div>
             </div>
           </Card>
+          {alertsError ? (
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <Banner kind="error">Nie udało się wczytać alertów trenera: {alertsError}</Banner>
+              </div>
+              <Button tone="line" onClick={() => setAlertsReload((value) => value + 1)}>
+                Spróbuj ponownie
+              </Button>
+            </div>
+          ) : null}
           {alerts.length ? (
             <Card className="mb-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -183,14 +208,14 @@ export function DashboardScreen() {
           ) : null}
         </>
       ) : null}
-      <CollapsibleBlock title="Do zrobienia">
+      <CollapsibleBlock id="dashboard-todo" title="Do zrobienia">
         <div className="grid gap-5">
           <RecordSubmissions variant="review" />
           <PendingSessionsCard />
           <ProgressionPanel compact />
         </div>
       </CollapsibleBlock>
-      <CollapsibleBlock title={isToday ? "Zawodnicy dziś" : `Zawodnicy: ${when}`} count={rows?.length}>
+      <CollapsibleBlock id="dashboard-athletes" title={isToday ? "Zawodnicy dziś" : `Zawodnicy: ${when}`} count={rows?.length}>
       <div className="grid gap-3 lg:grid-cols-2">
         {rows?.length === 0 ? <Empty className="lg:col-span-2" title={t.noTraining} text="Na ten dzień nie ma przypisanego treningu ani zawodników do pokazania." href="/plans" action="Przypisz plan treningowy" /> : null}
         {rows?.map((row) => {

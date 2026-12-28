@@ -61,12 +61,15 @@ internal fun PlanAthletePreview(
         contentPadding = PaddingValues(vertical = 12.dp),
     ) {
         item {
-            CreatorHero(
-                title = name.ifBlank { "Plan bez nazwy" },
-                body = notes.ifBlank { "Podgląd planu tak, jak zobaczy go zawodnik w aplikacji." },
-                actionLabel = "Podgląd zawodnika",
-                onAction = {},
-            )
+            // Bez przycisku: to jest podgląd, a nie akcja (martwy przycisk usunięty).
+            CreatorCard {
+                Text(name.ifBlank { "Plan bez nazwy" }, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                Text(
+                    notes.ifBlank { "Podgląd planu tak, jak zobaczy go zawodnik w aplikacji." },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            }
         }
         item {
             AthleteKgSelector(athletes = athletes, selected = selectedAthlete, onSelect = onSelectAthlete)

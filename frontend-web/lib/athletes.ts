@@ -15,3 +15,11 @@ export function isUuid(value: string): boolean {
 export function athleteHref(slug: string | null | undefined, id: string): string {
   return `/athletes/${slug?.trim() ? slug : id}`;
 }
+
+/** Ukryte konto widzi tylko superadmin; reszta list je pomija. */
+export function visibleAthletes<T extends { hidden?: boolean }>(
+  rows: T[],
+  isSuperadmin: boolean,
+): T[] {
+  return isSuperadmin ? rows : rows.filter((row) => !row.hidden);
+}

@@ -45,7 +45,7 @@ internal fun liftLabel(lift: String): String = when (lift) {
     "back_squat" -> "Przysiad tylny"
     "front_squat" -> "Przysiad przedni"
     "deadlift" -> "Martwy ciąg"
-    else -> lift
+    else -> "Inne ćwiczenie"
 }
 
 internal fun kgText(value: Double?): String {

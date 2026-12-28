@@ -12,11 +12,12 @@ import { categoryDelta, checkpointFor, normalizeWeighIns, type WeighIn } from "@
 import type { EventEntry, SportEvent } from "@/lib/types";
 
 async function fetchWeighIns(athleteId: string, events: SportEvent[]): Promise<WeighIn[]> {
+  // Błędy propagujemy: pusty wynik po błędzie udawałby „brak masy".
   const perEvent = await Promise.all(events.map((event) =>
-    api<unknown>(`/events/${event.id}/weigh-ins`).then(normalizeWeighIns).catch(() => [] as WeighIn[])));
+    api<unknown>(`/events/${event.id}/weigh-ins`).then(normalizeWeighIns)));
   const rows = perEvent.flat().filter((row) => row.athleteId === athleteId);
   if (rows.length) return rows;
-  return normalizeWeighIns(await api<unknown>(`/athletes/${athleteId}/weigh-ins`).catch(() => []));
+  return normalizeWeighIns(await api<unknown>(`/athletes/${athleteId}/weigh-ins`));
 }
 
 function statusBadge(row: WeighIn | undefined, category: string | null) {
@@ -38,13 +39,14 @@ export function WeighInSection({ athleteId, own, category }: { athleteId: string
   const readOnly = readView() != null;
 
   const load = useCallback(() => {
-    api<{ events: SportEvent[] }>("/events").then((d) => d.events).catch(() => [] as SportEvent[])
+    api<{ events: SportEvent[] }>("/events").then((d) => d.events)
       .then(async (all) => {
         const today = todayIso();
         const upcoming = all.filter((e) => e.kind === "competition" && e.starts_at.slice(0, 10) >= today)
           .sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 5);
         setEvents(upcoming);
         setRows(await fetchWeighIns(athleteId, upcoming));
+        setError(null);
       }).catch((err: unknown) => { setRows([]); setError(err instanceof Error ? err.message : "Nie udało się wczytać ważenia."); });
   }, [athleteId]);
   useEffect(load, [load]);
@@ -67,12 +69,19 @@ export function WeighInSection({ athleteId, own, category }: { athleteId: string
   if (!rows) return <Pending />;
   return (
     <div className="flex flex-col gap-3">
-      {error ? <Banner kind="error">{error}</Banner> : null}
+      {error ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <Banner kind="error">Nie udało się wczytać ważenia: {error}</Banner>
+          </div>
+          <Button tone="line" onClick={load}>Spróbuj ponownie</Button>
+        </div>
+      ) : null}
       <p className="text-sm text-mute">
         Checkpointy 14 / 7 / 1 dzień przed zawodami{flags.weigh_in_reminders ? " — przypomnienia włączone" : " — przypomnienia wyłączone flagą"}.
         {category ? ` Kategoria: ${category} kg.` : ""}
       </p>
-      {events.length === 0 && rows.length === 0 ? (
+      {!error && events.length === 0 && rows.length === 0 ? (
         <Empty title="Brak nadchodzących zawodów" text="Gdy trener opublikuje zawody, wpiszesz tu masę na checkpointach 14, 7 i 1 dzień przed startem." href="/events" action="Zobacz zawody" />
       ) : null}
       {events.map((event) => {
@@ -133,14 +142,34 @@ export function WeighInSection({ athleteId, own, category }: { athleteId: string
 /** Trener w szczegółach zawodów: status ważenia każdego zgłoszonego vs kategoria. */
 export function EventWeighIns({ eventId, entries }: { eventId: string; entries: EventEntry[] }) {
   const [rows, setRows] = useState<WeighIn[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     let live = true;
     api<unknown>(`/events/${eventId}/weigh-ins`)
-      .then((data) => { if (live) setRows(normalizeWeighIns(data)); })
-      .catch(() => { if (live) setRows([]); });
+      .then((data) => { if (live) { setRows(normalizeWeighIns(data)); setError(null); } })
+      .catch((err: unknown) => {
+        if (!live) return;
+        setRows([]);
+        setError(err instanceof Error ? err.message : "Nie udało się wczytać ważenia.");
+      });
     return () => { live = false; };
-  }, [eventId]);
-  if (!rows || entries.length === 0) return null;
+  }, [eventId, reloadKey]);
+  if (entries.length === 0) return null;
+  if (error) {
+    return (
+      <Card className="rounded-[24px]">
+        <h2 className="text-lg font-semibold">Ważenie — checkpointy 14 / 7 / 1 dzień</h2>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <Banner kind="error">Nie udało się wczytać ważenia: {error}</Banner>
+          </div>
+          <Button tone="line" onClick={() => setReloadKey((value) => value + 1)}>Spróbuj ponownie</Button>
+        </div>
+      </Card>
+    );
+  }
+  if (!rows) return null;
   return (
     <Card className="rounded-[24px]">
       <h2 className="text-lg font-semibold">Ważenie — checkpointy 14 / 7 / 1 dzień</h2>

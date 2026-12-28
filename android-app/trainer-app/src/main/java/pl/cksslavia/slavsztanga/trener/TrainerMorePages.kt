@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.horizontalScroll
@@ -271,7 +270,7 @@ internal fun AttendancePage(model: TrainerViewModel) {
                         Badge(
                             when {
                                 row.present == true -> "Obecny"
-                                row.excused == true -> "Uspraw."
+                                row.excused == true -> "Usprawiedliwiony"
                                 row.present == false -> "Nieobecny"
                                 else -> "Do oznaczenia"
                             },

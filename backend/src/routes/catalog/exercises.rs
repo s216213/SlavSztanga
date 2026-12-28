@@ -24,8 +24,10 @@ pub(super) struct PatchExercise {
     pub(super) name: Option<String>,
     pub(super) description: Option<String>,
     pub(super) category: Option<String>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
     pub(super) video_url: Option<Option<String>>,
     pub(super) tag_ids: Option<Vec<Uuid>>,
+    #[serde(default, deserialize_with = "crate::extract::double_option")]
     pub(super) record_lift: Option<Option<String>>,
     pub(super) archived: Option<bool>,
 }

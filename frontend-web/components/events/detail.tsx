@@ -40,7 +40,7 @@ export function EventDetailScreen({ id }: { id: string }) {
   }, [id]);
   useEffect(load, [load]);
   useEffect(() => {
-    if (staff) api<Athlete[]>("/athletes").then(setAthletes).catch(() => setAthletes([]));
+    if (staff) api<Athlete[]>("/athletes").then((rows) => setAthletes(rows.filter((row) => !row.hidden))).catch(() => setAthletes([]));
   }, [staff]);
 
   if (error) return <Banner kind="error">{error}</Banner>;
@@ -292,6 +292,7 @@ export function EventDetailScreen({ id }: { id: string }) {
 
       {event.kind === "competition" ? <EventWeighIns eventId={id} entries={entries} /> : null}
       <CollapsibleBlock
+        id="event-detail-entries"
         title="Kto jedzie"
         subtitle={results.length > 0 ? "Starty i wyniki" : undefined}
         count={entries.length + externals.length}

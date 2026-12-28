@@ -66,8 +66,11 @@ class ExerciseDictionaryViewModel @Inject constructor(
             if (exercises.isEmpty()) loading = true
             try {
                 exercises = api.exercises(includeArchived = true)
-                tags = runCatching { api.tags(includeArchived = true) }
-                    .getOrDefault(emptyList())
+                runCatching { api.tags(includeArchived = true) }
+                    .onSuccess { tags = it }
+                    .onFailure {
+                        show("Nie udało się wczytać tagów — pokazuję poprzednie dane.", error = true)
+                    }
             } catch (e: Exception) {
                 show(ApiErrors.message(e, "Nie udało się wczytać słownika."), error = true)
             } finally {

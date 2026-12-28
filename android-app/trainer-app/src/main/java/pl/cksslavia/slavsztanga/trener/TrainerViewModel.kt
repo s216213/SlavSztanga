@@ -15,20 +15,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.cksslavia.slavsztanga.BuildConfig
 import pl.cksslavia.slavsztanga.data.ApiErrors
-import pl.cksslavia.slavsztanga.data.AnnouncementBody
 import pl.cksslavia.slavsztanga.data.DeviceBody
-import pl.cksslavia.slavsztanga.data.GroupBody
 import pl.cksslavia.slavsztanga.data.GroupLite
-import pl.cksslavia.slavsztanga.data.GroupMembersBody
 import pl.cksslavia.slavsztanga.data.ClubDetail
-import pl.cksslavia.slavsztanga.data.ClubMemberBody
 import pl.cksslavia.slavsztanga.data.ClubRow
 import pl.cksslavia.slavsztanga.data.MeView
-import pl.cksslavia.slavsztanga.data.NewClubCoachBody
 import pl.cksslavia.slavsztanga.data.NotificationRow
 import pl.cksslavia.slavsztanga.data.RankRow
-import pl.cksslavia.slavsztanga.data.ReminderBody
-import pl.cksslavia.slavsztanga.data.ConfirmSessionBody
 import pl.cksslavia.slavsztanga.data.LocationStat
 import pl.cksslavia.slavsztanga.data.ProgramRealization
 import pl.cksslavia.slavsztanga.data.SessionRow
@@ -54,7 +47,7 @@ import javax.inject.Inject
 @HiltViewModel
 class TrainerViewModel @Inject constructor(
     internal val api: TrainerApi,
-    private val shared: SlavApi,
+    internal val shared: SlavApi,
     private val offline: OfflineStore,
     private val push: PushRegistrar,
     private val updater: AppUpdater,
@@ -90,11 +83,19 @@ class TrainerViewModel @Inject constructor(
     var athleteMedals by mutableStateOf<List<Medal>>(emptyList())
     var athleteMedalsId by mutableStateOf<String?>(null)
     var athleteMedalsLoading by mutableStateOf(false)
+    var athleteMedalsError by mutableStateOf<String?>(null)
+    /** Błąd/częściowy błąd odświeżania — nie mylić z pustymi danymi. */
+    var loadError by mutableStateOf<String?>(null)
     var loading by mutableStateOf(true)
     var refreshing by mutableStateOf(false)
     var fromCache by mutableStateOf(false)
     var pending by mutableStateOf(0)
     var conflicts by mutableStateOf(0)
+    /** Wpisy kolejki z błędem trwałym bieżącego konta (błąd + usuń). */
+    var failedQueue by mutableStateOf<List<pl.cksslavia.slavsztanga.data.db.OutboxEntity>>(emptyList())
+    fun deleteFailedQueue(clientId: String) {
+        viewModelScope.launch { offline.deleteFailed(clientId) }
+    }
     var lastUpdatedAt by mutableStateOf<Long?>(null)
     var busy by mutableStateOf(false)
     var updateMessage by mutableStateOf<String?>(null)
@@ -119,6 +120,7 @@ class TrainerViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { offline.conflictFlow().collect { conflicts = it } }
+        viewModelScope.launch { offline.failedFlow().collect { failedQueue = it } }
         viewModelScope.launch { offline.lastUpdatedFlow().collect { lastUpdatedAt = it } }
         refresh()
     }
@@ -146,51 +148,67 @@ class TrainerViewModel @Inject constructor(
             refreshing = true
             try {
                 dashboard = api.dashboard(dayDate)
-                alerts = runCatching { api.alerts().alerts }.getOrDefault(emptyList())
-                weeklySummaries = runCatching { api.weeklySummary().summaries }.getOrDefault(emptyList())
-                runCatching { api.mutedAthletes().athleteIds }.getOrNull()?.let {
-                    mutedAthleteIds = it.toSet()
-                    mutedLoaded = true
-                }
-                runCatching { api.teamSinclair() }.getOrNull()?.let { teamSinclair = it }
-                athletes = runCatching { api.athletes() }.getOrDefault(emptyList())
-                plans = runCatching { api.plans().filter { !it.archived } }.getOrDefault(emptyList())
-                attendance = runCatching { api.attendance(dayDate).marks }.getOrDefault(emptyList())
-                ranking = runCatching { shared.ranking().rows }.getOrDefault(emptyList())
-                requests = runCatching {
+                // Częściowe błędy nie kasują list do pustych: poprzednie dane
+                // zostają, a loadError nazywa to, co się nie wczytało.
+                val failed = mutableListOf<String>()
+                suspend fun <T> part(name: String, current: T, fetch: suspend () -> T): T =
+                    runCatching { fetch() }.getOrElse { failed += name; current }
+                alerts = part("alerty", alerts) { api.alerts().alerts }
+                weeklySummaries = part("podsumowanie tygodnia", weeklySummaries) { api.weeklySummary().summaries }
+                runCatching { api.mutedAthletes().athleteIds }
+                    .onSuccess { mutedAthleteIds = it.toSet(); mutedLoaded = true }
+                    .onFailure { failed += "wyciszenia" }
+                teamSinclair = part("Sinclair drużyny", teamSinclair) { api.teamSinclair() }
+                athletes = part("zawodnicy", athletes) { api.athletes() }
+                plans = part("plany", plans) { api.plans().filter { !it.archived } }
+                attendance = part("obecność", attendance) { api.attendance(dayDate).marks }
+                ranking = part("ranking", ranking) { shared.ranking().rows }
+                requests = part("zgłoszenia", requests) {
                     shared.notifications(audience = "coach").notifications.filter {
                         it.kind in setOf("plan_request", "presence", "question")
                     }
-                }.getOrDefault(emptyList())
-                me = runCatching { shared.me() }.getOrNull()
-                groups = runCatching { shared.groups() }.getOrDefault(emptyList())
-                clubs = runCatching { shared.clubs().clubs }.getOrDefault(emptyList())
-                val activeClub = Clubs.activeClubId(clubs.map { it.id }, session.activeClubId())
-                clubDetail = activeClub?.let { clubId ->
-                    runCatching { shared.club(clubId) }.getOrNull()
                 }
-                pendingSessions = runCatching { shared.pendingSessions().sessions }
-                    .getOrDefault(emptyList())
-                locationStats = runCatching { shared.statsByLocation().byLocation }
-                    .getOrDefault(emptyList())
-                programRealizations = runCatching {
+                me = part("profil", me) { shared.me() }
+                groups = part("grupy", groups) { shared.groups() }
+                clubs = part("kluby", clubs) { shared.clubs().clubs }
+                val activeClub = Clubs.activeClubId(clubs.map { it.id }, session.activeClubId())
+                clubDetail = if (activeClub == null) {
+                    null
+                } else {
+                    part("panel klubu", clubDetail) { shared.club(activeClub) }
+                }
+                pendingSessions = part("sesje do potwierdzenia", pendingSessions) {
+                    shared.pendingSessions().sessions
+                }
+                locationStats = part("statystyki miejsc", locationStats) {
+                    shared.statsByLocation().byLocation
+                }
+                programRealizations = part("programy", programRealizations) {
                     shared.programs().programs
                         .filter { it.status == "published" }
                         .take(5)
                         .mapNotNull { program ->
                             runCatching { shared.programRealization(program.id) }.getOrNull()
                         }
-                }.getOrDefault(emptyList())
+                }
+                loadError = if (failed.isEmpty()) {
+                    null
+                } else {
+                    "Nie udało się wczytać: ${failed.joinToString(", ")}. " +
+                        "Pokazuję poprzednie dane — sprawdź połączenie i odśwież."
+                }
                 fromCache = false
-                offline.write(
-                    "trainer_snapshot",
-                    TrainerSnapshot(
-                        dashboard, alerts, athletes, plans, attendance, ranking,
-                        requests, me, groups, clubs, clubDetail, pendingSessions,
-                        locationStats, programRealizations,
-                        mutedAthleteIds.toList(), teamSinclair,
-                    ),
-                )
+                if (failed.isEmpty()) {
+                    offline.write(
+                        "trainer_snapshot",
+                        TrainerSnapshot(
+                            dashboard, alerts, athletes, plans, attendance, ranking,
+                            requests, me, groups, clubs, clubDetail, pendingSessions,
+                            locationStats, programRealizations,
+                            mutedAthleteIds.toList(), teamSinclair,
+                        ),
+                    )
+                }
             } catch (e: Exception) {
                 // Offline: zawodnicy, plany i kalendarz z ostatniego pobrania
                 // (cache per konto; panel klubu też, bez zmiany uprawnień —
@@ -216,8 +234,9 @@ class TrainerViewModel @Inject constructor(
                     mutedLoaded = true
                     teamSinclair = snap.teamSinclair
                     fromCache = true
+                    loadError = "Brak połączenia — pokazuję dane z ostatniego pobrania."
                 } else {
-                    toast(ApiErrors.message(e, "Nie udało się wczytać danych trenera."))
+                    loadError = ApiErrors.message(e, "Nie udało się wczytać danych trenera.")
                 }
             } finally {
                 loading = false
@@ -226,7 +245,7 @@ class TrainerViewModel @Inject constructor(
         }
     }
 
-    private fun act(ok: String, block: suspend () -> String?) {
+    internal fun act(ok: String, block: suspend () -> String?) {
         if (busy) return
         viewModelScope.launch {
             busy = true
@@ -374,119 +393,8 @@ class TrainerViewModel @Inject constructor(
         }
     }
 
-    /** Potwierdzenie/odrzucenie sesji pozaklubowej zawodnika (Etap A). */
-    fun confirmSession(row: SessionRow, confirmed: Boolean) =
-        act(
-            if (confirmed) "Sesja potwierdzona — zawodnik dostał powiadomienie."
-            else "Sesja odrzucona — zawodnik dostał powiadomienie.",
-        ) {
-            shared.confirmSession(
-                row.assignmentId,
-                ConfirmSessionBody(if (confirmed) "confirmed" else "rejected"),
-            )
-            null
-        }
-
-    fun reminder(athleteId: String?, body: String) =
-        act("Przypomnienie wysłane.") {
-            ApiErrors.pushNote(shared.reminder(ReminderBody(athleteId = athleteId, body = body)))
-        }
-
-    fun announcement(title: String, body: String) =
-        act("Ogłoszenie wysłane do zawodników.") {
-            ApiErrors.pushNote(shared.announcement(AnnouncementBody(title = title, body = body)))
-        }
-
-    fun createGroup(name: String) =
-        act("Grupa utworzona.") {
-            shared.createGroup(GroupBody(name.trim()))
-            null
-        }
-
-    fun renameGroup(groupId: String, name: String) =
-        act("Nazwa grupy zapisana.") {
-            shared.renameGroup(groupId, GroupBody(name.trim()))
-            null
-        }
-
-    fun deleteGroup(groupId: String) =
-        act("Grupa usunięta — zawodnicy zostali w klubie, tylko bez grupy.") {
-            shared.deleteGroup(groupId)
-            null
-        }
-
-    fun setGroupMembers(groupId: String, athleteIds: List<String>) =
-        act("Skład grupy zapisany.") {
-            shared.setGroupMembers(groupId, GroupMembersBody(athleteIds))
-            null
-        }
-
-    /** Przełączenie kontekstu klubu (konto w kilku klubach). */
-    fun selectClub(clubId: String) {
-        session.saveActiveClubId(clubId)
-        refresh()
-    }
-
-    fun createClubCoach(login: String, displayName: String, clubRole: String) =
-        act("Konto trenerskie utworzone.") {
-            val clubId = clubDetail?.club?.id ?: return@act null
-            val created = shared.createClubCoach(
-                clubId,
-                NewClubCoachBody(login.trim(), displayName.trim(), clubRole),
-            )
-            clubTempPassword =
-                "Hasło tymczasowe konta ${created.user.login}: ${created.temporaryPassword}"
-            null
-        }
-
-    fun inviteClubMember(login: String, clubRole: String) =
-        act("Konto dopisane do klubu.") {
-            val clubId = clubDetail?.club?.id ?: return@act null
-            shared.addClubMember(clubId, ClubMemberBody(login = login.trim(), clubRole = clubRole))
-            null
-        }
-
-    fun changeClubRole(userId: String, clubRole: String) =
-        act("Rola klubowa zmieniona.") {
-            val clubId = clubDetail?.club?.id ?: return@act null
-            shared.patchClubMember(clubId, userId, ClubMemberBody(clubRole = clubRole))
-            null
-        }
-
-    fun removeClubMember(userId: String) =
-        act("Konto usunięte z klubu.") {
-            val clubId = clubDetail?.club?.id ?: return@act null
-            shared.removeClubMember(clubId, userId)
-            null
-        }
-
-    /** Wyciszenie/odciszenie powiadomień od zawodnika (karta zawodnika). */
-    fun setAthleteMuted(athleteId: String, muted: Boolean) {
-        if (mutingAthleteId != null) return
-        val previous = mutedAthleteIds
-        mutedAthleteIds = if (muted) previous + athleteId else previous - athleteId
-        mutingAthleteId = athleteId
-        viewModelScope.launch {
-            try {
-                api.setMutedAthlete(athleteId, MutedBody(muted))
-                toast(
-                    if (muted) "Powiadomienia od zawodnika wyciszone."
-                    else "Powiadomienia od zawodnika włączone.",
-                )
-            } catch (e: Exception) {
-                mutedAthleteIds = previous
-                toast(ApiErrors.message(e, "Nie udało się zmienić wyciszenia."))
-            } finally {
-                mutingAthleteId = null
-            }
-        }
-    }
-
-    suspend fun planDetail(planId: String): PlanDetail? =
-        runCatching { api.plan(planId) }.getOrNull()
-
-    suspend fun athleteForm(athleteId: String): AthleteForm? =
-        runCatching { api.athleteForm(athleteId) }.getOrNull()
+    /** Forma zawodnika; błąd sieci leci do wywołującego (nie pusty stan). */
+    suspend fun athleteForm(athleteId: String): AthleteForm = api.athleteForm(athleteId)
 
     /** Wylogowanie wyrejestrowuje token FCM tego konta w aplikacji trenera. */
     fun logout() {
@@ -507,9 +415,11 @@ class TrainerViewModel @Inject constructor(
         athleteMedalsId = athleteId
         athleteMedalsLoading = true
         viewModelScope.launch {
-            athleteMedals = runCatching {
-                shared.athleteAchievements(athleteId).achievements
-            }.getOrDefault(emptyList())
+            runCatching { shared.athleteAchievements(athleteId).achievements }
+                .onSuccess { athleteMedals = it; athleteMedalsError = null }
+                .onFailure {
+                    athleteMedalsError = ApiErrors.message(it, "Nie udało się wczytać osiągnięć.")
+                }
             athleteMedalsLoading = false
         }
     }

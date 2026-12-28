@@ -238,6 +238,7 @@ pub(super) fn warsaw_day_bounds(day: NaiveDate) -> (DateTime<Utc>, DateTime<Utc>
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct ReminderBody {
     pub(super) athlete_id: Option<Uuid>,
     pub(super) group_id: Option<Uuid>,

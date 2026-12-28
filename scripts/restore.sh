@@ -1,16 +1,16 @@
-#!/bin/sh
+#!/bin/bash
 # Odtwarzanie backupu SlavSztanga. ZAWSZE najpierw test na osobnej bazie
 # (scripts/backup-test.sh), produkcję odtwarzaj świadomie.
 #
 # Użycie:
-#   sh scripts/restore.sh <plik-lokalny> <DATABASE_URL-celu>
+#   bash scripts/restore.sh <plik-lokalny> <DATABASE_URL-celu>
 # Przykłady:
-#   sh scripts/restore.sh backups/slavsztanga-20261217T031700Z.dump.gz \
+#   bash scripts/restore.sh backups/slavsztanga-20261217T031700Z.dump.gz \
 #       postgres://slavsztanga:haslo@localhost:5432/slavsztanga_restore_test
-#   sh scripts/restore.sh backups/slavsztanga-20261217T031700Z.sqlite.gz \
+#   bash scripts/restore.sh backups/slavsztanga-20261217T031700Z.sqlite.gz \
 #       sqlite:/tmp/odtworzona.sqlite
 # Wymaga potwierdzenia: RESTORE_CONFIRM=yes (ochrona przed pomyłką celu).
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/.."
 SOURCE="${1:?podaj plik lokalny backupu}"
 TARGET="${2:?podaj DATABASE_URL celu}"
@@ -31,11 +31,13 @@ if [ -f "$SOURCE.sha256" ]; then
   [ "$EXPECTED" = "$ACTUAL" ] || { echo "Suma kontrolna się nie zgadza — przerywam." >&2; exit 1; }
   echo "Suma kontrolna OK"
 fi
+gzip -t "$FILE" || { echo "gzip -t nie przeszedł — przerywam." >&2; exit 1; }
 gunzip -c "$FILE" > "$WORK/restore.bin"
 
 case "$TARGET" in
   postgres://*|postgresql://*)
     command -v pg_restore >/dev/null || { echo "brak pg_restore" >&2; exit 1; }
+    pg_restore --list "$WORK/restore.bin" >/dev/null || { echo "pg_restore --list odrzucił dump — przerywam." >&2; exit 1; }
     # --clean --if-exists: odtwarza schemat i dane na istniejącą bazę celu.
     pg_restore --clean --if-exists --no-owner -d "$TARGET" "$WORK/restore.bin"
     echo "OK odtworzono PostgreSQL: $TARGET"

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Summarize
 import androidx.compose.material.icons.filled.TrendingUp
@@ -25,7 +24,6 @@ import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.ui.RankingPodium
 import pl.cksslavia.slavsztanga.ui.SinclairCalculatorCard
-import pl.cksslavia.slavsztanga.ui.CoachStage2Section
+import pl.cksslavia.slavsztanga.ui.CoachProgressionSection
 import pl.cksslavia.slavsztanga.ui.MonthlyReportCard
 import pl.cksslavia.slavsztanga.ui.warningColor
 import pl.cksslavia.slavsztanga.ui.LocalFeatureFlags
@@ -84,14 +82,13 @@ private fun MoreContent(
         }
         "club" -> MorePage("Panel klubu", onPage) { ClubPage(model) }
         "groups" -> MorePage("Grupy", onPage) { GroupsContent(model) }
-        "progression" -> MorePage("Progresja", onPage) { CoachStage2Section() }
+        "progression" -> MorePage("Progresja", onPage) { CoachProgressionSection() }
         "report" -> MorePage("Raport miesięczny", onPage) { MonthlyReportCard(coach = true) }
         "weekly" -> MorePage("Podsumowanie tygodnia", onPage) { WeeklySummaryPage(model) }
         "announcement" -> MorePage("Ogłoszenie do zawodników", onPage) { AnnouncementPage(model) }
         "appearance" -> MorePage("Wygląd", onPage) { AppearancePage() }
         "profile" -> MorePage("Profil i aplikacja", onPage) { ProfilePage(model) }
         else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Więcej", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
             Text(
                 "Wybierz kategorię — każda ma własną stronę.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -122,15 +119,8 @@ private fun MoreContent(
 
 @Composable
 private fun MorePage(title: String, onPage: (String?) -> Unit, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton(onClick = { onPage(null) }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Wróć do kategorii")
-            }
-            Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
-        }
-        content()
-    }
+    // Tytuł i strzałka wstecz są w pasku aplikacji (TrainerHome) — jeden nagłówek.
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
 }
 
 @Composable

@@ -15,6 +15,7 @@ export default function AccountPage() {
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<{ field: "next" | "repeat"; message: string } | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [records, setRecords] = useState<RecordsView | null>(null);
@@ -29,13 +30,14 @@ export default function AccountPage() {
     setError(null);
     setOk(null);
     if (next.length < 10 || next.length > 128 || !/[A-Za-z]/.test(next) || !/[0-9]/.test(next)) {
-      setError(t.passwordHint);
+      setFieldError({ field: "next", message: t.passwordHint });
       return;
     }
     if (next !== repeat) {
-      setError(t.passwordsDiffer);
+      setFieldError({ field: "repeat", message: t.passwordsDiffer });
       return;
     }
+    setFieldError(null);
     setPending(true);
     try {
       const result = await api<Session>("/auth/change-password", {
@@ -81,9 +83,9 @@ export default function AccountPage() {
       <Card>
         <h2 className="mb-3 text-lg font-bold">Wygląd</h2>
         <p className="mb-2 text-sm font-semibold text-mute">Motyw</p>
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Motyw">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Motyw">
           {([["light", "Jasny"], ["dark", "Ciemny"], ["system", "Systemowy"]] as const).map(([key, label]) => (
-            <button key={key} type="button" role="tab" aria-selected={themePref === key}
+            <button key={key} type="button" aria-pressed={themePref === key}
               onClick={() => { setThemePref(key); applyTheme(key); }}
               className={`min-h-12 rounded-full px-5 text-sm font-bold ${themePref === key ? "bg-accent text-on-accent" : "border border-line bg-card text-mute hover:text-paper"}`}>
               {label}
@@ -91,9 +93,9 @@ export default function AccountPage() {
           ))}
         </div>
         <p className="mt-4 mb-2 text-sm font-semibold text-mute">Kolor akcentu</p>
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Kolor akcentu">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Kolor akcentu">
           {ACCENTS.map((accent) => (
-            <button key={accent.key} type="button" role="tab" aria-selected={accentPref === accent.key}
+            <button key={accent.key} type="button" aria-pressed={accentPref === accent.key}
               onClick={() => { setAccentPref(accent.key); applyAccent(accent.key); }}
               className={`flex min-h-12 items-center gap-2 rounded-full px-4 text-sm font-bold ${accentPref === accent.key ? "bg-accent text-on-accent" : "border border-line bg-card text-mute hover:text-paper"}`}>
               <span aria-hidden className="h-4 w-4 rounded-full border border-line" style={{ backgroundColor: accent.color }} />
@@ -125,11 +127,11 @@ export default function AccountPage() {
           <Field label="Obecne hasło">
             <PasswordInput value={current} onChange={setCurrent} autoComplete="current-password" />
           </Field>
-          <Field label="Nowe hasło">
-            <PasswordInput value={next} onChange={setNext} autoComplete="new-password" />
+          <Field label="Nowe hasło" error={fieldError?.field === "next" ? fieldError.message : null}>
+            <PasswordInput value={next} onChange={(value) => { setNext(value); setFieldError(null); }} autoComplete="new-password" />
           </Field>
-          <Field label="Powtórz nowe hasło">
-            <PasswordInput value={repeat} onChange={setRepeat} autoComplete="new-password" />
+          <Field label="Powtórz nowe hasło" error={fieldError?.field === "repeat" ? fieldError.message : null}>
+            <PasswordInput value={repeat} onChange={(value) => { setRepeat(value); setFieldError(null); }} autoComplete="new-password" />
           </Field>
           <Button type="submit" disabled={pending}>
             {pending ? "Zapisywanie…" : "Zmień hasło"}

@@ -3,12 +3,18 @@ package pl.cksslavia.slavsztanga.trener
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -77,36 +83,28 @@ internal fun SetLoadsSection(
                         }
                     },
                     label = { Text(if ((item.setLoadTypes.getOrNull(index) ?: item.loadType) == "percent") "%" else "kg") },
+                    modifier = Modifier.height(48.dp),
                 )
-                NumberField(
-                    value = formatKgInput(value),
-                    label = if ((item.setLoadTypes.getOrNull(index) ?: item.loadType) == "percent") "Procent (%)" else "Ciężar (kg)",
-                    error = null,
-                    decimal = true,
+                SetLoadField(
+                    itemKey = item.key,
+                    index = index,
+                    value = value,
+                    percent = (item.setLoadTypes.getOrNull(index) ?: item.loadType) == "percent",
                     modifier = Modifier.weight(1f),
-                ) { raw ->
-                    parseKg(sanitizeDecimalInput(raw))?.let { parsed ->
-                        onUpdate {
-                            it.copy(
-                                setLoads = it.setLoads.mapIndexed { i, old ->
-                                    if (i == index) parsed else old
-                                },
-                            )
-                        }
+                ) { parsed ->
+                    onUpdate {
+                        it.copy(setLoads = it.setLoads.mapIndexed { i, old -> if (i == index) parsed else old })
                     }
                 }
-                NumberField(
-                    value = (item.setReps.getOrNull(index) ?: item.reps.toIntOrNull() ?: 1).toString(),
-                    label = "Powt.",
-                    error = null,
-                    decimal = false,
-                    modifier = Modifier.width(76.dp),
-                ) { raw ->
-                    raw.filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, 100)?.let { parsed ->
-                        onUpdate {
-                            val reps = List(it.setLoads.size) { i -> it.setReps.getOrNull(i) ?: it.reps.toIntOrNull() ?: 1 }
-                            it.copy(setReps = reps.mapIndexed { i, old -> if (i == index) parsed else old })
-                        }
+                SetRepsField(
+                    itemKey = item.key,
+                    index = index,
+                    value = item.setReps.getOrNull(index) ?: item.reps.toIntOrNull() ?: 1,
+                    modifier = Modifier.width(92.dp),
+                ) { parsed ->
+                    onUpdate {
+                        val reps = List(it.setLoads.size) { i -> it.setReps.getOrNull(i) ?: it.reps.toIntOrNull() ?: 1 }
+                        it.copy(setReps = reps.mapIndexed { i, old -> if (i == index) parsed else old })
                     }
                 }
             }
@@ -119,5 +117,71 @@ internal fun SetLoadsSection(
                 fontWeight = FontWeight.Medium,
             )
         }
+    }
+}
+
+/**
+ * Pole ciężaru serii edytowalne jako tekst: da się wyczyścić i pisać
+ * ułamki („62,” -> „62,5”). Puste/błędne pole pokazuje błąd i nie
+ * nadpisuje modelu; po utracie fokusu wraca ostatnia poprawna wartość.
+ */
+@Composable
+private fun SetLoadField(
+    itemKey: String,
+    index: Int,
+    value: Double,
+    percent: Boolean,
+    modifier: Modifier = Modifier,
+    onParsed: (Double) -> Unit,
+) {
+    var text by remember(itemKey, index) { mutableStateOf(formatKgInput(value)) }
+    var focused by remember(itemKey, index) { mutableStateOf(false) }
+    LaunchedEffect(value, focused) {
+        if (!focused && parseKg(text) != value) text = formatKgInput(value)
+    }
+    val parsed = parseKg(text)
+    NumberField(
+        value = text,
+        label = if (percent) "Procent (%)" else "Ciężar (kg)",
+        error = if (parsed == null) "Wpisz liczbę" else null,
+        decimal = true,
+        modifier = modifier,
+        onFocusLost = { focused = false; if (parseKg(text) == null) text = formatKgInput(value) },
+    ) { raw ->
+        focused = true
+        text = sanitizeDecimalInput(raw)
+        parseKg(text)?.let(onParsed)
+    }
+}
+
+/** Pole powtórzeń serii jako tekst: czyszczenie dozwolone, zakres 1–100. */
+@Composable
+private fun SetRepsField(
+    itemKey: String,
+    index: Int,
+    value: Int,
+    modifier: Modifier = Modifier,
+    onParsed: (Int) -> Unit,
+) {
+    var text by remember(itemKey, index) { mutableStateOf(value.toString()) }
+    var focused by remember(itemKey, index) { mutableStateOf(false) }
+    LaunchedEffect(value, focused) {
+        if (!focused && text.toIntOrNull() != value) text = value.toString()
+    }
+    val parsed = text.toIntOrNull()?.takeIf { it in 1..100 }
+    NumberField(
+        value = text,
+        label = "Powt.",
+        error = if (parsed == null) "1–100" else null,
+        decimal = false,
+        modifier = modifier,
+        onFocusLost = {
+            focused = false
+            if (text.toIntOrNull()?.takeIf { it in 1..100 } == null) text = value.toString()
+        },
+    ) { raw ->
+        focused = true
+        text = raw.filter { it.isDigit() }.take(3)
+        text.toIntOrNull()?.takeIf { it in 1..100 }?.let(onParsed)
     }
 }

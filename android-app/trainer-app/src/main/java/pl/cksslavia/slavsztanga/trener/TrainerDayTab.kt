@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -41,7 +40,6 @@ import pl.cksslavia.slavsztanga.ui.Pill
 import pl.cksslavia.slavsztanga.ui.warningColor
 import pl.cksslavia.slavsztanga.ui.CollapsibleHeader
 import java.time.LocalDate
-import java.time.ZoneId
 
 internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     model: TrainerViewModel,
@@ -52,7 +50,6 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.dayTab(
     item {
         var newAthlete by remember { mutableStateOf(false) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Dzień trenera", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { model.shiftDay(-1) }, shape = Pill, modifier = Modifier.height(48.dp)) { Text("←") }
                 Text(polishDate(LocalDate.parse(model.dayDate)), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

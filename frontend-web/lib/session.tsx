@@ -2,8 +2,9 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, readAccess, tryRefresh, writeAccess, writeView } from "./api";
-import { clearOfflineCache, hasCachedMe } from "./offline";
+import { clearOfflineCache, clearShellCaches, hasCachedMe } from "./offline";
 import type { Athlete, ClubMembership, Me, Mode, Session, User } from "./types";
+import { clearApiCache } from "./use-api";
 
 const MODE_KEY = "slavsztanga.mode";
 const CLUB_KEY = "slavsztanga.club";
@@ -34,11 +35,7 @@ function pickMode(modes: Mode[], stored: string | null): Mode {
   return "athlete";
 }
 
-export function homePath(mode: Mode) {
-  if (mode === "athlete") return "/today";
-  if (mode === "admin") return "/admin";
-  return "/dashboard";
-}
+export { homePath } from "./routes";
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
@@ -111,6 +108,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     writeAccess(null);
     writeView(null);
     clearOfflineCache();
+    clearApiCache();
+    void clearShellCaches();
+    // Stan zwijania sekcji należy do konta — nie przechodzi na następne.
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("slav-collapsed:")) localStorage.removeItem(key);
+    }
     localStorage.removeItem(MODE_KEY);
     localStorage.removeItem(CLUB_KEY);
     setActiveClubIdState(null);

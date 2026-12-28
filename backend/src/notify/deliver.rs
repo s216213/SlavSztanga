@@ -280,6 +280,16 @@ pub(super) async fn deliver_inner(
     app: Option<&str>,
     audience_override: Option<&'static str>,
 ) -> Result<(Uuid, PushStats), AppError> {
+    // Zablokowane/zarchiwizowane konto nie dostaje skrzynki ani pusha.
+    let inactive: Option<bool> = dbq!(
+        scalar_opt,
+        pool & state.pool,
+        "select blocked or archived_at is not null from users where id = $1",
+        user_id
+    )?;
+    if inactive != Some(false) {
+        return Ok((Uuid::nil(), PushStats::zero()));
+    }
     // Deep link do zawodnika ze slugiem zamiast UUID (stare UUID
     // w adresie nadal działają po stronie API).
     let mut entity = entity;

@@ -34,3 +34,10 @@ export function weekdayPl(iso: string) {
     month: "long",
   });
 }
+
+/** Błąd daty z przyszłości (rekord/masa nie mogą być „na zapas"). */
+export function futureDateError(iso: string, label = "Data"): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return `${label}: podaj datę w formacie RRRR-MM-DD.`;
+  if (iso > todayIso()) return `${label} nie może być z przyszłości.`;
+  return null;
+}

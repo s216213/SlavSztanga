@@ -16,7 +16,6 @@ export function SettingsScreen() {
   const feedback = useFeedback();
   const [values, setValues] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
   useEffect(() => {
     api<Record<string, unknown>>("/admin/settings")
       .then(setValues)
@@ -32,7 +31,6 @@ export function SettingsScreen() {
         body: JSON.stringify({ values }),
       });
       setValues(next);
-      setInfo(t.saved);
       feedback.toast(t.saved);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
@@ -88,7 +86,6 @@ export function SettingsScreen() {
         </span>
       </div>
 
-      {info ? <Banner kind="ok">{info}</Banner> : null}
 
       <form id="platform-settings" onSubmit={save} className="mb-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.85fr)]">
         <div className="grid gap-4">

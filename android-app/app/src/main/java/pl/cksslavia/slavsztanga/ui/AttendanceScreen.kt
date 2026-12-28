@@ -266,7 +266,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                             IconButton(
                                 onClick = { if (monthOffset < 0) monthOffset += 1 },
                                 enabled = monthOffset < 0,
-                                modifier = Modifier.size(44.dp),
+                                modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Następny miesiąc")
                             }

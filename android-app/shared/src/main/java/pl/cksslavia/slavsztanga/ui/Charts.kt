@@ -281,7 +281,7 @@ fun AttendanceHeatmap(
             ) {
                 HeatmapLegend("Obecny", present)
                 HeatmapLegend("Spóźn.", late)
-                HeatmapLegend("Uspraw.", excused)
+                HeatmapLegend("Usprawiedliwiony", excused)
                 HeatmapLegend("Nieob.", colors.error)
             }
         }

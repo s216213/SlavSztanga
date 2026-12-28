@@ -35,4 +35,14 @@ test("service worker to tylko powłoka offline, bez handlerów push", () => {
   const sw = read("public/sw.js");
   assert.match(sw, /offline\.html/);
   assert.doesNotMatch(sw, /"push"|notificationclick|pushsubscriptionchange|showNotification/);
+  // HTML zalogowanych ekranów nie trafia do cache: kopia tylko dla stron publicznych.
+  assert.match(sw, /PUBLIC_PAGES/);
+  assert.match(sw, /response\.ok && publicPage/);
+});
+
+test("wylogowanie czyści cache API, offline i powłoki SW", () => {
+  const session = read("lib/session.tsx");
+  assert.match(session, /clearOfflineCache\(\)/);
+  assert.match(session, /clearApiCache\(\)/);
+  assert.match(session, /clearShellCaches\(\)/);
 });

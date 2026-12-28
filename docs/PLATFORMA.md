@@ -11,35 +11,13 @@ powiadomienia widać po otwarciu strony i na żywo przy otwartej karcie.
 Test pusha: Dev tools → „Test powiadomienia” → tylko aplikacje Android
 (zawodnik / trener).
 
-## Backup lokalny (pozycja 13)
+## Backup lokalny
 
-`scripts/backup.sh` robi dump bazy (PostgreSQL przez kontener `db`,
-SQLite przez `.backup`), sumę SHA-256, zapisuje kopię lokalnie
-w `BACKUP_LOCAL_DIR` (domyślnie `./backups`), czyści kopie starsze niż
-`BACKUP_RETENTION_DAYS` (domyślnie 30) i raportuje wynik do platformy
-(`POST /api/v1/system/backup-report`, nagłówek `x-report-token`,
-destination `local`). Panel: Dev tools → Platforma.
-Gdy raportowanie jest włączone, a ostatni udany backup ma ponad 26 h,
-superadmin dostaje alert w platformie (maks. raz na dobę).
-Uwaga: kopia jest tylko na tej maszynie — nie chroni przed utratą VM.
-
-Konfiguracja (env na VM, sekrety tylko tam):
-
-```bash
-BACKUP_LOCAL_DIR=backups
-BACKUP_RETENTION_DAYS=30
-BACKUP_REPORT_URL=https://slav-sztanga.duckdns.org/api/v1/system/backup-report
-BACKUP_REPORT_TOKEN=...
-```
-
-Cron na VM: `17 3 * * * cd ~/slavsztanga && sh scripts/backup.sh >> backups/backup.log 2>&1`
-
-Odtwarzanie: `scripts/restore.sh <plik-lokalny> <DATABASE_URL-celu>`
-z `RESTORE_CONFIRM=yes`, weryfikuje sumę kontrolną z pliku `.sha256`
-obok backupu. Test odtwarzania bez produkcji:
-`sh scripts/backup-test.sh` (SQLite: backup → restore →
-integrity_check + zawartość). Dla PostgreSQL testuj restore na osobnej
-bazie, np. `slavsztanga_restore_test`, nigdy od razu na produkcji.
+Jedyna procedura backupu, crona na VM, deployu po SHA, rollbacku
+i rotacji: [OPERACJE.md](OPERACJE.md). W skrócie: `bash
+scripts/backup.sh` (walidacja `gzip -t` + `pg_restore --list`,
+retencja 30 dni, raport do platformy, alert superadmina przy
+backupie starszym niż 26 h), kopia tylko na VM.
 
 ## Monitoring uptime (pozycja 13)
 
