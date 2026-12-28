@@ -5,7 +5,12 @@ pub(super) async fn dashboard(
     Ready(actor): Ready,
     Query(query): Query<AttendanceQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
-    crate::access::require_staff(&actor)?;
+    // Podgląd jako zawodnik widzi dashboard tylko tego zawodnika
+    // (filtr preview_as w zapytaniach); preview ustawia wyłącznie
+    // staff w extractorze, więc to nie otwiera dashboardu zawodnikom.
+    if actor.preview_as.is_none() {
+        crate::access::require_staff(&actor)?;
+    }
     let date = match query.date {
         Some(value) => validate::date(&value)?,
         None => rules::warsaw_now().date_naive(),

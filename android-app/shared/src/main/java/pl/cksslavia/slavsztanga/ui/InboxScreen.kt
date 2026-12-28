@@ -72,8 +72,6 @@ import pl.cksslavia.slavsztanga.push.NotificationDeepLink
 @Composable
 fun NotificationBell(onClick: () -> Unit, audience: String = "athlete", model: InboxViewModel = hiltViewModel()) {
     LaunchedEffect(audience) { model.load(audience = audience) }
-    // Wstecz zamyka skrzynkę, nie aplikację (gdy jest dokąd wrócić).
-    BackHandler(enabled = showBack) { onBack() }
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
         BadgedBox(
             badge = {
@@ -96,6 +94,8 @@ fun InboxScreen(
     model: InboxViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(audience) { model.load(audience = audience) }
+    // Wstecz zamyka skrzynkę, nie aplikację (gdy jest dokąd wrócić).
+    BackHandler(enabled = showBack) { onBack() }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val haptics = LocalHapticFeedback.current
