@@ -19,11 +19,15 @@ cd "$(dirname "$0")/.."
 # Zmienne podane wprost (test, deploy) mają pierwszeństwo przed .env.
 _PRESET_DATABASE_URL="${DATABASE_URL:-}"
 _PRESET_BACKUP_DIR="${BACKUP_LOCAL_DIR:-}"
+# .env NIE jest skryptem shella (wartości mogą mieć spacje/znaki specjalne,
+# np. SUPERADMIN_NAME) — parsujemy tylko potrzebne klucze, bez source.
 if [ -f .env ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . ./.env
-  set +a
+  for _k in DATABASE_URL BACKUP_RETENTION_DAYS BACKUP_LOCAL_DIR BACKUP_REPORT_URL BACKUP_REPORT_TOKEN; do
+    if [ -z "${!_k:-}" ]; then
+      _v="$(grep "^${_k}=" .env 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/^"//; s/"$//' || true)"
+      if [ -n "$_v" ]; then export "${_k}=${_v}"; fi
+    fi
+  done
 fi
 if [ -n "$_PRESET_DATABASE_URL" ]; then DATABASE_URL="$_PRESET_DATABASE_URL"; fi
 if [ -n "$_PRESET_BACKUP_DIR" ]; then BACKUP_LOCAL_DIR="$_PRESET_BACKUP_DIR"; fi

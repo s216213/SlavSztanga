@@ -59,7 +59,7 @@ if [ -f .last-good-sha ]; then PREVIOUS_GOOD_SHA="$(cat .last-good-sha)"; fi
 
 env_value() {
   # env_value PLIK KLUCZ — wartość bez cudzysłowów, pusta gdy brak klucza.
-  grep "^$2=" "$1" 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/^"//; s/"$//'
+  grep "^$2=" "$1" 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r' | sed 's/^"//; s/"$//' || true
 }
 
 random_hex() {
