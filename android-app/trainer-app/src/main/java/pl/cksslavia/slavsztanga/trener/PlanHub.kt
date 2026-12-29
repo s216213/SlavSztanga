@@ -88,6 +88,10 @@ internal fun PlanHub(
         contentPadding = PaddingValues(vertical = 12.dp),
     ) {
         item {
+            // Column konieczna: dwa elementy w jednym itemie LazyColumn
+            // bez kontenera nakładają się na siebie (chipy sekcji pod
+            // przyciskiem "+ Plan" były nieklikalne, układ rozjechany).
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -119,6 +123,7 @@ internal fun PlanHub(
             }
             Button(onClick = onNewPlan, shape = Pill, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text("+ Plan", fontWeight = FontWeight.Bold)
+            }
             }
         }
         if (model.loadError != null && model.plans.isNotEmpty()) {

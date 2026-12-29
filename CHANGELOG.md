@@ -8,6 +8,11 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.9.52 — 2026-12-29
+
+- Naprawiona strona Plany w aplikacji trenera: zakładki Dzień/Bloki/Szablony i przycisk „+ Plan” nie nakładają się już na siebie.
+- Deploy buduje obrazy raz, staging używa tych samych obrazów — koniec wyścigu tagów przy wdrażaniu.
+
 ## 1.9.51 — 2026-12-28
 
 - Multi-role kont: jedno konto może mieć kilka ról naraz (superadmin, trener, zawodnik). Superadmin loguje się do aplikacji trenera jak trener.
