@@ -97,11 +97,12 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
+  # Bez build: staging używa tego samego obrazu co produkcja (budowanego
+  # raz w infra/deploy.sh). Dwa buildy tego samego tagu w jednym
+  # `compose up --build` ścigają się przy eksporcie obrazu i deploy pada
+  # na "image ... already exists" (Deploy #198, 2026-12-29).
   staging-backend:
     image: slavsztanga-backend:${IMAGE_TAG:-latest}
-    build:
-      context: ..
-      dockerfile: backend/Dockerfile
     profiles: ["staging"]
     env_file:
       - path: ../.env.staging
@@ -125,9 +126,6 @@ services:
 
   staging-web:
     image: slavsztanga-web:${IMAGE_TAG:-latest}
-    build:
-      context: ..
-      dockerfile: frontend-web/Dockerfile
     profiles: ["staging"]
     environment:
       NEXT_PUBLIC_ENVIRONMENT: staging

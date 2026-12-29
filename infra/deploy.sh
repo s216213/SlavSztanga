@@ -159,8 +159,14 @@ else
   echo "Kontener db nie działa (pierwszy deploy?) — pomijam backup przed migracją."
 fi
 
-DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 docker compose -f infra/docker-compose.yml --env-file .env --profile staging \
-  up -d --build --remove-orphans
+# Obrazy budowane raz (tylko usługi produkcyjne), potem up bez builda:
+# staging używa tych samych obrazów. `up --build` z profilem staging
+# budował backend i staging-backend równolegle pod ten sam tag i eksport
+# obrazów ścigał się ("image ... already exists", Deploy #198).
+export DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1
+docker compose -f infra/docker-compose.yml --env-file .env build backend web
+docker compose -f infra/docker-compose.yml --env-file .env --profile staging \
+  up -d --no-build --remove-orphans
 
 # Tag latest obok tagu SHA (rollback i diagnostyka: docker images slavsztanga-*)
 docker tag "slavsztanga-backend:$IMAGE_TAG" "slavsztanga-backend:latest" 2>/dev/null || true
