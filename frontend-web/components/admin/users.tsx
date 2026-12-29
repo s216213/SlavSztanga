@@ -18,7 +18,11 @@ export function UsersScreen() {
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [password, setPassword] = useState<{ login: string; value: string } | null>(null);
   const [query, setQuery] = useState("");
-  const [form, setForm] = useState({ login: "", display_name: "", role: "coach", sex: "male", coach_id: "" });
+  const [form, setForm] = useState({ login: "", display_name: "", roles: ["coach"] as string[], sex: "male", coach_id: "" });
+  const [editUser, setEditUser] = useState<User | null>(null);
+  const [editRoles, setEditRoles] = useState<string[]>([]);
+  const [editCoachId, setEditCoachId] = useState("");
+  const [rolesBusy, setRolesBusy] = useState(false);
   const [coaches, setCoaches] = useState<User[]>([]);
   const [hiddenBusy, setHiddenBusy] = useState<string | null>(null);
   const [hiddenConfirm, setHiddenConfirm] = useState<User | null>(null);
@@ -34,7 +38,7 @@ export function UsersScreen() {
       api<{ users: User[] }>("/admin/users?role=coach"),
       api<{ users: User[] }>("/admin/users?role=superadmin"),
     ])
-      .then(([coachRows, adminRows]) => setCoaches([...coachRows.users, ...adminRows.users]))
+      .then(([coachRows, adminRows]) => setCoaches([...new Map([...coachRows.users, ...adminRows.users].map((u) => [u.id, u])).values()]))
       .catch(() => setCoaches([]));
   }, []);
 
@@ -45,7 +49,12 @@ export function UsersScreen() {
       setFieldError("Uzupełnij login i imię. Pusty formularz nie zostanie zapisany.");
       return;
     }
-    if (form.role === "athlete" && !form.coach_id) {
+    if (form.roles.length === 0) {
+      setFieldError("Wybierz co najmniej jedną rolę konta.");
+      return;
+    }
+    const formStaff = form.roles.includes("coach") || form.roles.includes("superadmin");
+    if (form.roles.includes("athlete") && !formStaff && !form.coach_id) {
       setFieldError("Wybierz trenera zawodnika.");
       return;
     }
@@ -56,14 +65,15 @@ export function UsersScreen() {
         body: JSON.stringify({
           login: form.login,
           display_name: form.display_name,
-          role: form.role,
+          role: form.roles.includes("superadmin") ? "superadmin" : form.roles.includes("coach") ? "coach" : "athlete",
+          roles: form.roles,
           sex: form.sex,
-          coach_id: form.role === "athlete" ? form.coach_id : undefined,
-          has_athlete_profile: form.role === "athlete",
+          coach_id: form.roles.includes("athlete") && form.coach_id ? form.coach_id : undefined,
+          has_athlete_profile: form.roles.includes("athlete"),
         }),
       });
       setPassword({ login: created.user?.login ?? form.login, value: created.temporary_password });
-      setForm({ login: "", display_name: "", role: "coach", sex: "male", coach_id: "" });
+      setForm({ login: "", display_name: "", roles: ["coach"], sex: "male", coach_id: "" });
       feedback.toast("Konto utworzone");
       await reload();
     } catch (err) {
@@ -71,17 +81,89 @@ export function UsersScreen() {
     }
   }
 
-  async function setRole(id: string, role: string) {
-    if (id === session.user?.id) return;
-    const ok = await feedback.confirm("Zmienić rolę tego konta?");
-    if (!ok) return;
+  function toggleRole(roles: string[], role: string, checked: boolean) {
+    let next = checked ? [...roles, role] : roles.filter((item) => item !== role);
+    // Superadmin działa też jak trener — rola coach dokłada się sama.
+    if (next.includes("superadmin") && !next.includes("coach")) next = [...next, "coach"];
+    return ["superadmin", "coach", "athlete"].filter((item) => next.includes(item));
+  }
+
+  function openRoles(user: User) {
+    setEditUser(user);
+    setEditRoles(user.roles && user.roles.length > 0 ? user.roles : [user.role]);
+    setEditCoachId("");
+    setError(null);
+  }
+
+  async function saveRoles() {
+    if (!editUser) return;
+    if (editRoles.length === 0) {
+      setError("Konto musi mieć co najmniej jedną rolę.");
+      return;
+    }
+    const staff = editRoles.includes("coach") || editRoles.includes("superadmin");
+    if (editRoles.includes("athlete") && !staff && !editUser.has_athlete_profile && !editCoachId) {
+      setError("Wybierz trenera zawodnika.");
+      return;
+    }
+    setRolesBusy(true);
     try {
-      await api(`/admin/users/${id}`, { method: "PATCH", body: JSON.stringify({ role }) });
-      feedback.toast("Zmieniono rolę");
+      await api(`/admin/users/${editUser.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          roles: editRoles,
+          coach_id: editRoles.includes("athlete") && editCoachId ? editCoachId : undefined,
+        }),
+      });
+      feedback.toast(`Zapisano role konta ${editUser.login}`);
+      const mine = editUser.id === session.user?.id;
+      setEditUser(null);
       await reload();
+      if (mine) await session.refreshMe();
     } catch (err) {
       setError(err instanceof Error ? err.message : t.error);
+    } finally {
+      setRolesBusy(false);
     }
+  }
+
+  function roleCheckboxes(
+    roles: string[],
+    onChange: (next: string[]) => void,
+    lockSuperadmin: boolean,
+  ) {
+    return (
+      <div className="grid gap-2">
+        {[
+          ["superadmin", t.modeAdmin, "Pełny panel, edycja ról kont; działa też jak trener"],
+          ["coach", t.coach, "Plany, zawodnicy, aplikacja trenera"],
+          ["athlete", t.athlete, "Własny plan, dziennik i rekordy"],
+        ].map(([role, label, hint]) => {
+          const checked = roles.includes(role);
+          const locked =
+            (role === "superadmin" && lockSuperadmin) ||
+            (role === "coach" && roles.includes("superadmin"));
+          return (
+            <label
+              key={role}
+              className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-line bg-raised px-3 py-2"
+            >
+              <input
+                type="checkbox"
+                className="mt-1 h-5 w-5 shrink-0"
+                checked={checked}
+                disabled={locked}
+                onChange={(e) => onChange(toggleRole(roles, role, e.target.checked))}
+              />
+              <span>
+                <span className="block font-bold">{label}</span>
+                <span className="block text-sm text-mute">{hint}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    );
   }
 
   /**
@@ -199,14 +281,10 @@ export function UsersScreen() {
         <Field label={t.displayName}>
           <input className={fieldClass} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />
         </Field>
-        <Field label={t.role}>
-          <select className={fieldClass} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-            <option value="athlete">{t.athlete}</option>
-            <option value="coach">{t.coach}</option>
-            <option value="superadmin">{t.modeAdmin}</option>
-          </select>
+        <Field label="Role konta">
+          {roleCheckboxes(form.roles, (roles) => setForm({ ...form, roles }), false)}
         </Field>
-        {form.role === "athlete" ? (
+        {form.roles.includes("athlete") ? (
           <Field label="Płeć">
             <select className={fieldClass} value={form.sex} onChange={(e) => setForm({ ...form, sex: e.target.value })}>
               <option value="male">Mężczyzna</option>
@@ -214,8 +292,8 @@ export function UsersScreen() {
             </select>
           </Field>
         ) : null}
-        {form.role === "athlete" ? (
-          <Field label={t.coach} error={fieldError && !form.coach_id ? "Wybierz trenera" : null}>
+        {form.roles.includes("athlete") ? (
+          <Field label={t.coach} error={fieldError && !form.coach_id && !form.roles.includes("coach") && !form.roles.includes("superadmin") ? "Wybierz trenera" : null}>
             <select className={fieldClass} value={form.coach_id} onChange={(e) => setForm({ ...form, coach_id: e.target.value })}>
               <option value="">Wybierz trenera</option>
               {coaches.map((coach) => (
@@ -264,21 +342,11 @@ export function UsersScreen() {
                 {user.hidden ? <Badge tone="warn">Ukryte</Badge> : null}
                 {user.blocked ? <Badge tone="danger">Zablokowane</Badge> : null}
               </p>
-              <p className="text-mute">{modesLabel(user.role)}</p>
+              <p className="text-mute">{modesLabel(user.role, user.roles)}</p>
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <select
-              className={`${fieldClass} sm:w-auto`}
-              value={user.role}
-              disabled={mine}
-              aria-label={t.role}
-              onChange={(e) => void setRole(user.id, e.target.value)}
-            >
-              <option value="athlete">{t.athlete}</option>
-              <option value="coach">{t.coach}</option>
-              <option value="superadmin">{t.modeAdmin}</option>
-            </select>
+            <Button tone="line" onClick={() => openRoles(user)}>Role</Button>
             <Button tone="danger" disabled={mine} onClick={() => void block(user.id, !user.blocked)}>
               {user.blocked ? t.unblock : t.block}
             </Button>
@@ -340,6 +408,49 @@ export function UsersScreen() {
         );
       })}
       </div>
+      <Modal
+        open={editUser != null}
+        onClose={() => { if (!rolesBusy) setEditUser(null); }}
+        title={editUser ? `Role konta ${editUser.display_name}` : "Role konta"}
+        hint={editUser ? `Login: ${editUser.login}. Konto może mieć kilka ról naraz.` : undefined}
+      >
+        {editUser ? (
+          <div className="grid gap-4">
+            {roleCheckboxes(editRoles, setEditRoles, editUser.id === session.user?.id)}
+            {editUser.id === session.user?.id ? (
+              <p className="text-sm text-mute">Własnej roli superadmina nie można sobie odebrać.</p>
+            ) : null}
+            {editRoles.includes("athlete") &&
+            !editRoles.includes("coach") &&
+            !editRoles.includes("superadmin") ? (
+              <Field label={t.coach}>
+                <select className={fieldClass} value={editCoachId} onChange={(e) => setEditCoachId(e.target.value)}>
+                  <option value="">Wybierz trenera</option>
+                  {coaches
+                    .filter((coach) => coach.id !== editUser.id)
+                    .map((coach) => (
+                      <option key={coach.id} value={coach.id}>
+                        {coach.display_name} ({coach.login})
+                      </option>
+                    ))}
+                </select>
+              </Field>
+            ) : null}
+            <p className="text-sm leading-relaxed text-mute">
+              Usunięcie roli zawodnika chowa tryb zawodnika, ale dane treningowe zostają.
+              Usunięcie roli trenera odbiera dostęp do aplikacji trenera i panelu trenera.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={rolesBusy || editRoles.length === 0} onClick={() => void saveRoles()}>
+                Zapisz role
+              </Button>
+              <Button tone="line" disabled={rolesBusy} onClick={() => setEditUser(null)}>
+                Anuluj
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
       <Modal
         open={hiddenConfirm != null}
         onClose={() => { if (!hiddenBusy) setHiddenConfirm(null); }}

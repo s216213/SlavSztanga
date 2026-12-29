@@ -20,6 +20,7 @@ mod devices;
 mod export;
 mod export_tables;
 mod settings;
+mod user_roles;
 mod users;
 
 pub use self::achievements::cleanup_test_data;
@@ -28,6 +29,7 @@ pub use self::archive::*;
 use self::devices::*;
 use self::export::*;
 use self::settings::*;
+use self::user_roles::*;
 use self::users::*;
 
 pub fn router() -> Router<AppState> {

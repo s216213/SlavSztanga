@@ -59,7 +59,7 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     /** Bieżące konto jako strumień — kolejka offline przełącza się z kontem. */
     val userIdFlow = userIdState.asStateFlow()
     private val roleState = MutableStateFlow(prefs.getString("role", null))
-    /** Rola konta z logowania (np. superadmin nie wchodzi do apki trenera). */
+    /** Rola główna konta z logowania (pełny zestaw ról zwraca /me). */
     val roleFlow = roleState.asStateFlow()
     fun role(): String? = prefs.getString("role", null)
     val access = accessState.asStateFlow()

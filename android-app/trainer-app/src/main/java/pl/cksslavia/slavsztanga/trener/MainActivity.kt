@@ -130,12 +130,11 @@ class MainActivity : ComponentActivity() {
                 ) { screen ->
                     when (screen) {
                         0 -> LoginScreen(
-                            // Superadmin działa tylko w wersji webowej — nie loguje się do apki trenera.
-                            allowedRoles = setOf("coach"),
-                            deniedMessage = "To konto nie ma dostępu do aplikacji trenera. Aplikacja trenera jest tylko dla trenerów.",
+                            // Superadmin loguje się jak trener; konto może mieć kilka ról.
+                            allowedRoles = setOf("coach", "superadmin"),
+                            deniedMessage = "To konto nie ma dostępu do aplikacji trenera. Aplikacja trenera jest dla trenerów i superadmina.",
                             deniedMessages = mapOf(
-                                "superadmin" to "Konto superadmina działa tylko w wersji webowej SlavSztangi. Zaloguj się w przeglądarce — aplikacja trenera jest tylko dla trenerów.",
-                                "athlete" to "To konto zawodnika — zaloguj się w aplikacji SlavSztanga. Aplikacja trenera jest tylko dla trenerów.",
+                                "athlete" to "To konto zawodnika — zaloguj się w aplikacji SlavSztanga. Aplikacja trenera jest dla trenerów i superadmina.",
                             ),
                             subtitle = "Aplikacja trenera",
                         )

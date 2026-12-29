@@ -170,7 +170,8 @@ class LoginViewModel @Inject constructor(
             error = null
             try {
                 val result = api.login(LoginBody(normalizeLoginInput(login), normalizePasswordInput(password)))
-                if (allowedRoles != null && result.user.role !in allowedRoles) {
+                val userRoles = pl.cksslavia.slavsztanga.data.accountRoles(result.user.role, result.user.roles)
+                if (allowedRoles != null && userRoles.none { it in allowedRoles }) {
                     // Konto bez wymaganej roli (np. zawodnik w aplikacji
                     // trenera) nie dostaje sesji w tej aplikacji.
                     error = deniedMessages[result.user.role] ?: deniedMessage ?: "To konto nie ma dostępu do tej aplikacji."

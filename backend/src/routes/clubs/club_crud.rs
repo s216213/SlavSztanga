@@ -397,6 +397,7 @@ pub(super) async fn create_coach(
             display_name: body.display_name,
             password: password.clone(),
             role: "coach".into(),
+            roles: Vec::new(),
             sex: body.sex,
             must_change_password: true,
             has_athlete_profile: has_athlete,

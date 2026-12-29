@@ -25,6 +25,8 @@ pub struct Actor {
     pub login: String,
     pub display_name: String,
     pub role: String,
+    /// Wszystkie role konta (multi-role); `role` to rola główna.
+    pub roles: Vec<String>,
     pub sex: Option<String>,
     pub has_athlete_profile: bool,
     pub must_change_password: bool,
@@ -45,12 +47,16 @@ impl Actor {
     /// Podgląd jako zawodnik (x-view-as) celowo NIE jest personelem:
     /// staff GET-y (użytkownicy, eksport, hasło tymczasowe) nie mogą
     /// przeciekać przez nagłówek podglądu.
+    pub fn has_role(&self, role: &str) -> bool {
+        self.roles.iter().any(|item| item == role)
+    }
+
     pub fn is_superadmin(&self) -> bool {
-        self.preview_as.is_none() && self.role == "superadmin"
+        self.preview_as.is_none() && self.has_role("superadmin")
     }
 
     pub fn is_staff(&self) -> bool {
-        self.preview_as.is_none() && (self.role == "superadmin" || self.role == "coach")
+        self.preview_as.is_none() && (self.has_role("superadmin") || self.has_role("coach"))
     }
 
     pub fn is_club_admin(&self, club_id: Option<Uuid>) -> bool {
@@ -108,6 +114,7 @@ impl From<&UserRow> for Actor {
             login: row.login.clone(),
             display_name: row.display_name.clone(),
             role: row.role.clone(),
+            roles: row.role_set(),
             sex: row.sex.clone(),
             has_athlete_profile: row.has_athlete_profile,
             must_change_password: row.must_change_password,
@@ -277,7 +284,7 @@ pub async fn load_user_by_id(state: &AppState, id: Uuid) -> Result<UserRow, AppE
         fetch_optional,
         pool & state.pool,
         UserRow,
-        r#"select id, login, password_hash, display_name, role, sex,
+        r#"select id, login, password_hash, display_name, role, roles, sex,
                   must_change_password, blocked, session_version, has_athlete_profile, hidden
            from users where id = $1"#,
         id
@@ -320,7 +327,7 @@ pub async fn load_user_by_login(
         fetch_optional,
         pool & state.pool,
         UserRow,
-        r#"select id, login, password_hash, display_name, role, sex,
+        r#"select id, login, password_hash, display_name, role, roles, sex,
                   must_change_password, blocked, session_version, has_athlete_profile, hidden
            from users where login = $1"#,
         login
@@ -368,7 +375,7 @@ pub async fn rotate_refresh(
         fetch_optional,
         pool & state.pool,
         UserRow,
-        r#"select id, login, password_hash, display_name, role, sex,
+        r#"select id, login, password_hash, display_name, role, roles, sex,
                   must_change_password, blocked, session_version, has_athlete_profile, hidden
            from users where id = $1"#,
         row.user_id

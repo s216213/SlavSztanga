@@ -456,12 +456,12 @@ paths:
       responses:
         "200": { description: Lista }
     post:
-      summary: Nowe konto
+      summary: Nowe konto (roles = zestaw ról multi-role)
       responses:
         "200": { description: Użytkownik i hasło }
   /admin/users/{id}:
     patch:
-      summary: Rola i profil
+      summary: Role konta (roles = nadanie/edycja/usunięcie) i profil
       parameters:
         - $ref: "#/components/parameters/Id"
       responses:
@@ -738,7 +738,8 @@ components:
             id: { type: string, format: uuid }
             login: { type: string }
             display_name: { type: string }
-            role: { type: string }
+            role: { type: string, description: rola główna }
+            roles: { type: array, items: { type: string, enum: [superadmin, coach, athlete] }, description: wszystkie role konta (multi-role) }
             has_athlete_profile: { type: boolean }
             must_change_password: { type: boolean }
             blocked: { type: boolean }

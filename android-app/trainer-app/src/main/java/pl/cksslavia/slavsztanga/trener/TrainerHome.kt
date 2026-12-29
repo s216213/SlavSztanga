@@ -108,7 +108,6 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
         }
     }
     val snackbar = remember { SnackbarHostState() }
-    val sessionRole by model.session.roleFlow.collectAsState()
     LaunchedEffect(model) {
         model.toasts.collect { message ->
             snackbar.currentSnackbarData?.dismiss()
@@ -124,26 +123,6 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
             tab != "day" -> tab = "day"
             else -> morePage = null
         }
-    }
-    if (sessionRole == "superadmin" || model.me?.user?.role == "superadmin") {
-        // Istniejąca sesja superadmina: apka trenera nie jest dla niego (tylko web).
-        Column(
-            Modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text("Superadmin tylko w wersji webowej", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Konto superadmina działa tylko w przeglądarce. Wyloguj się tutaj i zaloguj kontem trenera, " +
-                    "albo otwórz SlavSztangę w wersji webowej.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = { model.logout() }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text("Wyloguj", fontWeight = FontWeight.Bold)
-            }
-        }
-        return
     }
     if (inbox) {
         InboxScreen(onBack = { inbox = false; model.refresh() }, audience = "coach")

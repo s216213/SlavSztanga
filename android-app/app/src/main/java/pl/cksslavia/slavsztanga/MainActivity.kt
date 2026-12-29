@@ -130,7 +130,10 @@ class MainActivity : ComponentActivity() {
                     label = "rootScreen",
                 ) { screen ->
                     when (screen) {
-                        0 -> LoginScreen()
+                        0 -> LoginScreen(
+                            allowedRoles = setOf("athlete"),
+                            deniedMessage = "To konto nie ma roli zawodnika. Trener loguje się w aplikacji trenera, a role konta zmienia superadmin w wersji webowej.",
+                        )
                         1 -> PasswordScreen(mustChange = true)
                         else -> Home()
                     }

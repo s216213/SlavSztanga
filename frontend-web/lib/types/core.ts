@@ -7,6 +7,8 @@ export type User = {
   login: string;
   display_name: string;
   role: string;
+  /** Wszystkie role konta (multi-role); `role` to rola główna. */
+  roles?: string[];
   sex: string | null;
   has_athlete_profile: boolean;
   must_change_password: boolean;

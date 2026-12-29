@@ -16,6 +16,8 @@ data class UserDto(
     val login: String,
     @SerializedName("display_name") val displayName: String,
     val role: String = "athlete",
+    /** Wszystkie role konta (multi-role); puste w starym API = tylko role. */
+    val roles: List<String> = emptyList(),
     @SerializedName("must_change_password") val mustChangePassword: Boolean,
 )
 
@@ -193,3 +195,18 @@ data class AttendanceSaveMark(
 )
 
 data class AttendanceSaveBody(val date: String, val marks: List<AttendanceSaveMark>)
+
+/** Zestaw ról konta; stare API bez pola roles = rola główna. */
+fun accountRoles(role: String, roles: List<String>): List<String> =
+    if (roles.isNotEmpty()) roles else listOf(role)
+
+/** Etykieta ról, np. „Superadmin · Trener · Zawodnik”. */
+fun accountRolesLabel(role: String, roles: List<String>): String =
+    accountRoles(role, roles).joinToString(" · ") {
+        when (it) {
+            "superadmin" -> "Superadmin"
+            "coach" -> "Trener"
+            "athlete" -> "Zawodnik"
+            else -> it
+        }
+    }

@@ -81,13 +81,18 @@ pub(super) async fn seed_test_accounts(pool: &Db, config: &Config) -> anyhow::Re
         dbq!(
             execute,
             pool pool,
-            r#"insert into users (login, password_hash, display_name, role, sex, has_athlete_profile)
-               values ($1, $2, $3, $4, $5, $6)
+            r#"insert into users (login, password_hash, display_name, role, roles, sex, has_athlete_profile)
+               values ($1, $2, $3, $4, $5, $6, $7)
                on conflict (login) do nothing"#,
             login,
             hash,
             name,
             role,
+            if athlete_profile && role != "athlete" {
+                format!("{role},athlete")
+            } else {
+                role.to_string()
+            },
             sex,
             athlete_profile
         )?;
@@ -339,8 +344,8 @@ pub(super) async fn seed_owner(pool: &Db, config: &Config) -> anyhow::Result<()>
         // superadmina jednocześnie — konflikt loginu nie jest błędem,
         // bierzemy istniejące konto.
         let inserted: Option<Uuid> = dbq!(scalar_opt, pool pool, r#"insert into users
-               (login, password_hash, display_name, role, sex, has_athlete_profile)
-               values ($1, $2, $3, 'superadmin', $4, true)
+               (login, password_hash, display_name, role, roles, sex, has_athlete_profile)
+               values ($1, $2, $3, 'superadmin', 'superadmin,coach,athlete', $4, true)
                on conflict (login) do nothing
                returning id"#, &config.superadmin_login, hash, name, &config.superadmin_sex)?;
         match inserted {
@@ -355,7 +360,7 @@ pub(super) async fn seed_owner(pool: &Db, config: &Config) -> anyhow::Result<()>
 }
 
 pub(super) async fn ensure_owner_athlete(pool: &Db, user_id: Uuid) -> anyhow::Result<()> {
-    dbq!(execute, pool pool, "update users set has_athlete_profile = true where id = $1 and has_athlete_profile = false", user_id)?;
+    dbq!(execute, pool pool, "update users set has_athlete_profile = true, roles = case when roles = '' then 'athlete' when (',' || roles || ',') like '%,athlete,%' then roles else roles || ',athlete' end where id = $1", user_id)?;
     let group_id: Uuid = match dbq!(scalar_opt, pool pool, "select id from groups where coach_id = $1 order by created_at limit 1", user_id)?
     {
         Some(id) => id,

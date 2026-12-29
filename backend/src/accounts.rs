@@ -12,6 +12,9 @@ pub struct NewAccount {
     pub display_name: String,
     pub password: String,
     pub role: String,
+    /// Pełny zestaw ról (multi-role); pusty = tylko `role`
+    /// (+ athlete, gdy has_athlete_profile).
+    pub roles: Vec<String>,
     pub sex: Option<String>,
     pub must_change_password: bool,
     pub has_athlete_profile: bool,
@@ -41,6 +44,7 @@ struct PreparedAccount {
     display_name: String,
     hash: String,
     role: String,
+    roles: String,
     sex: Option<String>,
     must_change_password: bool,
     has_athlete_profile: bool,
@@ -58,6 +62,19 @@ fn prepare_account(account: NewAccount) -> Result<PreparedAccount, AppError> {
     if !matches!(account.role.as_str(), "superadmin" | "coach" | "athlete") {
         return Err(AppError::validation("Nieznana rola".into()));
     }
+    // Zestaw ról: jawny z API albo rola główna + athlete z profilu.
+    let mut role_set = if account.roles.is_empty() {
+        let mut set = vec![account.role.clone()];
+        if account.has_athlete_profile && account.role != "athlete" {
+            set.push("athlete".to_string());
+        }
+        crate::state::normalize_roles(&set)?
+    } else {
+        crate::state::normalize_roles(&account.roles)?
+    };
+    if account.has_athlete_profile && !role_set.iter().any(|role| role == "athlete") {
+        role_set.push("athlete".to_string());
+    }
     let password = account.password.trim();
     if !auth::password_ok(password) {
         return Err(AppError::validation(
@@ -74,10 +91,11 @@ fn prepare_account(account: NewAccount) -> Result<PreparedAccount, AppError> {
         login,
         display_name,
         hash: hash_password(password)?,
-        role: account.role,
+        role: crate::state::primary_role(&role_set),
+        roles: role_set.join(","),
         sex: account.sex,
         must_change_password: account.must_change_password,
-        has_athlete_profile: account.has_athlete_profile,
+        has_athlete_profile: role_set.iter().any(|role| role == "athlete"),
         temp_password_enc: None,
         temp_password_expires_at: None,
     })
@@ -89,15 +107,16 @@ async fn insert_user_tx(tx: &mut Tx<'_>, account: &PreparedAccount) -> Result<Us
         tx tx,
         UserRow,
         r#"insert into users
-           (login, password_hash, display_name, role, sex, must_change_password, has_athlete_profile,
+           (login, password_hash, display_name, role, roles, sex, must_change_password, has_athlete_profile,
             temp_password_enc, temp_password_expires_at)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-           returning id, login, password_hash, display_name, role, sex,
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           returning id, login, password_hash, display_name, role, roles, sex,
                      must_change_password, blocked, session_version, has_athlete_profile, hidden"#,
         account.login,
         account.hash,
         account.display_name,
         account.role,
+        account.roles,
         account.sex,
         account.must_change_password,
         account.has_athlete_profile,
@@ -461,7 +480,13 @@ pub async fn ensure_athlete_tx(
     dbq!(
         execute,
         tx tx,
-        "update users set has_athlete_profile = true, updated_at = now() where id = $1",
+        r#"update users set has_athlete_profile = true,
+             roles = case
+               when roles = '' then 'athlete'
+               when (',' || roles || ',') like '%,athlete,%' then roles
+               else roles || ',athlete'
+             end,
+             updated_at = now() where id = $1"#,
         user_id
     )?;
     Ok(())

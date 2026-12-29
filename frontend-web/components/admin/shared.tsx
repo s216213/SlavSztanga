@@ -80,11 +80,17 @@ export function entityLabel(entity: string) {
   return labels[entity] ?? entity.replaceAll("_", " ");
 }
 
-export function modesLabel(role: string) {
+export function roleLabel(role: string) {
   if (role === "coach") return t.coach;
   if (role === "athlete") return t.athlete;
   if (role === "superadmin") return t.modeAdmin;
   return role;
+}
+
+/** Etykieta zestawu ról konta, np. „Superadmin · Trener · Zawodnik”. */
+export function modesLabel(role: string, roles?: string[]) {
+  const set = roles && roles.length > 0 ? roles : [role];
+  return set.map(roleLabel).join(" · ");
 }
 
 export function ruleLabel(rule: unknown) {

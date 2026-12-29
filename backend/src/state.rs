@@ -223,6 +223,8 @@ pub struct UserRow {
     pub password_hash: String,
     pub display_name: String,
     pub role: String,
+    /// Zestaw ról konta, np. "superadmin,coach,athlete" (migracja 039).
+    pub roles: String,
     pub sex: Option<String>,
     pub must_change_password: bool,
     pub blocked: bool,
@@ -237,6 +239,8 @@ pub struct UserDto {
     pub login: String,
     pub display_name: String,
     pub role: String,
+    /// Wszystkie role konta (multi-role); `role` to rola główna.
+    pub roles: Vec<String>,
     pub sex: Option<String>,
     pub has_athlete_profile: bool,
     pub must_change_password: bool,
@@ -251,6 +255,7 @@ impl From<&UserRow> for UserDto {
             login: row.login.clone(),
             display_name: row.display_name.clone(),
             role: row.role.clone(),
+            roles: row.role_set(),
             sex: row.sex.clone(),
             has_athlete_profile: row.has_athlete_profile,
             must_change_password: row.must_change_password,
@@ -260,14 +265,84 @@ impl From<&UserRow> for UserDto {
     }
 }
 
-pub fn modes_for(role: &str, has_athlete_profile: bool) -> Vec<&'static str> {
-    match role {
-        "superadmin" if has_athlete_profile => vec!["admin", "coach", "athlete"],
-        "superadmin" => vec!["admin", "coach"],
-        "coach" if has_athlete_profile => vec!["coach", "athlete"],
-        "coach" => vec!["coach"],
-        _ => vec!["athlete"],
+/// Kanoniczna kolejność ról konta (od najwyższej).
+pub const ACCOUNT_ROLES: [&str; 3] = ["superadmin", "coach", "athlete"];
+
+impl UserRow {
+    /// Zestaw ról konta; pusta kolumna (stare dane) = rola główna
+    /// plus athlete z profilu zawodnika.
+    pub fn role_set(&self) -> Vec<String> {
+        parse_roles(&self.roles, &self.role, self.has_athlete_profile)
     }
+}
+
+pub fn parse_roles(roles: &str, primary: &str, has_athlete_profile: bool) -> Vec<String> {
+    let mut set: Vec<String> = ACCOUNT_ROLES
+        .iter()
+        .filter(|role| roles.split(',').any(|item| item.trim() == **role))
+        .map(|role| role.to_string())
+        .collect();
+    if set.is_empty() {
+        if ACCOUNT_ROLES.contains(&primary) {
+            set.push(primary.to_string());
+        }
+        if has_athlete_profile && !set.iter().any(|role| role == "athlete") {
+            set.push("athlete".to_string());
+        }
+    }
+    if set.iter().any(|role| role == "superadmin") && !set.iter().any(|role| role == "coach") {
+        // Superadmin działa też jak trener (apka trenera, tryb coach).
+        set.insert(1, "coach".to_string());
+    }
+    set
+}
+
+/// Waliduje i normalizuje zestaw ról z API: znane role, bez duplikatów,
+/// co najmniej jedna, superadmin zawsze z rolą coach.
+pub fn normalize_roles(input: &[String]) -> Result<Vec<String>, crate::error::AppError> {
+    for role in input {
+        if !ACCOUNT_ROLES.contains(&role.as_str()) {
+            return Err(crate::error::AppError::validation("Nieznana rola".into()));
+        }
+    }
+    let set = parse_roles(&input.join(","), "", false);
+    if set.is_empty() {
+        return Err(crate::error::AppError::validation(
+            "Konto musi mieć co najmniej jedną rolę".into(),
+        ));
+    }
+    Ok(set)
+}
+
+pub fn primary_role(roles: &[String]) -> String {
+    roles
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "athlete".to_string())
+}
+
+pub fn modes_for_roles(roles: &[String]) -> Vec<&'static str> {
+    let mut modes = Vec::new();
+    if roles.iter().any(|role| role == "superadmin") {
+        modes.push("admin");
+    }
+    if roles
+        .iter()
+        .any(|role| role == "coach" || role == "superadmin")
+    {
+        modes.push("coach");
+    }
+    if roles.iter().any(|role| role == "athlete") {
+        modes.push("athlete");
+    }
+    if modes.is_empty() {
+        modes.push("athlete");
+    }
+    modes
+}
+
+pub fn modes_for(role: &str, has_athlete_profile: bool) -> Vec<&'static str> {
+    modes_for_roles(&parse_roles("", role, has_athlete_profile))
 }
 
 pub async fn allow_login(
@@ -402,4 +477,21 @@ pub async fn bump_catalog(state: &AppState) {
         .arg("catalog:ver")
         .query_async(&mut conn)
         .await;
+}
+
+#[cfg(test)]
+mod role_tests {
+    use super::*;
+
+    #[test]
+    fn multi_role_modes_and_primary() {
+        let roles = normalize_roles(&["athlete".into(), "superadmin".into()]).unwrap();
+        assert_eq!(roles, vec!["superadmin", "coach", "athlete"]);
+        assert_eq!(primary_role(&roles), "superadmin");
+        assert_eq!(modes_for_roles(&roles), vec!["admin", "coach", "athlete"]);
+        let coach_athlete = normalize_roles(&["athlete".into(), "coach".into()]).unwrap();
+        assert_eq!(modes_for_roles(&coach_athlete), vec!["coach", "athlete"]);
+        assert!(normalize_roles(&[]).is_err());
+        assert!(normalize_roles(&["root".into()]).is_err());
+    }
 }

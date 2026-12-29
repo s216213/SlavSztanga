@@ -36,6 +36,9 @@ pub(super) struct NewUser {
     pub(super) display_name: String,
     pub(super) password: Option<String>,
     pub(super) role: String,
+    /// Pełny zestaw ról (multi-role); brak = tylko `role`.
+    #[serde(default)]
+    pub(super) roles: Option<Vec<String>>,
     pub(super) sex: Option<String>,
     pub(super) has_athlete_profile: Option<bool>,
     pub(super) coach_id: Option<Uuid>,
@@ -52,6 +55,9 @@ pub(super) struct NewUser {
 pub(super) struct PatchUser {
     pub(super) display_name: Option<String>,
     pub(super) role: Option<String>,
+    /// Pełny zestaw ról konta (multi-role): nadanie/edycja/usunięcie ról.
+    #[serde(default)]
+    pub(super) roles: Option<Vec<String>>,
     #[serde(default, deserialize_with = "crate::extract::double_option")]
     pub(super) sex: Option<Option<String>>,
     pub(super) blocked: Option<bool>,
@@ -129,7 +135,7 @@ pub(super) async fn list_users(
         r#"select count(*) from users
            where ($1::text is null or login ilike $1 escape '\' or display_name ilike $1 escape '\')
              and (($2::bool and archived_at is null) or ($3::bool and archived_at is not null))
-             and ($4::text is null or role = $4)"#,
+             and ($4::text is null or (',' || roles || ',') like ('%,' || $4 || ',%') or role = $4)"#,
         pattern,
         filter.show_active,
         filter.show_archived,
@@ -139,12 +145,12 @@ pub(super) async fn list_users(
         fetch_all,
         pool & state.pool,
         UserAdminRow,
-        r#"select id, login, display_name, role, sex,
+        r#"select id, login, display_name, role, roles, sex,
                   must_change_password, blocked, has_athlete_profile, archived_at, hidden
            from users
            where ($1::text is null or login ilike $1 escape '\' or display_name ilike $1 escape '\')
              and (($2::bool and archived_at is null) or ($3::bool and archived_at is not null))
-             and ($4::text is null or role = $4)
+             and ($4::text is null or (',' || roles || ',') like ('%,' || $4 || ',%') or role = $4)
            order by display_name
            limit $5 offset $6"#,
         pattern,
@@ -161,6 +167,7 @@ pub(super) async fn list_users(
             "login": row.login,
             "display_name": row.display_name,
             "role": row.role,
+            "roles": crate::state::parse_roles(&row.roles, &row.role, row.has_athlete_profile),
             "sex": row.sex,
             "has_athlete_profile": row.has_athlete_profile,
             "must_change_password": row.must_change_password,
@@ -177,6 +184,7 @@ pub(super) struct UserAdminRow {
     pub(super) login: String,
     pub(super) display_name: String,
     pub(super) role: String,
+    pub(super) roles: String,
     pub(super) sex: Option<String>,
     pub(super) must_change_password: bool,
     pub(super) blocked: bool,
@@ -192,8 +200,22 @@ pub(super) async fn create_user(
 ) -> Result<Json<Value>, AppError> {
     require_admin(&actor)?;
     let password = body.password.unwrap_or_else(generate_password);
-    let has_athlete = body.has_athlete_profile.unwrap_or(body.role == "athlete");
-    if has_athlete && body.role == "athlete" && body.coach_id.is_none() {
+    let role_set = match &body.roles {
+        Some(roles) => crate::state::normalize_roles(roles)?,
+        None => {
+            let mut set = vec![body.role.clone()];
+            if body.has_athlete_profile.unwrap_or(body.role == "athlete") && body.role != "athlete"
+            {
+                set.push("athlete".to_string());
+            }
+            crate::state::normalize_roles(&set)?
+        }
+    };
+    let has_athlete = role_set.iter().any(|role| role == "athlete");
+    let staff = role_set
+        .iter()
+        .any(|role| role == "coach" || role == "superadmin");
+    if has_athlete && !staff && body.coach_id.is_none() {
         return Err(AppError::validation("Wybierz trenera zawodnika.".into()));
     }
     // Bez wskazanego klubu konto trafia do klubu zakładającego
@@ -217,7 +239,8 @@ pub(super) async fn create_user(
             login: body.login,
             display_name: body.display_name,
             password: password.clone(),
-            role: body.role.clone(),
+            role: crate::state::primary_role(&role_set),
+            roles: role_set.clone(),
             sex: body.sex,
             must_change_password: true,
             has_athlete_profile: has_athlete,
@@ -225,7 +248,7 @@ pub(super) async fn create_user(
             club_role: body.club_role.clone(),
         },
         athlete,
-        Some((actor.id, json!({"role": body.role}))),
+        Some((actor.id, json!({"roles": role_set}))),
     )
     .await?;
     Ok(Json(json!({
@@ -250,16 +273,18 @@ pub(super) async fn patch_user(
         Some(value) => Some(validate::trimmed(&value, 2, 80, "Imię i nazwisko")?),
         None => None,
     };
-    if let Some(role) = &body.role {
-        if !matches!(role.as_str(), "superadmin" | "coach" | "athlete") {
-            return Err(AppError::validation("Nieznana rola".into()));
-        }
-        if user.id == actor.id && role != "superadmin" {
-            return Err(AppError::validation(
-                "Nie można odebrać sobie roli superadmina".into(),
-            ));
-        }
+    let current_roles = user.role_set();
+    let target_roles =
+        resolve_target_roles(&user, &body.roles, &body.role, body.has_athlete_profile)?;
+    if user.id == actor.id
+        && current_roles.iter().any(|role| role == "superadmin")
+        && !target_roles.iter().any(|role| role == "superadmin")
+    {
+        return Err(AppError::validation(
+            "Nie można odebrać sobie roli superadmina".into(),
+        ));
     }
+    let roles_changed = target_roles != current_roles;
     if let Some(Some(sex)) = &body.sex {
         if sex != "male" && sex != "female" {
             return Err(AppError::validation("Płeć: male albo female".into()));
@@ -270,7 +295,22 @@ pub(super) async fn patch_user(
             "Nie można zablokować własnego konta".into(),
         ));
     }
-    let has_athlete = body.has_athlete_profile.unwrap_or(user.has_athlete_profile);
+    let has_athlete = target_roles.iter().any(|role| role == "athlete");
+    // Nowy profil zawodnika bez roli personelu wymaga wskazanego trenera.
+    let current_athlete = if has_athlete {
+        crate::access::load_athlete(&state, id).await?
+    } else {
+        None
+    };
+    if has_athlete
+        && current_athlete.is_none()
+        && body.coach_id.is_none()
+        && !target_roles
+            .iter()
+            .any(|role| role == "coach" || role == "superadmin")
+    {
+        return Err(AppError::validation("Wybierz trenera zawodnika.".into()));
+    }
     let mut tx = state.pool.begin().await?;
     if let Some(name) = name {
         dbq!(
@@ -281,14 +321,8 @@ pub(super) async fn patch_user(
             name
         )?;
     }
-    if let Some(role) = body.role {
-        dbq!(
-            execute,
-            tx tx,
-            "update users set role = $2, updated_at = now() where id = $1",
-            id,
-            role
-        )?;
+    if roles_changed {
+        apply_roles_tx(&mut tx, id, &target_roles).await?;
     }
     if let Some(sex) = body.sex {
         dbq!(
@@ -323,7 +357,7 @@ pub(super) async fn patch_user(
         // Brak pól profilu w PATCH = zachowaj bieżące (np. sam przełącznik
         // hidden nie może kasować trenera/grupy ani wywalać się na
         // coach_id = zawodnik).
-        let current = crate::access::load_athlete(&state, id).await?;
+        let current = &current_athlete;
         let coach_id = body
             .coach_id
             .or_else(|| current.as_ref().map(|row| row.coach_id))
@@ -364,7 +398,7 @@ pub(super) async fn patch_user(
         "update",
         "user",
         Some(id),
-        json!({"hidden": body.hidden}),
+        json!({"hidden": body.hidden, "roles": target_roles}),
     )
     .await?;
     if body.blocked.is_some() {

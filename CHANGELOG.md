@@ -8,6 +8,12 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.9.51 — 2026-12-28
+
+- Multi-role kont: jedno konto może mieć kilka ról naraz (superadmin, trener, zawodnik). Superadmin loguje się do aplikacji trenera jak trener.
+- Superadmin w webie (Użytkownicy) nadaje, edytuje i usuwa role konta checkboxami, także przy tworzeniu konta. Własnej roli superadmina nie można sobie odebrać, a superadmin zawsze ma też rolę trenera.
+- Aplikacja zawodnika wymaga roli zawodnika, aplikacja trenera roli trenera albo superadmina. Migracja 039 dodaje zestaw ról kont.
+
 ## 1.9.50 — 2026-12-27
 
 Audyt 1-9: naprawione bindy SQL i lista sesji/zgłoszeń, Dziś nie nadpisuje zapisanego treningu, rekordy i zgłoszenia domknięte, trasy weba bez martwych linków, Android: jeden nagłówek, wstecz, offline per konto, edycja rekordów, backup/deploy po SHA, dokumentacja Play i API aktualne, zwijanie sekcji jawne i błędy zamiast pustych stanów.

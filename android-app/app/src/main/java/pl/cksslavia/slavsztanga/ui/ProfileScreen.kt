@@ -144,12 +144,9 @@ fun ProfileScreen(
     val displayName = me?.user?.displayName?.takeIf { it.isNotBlank() } ?: athlete?.displayName?.takeIf { it.isNotBlank() } ?: "Zawodnik"
     val initials = displayName.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2)
         .joinToString("") { it.first().uppercase() }.ifBlank { "Z" }
-    val roleLabel = when (me?.user?.role) {
-        "superadmin" -> if (me.user.hasAthleteProfile) "Superadmin i zawodnik" else "Superadmin"
-        "coach" -> if (me.user.hasAthleteProfile) "Trener i zawodnik" else "Trener"
-        "athlete" -> "Zawodnik"
-        else -> "Konto zawodnika"
-    }
+    val roleLabel = me?.user?.let {
+        pl.cksslavia.slavsztanga.data.accountRolesLabel(it.role, it.roles)
+    } ?: "Konto zawodnika"
     val visibilityLabel = when (athlete?.planVisibility) {
         "today_only" -> "Plan widoczny tylko na dziś."
         "full_week" -> "Plan widoczny na cały tydzień."

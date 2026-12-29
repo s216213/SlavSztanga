@@ -38,6 +38,7 @@ pub(super) async fn create_athlete(
             display_name: body.display_name,
             password: password.clone(),
             role: "athlete".into(),
+            roles: Vec::new(),
             sex: Some(body.sex),
             must_change_password: true,
             has_athlete_profile: true,

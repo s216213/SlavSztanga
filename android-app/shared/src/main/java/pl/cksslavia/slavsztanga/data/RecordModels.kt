@@ -159,6 +159,8 @@ data class MeUser(
     val login: String,
     @SerializedName("display_name") val displayName: String,
     val role: String,
+    /** Wszystkie role konta (multi-role). */
+    val roles: List<String> = emptyList(),
     val sex: String? = null,
     @SerializedName("has_athlete_profile") val hasAthleteProfile: Boolean = false,
 )

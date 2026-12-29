@@ -74,10 +74,8 @@ Card {
             Text(
                 listOfNotNull(
                     model.me?.user?.login,
-                    when (model.me?.user?.role) {
-                        "superadmin" -> "Superadmin"
-                        "coach" -> "Trener"
-                        else -> model.me?.user?.role
+                    model.me?.user?.let {
+                        pl.cksslavia.slavsztanga.data.accountRolesLabel(it.role, it.roles)
                     },
                 ).joinToString(" · "),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

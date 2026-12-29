@@ -16,6 +16,7 @@ pub(super) async fn export(
             String,
             String,
             String,
+            String,
             Option<String>,
             bool,
             bool,
@@ -23,7 +24,7 @@ pub(super) async fn export(
             Option<chrono::DateTime<chrono::Utc>>,
             bool
         ),
-        r#"select id, login, display_name, role, sex, must_change_password, blocked,
+        r#"select id, login, display_name, role, roles, sex, must_change_password, blocked,
                   has_athlete_profile, archived_at, hidden
            from users order by login"#
     )?;
@@ -325,8 +326,8 @@ pub(super) async fn export(
         "exported_at": chrono::Utc::now(),
         "log_count": log_count,
         "settings": load_settings(&state).await?,
-        "users": users.into_iter().map(|(id, login, display_name, role, sex, must_change_password, blocked, has_athlete_profile, archived_at, hidden)| json!({
-            "id": id, "login": login, "display_name": display_name, "role": role, "sex": sex,
+        "users": users.into_iter().map(|(id, login, display_name, role, roles, sex, must_change_password, blocked, has_athlete_profile, archived_at, hidden)| json!({
+            "id": id, "login": login, "display_name": display_name, "role": role, "roles": crate::state::parse_roles(&roles, &role, has_athlete_profile), "sex": sex,
             "must_change_password": must_change_password, "blocked": blocked, "hidden": hidden,
             "has_athlete_profile": has_athlete_profile, "archived": archived_at.is_some(),
             "archived_at": archived_at

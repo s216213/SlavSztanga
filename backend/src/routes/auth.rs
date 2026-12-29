@@ -95,7 +95,7 @@ async fn login(
     }
     // Tryb konserwacji: loguje się tylko superadmin (middleware puszcza
     // /auth/login, bo roli nie zna przed weryfikacją hasła).
-    if user.role != "superadmin" {
+    if !user.role_set().iter().any(|role| role == "superadmin") {
         maintenance_gate(&state).await?;
     }
     let access = auth::issue_access(&state, &user)?;
@@ -223,7 +223,7 @@ async fn me(
         actor.clubs.clone()
     };
     Ok(Json(MeDto {
-        modes: state::modes_for(&user.role, user.has_athlete_profile),
+        modes: state::modes_for_roles(&user.role_set()),
         user: UserDto::from(&user),
         athlete,
         preview_as: preview,
