@@ -24,14 +24,14 @@ export function MyProgramCard() {
   const program = data?.program;
   if (!program) return null;
   return (
-    <Card className="relative overflow-hidden rounded-[24px] p-4 sm:p-6">
+    <Card className="relative overflow-hidden rounded-xl p-4 sm:p-6">
       <div className="relative flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
+          <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-accent-text uppercase">
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
             Program treningowy
           </p>
-          <h2 className="mt-1.5 text-xl font-extrabold tracking-[-0.01em] break-words">{program.name}</h2>
+          <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.01em] break-words">{program.name}</h2>
           <p className="text-sm text-mute">
             Tydzień {program.current_week} z {program.weeks}
             {program.block
@@ -45,7 +45,7 @@ export function MyProgramCard() {
         </div>
         {program.days_to_test != null ? (
           <div className="rounded-2xl bg-raised px-4 py-3 text-center">
-            <p className="text-2xl font-black text-accent-text">{program.days_to_test}</p>
+            <p className="text-2xl font-semibold text-accent-text">{program.days_to_test}</p>
             <p className="text-xs text-mute">
               dni do sprawdzianu
               {program.next_test_date ? ` (${program.next_test_date})` : ""}

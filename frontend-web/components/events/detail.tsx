@@ -309,7 +309,7 @@ export function EventDetailScreen({ id }: { id: string }) {
             text={manage ? "Zgłoś zawodników powyżej albo dodaj osobę bez konta." : "Nikt jeszcze nie został zgłoszony na to wydarzenie."}
           />
         ) : (
-          <section className="app-card overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]">
+          <section className="app-card overflow-hidden rounded-2xl border border-line bg-card ">
             <div className="divide-y divide-line">
               {entries.map((entry) => (
                 <EntryRow key={entry.athlete_id} entry={entry} onOpen={() => setOpenEntryId(entry.athlete_id)} />

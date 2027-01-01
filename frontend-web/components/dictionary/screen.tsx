@@ -64,14 +64,14 @@ export function DictionaryScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
+      <header className="relative overflow-hidden rounded-2xl border border-line bg-card p-5  sm:p-7">
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
+            <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-accent-text uppercase">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
               Słownik
             </p>
-            <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">
+            <h1 className="mt-2 text-3xl leading-none font-semibold tracking-[-0.03em] sm:text-4xl">
               {t.dictionary}
             </h1>
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-mute">
@@ -101,7 +101,7 @@ export function DictionaryScreen() {
                   {label}
                   <span
                     aria-hidden
-                    className={`grid min-h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] leading-none font-black tabular-nums ${
+                    className={`grid min-h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] leading-none font-semibold tabular-nums ${
                       active ? "bg-on-accent/15 text-on-accent" : "bg-raised text-faint"
                     }`}
                   >
@@ -125,7 +125,7 @@ export function DictionaryScreen() {
         </div>
       ) : null}
 
-      <Card className="rounded-[24px] p-4 sm:p-5">
+      <Card className="rounded-xl p-4 sm:p-5">
         <form
           className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
           onSubmit={(event) => {
@@ -196,7 +196,7 @@ export function DictionaryScreen() {
                       aria-pressed={on}
                       className={`min-h-12 rounded-full px-3.5 text-sm transition-all duration-200 ${
                         on
-                          ? "bg-accent font-bold text-on-accent shadow-[var(--shadow-accent)]"
+                          ? "bg-accent font-bold text-on-accent"
                           : "border border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
                       }`}
                       onClick={() =>
@@ -422,7 +422,7 @@ export function DictionaryScreen() {
                       aria-pressed={on}
                       className={`min-h-12 rounded-full px-3.5 text-sm transition-all duration-200 ${
                         on
-                          ? "bg-accent font-bold text-on-accent shadow-[var(--shadow-accent)]"
+                          ? "bg-accent font-bold text-on-accent"
                           : "border border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
                       }`}
                       onClick={() =>

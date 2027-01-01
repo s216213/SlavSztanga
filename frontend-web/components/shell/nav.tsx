@@ -31,7 +31,7 @@ export function UnreadBadge({ unread, className = "" }: { unread: number; classN
   return (
     <span
       aria-hidden
-      className={`grid min-h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] leading-none font-black text-on-accent ${className}`}
+      className={`grid min-h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] leading-none font-semibold text-on-accent ${className}`}
     >
       {unread > 99 ? "99+" : unread}
     </span>
@@ -45,7 +45,7 @@ export function SidebarLink({ item, pathname, unread }: { item: NavItem; pathnam
       href={item.href}
       aria-current={active ? "page" : undefined}
       aria-label={item.badge && unread > 0 ? `${item.label}: ${unread} nieprzeczytanych` : item.label}
-      className={`flex min-h-[52px] items-center gap-3.5 rounded-full px-4.5 text-[15px] transition-colors duration-200 ${ease} ${
+      className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm transition-colors duration-200 ${ease} ${
         active
           ? "bg-[var(--accent-container)] font-bold text-[var(--on-accent-container)]"
           : "font-semibold text-mute hover:bg-ink hover:text-paper active:bg-raised"

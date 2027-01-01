@@ -71,26 +71,20 @@ internal fun WeekPlanCard(sessions: List<ScheduleSession>) {
                 if (index > 0) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                 }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            polishDate(session.date),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(session.planName, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                        Text(
-                            session.items.take(3).joinToString(" · ") { it.exerciseName } +
-                                if (session.items.size > 3) " +${session.items.size - 3}" else "",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
-                        )
-                    }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        polishDate(session.date),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(session.planName, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text(
+                        session.items.take(3).joinToString(" · ") { it.exerciseName } +
+                            if (session.items.size > 3) " +${session.items.size - 3}" else "",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                    )
                     SessionBadge(session)
                 }
             }

@@ -79,14 +79,14 @@ export function NotificationsScreen() {
   return (
     <div className="flex flex-col gap-5">
       {/* Nagłówek skrzynki: kremowy panel, czerwona poświata, liczniki ról. */}
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
+      <header className="relative overflow-hidden rounded-2xl border border-line bg-card p-5  sm:p-7">
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
+            <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-accent-text uppercase">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
               Skrzynka
             </p>
-            <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">
+            <h1 className="mt-2 text-3xl leading-none font-semibold tracking-[-0.03em] sm:text-4xl">
               {t.notifications}
             </h1>
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-mute">
@@ -107,12 +107,12 @@ export function NotificationsScreen() {
                 key={label}
                 className={`min-w-[76px] rounded-2xl border px-3.5 py-3 text-center ${
                   hero
-                    ? "border-accent/40 bg-accent/10 shadow-[var(--shadow-accent)]"
+                    ? "border-accent/40 bg-accent/10"
                     : "border-line bg-ink"
                 }`}
               >
                 <dd
-                  className={`text-2xl leading-none font-black tracking-tight tabular-nums ${
+                  className={`text-2xl leading-none font-semibold tracking-tight tabular-nums ${
                     hero && value > 0 ? "text-accent-text" : ""
                   }`}
                 >
@@ -151,7 +151,7 @@ export function NotificationsScreen() {
 
       {tab !== "send" && !(tab === "history" && mode !== "athlete") ? (<>
       {/* Pasek filtrów: rola (segmented) + typ + akcje zbiorcze. */}
-      <div className="rounded-[24px] border border-line bg-card p-3 shadow-[var(--shadow-card)] sm:p-4">
+      <div className="rounded-xl border border-line bg-card p-3  sm:p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div
             className="grid w-full grid-cols-3 gap-1 rounded-full border border-line bg-ink p-1 sm:w-auto sm:min-w-[380px]"
@@ -179,7 +179,7 @@ export function NotificationsScreen() {
                   {label}
                   <span
                     aria-hidden
-                    className={`grid min-h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] leading-none font-black tabular-nums ${
+                    className={`grid min-h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] leading-none font-semibold tabular-nums ${
                       active
                         ? "bg-on-accent/15 text-on-accent"
                         : count > 0
@@ -237,14 +237,14 @@ export function NotificationsScreen() {
                 onClick={() => setFilter(key)}
                 className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold transition-all duration-200 ${
                   active
-                    ? "border-accent/60 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]"
+                    ? "border-accent/60 bg-accent/15 text-accent-text"
                     : "border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
                 }`}
               >
                 {label}
                 <span
                   aria-hidden
-                  className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none font-black tabular-nums ${
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none font-semibold tabular-nums ${
                     active ? "bg-accent text-on-accent" : "bg-raised text-faint"
                   }`}
                 >
@@ -257,14 +257,14 @@ export function NotificationsScreen() {
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-[28px] border border-dashed border-line bg-card px-6 py-12 text-center sm:py-16">
+        <div className="rounded-2xl border border-dashed border-line bg-card px-6 py-12 text-center sm:py-16">
           <span
             aria-hidden
-            className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] border border-accent/40 bg-accent/10 text-accent-text shadow-[var(--shadow-accent)]"
+            className="mx-auto grid h-16 w-16 place-items-center rounded-[22px] border border-accent/40 bg-accent/10 text-accent-text"
           >
             <Icon name={filter === "unread" && rows.length > 0 ? "checkCheck" : "notifications"} />
           </span>
-          <p className="mt-5 text-xl font-black tracking-[-0.02em]">
+          <p className="mt-5 text-xl font-semibold tracking-[-0.02em]">
             {filter === "unread" && rows.length > 0 ? "Wszystko przeczytane" : "Brak powiadomień"}
           </p>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-mute">
@@ -278,7 +278,7 @@ export function NotificationsScreen() {
           </p>
           <Link
             href={mode === "athlete" ? "/today" : "/plans"}
-            className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent shadow-[var(--shadow-accent)] transition hover:bg-[var(--accent-hover)]"
+            className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-on-accent transition hover:bg-[var(--accent-hover)]"
           >
             {mode === "athlete" ? "Przejdź do treningu" : "Przejdź do planów"}
             <Icon name="arrowRight" />
@@ -292,7 +292,7 @@ export function NotificationsScreen() {
           <CollapsibleSection key={group.label} id={`notifications-${group.label}`}
             title={`${group.label}${groupUnread > 0 ? ` · ${groupUnread} ${groupUnread === 1 ? "nowe" : "nowych"}` : ""}`}
             count={group.notes.length}>
-            <div className="divide-y divide-line overflow-hidden rounded-[24px] border border-line bg-card shadow-[var(--shadow-raised)]">
+            <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card ">
               {group.notes.map((row, index) => {
                 const isUnread = !row.read_at;
                 return (
@@ -317,7 +317,7 @@ export function NotificationsScreen() {
                           <NoteKindBadge kind={row.kind} />
                           {row.audience ? <AudienceBadge audience={row.audience} /> : null}
                           {isUnread ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-[11px] font-black tracking-wide text-on-accent uppercase">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold tracking-wide text-on-accent uppercase">
                               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-on-accent" />
                               Nowe
                             </span>
@@ -334,7 +334,7 @@ export function NotificationsScreen() {
                         </div>
                         <h3
                           className={`mt-2.5 text-[15px] leading-snug tracking-[-0.01em] break-words sm:text-base ${
-                            isUnread ? "font-extrabold" : "font-semibold text-paper/85"
+                            isUnread ? "font-semibold" : "font-semibold text-paper/85"
                           }`}
                         >
                           {row.title}
@@ -349,7 +349,7 @@ export function NotificationsScreen() {
                           <Link
                             href={noteHref(row, mode)}
                             onClick={() => void readOne(row)}
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0"
                           >
                             Otwórz
                             <Icon name="arrowRight" />

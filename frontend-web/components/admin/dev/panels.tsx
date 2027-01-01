@@ -80,7 +80,7 @@ export function TasksPanel() {
     <div className="flex flex-col gap-4">
       {error ? <Banner kind="error">{error}</Banner> : null}
       <Card>
-        <h2 className="text-lg font-extrabold">Zadania ręczne</h2>
+        <h2 className="text-lg font-semibold">Zadania ręczne</h2>
         <p className="mt-1 text-sm text-mute">Każde zadanie pokazuje wynik z backendu.</p>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {TASKS.map((task) => (
@@ -92,7 +92,7 @@ export function TasksPanel() {
         </div>
       </Card>
       <Card>
-        <h2 className="text-lg font-extrabold">Symulacja daty</h2>
+        <h2 className="text-lg font-semibold">Symulacja daty</h2>
         <p className="mt-1 text-sm text-mute">Backend liczy „dziś” jak wskazaną datę (testy planów, nieobecności, checkpointów).</p>
         {simInfo ? <p className="mt-2 text-sm font-semibold text-accent-text">{simInfo}</p> : null}
         <div className="mt-4 flex flex-wrap items-end gap-3">
@@ -129,7 +129,7 @@ export function NotificationsPanel() {
   const hidden = users.filter((u) => u.hidden);
   return (
     <Card>
-      <h2 className="text-lg font-extrabold">Powiadomienia, wyciszenia, ukryte konta</h2>
+      <h2 className="text-lg font-semibold">Powiadomienia, wyciszenia, ukryte konta</h2>
       {error ? <div className="mt-3"><Banner kind="error">{error}</Banner></div> : null}
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <div className="min-w-64 flex-1">
@@ -181,7 +181,7 @@ export function AccountPanel() {
   if (!users && !error) return <Pending />;
   return (
     <Card>
-      <h2 className="text-lg font-extrabold">Inspekcja konta</h2>
+      <h2 className="text-lg font-semibold">Inspekcja konta</h2>
       <p className="mt-1 text-sm text-mute">Sesje, urządzenia i tokeny — bez wartości sekretów (maskowane w podglądzie).</p>
       {error ? <div className="mt-3"><Banner kind="error">{error}</Banner></div> : null}
       <div className="mt-4 flex flex-wrap items-end gap-3">
@@ -232,7 +232,7 @@ export function DataPanel() {
   }
   return (
     <Card>
-      <h2 className="text-lg font-extrabold">Eksport, import, dane TEST</h2>
+      <h2 className="text-lg font-semibold">Eksport, import, dane TEST</h2>
       <p className="mt-1 text-sm text-mute">Środowisko: <strong>{environment ?? "nieznane"}</strong>. Eksport nie zawiera haseł.</p>
       {error ? <div className="mt-3"><Banner kind="error">{error}</Banner></div> : null}
       <div className="mt-4 flex flex-wrap gap-2">

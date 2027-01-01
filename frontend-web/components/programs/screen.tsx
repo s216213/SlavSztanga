@@ -53,14 +53,14 @@ export function ProgramsScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
+      <header className="relative overflow-hidden rounded-2xl border border-line bg-card p-5  sm:p-7">
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
+            <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-accent-text uppercase">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
               Programy
             </p>
-            <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">
+            <h1 className="mt-2 text-3xl leading-none font-semibold tracking-[-0.03em] sm:text-4xl">
               Programy i bloki
             </h1>
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-mute">
@@ -69,8 +69,8 @@ export function ProgramsScreen() {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <div className="min-w-[76px] rounded-2xl border border-accent/40 bg-accent/10 px-3.5 py-3 text-center shadow-[var(--shadow-accent)]">
-              <p className="text-2xl leading-none font-black tracking-tight text-accent-text tabular-nums">
+            <div className="min-w-[76px] rounded-2xl border border-accent/40 bg-accent/10 px-3.5 py-3 text-center">
+              <p className="text-2xl leading-none font-semibold tracking-tight text-accent-text tabular-nums">
                 {programs?.length ?? 0}
               </p>
               <p className="mt-1.5 text-[10px] font-bold tracking-[0.14em] text-mute uppercase">Programy</p>
@@ -304,7 +304,7 @@ export function ProgramsScreen() {
                 style={{ borderLeft: `6px solid ${color}` }}
               >
                 <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-0.5 px-3.5 py-2.5 [&::-webkit-details-marker]:hidden">
-                  <span className="font-extrabold tracking-[-0.01em]">Tydzień {week.week_no}</span>
+                  <span className="font-semibold tracking-[-0.01em]">Tydzień {week.week_no}</span>
                   <span className="text-xs font-medium text-mute">
                     {block ? BLOCK_LABELS[block.kind] : "bez bloku"} · od{" "}
                     {shiftDate(mondayOf(startDate), (week.week_no - 1) * 7)}

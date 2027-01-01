@@ -1,6 +1,6 @@
 import type { LogSet, ScheduleItem, WorkoutLog } from "./types";
 
-export type SetDraft = { reps: string; weight: string; rpe: string; rir: string; success: boolean; skipped: boolean; note: string };
+export type SetDraft = { reps: string; weight: string; success: boolean; skipped: boolean; note: string };
 
 export type ItemDraft = { item: ScheduleItem; sets: SetDraft[]; skipped: boolean };
 
@@ -15,8 +15,6 @@ export function draftsFrom(items: ScheduleItem[]): ItemDraft[] {
     sets: Array.from({ length: item.sets }, (_, index) => ({
       reps: String(item.set_reps?.[index] ?? item.reps),
       weight: kgText(item.set_resolved_kg?.[index] ?? item.resolved_kg ?? (item.load_type === "kg" ? item.load_value : null)),
-      rpe: "",
-      rir: "",
       success: true,
       skipped: false,
       note: "",
@@ -28,8 +26,6 @@ function setDraftFromLog(set: LogSet): SetDraft {
   return {
     reps: String(set.reps),
     weight: kgText(set.weight_kg),
-    rpe: set.rpe == null ? "" : kgText(set.rpe),
-    rir: set.rir == null ? "" : kgText(set.rir),
     success: set.success ?? true,
     skipped: set.skipped,
     note: set.notes ?? "",

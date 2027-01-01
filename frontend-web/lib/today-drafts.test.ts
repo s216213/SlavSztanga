@@ -24,9 +24,9 @@ const log: WorkoutLog = {
   wellbeing: 4,
   notes: "dobrze",
   sets: [
-    { id: "s1", exercise_id: "ex1", exercise_name: "Rwanie", set_index: 1, reps: 3, weight_kg: 62.5, rpe: 8, rir: 2, skipped: false, success: true, notes: "" },
-    { id: "s2", exercise_id: "ex1", exercise_name: "Rwanie", set_index: 2, reps: 2, weight_kg: 65, rpe: 9.5, rir: 0, skipped: false, success: false, notes: "spalona" },
-    { id: "s3", exercise_id: "ex2", exercise_name: "Przysiad tylny", set_index: 1, reps: 5, weight_kg: 100, rpe: null, skipped: false, success: true, notes: "" },
+    { id: "s1", exercise_id: "ex1", exercise_name: "Rwanie", set_index: 1, reps: 3, weight_kg: 62.5, skipped: false, success: true, notes: "" },
+    { id: "s2", exercise_id: "ex1", exercise_name: "Rwanie", set_index: 2, reps: 2, weight_kg: 65, skipped: false, success: false, notes: "spalona" },
+    { id: "s3", exercise_id: "ex2", exercise_name: "Przysiad tylny", set_index: 1, reps: 5, weight_kg: 100, skipped: false, success: true, notes: "" },
   ],
 };
 
@@ -35,7 +35,7 @@ test("ponowne wejście na Dziś: drafty z logu, nie z planu", () => {
   assert.equal(drafts[0].sets[0].weight, "62,5");
   assert.equal(drafts[0].sets[1].weight, "65");
   assert.equal(drafts[0].sets[1].success, false);
-  assert.equal(drafts[0].sets[1].rpe, "9,5");
+  assert.equal(drafts[0].sets[1].note, "spalona");
   // Seria spoza planu nie ginie przy ponownym zapisie.
   assert.equal(drafts.length, 2);
   assert.equal(drafts[1].item.exercise_name, "Przysiad tylny");

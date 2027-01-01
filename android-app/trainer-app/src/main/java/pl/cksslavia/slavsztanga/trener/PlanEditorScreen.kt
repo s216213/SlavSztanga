@@ -279,7 +279,7 @@ internal fun PlanEditorScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "${items.size} ${exerciseWord(items.size)} · $totalSets serii",
+                                "${items.size} ${exerciseWord(items.size)} · $totalSets ${setsWord(totalSets)}",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                             )

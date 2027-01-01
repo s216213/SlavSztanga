@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.sp
 import pl.cksslavia.slavsztanga.BuildConfig
 import pl.cksslavia.slavsztanga.util.Clubs
 import pl.cksslavia.slavsztanga.ui.Pill
-import pl.cksslavia.slavsztanga.ui.AccentSelector
 import pl.cksslavia.slavsztanga.ui.ThemeModeSelector
 import pl.cksslavia.slavsztanga.ui.successColor
 import pl.cksslavia.slavsztanga.ui.warningColor
@@ -49,9 +48,6 @@ internal fun AppearancePage() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 CollapsibleHeader("trainer-appearance-theme", "Motyw") {
     Card { ThemeModeSelector() }
-}
-CollapsibleHeader("trainer-appearance-accent", "Akcent aplikacji") {
-    Card { AccentSelector() }
 }
 Card {
     Text(
@@ -99,7 +95,7 @@ Card {
         )
     }
     OutlinedButton(onClick = { model.logout() }, shape = Pill, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-        Icon(Icons.Filled.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error)
         Spacer(Modifier.width(8.dp))
         Text("Wyloguj się", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
     }

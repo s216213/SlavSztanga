@@ -129,14 +129,14 @@ export function AchievementAdmin() {
   if (!rows) return <Pending />;
   return (
     <div className="flex flex-col gap-5">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
+      <header className="relative overflow-hidden rounded-2xl border border-line bg-card p-5  sm:p-7">
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
+            <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-accent-text uppercase">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
               Odznaki
             </p>
-            <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">
+            <h1 className="mt-2 text-3xl leading-none font-semibold tracking-[-0.03em] sm:text-4xl">
               {t.achievements}
             </h1>
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-mute">
@@ -145,8 +145,8 @@ export function AchievementAdmin() {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <div className="min-w-[76px] rounded-2xl border border-accent/40 bg-accent/10 px-3.5 py-3 text-center shadow-[var(--shadow-accent)]">
-              <p className="text-2xl leading-none font-black tracking-tight text-accent-text tabular-nums">
+            <div className="min-w-[76px] rounded-2xl border border-accent/40 bg-accent/10 px-3.5 py-3 text-center">
+              <p className="text-2xl leading-none font-semibold tracking-tight text-accent-text tabular-nums">
                 {rows.filter((row) => row.active).length}/{rows.length}
               </p>
               <p className="mt-1.5 text-[10px] font-bold tracking-[0.14em] text-mute uppercase">Aktywne</p>
@@ -235,7 +235,7 @@ export function AchievementAdmin() {
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2" role="tabpanel" aria-label={tab === "archived" ? "Archiwum osiągnięć" : "Aktywne osiągnięcia"}>
       {rows.filter((row) => (tab === "archived" ? row.archived : !row.archived)).map((row) => (
-        <Card key={row.id} className={`rounded-[24px] p-4 sm:p-5 ${row.active ? "" : "opacity-60"}`}>
+        <Card key={row.id} className={`rounded-xl p-4 sm:p-5 ${row.active ? "" : "opacity-60"}`}>
           <div className="flex items-start gap-3">
             <span
               aria-hidden
@@ -248,7 +248,7 @@ export function AchievementAdmin() {
               <Icon name="achievements" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-lg leading-snug font-extrabold tracking-[-0.01em] break-words">{row.name}</p>
+              <p className="text-lg leading-snug font-semibold tracking-[-0.01em] break-words">{row.name}</p>
               <p className="mt-0.5 text-sm leading-relaxed break-words text-mute">{row.description}</p>
             </div>
             <Badge tone={row.archived ? "neutral" : row.active ? "good" : "neutral"}>{row.archived ? "Archiwum" : row.active ? "Aktywne" : "Wyłączone"}</Badge>

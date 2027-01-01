@@ -53,7 +53,6 @@ data class PreviousResult(
     val date: String,
     @SerializedName("weight_kg") val weightKg: Double,
     val reps: Int,
-    val rir: Double? = null,
 )
 
 data class ScheduleSession(
@@ -96,8 +95,6 @@ data class NewSet(
     @SerializedName("set_index") val setIndex: Int,
     val reps: Int,
     @SerializedName("weight_kg") val weightKg: Double,
-    val rpe: Double?,
-    val rir: Double? = null,
     val skipped: Boolean,
     val success: Boolean = true,
     val notes: String = "",

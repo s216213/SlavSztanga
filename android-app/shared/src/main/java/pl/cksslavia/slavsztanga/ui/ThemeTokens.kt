@@ -21,37 +21,33 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 // ---------------------------------------------------------------------------
-// Design system premium (wspólny dla aplikacji zawodnika i trenera):
-// Material 3 Expressive x One UI — jeden styl, bez wariantów. Duże, miękkie
-// kształty, warstwy tonalne zamiast ciężkich cieni, spokojny rytm 4 dp,
-// cele dotykowe min. 48 dp i treść bez upychania.
-// Akcent mobilny to czerwień Slavii; limonka należy wyłącznie do weba.
+// Design system premium (wspólny dla weba i obu aplikacji):
+// papier, grafit i czerwień Slavii. Spokojne kształty, cienkie obramowania,
+// cele dotykowe min. 48 dp i treść bez zbędnych kontrolek.
 // ---------------------------------------------------------------------------
 
 /** Tokeny wyglądu premium: kolory marki/statusów, promienie, odstępy i ruch. */
 object SlavTokens {
-    val BrandRed = Color(0xFFD92323)
-    val BrandRedBright = Color(0xFFFF4B3E)
-    val BrandRedDeep = Color(0xFF9E1B1B)
-    val DarkBackground = Color(0xFF0B0F14)
-    val DarkSecondaryText = Color(0xFFA7B3C2)
-    val Warning = Color(0xFFFFB224)
-    val Success = Color(0xFF2DD4BF)
-    val EventCompetition = Color(0xFFFF4B3E)
+    val BrandRed = Color(0xFFC41E1E)
+    val BrandRedBright = Color(0xFFE24A42)
+    val BrandRedDeep = Color(0xFF8F1414)
+    val DarkBackground = Color(0xFF0E0D0C)
+    val DarkSecondaryText = Color(0xFFB7B1A7)
+    val Warning = Color(0xFFF5C451)
+    val Success = Color(0xFF4ADE80)
+    val EventCompetition = Color(0xFFE24A42)
     val EventCamp = Color(0xFFA78BFA)
-    val EventMedical = Color(0xFF4DA3FF)
+    val EventMedical = Color(0xFF93B4FF)
 
-    // Kształty: karta 24, duża karta/hero 28, arkusz 28, kontrolka 16.
-    val CardRadius = 24.dp
-    val CardRadiusLarge = 28.dp
-    val SheetRadius = 28.dp
-    val ControlRadius = 16.dp
-    val ChipRadius = 12.dp
+    val CardRadius = 16.dp
+    val CardRadiusLarge = 18.dp
+    val SheetRadius = 20.dp
+    val ControlRadius = 12.dp
+    val ChipRadius = 10.dp
 
-    // Rytm 4 dp; ekran oddycha (20), karta ma zapas (20), sekcje 16.
-    val ScreenPadding = 20.dp
-    val CardPadding = 20.dp
-    val SectionSpacing = 16.dp
+    val ScreenPadding = 16.dp
+    val CardPadding = 16.dp
+    val SectionSpacing = 12.dp
     val ItemSpacing = 12.dp
     val TightSpacing = 8.dp
 
@@ -126,9 +122,9 @@ enum class AccentColor(
     val darkInversePrimary: Color,
 ) {
     RED(
-        "czerwien", "Czerwień", Color(0xFFD92323),
-        Color(0xFFD92323), Color(0xFFFFFFFF), Color(0xFFFFDAD6), Color(0xFF5F1410), Color(0xFFFF8A7A),
-        Color(0xFFFF7A6B), Color(0xFF4A100A), Color(0xFF6E1F16), Color(0xFFFFD9D2), Color(0xFFC62828),
+        "czerwien", "Czerwień", Color(0xFFC41E1E),
+        Color(0xFFC41E1E), Color(0xFFFFFFFF), Color(0xFFF8E4E2), Color(0xFF7A1610), Color(0xFFF0A39D),
+        Color(0xFFE24A42), Color(0xFFFFFFFF), Color(0xFF3A1C19), Color(0xFFF8D4D0), Color(0xFFC41E1E),
     ),
     LIME(
         "limonka", "Limonka", Color(0xFF84CC16),

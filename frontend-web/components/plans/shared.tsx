@@ -37,8 +37,8 @@ export function SectionHeading({
   return (
     <div className="flex items-end gap-4 px-1">
       <div className="min-w-0">
-        <p className="text-[11px] font-black tracking-[0.2em] text-accent-text uppercase">{eyebrow}</p>
-        <h2 className="mt-1 text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">{title}</h2>
+        <p className="text-[11px] font-semibold tracking-[0.2em] text-accent-text uppercase">{eyebrow}</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{title}</h2>
         {hint ? <p className="mt-1 text-sm text-mute">{hint}</p> : null}
       </div>
       <span aria-hidden className="mb-2 hidden h-px flex-1 bg-[linear-gradient(90deg,var(--line),transparent)] sm:block" />

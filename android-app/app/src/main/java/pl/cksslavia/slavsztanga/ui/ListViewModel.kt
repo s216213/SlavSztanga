@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -301,8 +303,8 @@ fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
             log.title.orEmpty().contains(query, ignoreCase = true) ||
             log.locationName.orEmpty().contains(query, ignoreCase = true)
     }
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Historia", onBack) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = nestedAboveBottomBarInsets(), topBar = { SubBar("Historia", onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (model.loading && model.logs.isEmpty()) {
                 SkeletonList()
             } else if (model.logs.isEmpty() && model.loadError != null) {
@@ -400,7 +402,6 @@ fun HistoryScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                                     Text(
                                         if (set.skipped) "${set.setIndex}. pominięta"
                                         else "${set.setIndex}. ${set.weightKg} kg × ${set.reps}" +
-                                            (set.rpe?.let { " · RPE $it" } ?: "") +
                                             if (set.success) "" else " · nieudana",
                                         fontSize = 14.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,

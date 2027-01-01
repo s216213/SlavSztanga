@@ -63,8 +63,8 @@ export function ClubsScreen() {
             <>
               <ClubSummary detail={detail} isSuperadmin={isSuperadmin} canManage={canManage} />
 
-              <Card className="rounded-[24px] p-4 sm:p-6">
-                <h3 className="text-lg font-extrabold tracking-[-0.01em]">Trenerzy klubu</h3>
+              <Card className="rounded-xl p-4 sm:p-6">
+                <h3 className="text-lg font-semibold tracking-[-0.01em]">Trenerzy klubu</h3>
                 <div className="mt-3 grid gap-2">
                   {detail.coaches.filter((coach) => isSuperadmin || !coach.hidden).map((coach) => (
                     <div
@@ -115,8 +115,8 @@ export function ClubsScreen() {
               </Card>
 
               <div className="grid gap-4 lg:grid-cols-2">
-                <Card className="rounded-[24px] p-4 sm:p-6">
-                  <h3 className="text-lg font-extrabold tracking-[-0.01em]">Grupy</h3>
+                <Card className="rounded-xl p-4 sm:p-6">
+                  <h3 className="text-lg font-semibold tracking-[-0.01em]">Grupy</h3>
                   <div className="mt-3 grid gap-2">
                     {detail.groups.map((group) => (
                       <div
@@ -142,8 +142,8 @@ export function ClubsScreen() {
                   </div>
                 </Card>
 
-                <Card className="rounded-[24px] p-4 sm:p-6">
-                  <h3 className="text-lg font-extrabold tracking-[-0.01em]">Zawodnicy</h3>
+                <Card className="rounded-xl p-4 sm:p-6">
+                  <h3 className="text-lg font-semibold tracking-[-0.01em]">Zawodnicy</h3>
                   <div className="mt-3 grid gap-2">
                     {detail.athletes.filter((athlete) => isSuperadmin || !athlete.hidden).map((athlete) => (
                       <div

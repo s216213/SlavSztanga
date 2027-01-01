@@ -28,8 +28,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4eee1" },
-    { media: "(prefers-color-scheme: dark)", color: "#131110" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f4f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e0d0c" },
   ],
 };
 
@@ -37,13 +37,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pl" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full">
-        <a href="#tresc" className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:inline-flex focus:min-h-12 focus:items-center focus:rounded-full focus:bg-accent focus:px-6 focus:font-bold focus:text-on-accent focus:shadow-[var(--shadow-accent)]">
+        <a href="#tresc" className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:inline-flex focus:min-h-12 focus:items-center focus:rounded-xl focus:bg-accent focus:px-4 focus:font-semibold focus:text-on-accent">
           Przejdź do treści
         </a>
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('slavsztanga.theme');document.documentElement.dataset.theme=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';var a=localStorage.getItem('slavsztanga.accent');document.documentElement.dataset.accent=['lime','blue','violet'].includes(a)?a:'red';}catch(e){document.documentElement.dataset.theme='light';}",
+              "try{var t=localStorage.getItem('slavsztanga.theme');document.documentElement.dataset.theme=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}catch(e){document.documentElement.dataset.theme='light';}",
           }}
         />
         <ServiceWorkerRegister />

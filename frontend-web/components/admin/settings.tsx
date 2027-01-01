@@ -97,7 +97,7 @@ export function SettingsScreen() {
               </span>
               <div>
                 <p className="text-[11px] font-bold tracking-[0.14em] text-faint uppercase">Platforma</p>
-                <h2 className="text-lg font-extrabold tracking-[-0.02em]">Tożsamość klubu</h2>
+                <h2 className="text-lg font-semibold tracking-[-0.02em]">Tożsamość klubu</h2>
                 <p className="mt-1 text-sm text-mute">Te nazwy widać w panelu i na stronie logowania.</p>
               </div>
             </div>
@@ -123,7 +123,7 @@ export function SettingsScreen() {
               </span>
               <div>
                 <p className="text-[11px] font-bold tracking-[0.14em] text-faint uppercase">Trening</p>
-                <h2 className="text-lg font-extrabold tracking-[-0.02em]">Okno zajęć</h2>
+                <h2 className="text-lg font-semibold tracking-[-0.02em]">Okno zajęć</h2>
                 <p className="mt-1 text-sm text-mute">Godziny startu i końca, według których liczy się dzień treningowy.</p>
               </div>
             </div>
@@ -131,14 +131,14 @@ export function SettingsScreen() {
               <div className="flex items-end justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-bold tracking-[0.14em] text-faint uppercase">Start</p>
-                  <p className="text-[28px] leading-none font-black tracking-[-0.03em]">{start}</p>
+                  <p className="text-[28px] leading-none font-semibold tracking-[-0.03em]">{start}</p>
                 </div>
                 <div className="mb-2 h-1.5 flex-1 rounded-full bg-line">
                   <div className="h-full w-full rounded-full bg-accent" />
                 </div>
                 <div className="text-right">
                   <p className="text-[11px] font-bold tracking-[0.14em] text-faint uppercase">Koniec</p>
-                  <p className="text-[28px] leading-none font-black tracking-[-0.03em]">{end}</p>
+                  <p className="text-[28px] leading-none font-semibold tracking-[-0.03em]">{end}</p>
                 </div>
               </div>
             </div>
@@ -161,7 +161,7 @@ export function SettingsScreen() {
               </span>
               <div>
                 <p className="text-[11px] font-bold tracking-[0.14em] text-faint uppercase">Zawodnik</p>
-                <h2 className="text-lg font-extrabold tracking-[-0.02em]">{t.visibility}</h2>
+                <h2 className="text-lg font-semibold tracking-[-0.02em]">{t.visibility}</h2>
                 <p className="mt-1 text-sm text-mute">Domyślny zakres planu dla nowych kont.</p>
               </div>
             </div>
@@ -177,7 +177,7 @@ export function SettingsScreen() {
                     onClick={() => setValues({ ...values, default_plan_visibility: key })}
                     className={`rounded-2xl border px-4 py-3 text-left transition-colors ${
                       active
-                        ? "border-accent bg-accent/10 shadow-[var(--shadow-accent)]"
+                        ? "border-accent bg-accent/10"
                         : "border-line bg-ink hover:border-[var(--line-strong)]"
                     }`}
                   >
@@ -199,7 +199,7 @@ export function SettingsScreen() {
               </span>
               <div>
                 <p className="text-[11px] font-bold tracking-[0.14em] text-faint uppercase">Powiadomienia</p>
-                <h2 className="text-lg font-extrabold tracking-[-0.02em]">Przypomnienia</h2>
+                <h2 className="text-lg font-semibold tracking-[-0.02em]">Przypomnienia</h2>
                 <p className="mt-1 text-sm text-mute">Wieczorny sygnał, gdy trening nie został zapisany.</p>
               </div>
             </div>
@@ -263,7 +263,7 @@ function ImportCatalog() {
             </span>
             <div>
               <p className="text-[11px] font-bold tracking-[0.14em] text-faint uppercase">Słownik</p>
-              <h2 className="text-lg font-extrabold tracking-[-0.02em]">Import CSV</h2>
+              <h2 className="text-lg font-semibold tracking-[-0.02em]">Import CSV</h2>
               <p className="mt-1 text-sm text-mute">
                 Każdy wiersz: nazwa, kategoria, bój. Istniejące nazwy zostają bez zmian.
               </p>

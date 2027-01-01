@@ -45,11 +45,11 @@ fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
     val teamSinclair = ranked.sumOf { it.sinclair ?: 0.0 }
     val (classificationOpen, toggleClassification) = rememberSectionOpen("ranking-classification")
     val (unrankedOpen, toggleUnranked) = rememberSectionOpen("ranking-unranked")
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Ranking", onBack) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = nestedAboveBottomBarInsets(), topBar = { SubBar("Ranking", onBack) }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 16.dp, bottom = 32.dp),
         ) {
             // Kalkulator działa lokalnie, niezależnie od danych rankingu.
             item { SinclairCalculatorCard() }
@@ -113,7 +113,7 @@ fun RankingScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    String.format(Locale("pl"), "%.1f", teamSinclair),
+                                    String.format(Locale.forLanguageTag("pl"), "%.1f", teamSinclair),
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 24.sp,
                                     color = MaterialTheme.colorScheme.primary,
@@ -223,7 +223,7 @@ private fun RankingRowCard(place: Int, row: RankRow) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    row.sinclair?.let { String.format(Locale("pl"), "%.1f", it) } ?: "—",
+                    row.sinclair?.let { String.format(Locale.forLanguageTag("pl"), "%.1f", it) } ?: "—",
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 18.sp,

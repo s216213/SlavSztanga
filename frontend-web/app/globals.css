@@ -1,12 +1,9 @@
 @import "tailwindcss";
 
 /*
- * SlavSztanga — One UI × Material 3 Expressive, własne tokeny (bez bibliotek UI).
- * Zasady: lite, tonalne powierzchnie (żadnego szkła/rozmycia), krem + czerń +
- * czerwień marki, duże promienie, pigułkowa nawigacja z tonalnym wskaźnikiem,
- * dużo oddechu, cele dotykowe ≥48 px, kontrast tekstu ≥4.5:1 w obu motywach.
- * Warstwy powierzchni: bg (tło) → card (karta) → raised (wariant tonalny) →
- * field (pole formularza). Cienie tylko do elewacji, nigdy jako dekoracja.
+ * SlavSztanga — spokojny, premium dziennik klubowy.
+ * Jedna paleta dla weba i obu aplikacji: papier, grafit, czerwień Slavii.
+ * Mało ozdób, wyraźna hierarchia, cele dotykowe ≥48 px, kontrast ≥4.5:1.
  */
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -24,92 +21,77 @@
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-info: var(--info);
-  /* Skala promieni M3 Expressive: kontrolki pigułkowe, karty 24–32 px. */
-  --radius-sm: 0.625rem;
-  --radius-md: 0.875rem;
-  --radius-lg: 1.125rem;
-  --radius-xl: 1.375rem;
-  --radius-2xl: 1.625rem;
-  --radius-3xl: 2rem;
-  --radius-4xl: 2.5rem;
-  /* Ruch M3: emphasized easing, krótkie i celowe przejścia. */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.25rem;
+  --radius-4xl: 1.5rem;
   --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 :root,
 [data-theme="light"] {
-  --cream: #f4eee1;
-  --black: #1b1712;
-  --red: #c62828;
-  --bg: var(--cream);
-  --card: #fffdf8;
-  --raised: #ece1cd;
-  --line: #ddd0b8;
-  --line-strong: #c4b294;
-  --text: var(--black);
-  --mute: #574a3a;
-  --faint: #6e5d49;
-  --accent: var(--red);
-  --accent-hover: #a81f1f;
-  --accent-pressed: #8f1a1a;
+  --bg: #f5f4f1;
+  --card: #ffffff;
+  --raised: #eceae4;
+  --line: #e3dfd6;
+  --line-strong: #cfc9bc;
+  --text: #161513;
+  --mute: #5c5852;
+  --faint: #7d776e;
+  --accent: #c41e1e;
+  --accent-hover: #a81818;
+  --accent-pressed: #8f1414;
   --accent-text: #b42318;
-  --on-accent: #fff7ed;
-  --accent-container: #fbe3df;
+  --on-accent: #ffffff;
+  --accent-container: #f8e4e2;
   --on-accent-container: #7a1610;
   --danger: #b42318;
-  --good: #146c43;
+  --good: #157a45;
   --warn: #9a4a08;
-  --info: #1e40af;
-  --field: #fffdf8;
-  --overlay: rgba(27, 23, 18, 0.52);
-  --ring: color-mix(in srgb, var(--accent) 32%, transparent);
-  --shadow-card: 0 1px 2px rgba(27, 23, 18, 0.05), 0 12px 32px -20px rgba(27, 23, 18, 0.28);
-  --shadow-raised: 0 1px 2px rgba(27, 23, 18, 0.06), 0 16px 40px -20px rgba(27, 23, 18, 0.34);
-  --shadow-overlay: 0 24px 64px -16px rgba(27, 23, 18, 0.42), 0 4px 16px rgba(27, 23, 18, 0.14);
-  --shadow-accent: 0 10px 24px -12px rgba(198, 40, 40, 0.65);
+  --info: #1d4ed8;
+  --field: #ffffff;
+  --overlay: rgba(22, 21, 19, 0.48);
+  --ring: color-mix(in srgb, var(--accent) 28%, transparent);
+  --shadow-card: 0 1px 2px rgba(22, 21, 19, 0.04);
+  --shadow-raised: 0 10px 28px -18px rgba(22, 21, 19, 0.22);
+  --shadow-overlay: 0 24px 48px -20px rgba(22, 21, 19, 0.28);
+  --shadow-accent: none;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --cream: #f6efe3;
-  --black: #131110;
-  --red: #ff6b63;
-  --bg: var(--black);
-  --card: #201b17;
-  --raised: #2e2620;
-  --line: #40352a;
-  --line-strong: #5a4a39;
-  --text: var(--cream);
-  --mute: #d8c9b4;
-  --faint: #b3a189;
-  --accent: #d92d20;
-  --accent-hover: #e83a2c;
-  --accent-pressed: #c62828;
-  --accent-text: #ff8a7d;
-  --on-accent: #fff7ed;
-  --accent-container: #4a1d18;
-  --on-accent-container: #ffd9d3;
-  --danger: #ff8a7d;
+  --bg: #0e0d0c;
+  --card: #181614;
+  --raised: #221f1c;
+  --line: #2c2824;
+  --line-strong: #3d3832;
+  --text: #f3f0ea;
+  --mute: #b7b1a7;
+  --faint: #8f887e;
+  --accent: #e24a42;
+  --accent-hover: #ef5c54;
+  --accent-pressed: #c93d36;
+  --accent-text: #f0a39d;
+  --on-accent: #ffffff;
+  --accent-container: #3a1c19;
+  --on-accent-container: #f8d4d0;
+  --danger: #f0a39d;
   --good: #4ade80;
   --warn: #f5c451;
   --info: #93b4ff;
-  --field: #171310;
-  --overlay: rgba(0, 0, 0, 0.64);
-  --ring: color-mix(in srgb, var(--accent-text) 40%, transparent);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 36px -20px rgba(0, 0, 0, 0.8);
-  --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.45), 0 20px 44px -20px rgba(0, 0, 0, 0.85);
-  --shadow-overlay: 0 28px 72px -16px rgba(0, 0, 0, 0.9), 0 4px 16px rgba(0, 0, 0, 0.5);
-  --shadow-accent: 0 10px 24px -12px rgba(217, 45, 32, 0.7);
+  --field: #121110;
+  --overlay: rgba(0, 0, 0, 0.62);
+  --ring: color-mix(in srgb, var(--accent-text) 36%, transparent);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-raised: 0 12px 32px -18px rgba(0, 0, 0, 0.7);
+  --shadow-overlay: 0 28px 56px -18px rgba(0, 0, 0, 0.78);
+  --shadow-accent: none;
   color-scheme: dark;
 }
-
-[data-accent="lime"] { --accent: #4d7c0f; --accent-hover: #3f6212; --accent-pressed: #365314; --accent-text: #3f6212; --on-accent: #ffffff; --accent-container: #ecfccb; --on-accent-container: #365314; --shadow-accent: 0 10px 24px -12px rgba(77, 124, 15, 0.65); }
-[data-accent="blue"] { --accent: #2563eb; --accent-hover: #1d4ed8; --accent-pressed: #1e40af; --accent-text: #1d4ed8; --accent-container: #dbeafe; --on-accent-container: #1e3a8a; --shadow-accent: 0 10px 24px -12px rgba(37, 99, 235, 0.65); }
-[data-accent="violet"] { --accent: #7c3aed; --accent-hover: #6d28d9; --accent-pressed: #5b21b6; --accent-text: #6d28d9; --accent-container: #ede9fe; --on-accent-container: #4c1d95; --shadow-accent: 0 10px 24px -12px rgba(124, 58, 237, 0.65); }
-[data-theme="dark"][data-accent="lime"] { --accent: #84cc16; --accent-hover: #a3e635; --accent-pressed: #65a30d; --accent-text: #a3e635; --on-accent: #1a2e05; --accent-container: #365314; --on-accent-container: #ecfccb; }
-[data-theme="dark"][data-accent="blue"] { --accent-text: #93c5fd; --accent-container: #1e3a8a; --on-accent-container: #dbeafe; }
-[data-theme="dark"][data-accent="violet"] { --accent-text: #c4b5fd; --accent-container: #4c1d95; --on-accent-container: #ede9fe; }
 
 html {
   background: var(--bg);
@@ -127,8 +109,8 @@ body {
   overflow-x: clip;
   overscroll-behavior-y: none;
   font-family: var(--font-sans);
-  font-size: 1rem;
-  line-height: 1.55;
+  font-size: 0.9375rem;
+  line-height: 1.5;
   letter-spacing: -0.011em;
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
@@ -136,7 +118,6 @@ body {
   background: var(--bg);
 }
 
-/* Liczby w statystykach/wynikach nie skaczą przy zmianie wartości. */
 .tabular-nums,
 table {
   font-variant-numeric: tabular-nums;
@@ -155,7 +136,6 @@ table {
   }
 }
 
-/* Widoczny, dwuwarstwowy fokus klawiatury na każdym elemencie interaktywnym. */
 :focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
@@ -180,7 +160,6 @@ button:disabled {
   color: var(--on-accent-container);
 }
 
-/* Dyskretny pasek przewijania w kolorach powierzchni (desktop). */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
@@ -198,7 +177,6 @@ button:disabled {
   background: transparent;
 }
 
-/* ── Pola formularzy ─────────────────────────────────────────────────── */
 input,
 select,
 textarea {
@@ -240,7 +218,6 @@ textarea[aria-invalid="true"]:focus-visible {
   border-color: var(--danger);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 30%, transparent);
 }
-/* Autofill nie psuje powierzchni pola w żadnym motywie. */
 input:-webkit-autofill {
   -webkit-text-fill-color: var(--text);
   -webkit-box-shadow: 0 0 0 1000px var(--field) inset;
@@ -250,12 +227,12 @@ input:-webkit-autofill {
 input[type="checkbox"]:not(.switch-input) {
   appearance: none;
   -webkit-appearance: none;
-  width: 1.375rem;
-  height: 1.375rem;
+  width: 1.25rem;
+  height: 1.25rem;
   flex-shrink: 0;
   margin: 0;
-  border: 2px solid var(--line-strong);
-  border-radius: 0.4375rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 0.375rem;
   background: var(--field);
   display: inline-grid;
   place-content: center;
@@ -272,10 +249,10 @@ input[type="checkbox"]:not(.switch-input):checked {
 }
 input[type="checkbox"]:not(.switch-input):checked::after {
   content: "";
-  width: 0.375rem;
-  height: 0.6875rem;
+  width: 0.32rem;
+  height: 0.58rem;
   border: solid var(--on-accent);
-  border-width: 0 2.5px 2.5px 0;
+  border-width: 0 2px 2px 0;
   transform: rotate(45deg) translate(-0.5px, -1px);
 }
 input[type="checkbox"]:not(.switch-input):focus-visible {
@@ -284,8 +261,8 @@ input[type="checkbox"]:not(.switch-input):focus-visible {
 }
 input[type="radio"] {
   accent-color: var(--accent);
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.15rem;
+  height: 1.15rem;
   cursor: pointer;
 }
 input[type="range"] {
@@ -299,22 +276,21 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 [data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator,
 [data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(88%) sepia(12%) saturate(400%) hue-rotate(340deg);
+  filter: invert(88%) sepia(8%) saturate(200%) hue-rotate(340deg);
 }
 
-/* Własna strzałka listy rozwijanej, opcje na litej powierzchni karty. */
 select {
   appearance: none;
   -webkit-appearance: none;
-  padding-right: 2.75rem;
+  padding-right: 2.5rem;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b42318' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 1rem center;
+  background-position: right 0.9rem center;
   cursor: pointer;
   transition: border-color 0.15s var(--ease-standard), box-shadow 0.15s var(--ease-standard);
 }
 [data-theme="dark"] select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ff8a7d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23f0a39d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 select option,
 select optgroup {
@@ -326,18 +302,16 @@ select option:checked {
   color: var(--on-accent-container);
 }
 
-/* ── Powierzchnie i typografia ───────────────────────────────────────── */
 .app-card {
-  border-radius: 1.75rem;
+  border-radius: 1rem;
   box-shadow: var(--shadow-card);
 }
-/* Flaga new_look=off: spokojniejszy, klasyczny wariant tego samego systemu. */
 [data-look="classic"] .app-card {
-  border-radius: 1.25rem;
+  border-radius: 0.875rem;
   box-shadow: none;
 }
 .status-dot {
-  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent);
 }
 
 h1,
@@ -354,11 +328,10 @@ a {
   text-underline-offset: 3px;
 }
 
-/* ── Ruch: wejścia ekranów, arkuszy i list ───────────────────────────── */
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -366,7 +339,7 @@ a {
   }
 }
 .page-in {
-  animation: page-in 0.32s var(--ease-emphasized) both;
+  animation: page-in 0.24s var(--ease-emphasized) both;
 }
 
 @keyframes skeleton-shimmer {
@@ -385,52 +358,29 @@ a {
 
 @keyframes medal-pop {
   0% {
-    transform: scale(0.4) rotate(-14deg);
-  }
-  60% {
-    transform: scale(1.18) rotate(6deg);
+    transform: scale(0.92);
   }
   100% {
-    transform: scale(1) rotate(0);
+    transform: scale(1);
   }
 }
 .medal-pop {
-  animation: medal-pop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-}
-
-@keyframes confetti-fall {
-  0% {
-    transform: translateY(-4vh) rotate(0deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(105vh) rotate(720deg);
-    opacity: 0.7;
-  }
-}
-.confetti-piece {
-  position: absolute;
-  top: -2vh;
-  width: 8px;
-  height: 14px;
-  border-radius: 2px;
-  animation: confetti-fall 2.4s ease-in both;
+  animation: medal-pop 0.28s var(--ease-emphasized) both;
 }
 
 @keyframes live-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--info) 45%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--info) 40%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 6px transparent;
+    box-shadow: 0 0 0 5px transparent;
   }
 }
 .live-dot {
   animation: live-pulse 1.6s ease-in-out infinite;
 }
 
-/* Pasek dat / zakładek: przewijany w bok bez widocznego paska. */
 .scrollbar-none {
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -442,7 +392,7 @@ a {
 @keyframes sheet-up {
   from {
     opacity: 0;
-    transform: translateY(40px);
+    transform: translateY(24px);
   }
   to {
     opacity: 1;
@@ -450,13 +400,13 @@ a {
   }
 }
 .sheet-up {
-  animation: sheet-up 0.38s var(--ease-emphasized) both;
+  animation: sheet-up 0.28s var(--ease-emphasized) both;
 }
 
 @keyframes palette-in {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.985);
+    transform: translateY(-8px);
   }
   to {
     opacity: 1;
@@ -464,7 +414,7 @@ a {
   }
 }
 .palette-in {
-  animation: palette-in 0.28s var(--ease-emphasized) both;
+  animation: palette-in 0.22s var(--ease-emphasized) both;
 }
 
 @keyframes fade-in {
@@ -476,10 +426,24 @@ a {
   }
 }
 .fade-in {
-  animation: fade-in 0.22s var(--ease-standard) both;
+  animation: fade-in 0.18s var(--ease-standard) both;
 }
 
 @keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.note-in {
+  animation: note-in 0.28s var(--ease-emphasized) both;
+}
+
+@keyframes toast-in {
   from {
     opacity: 0;
     transform: translateY(8px);
@@ -489,25 +453,10 @@ a {
     transform: none;
   }
 }
-.note-in {
-  animation: note-in 0.4s var(--ease-emphasized) both;
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 .toast-in {
-  animation: toast-in 0.3s var(--ease-emphasized) both;
+  animation: toast-in 0.22s var(--ease-emphasized) both;
 }
 
-/* Tryb wysokiego kontrastu systemu: granice i fokus zostają widoczne. */
 @media (forced-colors: active) {
   .app-card,
   input,

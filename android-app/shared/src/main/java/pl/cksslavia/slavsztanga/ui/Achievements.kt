@@ -48,14 +48,14 @@ import java.util.Locale
 private fun achievementKgText(value: Double?): String =
     value?.let {
         if (it % 1.0 == 0.0) "${it.toInt()} kg"
-        else String.format(Locale("pl"), "%.1f kg", it)
+        else String.format(Locale.forLanguageTag("pl"), "%.1f kg", it)
     } ?: "—"
 
 private fun achievementPolishDate(raw: String?): String =
     raw?.let {
         runCatching {
             LocalDate.parse(it.take(10))
-                .format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("pl")))
+                .format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("pl")))
         }.getOrDefault(it.take(10))
     } ?: ""
 
@@ -81,7 +81,7 @@ fun AchievementsList(medals: List<Medal>, loading: Boolean, modifier: Modifier =
         modifier = modifier.padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(vertical = 16.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 48.dp),
     ) {
         if (loading && medals.isEmpty()) {
             items(6) {

@@ -51,7 +51,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <label className="block">
       <span className="sr-only">Widok</span>
       <select
-        className="min-h-12 w-full rounded-full border border-line bg-[var(--field)] px-4.5 text-[15px] font-bold text-paper"
+        className="min-h-12 w-full rounded-xl border border-line bg-[var(--field)] px-3.5 text-sm font-semibold text-paper"
         value={session.mode}
         onChange={(event) => {
           const next = event.target.value as Mode;
@@ -83,9 +83,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
       {/* ── Sidebar (desktop ≥1440 px) ─────────────────────────────── */}
-      <aside className="fixed top-3 bottom-3 left-3 z-40 hidden w-[264px] flex-col overflow-hidden rounded-[32px] border border-line bg-card shadow-[var(--shadow-raised)] min-[1440px]:flex">
-        <div className="px-6 pt-7 pb-4">
-          <Link href={homePath(session.mode)} className="text-[22px] font-black tracking-[-0.03em]">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-line bg-card min-[1440px]:flex">
+        <div className="px-5 pt-6 pb-4">
+          <Link href={homePath(session.mode)} className="text-xl font-semibold tracking-[-0.03em]">
             {t.app}
             <span className="text-accent">.</span>
           </Link>
@@ -101,7 +101,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             ))}
           </div>
           <details className="group mt-3" open={sheetActive}>
-            <summary className="flex min-h-[52px] cursor-pointer list-none items-center gap-3.5 rounded-full px-4.5 text-[15px] font-semibold text-mute transition-colors duration-200 hover:bg-ink hover:text-paper [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-xl px-3 text-sm font-semibold text-mute transition-colors duration-200 hover:bg-ink hover:text-paper [&::-webkit-details-marker]:hidden">
               <Icon name="more" />
               <span className="min-w-0 flex-1 truncate">Więcej</span>
               <span aria-hidden className="transition-transform duration-200 group-open:rotate-180">⌄</span>
@@ -123,8 +123,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           {session.mode === "admin" ? (
-            <p className="mt-3 inline-flex rounded-full bg-accent px-3 py-1 text-[11px] font-black tracking-wide text-on-accent uppercase">
-              Superadmin · tylko web
+            <p className="mt-3 inline-flex rounded-md bg-accent px-2.5 py-1 text-[11px] font-semibold tracking-wide text-on-accent uppercase">
+              Superadmin
             </p>
           ) : null}
           <div className="mt-3 flex items-center justify-between gap-2">
@@ -157,11 +157,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ── Rail (tablet 768–1439 px) ──────────────────────────────── */}
-      <aside className="fixed top-3 bottom-3 left-3 z-40 hidden w-[88px] flex-col items-center overflow-hidden rounded-[32px] border border-line bg-card shadow-[var(--shadow-raised)] md:max-[1439px]:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[80px] flex-col items-center border-r border-line bg-card md:max-[1439px]:flex">
         <Link
           href={homePath(session.mode)}
           aria-label={`${t.app} — strona główna`}
-          className="mt-4 grid h-12 w-12 shrink-0 place-items-center rounded-full bg-accent text-lg font-black text-on-accent"
+          className="mt-4 grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-base font-semibold text-on-accent"
         >
           S
         </Link>
@@ -197,12 +197,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ── Treść ──────────────────────────────────────────────────── */}
-      <div className="md:max-[1439px]:pl-[112px] min-[1440px]:pl-[288px]">
-        <header className="sticky top-3 z-30 px-3 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-10">
-          <div className="mx-auto flex min-h-[68px] w-full max-w-[1280px] items-center gap-2 rounded-full border border-line bg-card px-3 shadow-[var(--shadow-card)] sm:px-4">
+      <div className="md:max-[1439px]:pl-[80px] min-[1440px]:pl-[248px]">
+        <header className="sticky top-0 z-30 border-b border-line bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+          <div className="mx-auto flex min-h-16 w-full max-w-[1200px] items-center gap-2 px-4 sm:px-6">
             {/* Telefon: marka + rola; tablet/desktop: wyszukiwarka ⌘K. */}
             <div className="min-w-0 md:hidden">
-              <Link href={homePath(session.mode)} className="block truncate text-lg leading-tight font-black tracking-[-0.02em]">
+              <Link href={homePath(session.mode)} className="block truncate text-lg leading-tight font-semibold tracking-[-0.02em]">
                 {t.app}
                 <span className="text-accent">.</span>
               </Link>
@@ -213,7 +213,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={openPalette}
-              className={`hidden min-h-12 w-full max-w-md items-center gap-3 rounded-full border border-transparent bg-ink px-5 text-[15px] text-mute transition-colors duration-200 ${ease} hover:border-line hover:text-paper md:flex`}
+              className={`hidden min-h-11 w-full max-w-md items-center gap-3 rounded-xl border border-line bg-ink px-3.5 text-sm text-mute transition-colors duration-200 ${ease} hover:border-[var(--line-strong)] hover:text-paper md:flex`}
               aria-label="Wyszukiwarka globalna (⌘K)"
             >
               <Icon name="search" />
@@ -252,17 +252,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <main
           id="tresc"
           key={pathname}
-          className="page-in mx-auto w-full max-w-[1280px] px-4 pt-7 pb-[calc(122px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-9 md:pb-12 lg:px-10"
+          className="page-in mx-auto w-full max-w-[1200px] px-4 pt-5 pb-[calc(104px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 md:pb-10"
         >
           {flags.maintenance_mode ? (
-            <p className="mb-5 rounded-[24px] border border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] px-5 py-4 text-sm font-semibold" role="alert">
+            <p className="mb-4 rounded-xl border border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] px-4 py-3 text-sm font-semibold" role="alert">
               Tryb konserwacji{flags.maintenance_message ? `: ${flags.maintenance_message}` : "."}
               {session.user.role === "superadmin" ? " Jesteś superadminem — panel pozostaje dostępny." : ""}
             </p>
           ) : null}
           {!online && flags.offline ? (
             <p
-              className="mb-5 rounded-[24px] border border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] px-5 py-4 text-sm font-semibold"
+              className="mb-4 rounded-xl border border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] px-4 py-3 text-sm font-semibold"
               role="status"
             >
               Tryb offline
@@ -272,7 +272,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </p>
           ) : null}
           {viewAs ? (
-            <p className="mb-5 rounded-[24px] border border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] px-5 py-4 text-sm" role="status">
+            <p className="mb-4 rounded-xl border border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] px-4 py-3 text-sm" role="status">
               Podgląd jako zawodnik — tylko odczyt.{" "}
               <button
                 type="button"
@@ -290,15 +290,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </p>
           ) : null}
           {flags.maintenance_mode && session.user.role !== "superadmin" ? (
-            <section className="app-card mx-auto max-w-xl rounded-[36px] border border-line bg-card p-8 text-center">
-              <p className="text-2xl font-black">Przerwa techniczna</p>
+            <section className="app-card mx-auto max-w-xl rounded-2xl border border-line bg-card p-6 text-center">
+              <p className="text-xl font-semibold">Przerwa techniczna</p>
               <p className="mt-2 text-mute">{flags.maintenance_message || "Platforma jest chwilowo niedostępna. Wróć za chwilę."}</p>
               <button type="button" className="mt-5 min-h-12 rounded-xl border border-line px-4 text-sm font-semibold" onClick={() => void session.logout()}>Wyloguj</button>
             </section>
           ) : children}
         </main>
 
-        <footer className="mx-auto hidden w-full max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 pb-8 text-xs text-faint sm:px-6 md:flex lg:px-10">
+        <footer className="mx-auto hidden w-full max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 pb-8 text-xs text-faint sm:px-6 md:flex">
           <span>CKS Slavia · Ruda Śląska</span>
           <VersionTag />
         </footer>
@@ -307,7 +307,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {/* ── Dolna nawigacja (telefon) ──────────────────────────────── */}
       <nav
         aria-label="Główne"
-        className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 rounded-[32px] border border-line bg-card shadow-[var(--shadow-overlay)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="mx-auto grid max-w-xl px-1.5 py-1" style={{ gridTemplateColumns: `repeat(${bottomItems.length + 1}, minmax(0, 1fr))` }}>
           {bottomItems.map((item) => {

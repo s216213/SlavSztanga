@@ -54,7 +54,7 @@ export function ShellOverlays({
             className="fade-in absolute inset-0 h-full w-full bg-[var(--overlay)]"
             onClick={() => setSheetOpen(false)}
           />
-          <div className="sheet-up absolute inset-x-0 bottom-0 max-h-[86dvh] overflow-y-auto overscroll-contain rounded-t-[32px] border-t border-line bg-card px-5 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-[var(--shadow-overlay)]">
+          <div className="sheet-up absolute inset-x-0 bottom-0 max-h-[86dvh] overflow-y-auto overscroll-contain rounded-t-2xl border-t border-line bg-card px-5 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))]">
             <div aria-hidden className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-line" />
             <div className="mb-4 flex items-center gap-3">
               <Initials name={displayName} />
@@ -117,7 +117,7 @@ export function ShellOverlays({
               </button>
             </div>
             {session.mode === "admin" ? (
-              <p className="mt-4 text-center"><span className="inline-flex rounded-full bg-accent px-3 py-1 text-[11px] font-black tracking-wide text-on-accent uppercase">Superadmin · tylko web</span></p>
+              <p className="mt-4 text-center"><span className="inline-flex rounded-full bg-accent px-3 py-1 text-[11px] font-semibold tracking-wide text-on-accent uppercase">Superadmin · tylko web</span></p>
             ) : null}
             <p className="mt-4 text-center text-[11px] text-faint">
               <VersionTag />
@@ -135,7 +135,7 @@ export function ShellOverlays({
             className="fade-in absolute inset-0 h-full w-full bg-[var(--overlay)]"
             onClick={() => setPaletteOpen(false)}
           />
-          <div className="palette-in relative mx-auto mt-[max(16px,env(safe-area-inset-top))] w-[calc(100%-24px)] max-w-xl overflow-hidden rounded-[28px] border border-line bg-card shadow-[var(--shadow-overlay)] sm:mt-[10dvh]">
+          <div className="palette-in relative mx-auto mt-[max(16px,env(safe-area-inset-top))] w-[calc(100%-24px)] max-w-xl overflow-hidden rounded-2xl border border-line bg-card  sm:mt-[10dvh]">
             <form onSubmit={paletteSubmit} className="flex items-center gap-2 border-b border-line px-4">
               <span className="shrink-0 text-mute">
                 <Icon name="search" />

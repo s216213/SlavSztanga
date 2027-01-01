@@ -51,11 +51,8 @@ enum class SetOutcome { SUCCESS, FAILED, SKIPPED }
 data class SetDraft(
     val repsText: String,
     val weightText: String,
-    val rpe: String = "",
     val outcome: SetOutcome = SetOutcome.SUCCESS,
     val note: String = "",
-    /** RIR (powtórzenia w zapasie), opcjonalne, jako tekst jak RPE. */
-    val rir: String = "",
 )
 
 data class ItemDraft(val item: ScheduleItem, val sets: List<SetDraft>)
@@ -219,7 +216,7 @@ class TodayViewModel @Inject constructor(
             runCatching { api.logs() }.getOrNull()?.firstOrNull()?.let { log ->
                 lastLogLabel = runCatching {
                     LocalDate.parse(log.date.take(10))
-                        .format(DateTimeFormatter.ofPattern("d MMMM", Locale("pl")))
+                        .format(DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("pl")))
                 }.getOrDefault(log.date)
             }
         }
@@ -380,26 +377,6 @@ class TodayViewModel @Inject constructor(
             setSaveState(itemId, ItemSaveState.ERROR, message)
             return
         }
-        val invalidRpe = draft.sets.any { set ->
-            set.outcome != SetOutcome.SKIPPED && set.rpe.isNotBlank() &&
-                (parseKg(set.rpe)?.let { it !in 1.0..10.0 } ?: true)
-        }
-        if (invalidRpe) {
-            val message = "Nie zapisano: RPE ma być liczbą 1–10 (np. 7,5) albo puste."
-            info = message
-            setSaveState(itemId, ItemSaveState.ERROR, message)
-            return
-        }
-        val invalidRir = draft.sets.any { set ->
-            set.outcome != SetOutcome.SKIPPED && set.rir.isNotBlank() &&
-                (parseKg(set.rir)?.let { it !in 0.0..10.0 } ?: true)
-        }
-        if (invalidRir) {
-            val message = "Nie zapisano: RIR ma być liczbą 0–10 albo puste."
-            info = message
-            setSaveState(itemId, ItemSaveState.ERROR, message)
-            return
-        }
         setSaveState(itemId, ItemSaveState.SAVING, null)
         viewModelScope.launch {
             val clientId = outboxClientIds[itemId] ?: UUID.randomUUID().toString()
@@ -416,8 +393,6 @@ class TodayViewModel @Inject constructor(
                         setIndex = index + 1,
                         reps = if (skipped) 0 else set.repsText.toIntOrNull() ?: 0,
                         weightKg = parseKg(set.weightText) ?: 0.0,
-                        rpe = if (skipped || set.rpe.isBlank()) null else parseKg(set.rpe),
-                        rir = if (skipped || set.rir.isBlank()) null else parseKg(set.rir),
                         skipped = skipped,
                         success = set.outcome == SetOutcome.SUCCESS,
                         notes = set.note,

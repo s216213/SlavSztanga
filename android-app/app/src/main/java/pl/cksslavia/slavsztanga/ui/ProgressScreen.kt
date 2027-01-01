@@ -39,9 +39,9 @@ fun ProgressScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
     val trend = remember(model.progressRecords) {
         totalTrend(model.progressRecords.map { Triple(it.lift, it.date, it.kg) })
     }
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Postępy", onBack) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = nestedAboveBottomBarInsets(), topBar = { SubBar("Postępy", onBack) }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (model.loading && model.volumes.isEmpty() && model.progressRecords.isEmpty()) {

@@ -23,9 +23,9 @@ export function ExerciseCard({
 }) {
   return (
     <Card
-      className={`flex flex-col rounded-[24px] p-4 sm:p-5 ${
+      className={`flex flex-col rounded-xl p-4 sm:p-5 ${
         exercise.archived ? "border-dashed opacity-80" : ""
-      } ${isEditing ? "border-accent/60 shadow-[var(--shadow-accent)]" : ""}`}
+      } ${isEditing ? "border-accent/60" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge tone="info">{categories[exercise.category] ?? exercise.category}</Badge>
@@ -37,7 +37,7 @@ export function ExerciseCard({
         {exercise.archived ? <Badge>Zarchiwizowane</Badge> : null}
         {isEditing ? <Badge tone="good">Edytowane</Badge> : null}
       </div>
-      <h2 className="mt-2.5 text-lg leading-snug font-extrabold tracking-[-0.01em]">
+      <h2 className="mt-2.5 text-lg leading-snug font-semibold tracking-[-0.01em]">
         {exercise.name}
       </h2>
       {exercise.description ? (
@@ -84,7 +84,7 @@ export function ExerciseCard({
             type="button"
             disabled={busy}
             onClick={() => void onRestore(exercise)}
-            className="inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            className="inline-flex min-h-12 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-bold text-on-accent transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
           >
             <Icon name="refresh" />
             Przywróć

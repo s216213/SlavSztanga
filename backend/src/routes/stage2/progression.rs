@@ -83,8 +83,8 @@ pub(super) async fn generate_progression(
         let rows = dbq!(
             fetch_all,
             pool & state.pool,
-            (Uuid, String, f64, i32, bool, Option<f64>),
-            r#"select s.exercise_id, e.name, s.weight_kg, s.reps, s.success, s.rpe
+            (Uuid, String, f64, i32, bool),
+            r#"select s.exercise_id, e.name, s.weight_kg, s.reps, s.success
                from log_sets s
                join workout_logs l on l.id = s.log_id
                join exercises e on e.id = s.exercise_id
@@ -96,7 +96,7 @@ pub(super) async fn generate_progression(
             today
         )?;
         let mut by_exercise: BTreeMap<Uuid, (String, Vec<LoggedSet>)> = BTreeMap::new();
-        for (exercise_id, name, kg, reps, success, rpe) in rows {
+        for (exercise_id, name, kg, reps, success) in rows {
             by_exercise
                 .entry(exercise_id)
                 .or_insert_with(|| (name, Vec::new()))
@@ -105,7 +105,6 @@ pub(super) async fn generate_progression(
                     weight_kg: kg,
                     reps,
                     success,
-                    rpe,
                 });
         }
         for (exercise_id, (name, sets)) in by_exercise {

@@ -6,6 +6,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,12 +87,13 @@ fun NotificationBell(onClick: () -> Unit, audience: String = "athlete", model: I
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun InboxScreen(
     onBack: () -> Unit,
     showBack: Boolean = true,
     audience: String = "athlete",
+    nestedAboveBottomBar: Boolean = false,
     model: InboxViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(audience) { model.load(audience = audience) }
@@ -144,6 +147,7 @@ fun InboxScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
+        contentWindowInsets = if (nestedAboveBottomBar) nestedAboveBottomBarInsets() else androidx.compose.material3.ScaffoldDefaults.contentWindowInsets,
         topBar = {
             TopAppBar(
                 modifier = Modifier.premiumBarEdge(top = false),
@@ -207,7 +211,7 @@ fun InboxScreen(
             LazyColumn(
                 Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 72.dp),
             ) {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -219,7 +223,10 @@ fun InboxScreen(
                     }
                 }
                 if (tab == "inbox") item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         listOf(
                             "all" to "Wszystkie (${model.items.size})",
                             "unread" to "Nieprzeczytane (${model.unreadCount})",
@@ -228,7 +235,7 @@ fun InboxScreen(
                             FilterChip(
                                 selected = filter == key,
                                 onClick = { filter = key },
-                                label = { Text(label, fontWeight = FontWeight.Bold) },
+                                label = { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) },
                                 shape = Pill,
                                 modifier = Modifier.height(48.dp),
                             )
@@ -314,7 +321,7 @@ fun InboxScreen(
                         }
                     }
                 }
-                item { Spacer(Modifier.height(16.dp)) }
+                item { Spacer(Modifier.height(48.dp)) }
             }
         }
     }

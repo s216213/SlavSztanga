@@ -215,14 +215,13 @@ pub(super) async fn export_journal(
             i32,
             i32,
             f64,
-            Option<f64>,
             bool,
             bool,
             Option<i16>,
             String,
             String,
         ),
-        r#"select l.session_date, e.name, s.set_index, s.reps, s.weight_kg, s.rpe,
+        r#"select l.session_date, e.name, s.set_index, s.reps, s.weight_kg,
                   s.skipped, s.success, l.wellbeing, l.notes, s.notes
            from workout_logs l
            join log_sets s on s.log_id = l.id
@@ -235,7 +234,7 @@ pub(super) async fn export_journal(
         to
     )?;
     let mut csv = String::from(
-        "\u{feff}data;zawodnik;ćwiczenie;seria;powtórzenia;ciężar_kg;rpe;pominięta;udana;samopoczucie;uwagi_wpisu;uwagi_serii\n",
+        "\u{feff}data;zawodnik;ćwiczenie;seria;powtórzenia;ciężar_kg;pominięta;udana;samopoczucie;uwagi_wpisu;uwagi_serii\n",
     );
     for (
         date,
@@ -243,7 +242,6 @@ pub(super) async fn export_journal(
         set_index,
         reps,
         weight,
-        rpe,
         skipped,
         success,
         wellbeing,
@@ -258,7 +256,6 @@ pub(super) async fn export_journal(
             (set_index + 1).to_string(),
             reps.to_string(),
             csv_number(*weight),
-            rpe.map(csv_number).unwrap_or_default(),
             if *skipped { "tak".into() } else { "nie".into() },
             if *success { "tak".into() } else { "nie".into() },
             wellbeing.map(|value| value.to_string()).unwrap_or_default(),

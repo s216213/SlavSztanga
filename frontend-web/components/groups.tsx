@@ -185,7 +185,7 @@ export function GroupsScreen() {
                     </div>
                   ) : (
                     <>
-                      <h2 className="truncate text-lg font-extrabold tracking-[-0.01em]">{group.name}</h2>
+                      <h2 className="truncate text-lg font-semibold tracking-[-0.01em]">{group.name}</h2>
                       <p className="mt-0.5 text-sm text-mute">
                         {count === 0
                           ? "Brak zawodników"

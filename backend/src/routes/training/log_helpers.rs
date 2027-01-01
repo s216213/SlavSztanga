@@ -156,13 +156,12 @@ async fn assemble_logs(state: &AppState, heads: Vec<LogHead>) -> Result<Vec<LogD
             i32,
             i32,
             f64,
-            Option<f64>,
             bool,
             bool,
             String
         ),
         r#"select s.log_id, s.id, s.exercise_id, e.name as exercise_name, s.set_index, s.reps,
-                  s.weight_kg, s.rpe, s.skipped, s.success, s.notes
+                  s.weight_kg, s.skipped, s.success, s.notes
            from log_sets s
            join exercises e on e.id = s.exercise_id
            join workout_logs wl on wl.id = s.log_id
@@ -180,7 +179,6 @@ async fn assemble_logs(state: &AppState, heads: Vec<LogHead>) -> Result<Vec<LogD
         set_index,
         reps,
         weight_kg,
-        rpe,
         skipped,
         success,
         notes,
@@ -194,7 +192,6 @@ async fn assemble_logs(state: &AppState, heads: Vec<LogHead>) -> Result<Vec<LogD
                 set_index,
                 reps,
                 weight_kg,
-                rpe,
                 skipped,
                 success,
                 notes,
@@ -263,7 +260,7 @@ pub(super) async fn load_log(state: &AppState, id: Uuid) -> Result<LogDto, AppEr
         pool & state.pool,
         SetRow,
         r#"select s.id, s.exercise_id, e.name as exercise_name, s.set_index, s.reps,
-                  s.weight_kg, s.rpe, s.skipped, s.success, s.notes
+                  s.weight_kg, s.skipped, s.success, s.notes
            from log_sets s
            join exercises e on e.id = s.exercise_id
            where s.log_id = $1
@@ -294,7 +291,6 @@ pub(super) async fn load_log(state: &AppState, id: Uuid) -> Result<LogDto, AppEr
                 set_index: set.set_index,
                 reps: set.reps,
                 weight_kg: set.weight_kg,
-                rpe: set.rpe,
                 skipped: set.skipped,
                 success: set.success,
                 notes: set.notes,

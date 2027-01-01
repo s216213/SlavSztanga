@@ -51,23 +51,23 @@ internal fun liftLabel(lift: String): String = when (lift) {
 internal fun kgText(value: Double?): String {
     if (value == null) return "—"
     return if (value % 1.0 == 0.0) "${value.toInt()} kg"
-    else String.format(Locale("pl"), "%.1f kg", value)
+    else String.format(Locale.forLanguageTag("pl"), "%.1f kg", value)
 }
 
 internal fun decimalText(value: Double?, digits: Int = 2): String =
-    value?.let { String.format(Locale("pl"), "%.${digits}f", it) } ?: "—"
+    value?.let { String.format(Locale.forLanguageTag("pl"), "%.${digits}f", it) } ?: "—"
 
 internal fun polishDate(raw: String?): String {
     if (raw.isNullOrBlank()) return "—"
     return runCatching {
-        LocalDate.parse(raw).format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("pl")))
+        LocalDate.parse(raw).format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("pl")))
     }.getOrDefault(raw)
 }
 
 internal fun shortPolishDate(raw: String?): String {
     if (raw.isNullOrBlank()) return "—"
     return runCatching {
-        LocalDate.parse(raw).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale("pl")))
+        LocalDate.parse(raw).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("pl")))
     }.getOrDefault(raw)
 }
 
@@ -131,6 +131,12 @@ internal fun SessionBadge(session: ScheduleSession) {
             StatusBadge(label, warningColor())
         }
     }
+}
+
+internal fun streakTrainingsLabel(count: Int): String = when {
+    count == 1 -> "1 trening z rzędu"
+    count % 10 in 2..4 && count % 100 !in 12..14 -> "$count treningi z rzędu"
+    else -> "$count treningów z rzędu"
 }
 
 internal fun attendanceLabel(mark: AttendanceMark): String = when {

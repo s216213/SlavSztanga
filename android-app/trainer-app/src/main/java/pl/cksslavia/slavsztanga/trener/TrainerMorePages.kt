@@ -53,7 +53,7 @@ internal fun TeamSinclairSection(model: TrainerViewModel) {
         "trainer-team-sinclair", "Suma Sinclair drużyny",
         subtitle = if (team != null) {
             "Sklasyfikowani ${team.classifiedCount}/${team.athletesCount} zawodników · " +
-                "%.1f pkt".format(Locale("pl"), team.totalSinclair)
+                "%.1f pkt".format(Locale.forLanguageTag("pl"), team.totalSinclair)
         } else {
             "Brak danych — suma pojawi się po połączeniu z serwerem."
         },
@@ -81,7 +81,7 @@ internal fun TeamSinclairSection(model: TrainerViewModel) {
             if (team != null) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        "%.1f".format(Locale("pl"), team.totalSinclair),
+                        "%.1f".format(Locale.forLanguageTag("pl"), team.totalSinclair),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 22.sp,

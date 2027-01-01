@@ -176,7 +176,7 @@ export function LogScreen({ id }: { id: string }) {
               <p key={set.id} className="text-mute">
                 {set.skipped
                   ? `${set.set_index}. ${t.skip}`
-                  : `${set.set_index}. ${set.reps} × ${formatKg(set.weight_kg)} kg${set.rpe ? ` · RPE ${set.rpe}` : ""}${set.success === false ? " · nieudana" : ""}`}
+                  : `${set.set_index}. ${set.reps} × ${formatKg(set.weight_kg)} kg${set.success === false ? " · nieudana" : ""}`}
               </p>
             ))}
           </Card>

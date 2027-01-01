@@ -2,9 +2,10 @@ package pl.cksslavia.slavsztanga.trener
 
 import pl.cksslavia.slavsztanga.ui.rememberSectionOpen
 import pl.cksslavia.slavsztanga.ui.CollapsibleHeaderRow
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -51,6 +51,7 @@ import java.util.Locale
 // Hub: lista planów i szablonów tygodnia
 // ---------------------------------------------------------------------------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlanHub(
     model: PlanCreatorViewModel,
@@ -85,7 +86,7 @@ internal fun PlanHub(
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(vertical = 12.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
     ) {
         item {
             // Column konieczna: dwa elementy w jednym itemie LazyColumn
@@ -214,7 +215,7 @@ internal fun PlanHub(
                             trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         )
                         Text(
-                            "Ukończono ${"%.0f".format(Locale("pl"), realization.completionPercent)}% zaplanowanych treningów",
+                            "Ukończono ${"%.0f".format(Locale.forLanguageTag("pl"), realization.completionPercent)}% zaplanowanych treningów",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                         )
@@ -258,9 +259,10 @@ internal fun PlanHub(
             )
         }
         item {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            FlowRow(
+                Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(
                     "all" to "Wszystkie",
@@ -271,7 +273,7 @@ internal fun PlanHub(
                     FilterChip(
                         selected = filter == id,
                         onClick = { filter = id },
-                        label = { Text(label, fontWeight = FontWeight.Bold) },
+                        label = { Text(label, fontWeight = FontWeight.Bold, maxLines = 1) },
                         shape = Pill,
                         modifier = Modifier.height(48.dp),
                     )

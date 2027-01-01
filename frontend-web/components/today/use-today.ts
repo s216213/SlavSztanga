@@ -163,15 +163,6 @@ export function useToday() {
           setSaving(false);
           return false;
         }
-        for (const [label, raw, min, max] of [["RPE", set.rpe, 1, 10], ["RIR", set.rir, 0, 10]] as const) {
-          if (!raw.trim()) continue;
-          const value = Number(raw.replace(",", "."));
-          if (!Number.isFinite(value) || value < min || value > max) {
-            setError(`${where}: ${label} ma być liczbą ${min}–${max}.`);
-            setSaving(false);
-            return false;
-          }
-        }
       }
     }
     try {
@@ -184,8 +175,6 @@ export function useToday() {
             set_index: index + 1,
             reps: skipped ? 0 : Number(set.reps),
             weight_kg: Number.isFinite(weight) ? weight : 0,
-            rpe: set.rpe.trim() ? Number(set.rpe.replace(",", ".")) : null,
-            rir: set.rir.trim() ? Number(set.rir.replace(",", ".")) : null,
             skipped,
             success: set.success && !skipped,
             notes: set.note,

@@ -60,7 +60,7 @@ export const KIND_LABELS: Record<string, string> = {
 type KindVisual = { icon: string; tile: string; chip: string };
 
 const ACCENT: Omit<KindVisual, "icon"> = {
-  tile: "border-accent/40 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]",
+  tile: "border-accent/40 bg-accent/15 text-accent-text",
   chip: "border-accent/40 bg-accent/10 text-accent-text",
 };
 
@@ -200,7 +200,7 @@ export function CardHeading({
     <div className="flex items-start gap-3">
       <span
         aria-hidden
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text"
       >
         <Icon name={icon} />
       </span>

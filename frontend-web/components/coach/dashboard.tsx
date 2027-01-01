@@ -148,7 +148,7 @@ export function DashboardScreen() {
 
   return (
     <div>
-      <PageTitle title={greeting} hint={`${when} · centrum dowodzenia`} />
+      <PageTitle title={greeting} hint={when} />
       <div className="mb-5 w-full sm:max-w-xs">
         <Field label={t.date}>
           <PremiumDatePicker value={date} onChange={setDate} />
@@ -160,7 +160,7 @@ export function DashboardScreen() {
         <>
           <Card className="mb-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-lg font-black">Trening dziś · {data.training_start}–{data.training_end}</p>
+              <p className="text-lg font-semibold">Trening dziś · {data.training_start}–{data.training_end}</p>
               <p className="text-sm text-mute">
                 {isToday ? `teraz ${data.now}` : when} · skończyło {data.summary.finished}/{data.summary.total}
               </p>
@@ -173,9 +173,9 @@ export function DashboardScreen() {
               <span>{data.training_end} koniec</span>
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div><p className="text-2xl font-black text-good">{data.summary.finished}</p><p className="text-xs text-mute">skończyło</p></div>
-              <div><p className="text-2xl font-black text-info">{data.summary.in_progress}</p><p className="text-xs text-mute">w trakcie</p></div>
-              <div><p className="text-2xl font-black text-warn">{data.summary.not_started + data.summary.absent}</p><p className="text-xs text-mute">do zrobienia</p></div>
+              <div><p className="text-2xl font-semibold text-good">{data.summary.finished}</p><p className="text-xs text-mute">skończyło</p></div>
+              <div><p className="text-2xl font-semibold text-info">{data.summary.in_progress}</p><p className="text-xs text-mute">w trakcie</p></div>
+              <div><p className="text-2xl font-semibold text-warn">{data.summary.not_started + data.summary.absent}</p><p className="text-xs text-mute">do zrobienia</p></div>
             </div>
           </Card>
           {alertsError ? (

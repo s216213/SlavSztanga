@@ -284,10 +284,5 @@ pub(super) fn validate_set(set: &NewSet) -> Result<(), AppError> {
             "Ciężar musi być liczbą większą od zera".into(),
         ));
     }
-    if let Some(rpe) = set.rpe {
-        if !(1.0..=10.0).contains(&rpe) {
-            return Err(AppError::validation("RPE w skali 1–10".into()));
-        }
-    }
     Ok(())
 }

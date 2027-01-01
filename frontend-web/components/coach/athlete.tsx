@@ -77,7 +77,7 @@ function MutedNotificationsCard({ id, displayName }: { id: string; displayName: 
   }
 
   return (
-    <Card className="rounded-[24px] p-4 sm:p-5">
+    <Card className="rounded-xl p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text">
           <Icon name="notifications" />
@@ -226,17 +226,17 @@ export function AthleteScreen({ id }: { id: string }) {
       </Link>
 
       {/* Nagłówek zawodnika: tożsamość, rekordy, Sinclair, akcje trenera. */}
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
+      <header className="relative overflow-hidden rounded-2xl border border-line bg-card p-5  sm:p-7">
         <div className="relative flex flex-wrap items-start gap-4 sm:gap-5">
           <span className="scale-125 pt-1 pl-1">
             <Initials name={athlete.display_name} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
+            <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-accent-text uppercase">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
               Karta zawodnika
             </p>
-            <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] break-words sm:text-4xl">
+            <h1 className="mt-2 text-3xl leading-none font-semibold tracking-[-0.03em] break-words sm:text-4xl">
               {athlete.display_name}
             </h1>
             <p className="mt-2 text-sm text-mute">@{athlete.login}</p>
@@ -263,13 +263,13 @@ export function AthleteScreen({ id }: { id: string }) {
                 key={label}
                 className={`rounded-2xl border px-4 py-3.5 ${
                   hero
-                    ? "border-accent/40 bg-accent/10 shadow-[var(--shadow-accent)]"
+                    ? "border-accent/40 bg-accent/10"
                     : "border-line bg-ink"
                 }`}
               >
-                <dt className="text-[10px] font-black tracking-[0.16em] text-mute uppercase">{label}</dt>
+                <dt className="text-[10px] font-semibold tracking-[0.16em] text-mute uppercase">{label}</dt>
                 <dd
-                  className={`mt-1.5 text-[26px] leading-none font-black tracking-tight tabular-nums ${
+                  className={`mt-1.5 text-[26px] leading-none font-semibold tracking-tight tabular-nums ${
                     hero && value != null ? "text-accent-text" : ""
                   }`}
                 >
@@ -287,7 +287,7 @@ export function AthleteScreen({ id }: { id: string }) {
           <div className="relative mt-5 flex flex-wrap gap-2">
             <Link
               href="/plans"
-              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition hover:bg-[var(--accent-hover)]"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-on-accent transition hover:bg-[var(--accent-hover)]"
             >
               <Icon name="plans" />
               Przypisz plan
@@ -340,16 +340,16 @@ export function AthleteScreen({ id }: { id: string }) {
         <>
           <div className="flex items-end gap-4 px-1">
             <div className="min-w-0">
-              <p className="text-[11px] font-black tracking-[0.2em] text-accent-text uppercase">
+              <p className="text-[11px] font-semibold tracking-[0.2em] text-accent-text uppercase">
                 Trener
               </p>
-              <h2 className="mt-1 text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">
+              <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">
                 Dane i ustawienia zawodnika
               </h2>
             </div>
             <span aria-hidden className="mb-2 hidden h-px flex-1 bg-[linear-gradient(90deg,var(--line),transparent)] sm:block" />
           </div>
-          <Card className="rounded-[24px] p-4 sm:p-6">
+          <Card className="rounded-xl p-4 sm:p-6">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t.sex}>
                 <select className={`${fieldClass}`} value={sex} onChange={(e) => { setSex(e.target.value); setCategory(""); }}>

@@ -22,12 +22,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,7 +52,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import pl.cksslavia.slavsztanga.util.formatKgInput
 import pl.cksslavia.slavsztanga.util.parseKg
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +103,7 @@ internal fun ExerciseLog(
                 shape = Pill,
                 modifier = Modifier.height(48.dp),
             ) {
-                Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text("Poprzednie", fontWeight = FontWeight.Medium)
             }
             Text(
@@ -119,7 +118,7 @@ internal fun ExerciseLog(
                 modifier = Modifier.height(48.dp),
             ) {
                 Text("Następne ćwiczenie", fontWeight = FontWeight.Medium)
-                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
             }
         }
         if (item.notes.isNotBlank()) {
@@ -135,7 +134,6 @@ internal fun ExerciseLog(
         item.previous?.let { previous ->
             Text(
                 "Poprzedni wynik: ${kgText(previous.weightKg)} × ${previous.reps}" +
-                    (previous.rir?.let { " @RIR ${formatKgInput(it)}" } ?: "") +
                     " · ${polishDate(previous.date)}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 14.sp,

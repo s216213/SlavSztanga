@@ -92,7 +92,7 @@ export function Modal({
       <section aria-label={title} className="app-card border border-line bg-card p-6 sm:p-7">
         <div className="mb-4 flex items-start gap-3">
           {icon ? <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--accent-container)] text-[var(--on-accent-container)]"><Icon name={icon} /></span> : null}
-          <div className="min-w-0 flex-1"><h2 className="text-lg font-extrabold">{title}</h2>{hint ? <p className="mt-1 text-sm text-mute">{hint}</p> : null}</div>
+          <div className="min-w-0 flex-1"><h2 className="text-lg font-semibold">{title}</h2>{hint ? <p className="mt-1 text-sm text-mute">{hint}</p> : null}</div>
           <button type="button" onClick={onClose} aria-label="Zamknij" className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full text-mute transition-colors hover:bg-ink hover:text-paper active:bg-raised"><Icon name="close" /></button>
         </div>
         {children}
@@ -114,7 +114,7 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`sheet-up relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[32px] border border-line bg-card shadow-[var(--shadow-overlay)] outline-none sm:rounded-[32px] ${
+        className={`sheet-up relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[32px] border border-line bg-card  outline-none sm:rounded-2xl ${
           wide ? "sm:max-w-2xl" : "sm:max-w-lg"
         }`}
       >
@@ -128,7 +128,7 @@ export function Modal({
             </span>
           ) : null}
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl leading-tight font-extrabold tracking-[-0.02em]">{title}</h2>
+            <h2 className="text-xl leading-tight font-semibold tracking-[-0.02em]">{title}</h2>
             {hint ? <p className="mt-1 text-sm leading-relaxed text-mute">{hint}</p> : null}
           </div>
           <button

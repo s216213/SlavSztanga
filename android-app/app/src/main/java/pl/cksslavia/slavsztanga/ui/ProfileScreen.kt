@@ -23,13 +23,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MonitorWeight
-import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -102,7 +102,7 @@ private fun ProfileMenuRow(
             Text(trailingText, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
         Icon(
-            Icons.Filled.KeyboardArrowRight,
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(22.dp),
@@ -158,9 +158,9 @@ fun ProfileScreen(
         (marks.count { it.present } * 100.0 / marks.size).toInt()
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Profil", onBack, showBack = false) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = nestedAboveBottomBarInsets(), topBar = { SubBar("Profil", onBack, showBack = false) }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (model.loading && me == null) {
@@ -278,7 +278,7 @@ fun ProfileScreen(
                     Column {
                         ProfileMenuRow(Icons.Filled.History, "Historia", "Zapisane treningi i komentarze trenera", onHistory)
                         HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                        ProfileMenuRow(Icons.Filled.TrendingUp, "Postępy", "Obciążenie, rekordy i trend dwuboju", onProgress)
+                        ProfileMenuRow(Icons.AutoMirrored.Filled.TrendingUp, "Postępy", "Obciążenie, rekordy i trend dwuboju", onProgress)
                         // Flagi: statystyki/starty/ważenie ukryte, gdy wyłączone.
                         val flags = LocalFeatureFlags.current
                         if (flags.stats) {
@@ -360,9 +360,8 @@ fun ProfileScreen(
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         CollapsibleHeader("profile-theme", "Motyw") { ThemeModeSelector() }
-                        CollapsibleHeader("profile-accent", "Akcent aplikacji") { AccentSelector() }
                         Text(
-                            "Systemowy podąża za ustawieniem telefonu. Motyw i akcent zapisują się na tym urządzeniu i działają od razu.",
+                            "Systemowy podąża za ustawieniem telefonu. Motyw zapisuje się na tym urządzeniu i działa od razu.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,
                         )
@@ -378,7 +377,7 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     ProfileMenuRow(
-                        icon = Icons.Filled.Logout,
+                        icon = Icons.AutoMirrored.Filled.Logout,
                         title = "Wyloguj się",
                         subtitle = "Zakończ sesję na tym urządzeniu",
                         onClick = { model.logout() },

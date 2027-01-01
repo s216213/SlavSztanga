@@ -223,9 +223,9 @@ pub(super) async fn write_log(
         };
         let success = set.success.unwrap_or(true);
         let set_id: Uuid = dbq!(scalar_one, tx tx, r#"insert into log_sets
-               (log_id, exercise_id, set_index, reps, weight_kg, rpe, skipped, notes, confirm_record, success, rir)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-               returning id"#, log_id, set.exercise_id, set.set_index, set.reps, rules::round2(set.weight_kg), set.rpe, set.skipped.unwrap_or(false), notes(set.notes.as_deref().unwrap_or(""))?, set.confirm_record.unwrap_or(false) && success, success, set.rir.filter(|rir| (0.0..=10.0).contains(rir)))?;
+               (log_id, exercise_id, set_index, reps, weight_kg, skipped, notes, confirm_record, success)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+               returning id"#, log_id, set.exercise_id, set.set_index, set.reps, rules::round2(set.weight_kg), set.skipped.unwrap_or(false), notes(set.notes.as_deref().unwrap_or(""))?, set.confirm_record.unwrap_or(false) && success, success)?;
         let skipped = set.skipped.unwrap_or(false);
         if skipped || !success || set.reps < 1 {
             continue;

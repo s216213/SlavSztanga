@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 fun AthleteStatsScreen(onBack: () -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = nestedAboveBottomBarInsets(),
         topBar = { SubBar("Statystyki", onBack) },
     ) { padding ->
         Column(
@@ -26,7 +27,7 @@ fun AthleteStatsScreen(onBack: () -> Unit) {
                 .padding(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             StatsSection(athleteId = null)
@@ -39,6 +40,7 @@ fun AthleteStatsScreen(onBack: () -> Unit) {
 fun AthleteStartsScreen(onBack: () -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = nestedAboveBottomBarInsets(),
         topBar = { SubBar("Historia startów", onBack) },
     ) { padding ->
         Column(
@@ -47,7 +49,7 @@ fun AthleteStartsScreen(onBack: () -> Unit) {
                 .padding(padding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             StartsSection(athleteId = null, canAdd = false)

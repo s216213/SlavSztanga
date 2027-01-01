@@ -38,7 +38,7 @@ export function CoachContactCard() {
   }
 
   return (
-    <Card className="rounded-[24px] p-4 sm:p-6">
+    <Card className="rounded-xl p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-4">
         <div className="min-w-0 flex-1">
           <CardHeading
@@ -212,7 +212,7 @@ export function CoachSendPanel() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card className="rounded-[24px] p-4 sm:p-6">
+      <Card className="rounded-xl p-4 sm:p-6">
         <CardHeading
           icon="bell"
           title="Przypomnienie do zawodnika lub grupy"
@@ -223,7 +223,7 @@ export function CoachSendPanel() {
           Wyślij przypomnienie
         </Button>
       </Card>
-      <Card className="rounded-[24px] p-4 sm:p-6">
+      <Card className="rounded-xl p-4 sm:p-6">
         <CardHeading
           icon="megaphone"
           title="Ogłoszenie do wszystkich zawodników"

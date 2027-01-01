@@ -273,18 +273,18 @@ fun insightKg(value: Double?): String {
     return if (value % 1.0 == 0.0) {
         "${value.toInt()} kg"
     } else {
-        String.format(Locale("pl"), "%.1f kg", value)
+        String.format(Locale.forLanguageTag("pl"), "%.1f kg", value)
     }
 }
 
 fun insightNumber(value: Double?, digits: Int = 1): String =
-    value?.let { String.format(Locale("pl"), "%.${digits}f", it) } ?: "—"
+    value?.let { String.format(Locale.forLanguageTag("pl"), "%.${digits}f", it) } ?: "—"
 
 fun insightDate(raw: String?): String {
     if (raw.isNullOrBlank()) return "—"
     return runCatching {
         LocalDate.parse(raw.take(10)).format(
-            DateTimeFormatter.ofPattern("d MMM yyyy", Locale("pl")),
+            DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("pl")),
         )
     }.getOrDefault(raw.take(10))
 }

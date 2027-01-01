@@ -112,7 +112,7 @@ export function PushTest() {
 
   return (
     <Card>
-      <h2 className="text-lg font-extrabold">Test powiadomienia na Androidzie</h2>
+      <h2 className="text-lg font-semibold">Test powiadomienia na Androidzie</h2>
       <p className="mt-1 text-sm text-mute">
         Wiadomość trafia na telefony z aplikacją, zalogowane na wybrane konto. Telefon musi pozwolić na powiadomienia.
       </p>

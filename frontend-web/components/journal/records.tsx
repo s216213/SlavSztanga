@@ -167,16 +167,16 @@ export function RecordsScreen() {
         {cards.map((key) => (
           <Card key={key}>
             <p className="text-xs font-semibold tracking-wide text-faint uppercase">{lifts[key]}</p>
-            <p className="mt-2 text-[30px] leading-none font-black">{formatKg(current?.[key] ?? null)}</p>
+            <p className="mt-2 text-[30px] leading-none font-semibold">{formatKg(current?.[key] ?? null)}</p>
           </Card>
         ))}
         <Card>
           <p className="text-xs font-semibold tracking-wide text-faint uppercase">{t.bodyWeight}</p>
-          <p className="mt-2 text-[30px] leading-none font-black">{formatKg(current?.body_weight_kg)}</p>
+          <p className="mt-2 text-[30px] leading-none font-semibold">{formatKg(current?.body_weight_kg)}</p>
         </Card>
         <Card>
           <p className="text-xs font-semibold tracking-wide text-faint uppercase">{t.sinclair}</p>
-          <p className="mt-2 text-[30px] leading-none font-black">{current?.sinclair == null ? "—" : formatKg(current.sinclair)}</p>
+          <p className="mt-2 text-[30px] leading-none font-semibold">{current?.sinclair == null ? "—" : formatKg(current.sinclair)}</p>
           {current?.sinclair == null ? (
             <p className="mt-2 text-sm text-mute">
               {!current?.body_weight_kg ? "Wpisz masę ciała poniżej. " : ""}

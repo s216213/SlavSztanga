@@ -38,7 +38,7 @@ import pl.cksslavia.slavsztanga.util.sanitizeDecimalInput
 /**
  * Szybkie logowanie serii w arkuszu (propozycja 3): wszystkie serie
  * ćwiczenia w jednym miejscu, steppery zamiast klawiatury,
- * jeden przycisk zapisu. Pełne szczegóły (RPE/RIR/notatki/przerwa)
+ * jeden przycisk zapisu. Pełne szczegóły (notatki)
  * zostają na ekranie ćwiczenia pod „Szczegóły".
  */
 @Composable
@@ -194,7 +194,7 @@ internal fun QuickLogSheet(
             onClick = onOpenDetails,
             shape = Pill,
             modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) { Text("Szczegóły: RPE, notatki, przerwa") }
+        ) { Text("Notatka i szczegóły") }
     }
 }
 

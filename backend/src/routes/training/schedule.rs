@@ -47,7 +47,6 @@ pub(super) struct PreviousOut {
     pub(super) date: NaiveDate,
     pub(super) weight_kg: f64,
     pub(super) reps: i32,
-    pub(super) rir: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -116,9 +115,6 @@ pub(super) struct NewSet {
     pub(super) set_index: i32,
     pub(super) reps: i32,
     pub(super) weight_kg: f64,
-    pub(super) rpe: Option<f64>,
-    #[serde(default)]
-    pub(super) rir: Option<f64>,
     pub(super) skipped: Option<bool>,
     pub(super) notes: Option<String>,
     pub(super) confirm_record: Option<bool>,
@@ -168,7 +164,6 @@ pub(super) struct LogSetDto {
     pub(super) set_index: i32,
     pub(super) reps: i32,
     pub(super) weight_kg: f64,
-    pub(super) rpe: Option<f64>,
     pub(super) skipped: bool,
     pub(super) success: bool,
     pub(super) notes: String,
@@ -231,7 +226,6 @@ pub(super) struct SetRow {
     pub(super) set_index: i32,
     pub(super) reps: i32,
     pub(super) weight_kg: f64,
-    pub(super) rpe: Option<f64>,
     pub(super) skipped: bool,
     pub(super) success: bool,
     pub(super) notes: String,
@@ -315,8 +309,8 @@ pub(super) async fn schedule(
     let previous_rows = dbq!(
         fetch_all,
         pool & state.pool,
-        (Uuid, NaiveDate, f64, i32, Option<f64>),
-        r#"select ls.exercise_id, wl.session_date, ls.weight_kg, ls.reps, ls.rir
+        (Uuid, NaiveDate, f64, i32),
+        r#"select ls.exercise_id, wl.session_date, ls.weight_kg, ls.reps
            from log_sets ls
            join workout_logs wl on wl.id = ls.log_id
            where wl.athlete_id = $1 and wl.session_date < $2
@@ -326,14 +320,13 @@ pub(super) async fn schedule(
         today
     )?;
     let mut previous_by_exercise: HashMap<Uuid, PreviousOut> = HashMap::new();
-    for (exercise_id, date, weight_kg, reps, rir) in previous_rows {
+    for (exercise_id, date, weight_kg, reps) in previous_rows {
         previous_by_exercise
             .entry(exercise_id)
             .or_insert(PreviousOut {
                 date,
                 weight_kg,
                 reps,
-                rir,
             });
     }
     let rows: Vec<SchedRow> = if restrict {

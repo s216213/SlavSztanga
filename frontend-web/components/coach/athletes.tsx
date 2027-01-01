@@ -52,7 +52,7 @@ export function AthletesScreen() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">{t.athletes}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{t.athletes}</h1>
           <p className="mt-1 text-sm text-mute">{visibleRows.length} pod Twoją opieką</p>
         </div>
         <Button onClick={() => setShowNew(true)}>
@@ -93,7 +93,7 @@ export function AthletesScreen() {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span aria-hidden className={`status-dot h-2.5 w-2.5 shrink-0 rounded-full ${row.hidden ? "bg-faint text-faint" : "bg-good text-good"}`} />
-                  <span className="truncate font-extrabold">{row.display_name}</span>
+                  <span className="truncate font-semibold">{row.display_name}</span>
                 </span>
                 <span className="mt-0.5 block truncate text-sm text-mute">
                   {[athleteGroupsLabel(row) || null, row.weight_category ? `kat. ${row.weight_category} kg` : null, row.club_name].filter(Boolean).join(" · ") || `@${row.login}`}

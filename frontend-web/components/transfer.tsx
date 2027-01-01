@@ -139,13 +139,13 @@ export function TransferScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
+      <header className="relative overflow-hidden rounded-2xl border border-line bg-card p-5  sm:p-7">
         <div className="relative">
-          <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
+          <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-accent-text uppercase">
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
             Pliki
           </p>
-          <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">
+          <h1 className="mt-2 text-3xl leading-none font-semibold tracking-[-0.03em] sm:text-4xl">
             Import i eksport
           </h1>
           <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-mute">
@@ -173,12 +173,12 @@ export function TransferScreen() {
         </Banner>
       ) : null}
 
-      <Card className="rounded-[24px] p-4 sm:p-6">
+      <Card className="rounded-xl p-4 sm:p-6">
         <div className="flex items-start gap-3">
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]">
+          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text">
             <Icon name="archive" />
           </span>
-          <h2 className="pt-2 text-lg font-extrabold tracking-[-0.01em]">Import planów (CSV / XLSX)</h2>
+          <h2 className="pt-2 text-lg font-semibold tracking-[-0.01em]">Import planów (CSV / XLSX)</h2>
         </div>
         <p className="mt-1 text-sm text-mute">
           Pierwszy wiersz to nagłówki:{" "}
@@ -191,7 +191,7 @@ export function TransferScreen() {
           istnieć w Słowniku ćwiczeń. Nic nie zapisuje się przed podglądem.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <label className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-bold text-on-accent shadow-[var(--shadow-accent)] transition-all duration-150 hover:-translate-y-px sm:w-auto">
+          <label className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-bold text-on-accent transition-all duration-150 hover:-translate-y-px sm:w-auto">
             {busy ? "Sprawdzam plik…" : "Wybierz plik CSV / XLSX"}
             <input
               type="file"
@@ -277,14 +277,14 @@ export function TransferScreen() {
         ) : null}
       </Card>
 
-      <Card className="rounded-[24px] p-4 sm:p-6">
+      <Card className="rounded-xl p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex min-w-0 flex-1 items-start gap-3">
-            <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]">
+            <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text">
               <Icon name="send" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-lg font-extrabold tracking-[-0.01em]">Eksport dziennika (CSV)</h2>
+              <h2 className="text-lg font-semibold tracking-[-0.01em]">Eksport dziennika (CSV)</h2>
               <p className="mt-1 text-sm leading-relaxed text-mute">
                 Wszystkie serie zawodnika z wybranego zakresu dat. Plik otwiera się w Excelu
                 (separator średnik).
@@ -331,7 +331,7 @@ export function TransferScreen() {
         onClose={() => { if (!exporting) setExportOpen(false); }}
         icon="send"
         title="Eksport dziennika (CSV)"
-        hint="Data, ćwiczenie, seria, powtórzenia, ciężar, RPE, pominięta/udana, samopoczucie i uwagi."
+        hint="Data, ćwiczenie, seria, powtórzenia, ciężar, pominięta/udana, samopoczucie i uwagi."
       >
         <form
           className="grid gap-4"

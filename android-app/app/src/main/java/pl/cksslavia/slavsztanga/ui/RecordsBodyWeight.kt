@@ -42,6 +42,7 @@ import pl.cksslavia.slavsztanga.data.BodyWeightEntry
 import pl.cksslavia.slavsztanga.util.sanitizeDecimalInput
 import java.time.LocalDate
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun RecordsBodyWeightSection(
     model: ListViewModel,
@@ -87,9 +88,10 @@ internal fun RecordsBodyWeightSection(
             var bodyRange by androidx.compose.runtime.remember {
                 mutableStateOf("all")
             }
-            Row(
+            androidx.compose.foundation.layout.FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf(
                     "all" to "Od początku",
@@ -101,7 +103,7 @@ internal fun RecordsBodyWeightSection(
                     FilterChip(
                         selected = bodyRange == key,
                         onClick = { bodyRange = key },
-                        label = { Text(label, fontSize = 12.sp) },
+                        label = { Text(label, fontSize = 12.sp, maxLines = 1) },
                         shape = Pill,
                         modifier = Modifier.height(48.dp),
                     )

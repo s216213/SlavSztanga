@@ -197,12 +197,12 @@ export function EventsScreen() {
           onClick={() => setSelectedDay(null)}
         >
           <div
-            className="palette-in max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-[28px] border border-line bg-card p-6 shadow-[var(--shadow-overlay)]"
+            className="palette-in max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-6 "
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-extrabold tracking-[-0.01em]">{dayTitle(selectedDay)}</h2>
+                <h2 className="text-xl font-semibold tracking-[-0.01em]">{dayTitle(selectedDay)}</h2>
                 <p className="text-sm text-mute">
                   {selectedEvents.length === 0
                     ? "Brak wydarzeń tego dnia."

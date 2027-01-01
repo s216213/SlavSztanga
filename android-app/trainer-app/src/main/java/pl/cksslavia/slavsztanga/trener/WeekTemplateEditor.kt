@@ -282,7 +282,7 @@ internal fun WeekTemplateEditorScreen(
 
     pickerDay?.let { weekday ->
         PlanPickerSheet(
-            title = "Plan na ${PlanEditorLogic.weekDayNames[weekday - 1].lowercase(Locale("pl"))}",
+            title = "Plan na ${PlanEditorLogic.weekDayNames[weekday - 1].lowercase(Locale.forLanguageTag("pl"))}",
             plans = activePlans,
             selectedId = days[weekday],
             onDismiss = { pickerDay = null },

@@ -67,7 +67,7 @@ export function AthleteTrainingScheduleCard() {
 
   return (
     <>
-      <Card className="flex flex-wrap items-center gap-3 rounded-[24px] p-4 sm:p-5">
+      <Card className="flex flex-wrap items-center gap-3 rounded-xl p-4 sm:p-5">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent-text">
           <Icon name="attendance" />
         </span>

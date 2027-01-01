@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -94,6 +95,7 @@ fun EventsScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
+        contentWindowInsets = if (trainer) androidx.compose.material3.ScaffoldDefaults.contentWindowInsets else nestedAboveBottomBarInsets(),
         bottomBar = bottomBar,
         topBar = {
             TopAppBar(
@@ -128,6 +130,7 @@ fun EventsScreen(
             LazyColumn(
                 Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 item { Spacer(Modifier.height(4.dp)) }
                 if (detail != null) {
@@ -247,7 +250,7 @@ fun EventsScreen(
                         }
                     }
                 }
-                item { Spacer(Modifier.height(16.dp)) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }

@@ -75,7 +75,6 @@ data class LogSet(
     @SerializedName("set_index") val setIndex: Int = 0,
     val reps: Int = 0,
     @SerializedName("weight_kg") val weightKg: Double = 0.0,
-    val rpe: Double? = null,
     val skipped: Boolean = false,
     val success: Boolean = true,
     val notes: String = "",

@@ -47,10 +47,10 @@ export function ProgramCard({
   }
 
   return (
-    <Card className="rounded-[24px] p-4 sm:p-6">
+    <Card className="rounded-xl p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-xl font-extrabold tracking-[-0.01em] break-words">{program.name}</h3>
+          <h3 className="text-xl font-semibold tracking-[-0.01em] break-words">{program.name}</h3>
           <p className="text-sm text-mute">
             {program.athlete_name ?? (program.group_id ? "Grupa" : "Bez przypisania")}{program.target_event_name ? ` · cel: ${program.target_event_name}` : ""} · {program.weeks} tygodni · {program.start_date} –{" "}
             {program.end_date} · widoczność:{" "}
@@ -74,7 +74,7 @@ export function ProgramCard({
               borderTop: `6px solid ${BLOCK_COLORS[block.kind as BlockKind] ?? "#64748b"}`,
             }}
           >
-            <p className="text-sm font-extrabold break-words sm:truncate">{block.name}</p>
+            <p className="text-sm font-semibold break-words sm:truncate">{block.name}</p>
             <p className="text-xs text-mute">
               tyg. {block.start_week}–{block.end_week} ·{" "}
               {block.status === "published"

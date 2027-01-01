@@ -176,7 +176,15 @@ internal fun TodayPlanSection(
                             model.myProgram?.let { program ->
                                 append("Tydzień ${program.currentWeek} z ${program.weeks} · ")
                             }
-                            append(state.session.planName)
+                            append(
+                                pl.cksslavia.slavsztanga.util.Sessions.badge(
+                                    state.session.locationType,
+                                    state.session.locationName,
+                                    state.session.startsAtTime,
+                                ),
+                            )
+                            append(" · ")
+                            append(pl.cksslavia.slavsztanga.util.Sessions.sessionTypeLabel(state.session.sessionType))
                         },
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                         fontSize = 14.sp,
@@ -195,7 +203,7 @@ internal fun TodayPlanSection(
                     if (model.streak > 0) {
                         StatusDot(
                             warningColor(),
-                            "Seria: ${model.streak} treningów z rzędu",
+                            "Seria: ${streakTrainingsLabel(model.streak)}",
                         )
                     }
                     Row(
@@ -248,11 +256,11 @@ internal fun TodayPlanSection(
                         when {
                             total > 0 && doneCount == total ->
                                 "Trening zalogowany w całości — dobra robota!" +
-                                    if (model.streak > 0) " Seria: ${model.streak} treningów z rzędu." else ""
+                                    if (model.streak > 0) " Seria: ${streakTrainingsLabel(model.streak)}." else ""
                             doneCount > 0 ->
                                 "Zostało ${total - doneCount} z $total ćwiczeń — dokończ raportowanie, trener widzi postęp na żywo."
                             model.streak > 0 ->
-                                "Seria ${model.streak} treningów z rzędu — zaloguj dzisiejszy, żeby ją podtrzymać."
+                                "Seria ${streakTrainingsLabel(model.streak)} — zaloguj dzisiejszy, żeby ją podtrzymać."
                             else ->
                                 "Zaloguj serie po treningu — to buduje Twoją serię, rekordy i osiągnięcia."
                         },
@@ -311,7 +319,7 @@ internal fun TodayPlanSection(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(state.session.planName, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.weight(1f))
+                        Text("Ćwiczenia", fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.weight(1f))
                         StatusBadge(
                             if (total > 0 && doneCount == total) "Ukończony" else "$doneCount/$total zalogowane",
                             if (total > 0 && doneCount == total) successColor() else MaterialTheme.colorScheme.primary,

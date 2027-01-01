@@ -70,7 +70,7 @@ function Segmented<T extends string>({
               onClick={() => onChange(option.key)}
               className={`inline-flex min-h-12 flex-1 items-center justify-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
                 active
-                  ? "border-accent/60 bg-accent text-on-accent shadow-[var(--shadow-accent)]"
+                  ? "border-accent/60 bg-accent text-on-accent"
                   : "border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
               }`}
             >
@@ -100,7 +100,7 @@ function ScenarioGroup({
             className="rounded-2xl border border-line bg-ink px-3 py-2.5 text-center"
           >
             <p className="text-xs font-bold text-mute">{formatDeltaKg(scenario.deltaKg)}</p>
-            <p className="mt-0.5 font-black tabular-nums">{formatPoints(scenario.points)} pkt</p>
+            <p className="mt-0.5 font-semibold tabular-nums">{formatPoints(scenario.points)} pkt</p>
             <p
               className={`text-xs font-semibold tabular-nums ${
                 scenario.pointsDelta > 0
@@ -228,11 +228,11 @@ export function SinclairCalculator({ initial }: { initial?: SinclairCalculatorIn
 
           <div
             aria-live="polite"
-            className="rounded-[24px] border border-accent/40 bg-accent/10 px-5 py-4 text-center"
+            className="rounded-xl border border-accent/40 bg-accent/10 px-5 py-4 text-center"
           >
             {scenarios && bodyWeightKg != null && totalKg != null ? (
               <>
-                <p className="text-4xl font-black tracking-tight text-accent-text tabular-nums">
+                <p className="text-4xl font-semibold tracking-tight text-accent-text tabular-nums">
                   {formatPoints(scenarios.basePoints)}
                   <span className="ml-1.5 text-base font-bold text-mute">pkt</span>
                 </p>

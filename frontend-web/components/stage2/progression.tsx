@@ -110,7 +110,7 @@ export function ProgressionPanel({ compact = false }: { compact?: boolean }) {
                       ? `${proposal.delta_kg > 0 ? "+" : ""}${kgText(proposal.delta_kg)} kg (${proposal.delta_percent > 0 ? "+" : ""}${kgText(proposal.delta_percent)}%)`
                       : ""}
                   </Badge>
-                  <span className="ml-auto text-lg font-black text-accent-text">
+                  <span className="ml-auto text-lg font-semibold text-accent-text">
                     {kgText(proposal.current_kg)} → {kgText(proposal.proposed_kg)} kg
                   </span>
                 </div>

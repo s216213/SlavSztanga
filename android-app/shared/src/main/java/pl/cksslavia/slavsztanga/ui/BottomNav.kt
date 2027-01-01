@@ -1,10 +1,9 @@
 package pl.cksslavia.slavsztanga.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -13,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -48,11 +48,9 @@ fun SlavBottomBar(
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    AnimatedVisibility(
-        visible = !imeVisible,
-        enter = expandVertically(),
-        exit = shrinkVertically(),
-    ) {
+    // Bez AnimatedVisibility: Scaffold mierzy bottomBar w trakcie animacji
+    // jako 0 i treść rysuje się pod paskiem.
+    if (!imeVisible) {
         NavigationBar(
             modifier = Modifier.premiumBarEdge(top = true),
             containerColor = premiumBarContainerColor(),
@@ -110,3 +108,8 @@ fun SlavBottomBar(
         }
     }
 }
+
+/** Ekran nad dolnym paskiem: rodzic już zajął pasek nawigacji systemu. */
+@Composable
+fun nestedAboveBottomBarInsets(): WindowInsets =
+    ScaffoldDefaults.contentWindowInsets.exclude(WindowInsets.navigationBars)

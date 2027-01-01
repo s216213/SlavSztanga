@@ -21,7 +21,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -182,7 +182,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
                     actions = {
                         NotificationBell(onClick = { inbox = true }, audience = "coach")
                         IconButton(onClick = { model.logout() }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Filled.Logout, contentDescription = "Wyloguj")
+                            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Wyloguj")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -193,7 +193,9 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
               }
             },
             bottomBar = {
-                SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
+                if (!(tab == "plans" && plansSubpage)) {
+                    SlavBottomBar(tabs = tabs, selectedId = tab, onSelect = { tab = it })
+                }
             },
         ) { padding ->
             if (tab == "plans") {
@@ -234,7 +236,7 @@ fun TrainerHome(model: TrainerViewModel = hiltViewModel()) {
                                                     else -> moreTab(model, openInbox = { inbox = true }, page = morePage, onPage = { morePage = it })
                         }
                     }
-                    item { Spacer(Modifier.height(16.dp)) }
+                    item { Spacer(Modifier.height(32.dp)) }
                 }
             }
         }
@@ -341,7 +343,7 @@ internal fun statusColor(status: String): Color = when (status) {
 }
 
 internal fun polishDate(date: LocalDate): String =
-    date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("pl", "PL")))
+    date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("pl-PL")))
         .replaceFirstChar { it.uppercase() }
 
 internal fun kg(value: Double?): String =

@@ -80,7 +80,7 @@ fun RankingPodium(top: List<RankRow>) {
                     maxLines = 2,
                 )
                 Text(
-                    "Sinclair ${row.sinclair?.let { String.format(Locale("pl"), "%.1f", it) } ?: "—"}",
+                    "Sinclair ${row.sinclair?.let { String.format(Locale.forLanguageTag("pl"), "%.1f", it) } ?: "—"}",
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,

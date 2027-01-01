@@ -49,7 +49,7 @@ const sections: { title: string; body: string[] }[] = [
 export default function DeleteAccountPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-12">
-      <p className="mb-2 text-[30px] font-black tracking-[-0.02em]">
+      <p className="mb-2 text-[30px] font-semibold tracking-[-0.02em]">
         SlavSztanga<span className="text-accent">.</span>
       </p>
       <h1 className="mb-2 text-2xl font-bold">Usuwanie konta i danych</h1>

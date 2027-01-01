@@ -121,7 +121,7 @@ fun Home(inboxModel: InboxViewModel = hiltViewModel()) {
                     onHistory = { nav.navigate("history") { launchSingleTop = true } },
                 )
             }
-            composable("inbox") { InboxScreen(onBack = { nav.popBackStack() }, audience = "athlete") }
+            composable("inbox") { InboxScreen(onBack = { nav.popBackStack() }, audience = "athlete", nestedAboveBottomBar = true) }
             composable("events") { EventsScreen(trainer = false) }
             composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
             composable("records") { RecordsScreen(onBack = { openTab("today") }) }

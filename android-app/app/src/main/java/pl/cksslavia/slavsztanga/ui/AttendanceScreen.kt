@@ -25,8 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Whatshot
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -69,6 +69,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewModel()) {
     val zone = ZoneId.of("Europe/Warsaw")
@@ -88,12 +89,12 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
     val counted = presentCount + absentCount
     val frequency = if (counted == 0) null else presentCount.toFloat() / counted.toFloat()
     val monthLabel = remember(month) {
-        month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale("pl")))
-            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("pl")) else it.toString() }
+        month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("pl")))
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.forLanguageTag("pl")) else it.toString() }
     }
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Moja obecność", onBack) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = nestedAboveBottomBarInsets(), topBar = { SubBar("Moja obecność", onBack) }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (model.loading && model.streak == null) {
@@ -254,7 +255,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { monthOffset -= 1 }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Poprzedni miesiąc")
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Poprzedni miesiąc")
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(
@@ -268,7 +269,7 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                                 enabled = monthOffset < 0,
                                 modifier = Modifier.size(48.dp),
                             ) {
-                                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Następny miesiąc")
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Następny miesiąc")
                             }
                         }
                         Row(Modifier.fillMaxWidth()) {
@@ -334,7 +335,10 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                                 repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             StatusBadge("Obecny", successColor())
                             StatusBadge("Spóźnienie", warningColor())
                             StatusBadge("Usprawiedliwiony", infoColor())
@@ -397,8 +401,8 @@ fun AttendanceScreen(onBack: () -> Unit, model: AttendanceViewModel = hiltViewMo
                                         Text(
                                             runCatching {
                                                 LocalDate.parse(mark.date)
-                                                    .format(DateTimeFormatter.ofPattern("EEEE", Locale("pl")))
-                                                    .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("pl")) else it.toString() }
+                                                    .format(DateTimeFormatter.ofPattern("EEEE", Locale.forLanguageTag("pl")))
+                                                    .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.forLanguageTag("pl")) else it.toString() }
                                             }.getOrDefault(""),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
                                         )

@@ -207,26 +207,25 @@ internal fun PlanItemEditorSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        item.exerciseName,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 22.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "Edycja ćwiczenia · zmiany zapisują się w szkicu planu",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
-                    )
-                }
+                Text(
+                    item.exerciseName,
+                    modifier = Modifier.weight(1f),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 22.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Button(onClick = onDismiss, shape = Pill, modifier = Modifier.height(50.dp)) {
                     Icon(Icons.Filled.Check, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("Gotowe", fontWeight = FontWeight.ExtraBold)
                 }
             }
+            Text(
+                "Zmiany zapisują się w szkicu planu.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+            )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NumberField(
                         value = item.sets,

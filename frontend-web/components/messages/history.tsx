@@ -28,7 +28,7 @@ export function SentHistory() {
     question: "Pytanie (własne)",
   };
   return (
-    <Card className="rounded-[24px] p-4 sm:p-6">
+    <Card className="rounded-xl p-4 sm:p-6">
       <CardHeading
         icon="history"
         title="Historia wysyłek"
@@ -75,7 +75,7 @@ export function SentHistory() {
 }
 
 const actionPrimary =
-  "inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0";
+  "inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent px-4 text-[13px] font-bold text-on-accent transition-all duration-200 hover:bg-[var(--accent-hover)] hover:-translate-y-px active:translate-y-0";
 
 const actionLine =
   "inline-flex min-h-12 items-center gap-2 rounded-xl border border-line bg-raised px-4 text-[13px] font-bold text-paper transition-all duration-200 hover:border-[var(--line-strong)] hover:text-accent-text";

@@ -154,7 +154,7 @@ export function Medal({ place }: { place: number }) {
   return (
     <span
       aria-label={`miejsce ${place}`}
-      className="medal-pop inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-black text-black"
+      className="medal-pop inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-black"
       style={{ background: `radial-gradient(circle at 35% 30%, #ffffff88, transparent 45%), ${color}` }}
     >
       {place}
@@ -162,38 +162,10 @@ export function Medal({ place }: { place: number }) {
   );
 }
 
-/** Krótkie konfetti przy nowym PR; nic przy prefers-reduced-motion. */
-export function ConfettiBurst({ active }: { active: boolean }) {
-  const pieces = useMemo(
-    () =>
-      Array.from({ length: 36 }, (_, index) => ({
-        left: (index * 37) % 100,
-        delay: (index % 9) * 60,
-        color: ["#d92323", "#f5c451", "#7aa2ff", "#ff6b63", "#4ade80"][index % 5],
-        rotate: (index * 53) % 360,
-      })),
-    [],
-  );
-  if (!active) return null;
-  if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    return null;
-  }
-  return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
-      {pieces.map((piece, index) => (
-        <span
-          key={index}
-          className="confetti-piece"
-          style={{
-            left: `${piece.left}%`,
-            background: piece.color,
-            animationDelay: `${piece.delay}ms`,
-            transform: `rotate(${piece.rotate}deg)`,
-          }}
-        />
-      ))}
-    </div>
-  );
+/** Konfetti wyłączone — rekord potwierdza spokojny komunikat na ekranie. */
+export function ConfettiBurst(props: { active: boolean }) {
+  void props.active;
+  return null;
 }
 
 export const athleteStatusMeta: Record<string, { label: string; tone: "good" | "warn" | "danger" | "neutral" | "info" }> = {

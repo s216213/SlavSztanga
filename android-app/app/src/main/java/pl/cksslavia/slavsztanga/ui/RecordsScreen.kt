@@ -22,7 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -119,9 +119,9 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
         null
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Rekordy życiowe", onBack, showBack = false) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = nestedAboveBottomBarInsets(), topBar = { SubBar("Rekordy życiowe", onBack, showBack = false) }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (model.loading && records == null) {
@@ -307,7 +307,7 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                             )
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Text(
                                     "Wykres pojawi się, gdy historia będzie zawierała co najmniej dwa etapy dwuboju.",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -344,38 +344,45 @@ fun RecordsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
                             // Pełna historia, bez ucinania do 12 wpisów.
                             history.forEachIndexed { index, row ->
                                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
-                                Row(
+                                Column(
                                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                                        Icon(
-                                            Icons.Filled.EmojiEvents,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(8.dp).size(20.dp),
-                                        )
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                                            Icon(
+                                                Icons.Filled.EmojiEvents,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(8.dp).size(20.dp),
+                                            )
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(liftLabel(row.lift), fontWeight = FontWeight.Bold, maxLines = 1)
+                                            Text(shortPolishDate(row.achievedOn), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                                        }
+                                        Text(kgText(row.weightKg), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                                     }
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(liftLabel(row.lift), fontWeight = FontWeight.Bold)
-                                        Text(shortPolishDate(row.achievedOn), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                                    }
-                                    Text(kgText(row.weightKg), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                                     if (row.lift != "total") {
-                                        OutlinedButton(
-                                            onClick = { editingRecord = row },
-                                            enabled = model.editingRecordId == null,
-                                            shape = Pill,
-                                            modifier = Modifier.height(48.dp),
-                                        ) { Text("Edytuj", fontWeight = FontWeight.Bold) }
-                                        OutlinedButton(
-                                            onClick = { deletingRecord = row },
-                                            enabled = model.deletingRecordId == null,
-                                            shape = Pill,
-                                            modifier = Modifier.height(48.dp),
-                                        ) {
-                                            Text("Usuń", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                onClick = { editingRecord = row },
+                                                enabled = model.editingRecordId == null,
+                                                shape = Pill,
+                                                modifier = Modifier.weight(1f).height(48.dp),
+                                            ) { Text("Edytuj", fontWeight = FontWeight.Bold) }
+                                            OutlinedButton(
+                                                onClick = { deletingRecord = row },
+                                                enabled = model.deletingRecordId == null,
+                                                shape = Pill,
+                                                modifier = Modifier.weight(1f).height(48.dp),
+                                            ) {
+                                                Text("Usuń", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                            }
                                         }
                                     }
                                 }

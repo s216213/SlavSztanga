@@ -36,12 +36,12 @@ export function GroupPicker({
               onClick={() => onChange(toggleGroupId(selected, group.id))}
               className={`inline-flex min-h-12 max-w-full items-center gap-1.5 rounded-full border px-4 text-sm font-bold break-words transition-all duration-200 ${
                 active
-                  ? "border-accent bg-accent text-on-accent shadow-[var(--shadow-accent)]"
+                  ? "border-accent bg-accent text-on-accent"
                   : "border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
               }`}
             >
               <span className="min-w-0 truncate">{group.name}</span>
-              {primary ? <span className="shrink-0 text-[11px] font-black uppercase">główna</span> : null}
+              {primary ? <span className="shrink-0 text-[11px] font-semibold uppercase">główna</span> : null}
             </button>
           );
         })}

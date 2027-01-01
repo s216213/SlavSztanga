@@ -40,7 +40,6 @@ export type ScheduleItem = {
     date: string;
     weight_kg: number;
     reps: number;
-    rir: number | null;
   } | null;
 };
 
@@ -55,6 +54,7 @@ export type ScheduleSession = {
 
 export type SessionRow = {
   assignment_id: string;
+  id?: string;
   athlete_id: string;
   slug?: string | null;
   display_name: string;
@@ -92,8 +92,6 @@ export type LogSet = {
   set_index: number;
   reps: number;
   weight_kg: number;
-  rpe: number | null;
-  rir?: number | null;
   skipped: boolean;
   success?: boolean;
   notes: string;

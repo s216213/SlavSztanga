@@ -32,7 +32,7 @@ export function ExtraSessionsScreen() {
             <Card key={row.assignment_id}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-extrabold">{row.display_name} · {row.plan_name}</h2>
+                  <h2 className="text-lg font-semibold">{row.display_name} · {row.plan_name}</h2>
                   <p className="mt-1 text-sm text-mute">
                     {row.date.slice(0, 10)}{row.starts_at_time ? ` · ${row.starts_at_time}` : ""} · {row.location_label}
                     {row.location_name ? ` · ${row.location_name}` : ""}
@@ -57,7 +57,7 @@ export function ExtraSessionsScreen() {
               ) : <p className="mt-4 text-sm text-mute">Bez wpisanych ćwiczeń.</p>}
               {row.performed_sets.length ? (
                 <div className="mt-4">
-                  <h3 className="text-sm font-extrabold">Wykonane serie</h3>
+                  <h3 className="text-sm font-semibold">Wykonane serie</h3>
                   <ul className="mt-2 grid gap-1 text-sm text-mute">
                     {row.performed_sets.map((s, i) => (
                       <li key={i}>{s.exercise_name} — seria {s.set_index + 1}: {s.reps} × {s.weight_kg} kg{s.skipped ? " (pominięta)" : s.success ? "" : " (niezaliczona)"}</li>

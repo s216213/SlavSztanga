@@ -165,7 +165,7 @@ export function RecordSubmissions({ variant }: { variant: "athlete" | "review" }
       />
       {error ? <Banner kind="error">{error}</Banner> : null}
       {unavailable ? (
-        <p className="rounded-[24px] bg-raised px-5 py-4 text-[15px] leading-relaxed text-mute">
+        <p className="rounded-xl bg-raised px-5 py-4 text-[15px] leading-relaxed text-mute">
           Zgłoszenia rekordów będą dostępne po wdrożeniu tej funkcji na serwerze.
           Na razie wpisuj rekordy formularzem poniżej.
         </p>
@@ -200,7 +200,7 @@ export function RecordSubmissions({ variant }: { variant: "athlete" | "review" }
           </form>
           {rows && rows.length > 0 ? (
             <div className="mt-6">
-              <h3 className="mb-3 text-sm font-black tracking-wide text-mute uppercase">
+              <h3 className="mb-3 text-sm font-semibold tracking-wide text-mute uppercase">
                 Twoje zgłoszenia
               </h3>
               <SubmissionList rows={rows} canReview={canReview} busyId={busyId} onDecide={decide} />
@@ -230,7 +230,7 @@ function SubmissionList({
         return (
           <li
             key={row.id}
-            className="flex flex-wrap items-center gap-3 rounded-[24px] border border-line bg-ink px-5 py-4"
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-ink px-5 py-4"
           >
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-bold">

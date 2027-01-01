@@ -17,7 +17,7 @@ export function LineChart({
     return (
       <figure>
         <figcaption className="mb-3 font-bold">{label}</figcaption>
-        <p className="rounded-[24px] border border-line bg-ink px-5 py-8 text-center text-sm leading-relaxed text-mute">{emptyText}</p>
+        <p className="rounded-xl border border-line bg-ink px-5 py-8 text-center text-sm leading-relaxed text-mute">{emptyText}</p>
       </figure>
     );
   }

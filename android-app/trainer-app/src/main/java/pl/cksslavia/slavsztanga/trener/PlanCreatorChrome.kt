@@ -158,5 +158,5 @@ internal fun CreatorDatePicker(
 
 internal fun polishCreatorDate(date: LocalDate): String =
     date.format(
-        java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("pl", "PL")),
+        java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.forLanguageTag("pl-PL")),
     ).replaceFirstChar { it.uppercase() }

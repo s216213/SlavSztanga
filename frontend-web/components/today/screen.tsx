@@ -5,7 +5,7 @@ import { tabListKeyDown } from "@/components/tabs";
 import { Banner, Button, Card, Empty, Icon, PageTitle, Pending } from "@/components/ui";
 import { Modal } from "@/components/modal";
 import { SessionBadge } from "@/components/sessions";
-import { AnimatedNumber, ConfettiBurst, Medal } from "@/components/premium";
+import { AnimatedNumber, Medal } from "@/components/premium";
 import { CoachContactCard } from "@/components/messages";
 import { MyProgramCard } from "@/components/programs";
 import { adjustKg, formatKg, shiftDate, todayIso, weekdayPl } from "@/lib/format";
@@ -18,7 +18,7 @@ import { useToday } from "./use-today";
 export function TodayScreen() {
   const {
     schedule, drafts, setDrafts, wellbeing, setWellbeing, notes, setNotes, streak,
-    error, info, candidates, celebrate, earned, pending, saving, saved,
+    error, info, candidates, earned, pending, saving, saved,
     selectedAssignment, selectSession, loggedIds, markLogged, program, readOnly,
     reload, requestPlan, patchSet, save, confirm,
   } = useToday();
@@ -40,7 +40,6 @@ export function TodayScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <ConfettiBurst active={celebrate} />
       <PageTitle title={t.today} hint={session ? weekdayPl(session.date) : undefined}
         action={<Button tone="line" onClick={() => setMoreOpen(true)}><Icon name="more" /> Więcej</Button>} />
       {error ? <Banner kind="error">{error}</Banner> : null}
@@ -77,17 +76,17 @@ export function TodayScreen() {
           ) : null}
 
           <div role="tabpanel" aria-label={`Sesja: ${session.plan_name}`} className="flex flex-col gap-4">
-          <Card className="rounded-[28px] p-5 sm:p-6">
+          <Card>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-bold tracking-wide text-accent-text uppercase">{program ? `Program · tydzień ${program.current_week}/${program.weeks}` : "Plan na dziś"}</p>
-                <h2 className="mt-1 text-3xl font-extrabold tracking-tight">{program?.name ?? session.plan_name}</h2>
+                <p className="text-xs font-semibold tracking-wide text-mute uppercase">{program ? `Program · tydzień ${program.current_week}/${program.weeks}` : "Plan na dziś"}</p>
+                <h2 className="mt-1 text-2xl font-semibold tracking-tight">{program?.name ?? session.plan_name}</h2>
                 <div className="mt-2"><SessionBadge meta={session} /></div>
                 {session.plan_notes ? <p className="mt-2 text-sm text-mute">{session.plan_notes}</p> : null}
               </div>
               {streak != null ? (
                 <div className="rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3 text-center">
-                  <p className="text-2xl leading-none font-black text-accent-text">{streak}</p>
+                  <p className="text-2xl leading-none font-semibold text-accent-text">{streak}</p>
                   <p className="mt-1 text-[11px] font-bold tracking-wide text-mute uppercase">seria dni</p>
                 </div>
               ) : null}
@@ -101,7 +100,7 @@ export function TodayScreen() {
               </div>
             </div>
             <Button
-              className="mt-5 min-h-14 w-full text-base sm:w-auto sm:px-10"
+              className="mt-5 w-full sm:w-auto"
               disabled={readOnly}
               onClick={() => {
                 setStarted(true);
@@ -109,13 +108,13 @@ export function TodayScreen() {
                 else setFinishOpen(true);
               }}
             >
-              ▶ {saved ? "Popraw trening" : doneCount > 0 ? "Kontynuuj trening" : "Trenuj"}
+              {saved ? "Popraw trening" : doneCount > 0 ? "Kontynuuj trening" : "Trenuj"}
             </Button>
             {readOnly ? <p className="mt-2 text-xs text-faint">Podgląd jako zawodnik — tylko odczyt.</p> : null}
           </Card>
 
           <section aria-label="Ćwiczenia" className="flex flex-col gap-2">
-            <h2 className="px-1 text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">Ćwiczenia <span className="text-sm font-bold text-mute">({drafts.length})</span></h2>
+            <h2 className="px-1 text-xl font-semibold tracking-[-0.02em] sm:text-2xl">Ćwiczenia <span className="text-sm font-bold text-mute">({drafts.length})</span></h2>
             {drafts.map((row, index) => {
               const done = loggedIds.has(row.item.item_id);
               const status = row.skipped ? "Pominięte" : done ? "Zalogowane" : index === nextIndex && started ? "Następne" : "Do wykonania";
@@ -190,20 +189,9 @@ export function TodayScreen() {
                     <Button tone={set.skipped ? "accent" : "line"} disabled={readOnly} onClick={() => patchSet(logging, setIndex, { skipped: true })}>Pominięta</Button>
                   </span>
                 </div>
-                <details className="mt-2">
-                  <summary className="min-h-12 cursor-pointer py-2 text-sm font-semibold text-mute">RIR/RPE, notatka</summary>
-                  <div className="flex flex-wrap gap-3 pb-1">
-                    {([["rir", "RIR"], ["rpe", t.rpe]] as const).map(([key, label]) => (
-                      <label key={key} className="text-sm text-mute">{label}
-                        <input className="ml-2 w-16 rounded-xl border border-line bg-ink px-2 py-2" inputMode="decimal" disabled={readOnly}
-                          value={set[key]} onChange={(e) => patchSet(logging, setIndex, { [key]: e.target.value })} />
-                      </label>
-                    ))}
-                    <input aria-label="Notatka do serii" placeholder="Notatka" disabled={readOnly}
-                      className="min-h-12 w-40 rounded-xl border border-line bg-ink px-2 text-sm"
-                      value={set.note} onChange={(e) => patchSet(logging, setIndex, { note: e.target.value })} />
-                  </div>
-                </details>
+                <input aria-label="Notatka do serii" placeholder="Notatka do serii" disabled={readOnly}
+                  className="mt-2 min-h-12 w-full rounded-xl border border-line bg-ink px-3 text-sm"
+                  value={set.note} onChange={(e) => patchSet(logging, setIndex, { note: e.target.value })} />
               </div>
             )) : null}
             <div className="flex flex-wrap gap-2">

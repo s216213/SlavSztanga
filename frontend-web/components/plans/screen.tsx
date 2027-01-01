@@ -184,7 +184,7 @@ export function PlansScreen() {
               key={iso}
               type="button"
               onClick={() => setDay(iso)}
-              className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-bold transition-all duration-200 ${active ? "bg-accent text-on-accent shadow-[var(--shadow-accent)]" : "border border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"}`}
+              className={`min-h-12 shrink-0 rounded-full px-4 text-sm font-bold transition-all duration-200 ${active ? "bg-accent text-on-accent" : "border border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"}`}
             >
               {weekdayPl(iso)}
             </button>
@@ -218,8 +218,10 @@ export function PlansScreen() {
         ) : null}
         {assignments
           .filter((row) => row.date.slice(0, 10) === day && (!athleteFilter || row.athlete_id === athleteFilter))
-          .map((row) => (
-            <Card key={row.assignment_id} className="rounded-[24px] border-accent/25 p-4 sm:p-5">
+          .map((row) => {
+            const assignmentId = row.assignment_id || row.id || "";
+            return (
+            <Card key={assignmentId} className="rounded-xl border-accent/25 p-4 sm:p-5">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-lg font-semibold">{row.plan_name}</p>
                 <Badge tone="good">Przypisany</Badge>
@@ -233,9 +235,9 @@ export function PlansScreen() {
                 onClick={() => {
                   void feedback.confirm("Zarchiwizować to przypisanie?").then(async (ok) => {
                     if (!ok) return;
-                    await api(`/assignments/${row.assignment_id}`, { method: "DELETE" });
+                    await api(`/assignments/${assignmentId}`, { method: "DELETE" });
                     feedback.toast("Zarchiwizowano", () =>
-                      void api(`/assignments/${row.assignment_id}/restore`, { method: "POST" }).then(() => reload()),
+                      void api(`/assignments/${assignmentId}/restore`, { method: "POST" }).then(() => reload()),
                     );
                     await reload();
                   });
@@ -244,7 +246,8 @@ export function PlansScreen() {
                 {t.archive}
               </Button>
             </Card>
-          ))}
+            );
+          })}
       </div>
       <SessionsCalendarCard athletes={athletes} />
       <LocationStatsCard athletes={athletes} />
@@ -267,7 +270,7 @@ export function PlansScreen() {
       </div>
       <div className="grid gap-3">
         {dayPlans.map((plan) => (
-          <div key={plan.id} className="group flex items-center justify-between gap-3 rounded-[24px] border border-line bg-card p-4 shadow-[var(--shadow-card)] transition-all duration-200 hover:border-[var(--line-strong)] sm:p-5">
+          <div key={plan.id} className="group flex items-center justify-between gap-3 rounded-xl border border-line bg-card p-4  transition-all duration-200 hover:border-[var(--line-strong)] sm:p-5">
             <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-accent/40 bg-accent/15 text-accent-text">
               <Icon name="today" />
             </span>
@@ -301,7 +304,7 @@ export function PlansScreen() {
         collapseId="plans-templates" title="Szablony tygodnia"
         hint="Złóż plany dnia w powtarzalny tydzień i przypisuj go zawodnikom lub grupom."
       >
-      <Card className="rounded-[24px] p-4 sm:p-6">
+      <Card className="rounded-xl p-4 sm:p-6">
         <h3 className="mb-3 text-xl font-bold tracking-[-0.01em]">{t.weekTemplate}</h3>
         <form onSubmit={createTemplate} className="grid gap-3">
           <Field label={t.name}>

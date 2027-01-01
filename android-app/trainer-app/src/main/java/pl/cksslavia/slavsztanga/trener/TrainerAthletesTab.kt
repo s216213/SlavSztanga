@@ -244,7 +244,7 @@ private fun AthletesContent(model: TrainerViewModel) {
                     if (trendPoints.size >= 2) {
                         CollapsibleHeader(
                             "athlete-form-${athlete.userId}", "Forma i Sinclair (6 mies.)",
-                            subtitle = trendPoints.last().sinclair?.let { "%.1f pkt".format(Locale("pl"), it) },
+                            subtitle = trendPoints.last().sinclair?.let { "%.1f pkt".format(Locale.forLanguageTag("pl"), it) },
                         ) {
                         GradientLineChart(
                             values = trendPoints.map { it.sinclair ?: 0.0 },

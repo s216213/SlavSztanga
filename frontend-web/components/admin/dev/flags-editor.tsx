@@ -73,7 +73,7 @@ export function FlagsEditor() {
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold">Flagi platformy</h2>
+          <h2 className="text-lg font-semibold">Flagi platformy</h2>
           <p className="text-sm text-mute">Kliknij flagę, aby zmienić ją w oknie. Zmiana działa od razu.</p>
         </div>
         <Button tone="line" onClick={() => void refreshFlags()}>Odśwież</Button>

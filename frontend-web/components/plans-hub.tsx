@@ -17,7 +17,7 @@ export function PlansHub({ tab }: { tab: PlansTab }) {
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">Plany</h1>
+        <h1 className="text-3xl leading-none font-semibold tracking-[-0.03em] sm:text-4xl">Plany</h1>
         <nav aria-label="Rodzaj planów" className="mt-4 inline-flex rounded-full border border-line bg-card p-1">
           {TABS.map((item) => {
             const active = item.key === tab;

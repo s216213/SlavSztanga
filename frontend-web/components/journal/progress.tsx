@@ -42,22 +42,22 @@ export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
   const selWidth = selected ? Math.round(ratio(selected) * 100) : 0;
   return (
     <div className="flex flex-col gap-5">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
+      <header className="relative overflow-hidden rounded-2xl border border-line bg-card p-5  sm:p-7">
         <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
+            <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-accent-text uppercase">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
               Odznaki
             </p>
-            <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">
+            <h1 className="mt-2 text-3xl leading-none font-semibold tracking-[-0.03em] sm:text-4xl">
               {t.achievements}
             </h1>
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-mute">
               Rekordy, regularność i pierwsze kroki — dotknij odznaki, żeby zobaczyć postęp.
             </p>
           </div>
-          <div className="min-w-[76px] rounded-2xl border border-accent/40 bg-accent/10 px-3.5 py-3 text-center shadow-[var(--shadow-accent)]">
-            <p className="text-2xl leading-none font-black tracking-tight text-accent-text tabular-nums">
+          <div className="min-w-[76px] rounded-2xl border border-accent/40 bg-accent/10 px-3.5 py-3 text-center">
+            <p className="text-2xl leading-none font-semibold tracking-tight text-accent-text tabular-nums">
               {earned}/{rows.length}
             </p>
             <p className="mt-1.5 text-[10px] font-bold tracking-[0.14em] text-mute uppercase">Zdobyte</p>
@@ -94,9 +94,9 @@ export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
                 type="button"
                 onClick={() => setSelected(row)}
                 aria-label={`Osiągnięcie ${row.name}, ${row.earned ? "zdobyte" : `${width}%`}`}
-                className={`app-card flex aspect-[0.82] flex-col items-center justify-center gap-2 rounded-[20px] border p-3 text-center transition hover:border-[var(--line-strong)] ${
+                className={`app-card flex aspect-[0.82] flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center transition hover:border-[var(--line-strong)] ${
                   row.earned
-                    ? "border-accent/50 shadow-[var(--shadow-accent)]"
+                    ? "border-accent/50"
                     : "border-line opacity-85"
                 }`}
               >
@@ -104,16 +104,16 @@ export function AchievementsScreen({ athleteId }: { athleteId?: string }) {
                   aria-hidden
                   className={`grid h-13 w-13 shrink-0 place-items-center rounded-full border ${
                     row.earned
-                      ? "border-accent/50 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]"
+                      ? "border-accent/50 bg-accent/15 text-accent-text"
                       : "border-line bg-raised text-faint"
                   }`}
                 >
                   <Icon name="achievements" />
                 </span>
-                <span className="line-clamp-2 text-[13px] leading-tight font-extrabold break-words">
+                <span className="line-clamp-2 text-[13px] leading-tight font-semibold break-words">
                   {row.name}
                 </span>
-                <span className={`text-xs font-black ${row.earned ? "text-accent-text" : "text-mute"}`}>
+                <span className={`text-xs font-semibold ${row.earned ? "text-accent-text" : "text-mute"}`}>
                   {row.earned ? "Zdobyte" : `${width}%`}
                 </span>
               </button>

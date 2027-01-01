@@ -16,13 +16,13 @@ export function ClubHeader({
 }) {
   return (
     <>
-    <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
+    <header className="relative overflow-hidden rounded-2xl border border-line bg-card p-5  sm:p-7">
       <div className="relative">
-        <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
+        <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-accent-text uppercase">
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
           Klub
         </p>
-        <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">Panel klubu</h1>
+        <h1 className="mt-2 text-3xl leading-none font-semibold tracking-[-0.03em] sm:text-4xl">Panel klubu</h1>
         <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-mute">
           Trenerzy, grupy i zawodnicy pod jednym klubem. Trener widzi tylko swoich
           zawodników i grupy; admin klubu widzi i zarządza całym klubem.
@@ -60,7 +60,7 @@ export function ClubSwitcher({
   onSelectClub: (clubId: string) => void;
 }) {
   return clubs.length > 1 ? (
-      <Card className="rounded-[24px] p-4 sm:p-5">
+      <Card className="rounded-xl p-4 sm:p-5">
         <Field label="Kontekst klubu" hint="Przełącz, aby pracować w innym klubie">
           <select
             className={fieldClass}
@@ -90,10 +90,10 @@ export function ClubSummary({
   canManage: boolean;
 }) {
   return (
-    <Card className="rounded-[24px] p-4 sm:p-6">
+    <Card className="rounded-xl p-4 sm:p-6">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-2xl font-black tracking-[-0.02em] break-words">{detail.club.name}</h2>
+          <h2 className="text-2xl font-semibold tracking-[-0.02em] break-words">{detail.club.name}</h2>
           <p className="mt-1 text-sm text-mute">
             {[detail.club.city, detail.club.address].filter(Boolean).join(" · ") ||
               "Brak adresu klubu"}
@@ -122,11 +122,11 @@ export function ClubSummary({
             key={label}
             className={`rounded-2xl border px-3 py-3 text-center ${
               index === 1
-                ? "border-accent/40 bg-accent/10 shadow-[var(--shadow-accent)]"
+                ? "border-accent/40 bg-accent/10"
                 : "border-line bg-ink"
             }`}
           >
-            <dd className={`text-2xl leading-none font-black tracking-tight tabular-nums ${index === 1 ? "text-accent-text" : ""}`}>
+            <dd className={`text-2xl leading-none font-semibold tracking-tight tabular-nums ${index === 1 ? "text-accent-text" : ""}`}>
               {value}
             </dd>
             <dt className="mt-1.5 text-[10px] font-bold tracking-[0.14em] text-mute uppercase">{label}</dt>

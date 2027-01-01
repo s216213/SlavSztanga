@@ -167,12 +167,11 @@ pub(super) async fn export(
             i32,
             i32,
             f64,
-            Option<f64>,
             bool,
             bool,
             String
         ),
-        r#"select id, log_id, exercise_id, set_index, reps, weight_kg, rpe, skipped, success, notes
+        r#"select id, log_id, exercise_id, set_index, reps, weight_kg, skipped, success, notes
            from log_sets order by log_id, set_index"#
     )?;
     let comments = dbq!(
@@ -382,9 +381,9 @@ pub(super) async fn export(
             "id": id, "athlete_id": athlete_id, "session_date": session_date,
             "assignment_id": assignment_id, "wellbeing": wellbeing, "notes": notes
         })).collect::<Vec<_>>(),
-        "log_sets": log_sets.into_iter().map(|(id, log_id, exercise_id, set_index, reps, weight_kg, rpe, skipped, success, notes)| json!({
+        "log_sets": log_sets.into_iter().map(|(id, log_id, exercise_id, set_index, reps, weight_kg, skipped, success, notes)| json!({
             "id": id, "log_id": log_id, "exercise_id": exercise_id, "set_index": set_index,
-            "reps": reps, "weight_kg": weight_kg, "rpe": rpe, "skipped": skipped,
+            "reps": reps, "weight_kg": weight_kg, "skipped": skipped,
             "success": success, "notes": notes
         })).collect::<Vec<_>>(),
         "workout_comments": comments.into_iter().map(|(id, log_id, author_id, body, created_at)| json!({

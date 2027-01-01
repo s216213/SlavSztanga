@@ -43,14 +43,14 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col justify-center px-5 py-12 sm:px-6">
-      <p className="mb-2.5 text-[48px] leading-none font-black tracking-[-0.04em] sm:text-[60px]">
+      <p className="mb-2 text-[32px] leading-none font-semibold tracking-[-0.04em] sm:text-[36px]">
         {t.app}
         <span className="text-accent">.</span>
       </p>
-      <p className="mb-9 text-xs font-black tracking-[0.18em] text-mute uppercase">CKS Slavia · Ruda Śląska</p>
+      <p className="mb-7 text-xs font-semibold tracking-[0.14em] text-mute uppercase">CKS Slavia · Ruda Śląska</p>
       <Card>
-        <h1 className="text-2xl font-black tracking-[-0.02em]">{t.loginTitle}</h1>
-        <p className="mt-1.5 text-base leading-relaxed text-mute">Plan, rekordy i zawody — w jednym, spokojnym miejscu.</p>
+        <h1 className="text-xl font-semibold tracking-[-0.02em]">{t.loginTitle}</h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-mute">Plan, rekordy i zawody w jednym miejscu.</p>
         {flags.maintenance_mode ? <div className="mt-4"><Banner kind="warn">Tryb konserwacji{flags.maintenance_message ? `: ${flags.maintenance_message}` : "."} Zalogować może się tylko superadmin.</Banner></div> : null}
         <form method="post" onSubmit={onSubmit} className="mt-6 flex flex-col gap-5">
           {error ? <Banner kind="error">{error}</Banner> : null}
@@ -65,7 +65,7 @@ export default function LoginPage() {
           <Field label={t.password}>
             <PasswordInput autoComplete="current-password" value={password} onChange={setPassword} />
           </Field>
-          <Button type="submit" disabled={pending} className="mt-1 min-h-14 w-full text-base">
+          <Button type="submit" disabled={pending} className="mt-1 w-full">
             {t.signIn}
           </Button>
         </form>

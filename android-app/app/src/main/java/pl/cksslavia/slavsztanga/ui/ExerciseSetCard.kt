@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -170,7 +169,6 @@ internal fun ExerciseSetCard(
                                         it.copy(
                                             repsText = prevSet.repsText,
                                             weightText = prevSet.weightText,
-                                            rir = prevSet.rir,
                                         )
                                     }
                                 },
@@ -256,36 +254,12 @@ internal fun ExerciseSetCard(
                                 Text("2,5", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                             }
                         }
-                        OutlinedTextField(
-                            set.rir,
-                            { raw -> model.patchSet(index, setIndex) { it.copy(rir = sanitizeDecimalInput(raw)) } },
-                            label = { Text("RIR") },
-                            modifier = Modifier.weight(0.8f).height(60.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        )
                     }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "Przyciski −/+ zmieniają ciężar o 2,5 kg. RIR = powtórzenia w zapasie.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            set.rpe,
-                            { raw -> model.patchSet(index, setIndex) { it.copy(rpe = sanitizeDecimalInput(raw)) } },
-                            label = { Text("RPE") },
-                            modifier = Modifier.width(96.dp).height(56.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        )
-                    }
+                    Text(
+                        "Przyciski −/+ zmieniają ciężar o 2,5 kg.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                    )
                 }
                 if (!skipped) {
                     val isLastSet = setIndex >= draft.sets.size - 1

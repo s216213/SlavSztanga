@@ -60,7 +60,7 @@ function StepTimeline({ plan }: { plan: StartPlan }) {
                   {attempts.map((step, index) => (
                     <li key={index} className="rounded-xl border border-line bg-card p-3">
                       <p className="text-sm">
-                        <span className="font-black text-accent-text">Próba {index + 1}: {kgText(step.weight_kg)} kg</span>
+                        <span className="font-semibold text-accent-text">Próba {index + 1}: {kgText(step.weight_kg)} kg</span>
                         {index === 0 ? <span className="text-faint"> · deklarowana</span> : null}
                       </p>
                     </li>

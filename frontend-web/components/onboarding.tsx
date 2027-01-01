@@ -157,7 +157,7 @@ export function Onboarding() {
         className="fade-in absolute inset-0 h-full w-full bg-[var(--overlay)]"
         onClick={finish}
       />
-      <section className="sheet-up relative w-full max-w-lg rounded-[32px] border border-line bg-card p-6 shadow-[var(--shadow-overlay)] sm:p-8">
+      <section className="sheet-up relative w-full max-w-lg rounded-2xl border border-line bg-card p-6  sm:p-8">
         <div className="flex items-start justify-between gap-4">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[var(--accent-container)] text-[var(--on-accent-container)]">
             <Icon name={current.icon} />
@@ -170,10 +170,10 @@ export function Onboarding() {
             Pomiń
           </button>
         </div>
-        <p className="mt-6 text-xs font-black tracking-[0.18em] text-accent-text uppercase">
+        <p className="mt-6 text-xs font-semibold tracking-[0.18em] text-accent-text uppercase">
           SlavSztanga · krok {step + 1} z {steps.length}
         </p>
-        <h2 className="mt-2 text-[26px] leading-tight font-black">{current.title}</h2>
+        <h2 className="mt-2 text-[26px] leading-tight font-semibold">{current.title}</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-mute">{current.text}</p>
         <div className="mt-6 flex items-center gap-2" aria-hidden>
           {steps.map((item, index) => (

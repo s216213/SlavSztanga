@@ -142,7 +142,7 @@ export function EntryRow({ entry, onOpen }: { entry: EventEntry; onOpen: () => v
       aria-label={`Szczegóły startu: ${entry.display_name}`}
       className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
     >
-      {entry.place ? <span className="shrink-0 font-black text-accent-text">#{entry.place}</span> : null}
+      {entry.place ? <span className="shrink-0 font-semibold text-accent-text">#{entry.place}</span> : null}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{entry.display_name}</span>
         <span className="block truncate text-xs text-faint">

@@ -240,8 +240,8 @@ fun TodayScreen(
     val zone = ZoneId.of("Europe/Warsaw")
     val warsawNow = ZonedDateTime.now(zone)
     val dateLabel = remember {
-        LocalDate.now(zone).format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("pl")))
-            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("pl")) else it.toString() }
+        LocalDate.now(zone).format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("pl")))
+            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.forLanguageTag("pl")) else it.toString() }
     }
     var openExercise by remember { mutableIntStateOf(-1) }
     // Wstecz z detalu ćwiczenia wraca do planu dnia, nie zamyka apki.
@@ -249,6 +249,7 @@ fun TodayScreen(
     val reducedMotion = rememberReducedMotion()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = nestedAboveBottomBarInsets(),
         topBar = {
             TopAppBar(
                 modifier = Modifier.premiumBarEdge(top = false),
@@ -273,7 +274,7 @@ fun TodayScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
         Column(
-            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             AnimatedContent(
@@ -429,7 +430,7 @@ fun TodayScreen(
                 )
                 ShortcutCard(
                     Icons.Filled.EventAvailable, "Seria obecności",
-                    if (model.streak > 0) "${model.streak} treningów z rzędu" else "Zacznij serię na treningu",
+                    if (model.streak > 0) streakTrainingsLabel(model.streak) else "Zacznij serię na treningu",
                     Modifier.weight(1f), { closeMore(); onAttendance() },
                 )
             }

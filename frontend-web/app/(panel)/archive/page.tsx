@@ -177,7 +177,7 @@ export default function ArchivePage() {
           ) : undefined
         }
       />
-      <div className="flex items-start gap-3 rounded-[24px] border border-accent/30 bg-accent/5 px-4 py-3.5 sm:px-5">
+      <div className="flex items-start gap-3 rounded-xl border border-accent/30 bg-accent/5 px-4 py-3.5 sm:px-5">
         <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-accent/40 bg-accent/15 text-accent-text">
           <Icon name="archive" />
         </span>

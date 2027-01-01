@@ -91,17 +91,17 @@ export function TeamSinclairCard({ hideContributions = false }: { hideContributi
   if (data && data.classified_count === 0 && !error) return null;
 
   return (
-    <Card className="relative overflow-hidden rounded-[28px] p-5 shadow-[var(--shadow-raised)] sm:p-7">
+    <Card className="relative overflow-hidden rounded-2xl p-5  sm:p-7">
       <div className="relative flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />Suma Sinclair ekipy</h2>
+          <h2 className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-accent-text uppercase"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />Suma Sinclair ekipy</h2>
           {data ? (
-            <p className="mt-1 text-5xl font-black tracking-tight text-accent-text">
+            <p className="mt-1 text-5xl font-semibold tracking-tight text-accent-text">
               <AnimatedNumber value={data.total_sinclair} decimals={1} />
               <span className="ml-2 text-lg font-bold text-mute">pkt</span>
             </p>
           ) : error ? null : (
-            <p className="mt-1 text-5xl font-black tracking-tight text-faint">…</p>
+            <p className="mt-1 text-5xl font-semibold tracking-tight text-faint">…</p>
           )}
           {data ? (
             <p className="mt-1 text-sm text-mute">
@@ -111,7 +111,7 @@ export function TeamSinclairCard({ hideContributions = false }: { hideContributi
         </div>
         {data && data.athletes_count > 0 ? (
           <div className="text-right">
-            <p className="text-2xl font-black">
+            <p className="text-2xl font-semibold">
               {Math.round((data.classified_count / data.athletes_count) * 100)}%
             </p>
             <p className="text-xs text-mute">ekipy z dwubojem</p>
@@ -152,7 +152,7 @@ export function TeamSinclairCard({ hideContributions = false }: { hideContributi
                     dwubój {formatKg(row.total)} kg
                     {row.body_weight_kg != null ? ` · masa ${formatKg(row.body_weight_kg)} kg` : ""}
                   </span>
-                  <span className="font-black text-accent-text">{formatKg(row.sinclair)} pkt</span>
+                  <span className="font-semibold text-accent-text">{formatKg(row.sinclair)} pkt</span>
                 </div>
                 <div
                   className="mt-2 h-1.5 overflow-hidden rounded-full bg-line/60"

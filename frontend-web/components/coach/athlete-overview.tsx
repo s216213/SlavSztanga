@@ -32,11 +32,11 @@ function AthleteFormCard({ id }: { id: string }) {
     .filter((point) => point.total != null)
     .map((point) => ({ x: point.month, y: point.total as number }));
   return (
-    <Card className="rounded-[24px] p-4 sm:p-6 lg:col-span-2">
+    <Card className="rounded-xl p-4 sm:p-6 lg:col-span-2">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-wide text-faint uppercase">Forma · {t.sinclair}</p>
-          <p className="text-5xl font-black tracking-tight text-accent-text">
+          <p className="text-5xl font-semibold tracking-tight text-accent-text">
             <AnimatedNumber value={form.current.sinclair} decimals={1} />
           </p>
           <p className="mt-1 text-sm text-mute">
@@ -45,7 +45,7 @@ function AthleteFormCard({ id }: { id: string }) {
           </p>
         </div>
         <div className="text-right">
-          <p className="text-2xl font-black">{form.attendance.summary.rate_percent.toFixed(0)}%</p>
+          <p className="text-2xl font-semibold">{form.attendance.summary.rate_percent.toFixed(0)}%</p>
           <p className="text-xs text-mute">frekwencja ({form.attendance.summary.present}/{form.attendance.summary.total}) · seria {form.attendance.summary.streak}</p>
         </div>
       </div>
@@ -106,8 +106,8 @@ export function AthleteOverview({ id }: { id: string; records?: RecordsView | nu
         </div>
       ) : null}
       {preview?.today.plan ? (
-      <Card className="rounded-[24px] border-accent/25 p-4 sm:p-5">
-        <p className="flex items-center gap-2 text-xs font-black tracking-[0.18em] text-accent-text uppercase">
+      <Card className="rounded-xl border-accent/25 p-4 sm:p-5">
+        <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-accent-text uppercase">
           <Icon name="today" /> Dziś
         </p>
         <p className="mt-1 font-semibold">{preview?.today.plan ?? "Brak planu"}</p>
@@ -115,8 +115,8 @@ export function AthleteOverview({ id }: { id: string; records?: RecordsView | nu
       </Card>
       ) : null}
       {preview?.tomorrow.plan ? (
-      <Card className="rounded-[24px] p-4 sm:p-5">
-        <p className="flex items-center gap-2 text-xs font-black tracking-[0.18em] text-mute uppercase">
+      <Card className="rounded-xl p-4 sm:p-5">
+        <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-mute uppercase">
           <Icon name="today" /> Jutro
         </p>
         <p className="mt-1 font-semibold">{preview?.tomorrow.plan ?? "Brak planu"}</p>
@@ -126,7 +126,7 @@ export function AthleteOverview({ id }: { id: string; records?: RecordsView | nu
         </p>
       </Card>
       ) : null}
-      <Card className="rounded-[24px] p-4 sm:p-5 lg:col-span-2">
+      <Card className="rounded-xl p-4 sm:p-5 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-bold">
             <span className="text-accent-text"><Icon name="history" /></span>

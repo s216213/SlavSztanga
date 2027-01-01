@@ -27,7 +27,7 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint: strin
     <div className="rounded-2xl border border-line bg-card p-4">
       <span className="mb-2 block h-[3px] w-5 rounded bg-accent" aria-hidden />
       <p className="text-xs text-mute">{label}</p>
-      <p className="mt-1 text-2xl font-extrabold tracking-tight">{value}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight">{value}</p>
       <p className="mt-1 text-xs text-mute">{hint}</p>
     </div>
   );

@@ -31,6 +31,10 @@ a nie przemycana w zwykłym wydaniu.
    rozszerzane przez modale, arkusze i dodatkowe menu, nie przez
    dokładanie kolejnych sekcji.
 
+## 1.10.0 — breaking changes
+
+- Usunięte RIR i RPE: pola znikają z dziennika, planów, eksportu i odpowiedzi API. Migracja 040 kasuje kolumny `rir` i `rpe` z `log_sets`. Stare wartości nie są zachowywane.
+
 ## 1.8.5 — breaking changes
 
 - Usunięta gotowość na dziś i check-iny: endpointy `/readiness/*`

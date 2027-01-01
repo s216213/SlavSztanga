@@ -33,9 +33,9 @@ export default function PanelError({
   }, [error]);
 
   return (
-    <div className="flex flex-col items-start gap-4 rounded-[24px] border border-line bg-card p-6">
+    <div className="flex flex-col items-start gap-4 rounded-2xl border border-line bg-card p-5">
       <div>
-        <h1 className="text-2xl font-black tracking-[-0.02em]">Nie udało się wczytać strony</h1>
+        <h1 className="text-xl font-semibold tracking-[-0.02em]">Nie udało się wczytać strony</h1>
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-mute">
           To zwykle chwilowy problem po aktualizacji platformy. Odśwież stronę —
           dane konta i treningów są bezpieczne na serwerze.
@@ -45,7 +45,7 @@ export default function PanelError({
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="inline-flex min-h-12 items-center rounded-full bg-accent px-6 text-[15px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition-colors hover:bg-[var(--accent-hover)] active:scale-[0.98]"
+          className="inline-flex min-h-12 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent transition-colors hover:bg-[var(--accent-hover)]"
         >
           Odśwież stronę
         </button>
@@ -53,7 +53,7 @@ export default function PanelError({
           <button
             type="button"
             onClick={() => retry()}
-            className="inline-flex min-h-12 items-center rounded-full border border-line bg-card px-6 text-[15px] font-bold transition-colors hover:bg-ink active:bg-raised"
+            className="inline-flex min-h-12 items-center rounded-xl border border-line bg-card px-4 text-sm font-semibold transition-colors hover:bg-ink"
           >
             Spróbuj ponownie
           </button>

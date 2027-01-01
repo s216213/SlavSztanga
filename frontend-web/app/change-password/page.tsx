@@ -54,7 +54,7 @@ export default function ChangePasswordPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
-      <p className="mb-2 text-[30px] font-black tracking-[-0.02em]">
+      <p className="mb-2 text-[30px] font-semibold tracking-[-0.02em]">
         {t.app}
         <span className="text-accent">.</span>
       </p>

@@ -42,7 +42,6 @@ export const t = {
   wellbeing: "Samopoczucie",
   note: "Notatka",
   skip: "Pomiń ćwiczenie",
-  rpe: "RPE",
   sets: "Serie",
   reps: "Powtórzenia",
   load: "Obciążenie",

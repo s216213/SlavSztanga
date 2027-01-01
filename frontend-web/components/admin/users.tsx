@@ -274,7 +274,7 @@ export function UsersScreen() {
           </button>
         </Banner>
       ) : null}
-      <form onSubmit={create} className="app-card grid gap-3 rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-card)] sm:grid-cols-2">
+      <form onSubmit={create} className="app-card grid gap-3 rounded-2xl border border-line bg-card p-5  sm:grid-cols-2">
         <Field label={t.login} error={fieldError && (!form.login.trim() || fieldError.toLowerCase().includes("login")) ? fieldError : null}>
           <input className={fieldClass} value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value })} />
         </Field>

@@ -90,7 +90,7 @@ export function WeighInSection({ athleteId, own, category }: { athleteId: string
         const mine = rows.filter((r) => r.eventId === event.id).sort((a, b) => (a.checkpointDays ?? 99) - (b.checkpointDays ?? 99));
         const latest = mine.at(-1);
         return (
-          <Card key={event.id} className="rounded-[24px] py-4">
+          <Card key={event.id} className="rounded-xl py-4">
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-bold">{event.name}</p>
               <Badge tone="info">{date}</Badge>
@@ -113,7 +113,7 @@ export function WeighInSection({ athleteId, own, category }: { athleteId: string
         );
       })}
       {rows.filter((r) => !events.some((e) => e.id === r.eventId)).length ? (
-        <Card className="rounded-[24px] py-4">
+        <Card className="rounded-xl py-4">
           <h3 className="font-bold">Historia ważenia</h3>
           <ul className="mt-2 grid gap-1 text-sm">
             {rows.filter((r) => !events.some((e) => e.id === r.eventId)).map((r) => (
@@ -158,7 +158,7 @@ export function EventWeighIns({ eventId, entries }: { eventId: string; entries: 
   if (entries.length === 0) return null;
   if (error) {
     return (
-      <Card className="rounded-[24px]">
+      <Card className="rounded-xl">
         <h2 className="text-lg font-semibold">Ważenie — checkpointy 14 / 7 / 1 dzień</h2>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
@@ -171,7 +171,7 @@ export function EventWeighIns({ eventId, entries }: { eventId: string; entries: 
   }
   if (!rows) return null;
   return (
-    <Card className="rounded-[24px]">
+    <Card className="rounded-xl">
       <h2 className="text-lg font-semibold">Ważenie — checkpointy 14 / 7 / 1 dzień</h2>
       <ul className="mt-3 grid gap-2">
         {entries.map((entry) => {

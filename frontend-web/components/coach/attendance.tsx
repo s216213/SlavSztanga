@@ -115,26 +115,26 @@ export function AthleteAttendanceCalendar({ athleteId }: { athleteId?: string })
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <p className="text-xs font-semibold tracking-wide text-faint uppercase">Frekwencja</p>
-          <p className="mt-1 text-3xl font-black text-accent-text">{summary.rate_percent.toFixed(0)}%</p>
+          <p className="mt-1 text-3xl font-semibold text-accent-text">{summary.rate_percent.toFixed(0)}%</p>
           <p className="text-sm text-mute">
             {summary.present}/{summary.total} treningów
           </p>
         </Card>
         <Card>
           <p className="text-xs font-semibold tracking-wide text-faint uppercase">Seria obecności</p>
-          <p className="mt-1 text-3xl font-black">{summary.streak}</p>
+          <p className="mt-1 text-3xl font-semibold">{summary.streak}</p>
           <p className="text-sm text-mute">
             {summary.last_present ? `Ostatnio obecny: ${summary.last_present}` : "Brak obecności w historii"}
           </p>
         </Card>
         <Card>
           <p className="text-xs font-semibold tracking-wide text-faint uppercase">Spóźnienia</p>
-          <p className="mt-1 text-3xl font-black">{summary.late}</p>
+          <p className="mt-1 text-3xl font-semibold">{summary.late}</p>
           <p className="text-sm text-mute">z {summary.present} obecności</p>
         </Card>
         <Card>
           <p className="text-xs font-semibold tracking-wide text-faint uppercase">Nieobecności</p>
-          <p className="mt-1 text-3xl font-black">{summary.absent}</p>
+          <p className="mt-1 text-3xl font-semibold">{summary.absent}</p>
           <p className="text-sm text-mute">usprawiedliwione: {summary.excused}</p>
         </Card>
       </div>

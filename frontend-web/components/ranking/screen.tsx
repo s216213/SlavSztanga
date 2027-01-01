@@ -100,17 +100,12 @@ export function RankingScreen() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="relative overflow-hidden rounded-[28px] border border-line bg-card p-5 shadow-[var(--shadow-raised)] sm:p-7">
-        <div className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <header className="rounded-2xl border border-line bg-card p-5">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.22em] text-accent-text uppercase">
-              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
-              Sinclair
-            </p>
-            <h1 className="mt-2 text-3xl leading-none font-black tracking-[-0.03em] sm:text-4xl">{t.ranking}</h1>
-            <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-mute">
-              Według punktów Sinclaira — dwubój przeliczony na masę ciała. Zaznacz do 3
-              zawodników, aby ich porównać.
+            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.03em] sm:text-[30px]">{t.ranking}</h1>
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-mute">
+              Punkty Sinclaira z dwuboju i masy ciała. Zaznacz do 3 zawodników, aby ich porównać.
             </p>
             <SinclairCalculator
               initial={{
@@ -133,11 +128,11 @@ export function RankingScreen() {
                 key={label}
                 className={`min-w-[76px] rounded-2xl border px-3.5 py-3 text-center ${
                   hero
-                    ? "border-accent/40 bg-accent/10 shadow-[var(--shadow-accent)]"
+                    ? "border-accent/40 bg-accent/10"
                     : "border-line bg-ink"
                 }`}
               >
-                <dd className={`text-2xl leading-none font-black tracking-tight tabular-nums ${hero && value > 0 ? "text-accent-text" : ""}`}>
+                <dd className={`text-2xl leading-none font-semibold tracking-tight tabular-nums ${hero && value > 0 ? "text-accent-text" : ""}`}>
                   {value}
                 </dd>
                 <dt className="mt-1.5 text-[10px] font-bold tracking-[0.14em] text-mute uppercase">{label}</dt>
@@ -157,7 +152,7 @@ export function RankingScreen() {
                   onClick={() => setGroupFilter(group)}
                   className={`inline-flex min-h-12 items-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
                     active
-                      ? "border-accent/60 bg-accent/15 text-accent-text shadow-[var(--shadow-accent)]"
+                      ? "border-accent/60 bg-accent/15 text-accent-text"
                       : "border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
                   }`}
                 >
@@ -186,20 +181,20 @@ export function RankingScreen() {
       ) : (
         <CollapsibleBlock id="ranking-classification" title="Klasyfikacja" subtitle="Dwubój i punkty Sinclair" count={visibleRows.length} className="flex flex-col gap-5">
           {showRankingPodium(classified) ? (
-            <section aria-label="Podium" className="relative overflow-hidden rounded-[28px] border border-line bg-card px-4 pt-6 shadow-[var(--shadow-raised)] sm:px-8">
+            <section aria-label="Podium" className="relative overflow-hidden rounded-2xl border border-line bg-card px-4 pt-6  sm:px-8">
               <div className="relative mx-auto grid max-w-2xl grid-cols-3 items-end gap-2 sm:gap-4">
                 {podiumOrder.map((row) => (
                   <div key={row.athlete_id} className="flex min-w-0 flex-col items-center text-center">
                     <Medal place={row.rank} />
                     <NameLink
                       staff={coach} slug={row.slug} athleteId={row.athlete_id}
-                      className={`mt-2.5 flex min-h-12 w-full items-center justify-center px-1 leading-snug font-extrabold tracking-[-0.01em] break-words underline-offset-2 hover:underline ${
+                      className={`mt-2.5 flex min-h-12 w-full items-center justify-center px-1 leading-snug font-semibold tracking-[-0.01em] break-words underline-offset-2 hover:underline ${
                         row.rank === 1 ? "text-base sm:text-xl" : "text-sm sm:text-base"
                       } ${row.athlete_id === myId ? "text-accent-text" : ""}`}
                     >
                       {row.display_name}
                     </NameLink>
-                    <p className={`font-black tabular-nums ${row.rank === 1 ? "text-2xl text-accent-text sm:text-4xl" : "text-lg sm:text-2xl"}`}>
+                    <p className={`font-semibold tabular-nums ${row.rank === 1 ? "text-2xl text-accent-text sm:text-4xl" : "text-lg sm:text-2xl"}`}>
                       <AnimatedNumber value={row.sinclair} />
                       <span className="ml-1 text-xs font-bold text-mute">pkt</span>
                     </p>
@@ -210,11 +205,11 @@ export function RankingScreen() {
                       aria-hidden
                       className={`mt-3 w-full rounded-t-2xl border border-b-0 ${podiumHeight(row.rank)} ${
                         row.rank === 1
-                          ? "border-accent/50 bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))] shadow-[var(--shadow-accent)]"
+                          ? "border-accent/50 bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))]"
                           : "border-line bg-[linear-gradient(180deg,var(--raised),transparent)]"
                       } grid place-items-start justify-items-center pt-2`}
                     >
-                      <span className={`text-xl font-black sm:text-2xl ${row.rank === 1 ? "text-accent-text" : "text-faint"}`}>
+                      <span className={`text-xl font-semibold sm:text-2xl ${row.rank === 1 ? "text-accent-text" : "text-faint"}`}>
                         {row.rank}
                       </span>
                     </div>
@@ -229,13 +224,13 @@ export function RankingScreen() {
             {listRows.map((row) => (
               <Card
                 key={row.athlete_id}
-                className={`rounded-[24px] p-4 ${row.athlete_id === myId ? "border-accent/60 shadow-[var(--shadow-accent)]" : ""}`}
+                className={`rounded-xl p-4 ${row.athlete_id === myId ? "border-accent/60" : ""}`}
               >
                 <div className="flex items-center gap-2">
                   {place(row)}
-                  <NameLink staff={coach} slug={row.slug} athleteId={row.athlete_id} className="flex min-h-12 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
+                  <NameLink staff={coach} slug={row.slug} athleteId={row.athlete_id} className="flex min-h-12 min-w-0 flex-1 items-center font-semibold tracking-[-0.01em] underline-offset-2 hover:underline">
                     <span className="truncate">{row.display_name}</span>
-                    {row.athlete_id === myId ? <span className="ml-2 shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">Ty</span> : null}
+                    {row.athlete_id === myId ? <span className="ml-2 shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-on-accent uppercase">Ty</span> : null}
                   </NameLink>
                   <label className="flex min-h-12 items-center gap-2 text-xs font-semibold text-mute">
                     <input
@@ -260,7 +255,7 @@ export function RankingScreen() {
                   ).map(([label, value, hero]) => (
                     <div key={label} className={`rounded-xl border px-3 py-2 ${hero ? "border-accent/40 bg-accent/10" : "border-line bg-ink"}`}>
                       <dt className="text-[10px] font-bold tracking-[0.14em] text-mute uppercase">{label}</dt>
-                      <dd className={`mt-0.5 font-extrabold tabular-nums ${hero ? "text-accent-text" : ""}`}>{value}</dd>
+                      <dd className={`mt-0.5 font-semibold tabular-nums ${hero ? "text-accent-text" : ""}`}>{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -269,8 +264,8 @@ export function RankingScreen() {
           </div>
 
           {/* Większe ekrany: tabela Sinclair. */}
-          <div className="hidden overflow-hidden rounded-[24px] border border-line bg-card shadow-[var(--shadow-raised)] sm:block">
-            <div className="grid grid-cols-[2.75rem_2.5rem_1.6fr_1fr_1fr_1fr_1fr] items-center gap-2 border-b border-line bg-ink px-4 py-3 text-[11px] font-black tracking-[0.14em] text-mute uppercase">
+          <div className="hidden overflow-hidden rounded-xl border border-line bg-card  sm:block">
+            <div className="grid grid-cols-[2.75rem_2.5rem_1.6fr_1fr_1fr_1fr_1fr] items-center gap-2 border-b border-line bg-ink px-4 py-3 text-[11px] font-semibold tracking-[0.14em] text-mute uppercase">
               <span aria-label="Porównaj" />
               <span>Miejsce</span>
               <span>Zawodnik</span>
@@ -301,18 +296,18 @@ export function RankingScreen() {
                   </label>
                   {place(row)}
                   <span className="min-w-0">
-                    <NameLink staff={coach} slug={row.slug} athleteId={row.athlete_id} className="flex min-h-12 items-center gap-2 font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
+                    <NameLink staff={coach} slug={row.slug} athleteId={row.athlete_id} className="flex min-h-12 items-center gap-2 font-semibold tracking-[-0.01em] underline-offset-2 hover:underline">
                       <span className="truncate">{row.display_name}</span>
-                      {row.athlete_id === myId ? <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-black text-on-accent uppercase">Ty</span> : null}
+                      {row.athlete_id === myId ? <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-on-accent uppercase">Ty</span> : null}
                     </NameLink>
                     {athleteGroupsLabel(row) ? <span className="-mt-2 block truncate text-xs text-faint">{athleteGroupsLabel(row)}</span> : null}
                   </span>
                   <span className="tabular-nums text-mute">{liftValue(row.snatch)}</span>
                   <span className="tabular-nums text-mute">{liftValue(row.clean_and_jerk)}</span>
-                  <span className="font-extrabold text-accent-text tabular-nums">
+                  <span className="font-semibold text-accent-text tabular-nums">
                     {row.total == null ? "brak dwuboju" : `${formatKg(row.total)} kg`}
                   </span>
-                  <span className="font-black tabular-nums">{row.sinclair == null ? "—" : `${formatKg(row.sinclair)} pkt`}</span>
+                  <span className="font-semibold tabular-nums">{row.sinclair == null ? "—" : `${formatKg(row.sinclair)} pkt`}</span>
                 </div>
               ))}
             </div>
@@ -323,8 +318,8 @@ export function RankingScreen() {
       {coach ? <TeamSinclairCard hideContributions /> : null}
 
       {compared.length >= 2 ? (
-        <Card className="rounded-[24px] p-4 sm:p-6">
-          <p className="mb-1 text-lg font-extrabold tracking-[-0.01em]">Porównanie zawodników</p>
+        <Card className="rounded-xl p-4 sm:p-6">
+          <p className="mb-1 text-lg font-semibold tracking-[-0.01em]">Porównanie zawodników</p>
           <p className="mb-3 text-xs text-faint sm:hidden">Przesuń tabelę w bok, aby zobaczyć wszystkich →</p>
           <div className="scrollbar-none overflow-x-auto">
             <table className="w-full min-w-[32rem] text-sm">
@@ -359,7 +354,7 @@ export function RankingScreen() {
                         return (
                           <td
                             key={row.athlete_id}
-                            className={`py-2.5 pr-3 tabular-nums ${value != null && value === best ? "font-black text-accent-text" : ""}`}
+                            className={`py-2.5 pr-3 tabular-nums ${value != null && value === best ? "font-semibold text-accent-text" : ""}`}
                           >
                             {value == null ? "—" : `${formatKg(value)}${suffix}`}
                           </td>
@@ -385,7 +380,7 @@ export function RankingScreen() {
               onClick={() => setTab(item.key)}
               className={`inline-flex min-h-12 shrink-0 items-center rounded-full border px-4 text-sm font-bold transition-all duration-200 ${
                 tab === item.key
-                  ? "border-accent/60 bg-accent text-on-accent shadow-[var(--shadow-accent)]"
+                  ? "border-accent/60 bg-accent text-on-accent"
                   : "border-line text-mute hover:border-[var(--line-strong)] hover:text-paper"
               }`}
             >
@@ -412,7 +407,7 @@ export function RankingScreen() {
             {rankedPeriod.map((row, index) => (
               <Card
                 key={row.athlete_id}
-                className={`rounded-[24px] p-4 sm:p-5 ${index === 0 ? "border-accent/50 shadow-[var(--shadow-accent)]" : ""}`}
+                className={`rounded-xl p-4 sm:p-5 ${index === 0 ? "border-accent/50" : ""}`}
               >
                 <div className="flex items-center gap-3">
                   {index < 3 ? (
@@ -420,11 +415,11 @@ export function RankingScreen() {
                   ) : (
                     <span className="grid h-7 w-7 shrink-0 place-items-center font-bold text-mute tabular-nums">{index + 1}</span>
                   )}
-                  <NameLink staff={coach} slug={row.slug} athleteId={row.athlete_id} className="flex min-h-12 min-w-0 flex-1 items-center font-extrabold tracking-[-0.01em] underline-offset-2 hover:underline">
+                  <NameLink staff={coach} slug={row.slug} athleteId={row.athlete_id} className="flex min-h-12 min-w-0 flex-1 items-center font-semibold tracking-[-0.01em] underline-offset-2 hover:underline">
                     <span className="truncate">{row.display_name}</span>
                   </NameLink>
                 </div>
-                <p className={`mt-2 text-3xl font-black tracking-tight tabular-nums ${index === 0 ? "text-accent-text" : ""}`}>
+                <p className={`mt-2 text-3xl font-semibold tracking-tight tabular-nums ${index === 0 ? "text-accent-text" : ""}`}>
                   {tab === "sinclair" ? (
                     <>
                       <AnimatedNumber value={row.sinclair} />

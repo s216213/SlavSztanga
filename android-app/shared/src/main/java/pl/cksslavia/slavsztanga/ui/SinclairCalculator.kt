@@ -156,7 +156,7 @@ fun SinclairCalculatorCard() {
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        String.format(Locale("pl"), "%.2f", points),
+                        String.format(Locale.forLanguageTag("pl"), "%.2f", points),
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 36.sp,
                         color = MaterialTheme.colorScheme.primary,
@@ -167,7 +167,7 @@ fun SinclairCalculatorCard() {
                         fontSize = 13.sp,
                     )
                     Text(
-                        "Współczynnik ${String.format(Locale("pl"), "%.4f", Sinclair.coefficient(body, sex))} · cykl 2025–2028",
+                        "Współczynnik ${String.format(Locale.forLanguageTag("pl"), "%.4f", Sinclair.coefficient(body, sex))} · cykl 2025–2028",
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
                         fontSize = 12.sp,
                     )
@@ -182,12 +182,12 @@ fun SinclairCalculatorCard() {
                 ) {
                     Text(scenario.label, modifier = Modifier.weight(1f), fontSize = 14.sp)
                     Text(
-                        String.format(Locale("pl"), "%.1f pkt", scenario.points),
+                        String.format(Locale.forLanguageTag("pl"), "%.1f pkt", scenario.points),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                     )
                     Text(
-                        String.format(Locale("pl"), "%+.1f", scenario.deltaPoints),
+                        String.format(Locale.forLanguageTag("pl"), "%+.1f", scenario.deltaPoints),
                         color = if (scenario.deltaPoints >= 0) {
                             MaterialTheme.colorScheme.primary
                         } else {

@@ -97,7 +97,7 @@ export function StartsSection({ athleteId, canEdit }: { athleteId: string; canEd
             <span className="font-bold">{row.competition}</span>
             {row.place ? <Badge tone={row.place <= 3 ? "good" : "neutral"}>#{row.place}</Badge> : null}
             {row.category ? <Badge tone="info">kat. {row.category}</Badge> : null}
-            <span className="ml-auto text-sm font-black text-accent-text">{row.totalKg != null ? `${formatKg(row.totalKg)} kg` : "—"}</span>
+            <span className="ml-auto text-sm font-semibold text-accent-text">{row.totalKg != null ? `${formatKg(row.totalKg)} kg` : "—"}</span>
           </span>
           <span className="mt-1 block text-sm text-mute">
             {row.date} · rwanie {formatKg(row.snatchKg)} · podrzut {formatKg(row.cleanKg)}
@@ -119,7 +119,7 @@ export function StartsSection({ athleteId, canEdit }: { athleteId: string; canEd
                 ["Miejsce", detail.place ? `#${detail.place}` : "—"],
                 ["Sinclair", detail.sinclair != null ? detail.sinclair.toFixed(2) : "—"],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-2xl border border-line px-3 py-2"><dt className="text-xs text-faint uppercase">{label}</dt><dd className="mt-1 text-lg font-black">{value}</dd></div>
+                <div key={label} className="rounded-2xl border border-line px-3 py-2"><dt className="text-xs text-faint uppercase">{label}</dt><dd className="mt-1 text-lg font-semibold">{value}</dd></div>
               ))}
             </dl>
             <p className="text-sm text-mute">

@@ -266,7 +266,7 @@ export function TrainingScheduleCard() {
       ) : null}
 
       <div>
-        <Card className="rounded-[24px] p-4 sm:p-5">
+        <Card className="rounded-xl p-4 sm:p-5">
           {!entries ? (
             <Pending />
           ) : sorted.length === 0 ? (
@@ -303,7 +303,7 @@ export function TrainingScheduleCard() {
                       <Icon name="attendance" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-extrabold tracking-[-0.01em]">
+                      <span className="block font-semibold tracking-[-0.01em]">
                         {day}{" "}
                         <span className="tabular-nums text-accent-text">
                           {timeLabel(entry.start_time)}–{timeLabel(entry.end_time)}

@@ -79,21 +79,21 @@ export function CollapsibleSection({
   const { open, toggle } = useCollapsible(id, defaultOpen);
   return (
     <section aria-label={title} className={className}>
-      <div className="flex min-h-14 w-full items-center gap-2 rounded-[24px] border border-line bg-card px-3 shadow-[var(--shadow-card)] transition-colors duration-200 hover:border-[var(--line-strong)]">
+      <div className="flex min-h-14 w-full items-center gap-2 rounded-xl border border-line bg-card px-3  transition-colors duration-200 hover:border-[var(--line-strong)]">
         <button
           type="button"
           aria-expanded={open}
           aria-label={`${open ? "Zwiń" : "Rozwiń"} sekcję ${title}`}
           onClick={toggle}
-          className="flex min-h-14 min-w-0 flex-1 items-center gap-1.5 rounded-[20px] px-2 text-left active:bg-raised"
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-2 text-left active:bg-raised"
         >
           <Chevron open={open} />
           <span className="min-w-0">
-            <span className="block truncate text-[15px] font-extrabold tracking-[-0.01em]">{title}</span>
+            <span className="block truncate text-[15px] font-semibold tracking-[-0.01em]">{title}</span>
             {subtitle ? <span className="block truncate text-[13px] text-mute">{subtitle}</span> : null}
           </span>
           {count != null ? (
-            <span className="shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-[11px] font-black text-mute tabular-nums">{count}</span>
+            <span className="shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-[11px] font-semibold text-mute tabular-nums">{count}</span>
           ) : null}
         </button>
         {action}
@@ -133,11 +133,11 @@ export function CollapsibleBlock({
       <section aria-label={title} className={className}>
         <div className="flex min-h-14 items-center gap-2 px-1">
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">{title}</span>
+            <span className="block truncate text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{title}</span>
             {subtitle ? <span className="block truncate text-sm text-mute">{subtitle}</span> : null}
           </span>
           {count != null ? (
-            <span className="shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-[11px] font-black text-mute tabular-nums">{count}</span>
+            <span className="shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-[11px] font-semibold text-mute tabular-nums">{count}</span>
           ) : null}
           {action}
         </div>
@@ -153,15 +153,15 @@ export function CollapsibleBlock({
           aria-expanded={open}
           aria-label={`${open ? "Zwiń" : "Rozwiń"} sekcję ${title}`}
           onClick={toggle}
-          className="flex min-h-14 min-w-0 flex-1 items-center gap-1.5 rounded-[20px] px-1 text-left transition-colors duration-200 hover:bg-ink active:bg-raised"
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-1 text-left transition-colors duration-200 hover:bg-ink active:bg-raised"
         >
           <Chevron open={open} />
           <span className="min-w-0">
-            <span className="block truncate text-xl font-extrabold tracking-[-0.02em] sm:text-2xl">{title}</span>
+            <span className="block truncate text-xl font-semibold tracking-[-0.02em] sm:text-2xl">{title}</span>
             {subtitle ? <span className="block truncate text-sm text-mute">{subtitle}</span> : null}
           </span>
           {count != null ? (
-            <span className="shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-[11px] font-black text-mute tabular-nums">{count}</span>
+            <span className="shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-[11px] font-semibold text-mute tabular-nums">{count}</span>
           ) : null}
         </button>
         {action}

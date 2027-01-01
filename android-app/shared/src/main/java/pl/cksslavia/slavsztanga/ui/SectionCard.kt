@@ -28,7 +28,7 @@ internal fun kgTextLabel(value: Double?): String =
 @Composable
 internal fun SectionCard(content: @Composable () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = premiumCardBorder(),
         shadowElevation = premiumCardElevation(),

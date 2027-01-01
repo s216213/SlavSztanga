@@ -9,10 +9,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -177,7 +177,7 @@ internal fun PlanEditorBody(
             CollapsibleHeaderRow(
                 exercisesOpen, toggleExercises, "Ćwiczenia",
                 count = items.size,
-                subtitle = "Dotknij ćwiczenia, aby edytować je w arkuszu. Przytrzymaj uchwyt, aby zmienić kolejność.",
+                subtitle = "Dotknij, aby edytować. Przytrzymaj uchwyt, aby zmienić kolejność.",
                 action = {
                     Button(onClick = onAddExercise, shape = Pill, modifier = Modifier.height(48.dp)) {
                         Icon(Icons.Filled.Add, contentDescription = null)
@@ -279,10 +279,11 @@ internal fun PlanEditorBody(
                 onSelect = onSelectAthlete,
             )
         }
-        item { Spacer(Modifier.height(24.dp)) }
+        item { Spacer(Modifier.height(48.dp)) }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AthleteKgSelector(
     athletes: List<AthleteRow>,
@@ -302,14 +303,15 @@ internal fun AthleteKgSelector(
                 fontSize = 13.sp,
             )
         } else {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            FlowRow(
+                Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
                     selected = selected == null,
                     onClick = { onSelect(null) },
-                    label = { Text("Bez zawodnika") },
+                    label = { Text("Bez zawodnika", maxLines = 1) },
                     shape = Pill,
                     modifier = Modifier.height(48.dp),
                 )
@@ -317,7 +319,7 @@ internal fun AthleteKgSelector(
                     FilterChip(
                         selected = selected?.userId == athlete.userId,
                         onClick = { onSelect(athlete) },
-                        label = { Text(athlete.displayName, fontWeight = FontWeight.Bold) },
+                        label = { Text(athlete.displayName, fontWeight = FontWeight.Bold, maxLines = 1) },
                         shape = Pill,
                         modifier = Modifier.height(48.dp),
                     )

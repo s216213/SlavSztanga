@@ -125,7 +125,6 @@ pub struct LoggedSet {
     pub weight_kg: f64,
     pub reps: i32,
     pub success: bool,
-    pub rpe: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -144,7 +143,7 @@ pub struct ProgressionDecision {
 /// Algorytm progresji na następny tydzień z zaliczonych/nieudanych serii:
 /// - min. 3 serie robocze (pomijane serie nie trafiają tu z zapytania),
 /// - baza = najcięższa zaliczona seria,
-/// - skuteczność >= 85% i brak nieudanej na bazie oraz średnie RPE < 9,5
+/// - skuteczność >= 85% i brak nieudanej na bazie
 ///   => +ok. 2% (1–2,5 kg, krok 0,5 kg),
 /// - skuteczność < 60% albo >= 2 nieudane przy >= 95% bazy => deload -5%,
 /// - w pozostałych przypadkach utrzymanie ciężaru.
@@ -176,12 +175,6 @@ pub fn progression_decision(
         .iter()
         .filter(|set| !set.success && set.weight_kg >= current * 0.95)
         .count();
-    let rpes: Vec<f64> = working.iter().filter_map(|set| set.rpe).collect();
-    let avg_rpe = if rpes.is_empty() {
-        None
-    } else {
-        Some(rpes.iter().sum::<f64>() / rpes.len() as f64)
-    };
     let rate_pct = (rate * 100.0).round() as i64;
     let (proposed, direction, rationale) = if rate < 0.60 || failed_at_top >= 2 {
         let proposed = round_half(current * 0.95).max(0.5);
@@ -198,17 +191,14 @@ pub fn progression_decision(
                 }
             ),
         )
-    } else if rate >= 0.85 && failed_at_top == 0 && avg_rpe.is_none_or(|rpe| rpe < 9.5) {
+    } else if rate >= 0.85 && failed_at_top == 0 {
         let step = round_half(current * 0.02).clamp(1.0, 2.5);
         (
             crate::rules::round2(current + step),
             "up",
             format!(
-                "{exercise_name}: {success_sets}/{} serii zaliczonych ({rate_pct}%) bez nieudanej na najcięższym ciężarze{} — propozycja +{step:.1} kg (ok. 2%) na następny tydzień.",
+                "{exercise_name}: {success_sets}/{} serii zaliczonych ({rate_pct}%) bez nieudanej na najcięższym ciężarze — propozycja +{step:.1} kg (ok. 2%) na następny tydzień.",
                 working.len(),
-                avg_rpe
-                    .map(|rpe| format!(", średnie RPE {rpe:.1}"))
-                    .unwrap_or_default()
             )
             .replace('.', ","),
         )
@@ -221,8 +211,6 @@ pub fn progression_decision(
                 working.len(),
                 if failed_at_top > 0 {
                     format!(", {failed_at_top} nieudana przy ciężarze bliskim maksymalnemu")
-                } else if avg_rpe.is_some_and(|rpe| rpe >= 9.5) {
-                    ", ale średnie RPE jest bardzo wysokie".to_string()
                 } else {
                     String::new()
                 }
@@ -267,7 +255,6 @@ mod tests {
             weight_kg: kg,
             reps: 1,
             success,
-            rpe: None,
         }
     }
 
@@ -324,12 +311,9 @@ mod tests {
     }
 
     #[test]
-    fn progression_respects_high_rpe() {
-        let mut sets = vec![set(60.0, true), set(60.0, true), set(60.0, true)];
-        for entry in &mut sets {
-            entry.rpe = Some(9.8);
-        }
+    fn progression_goes_up_when_sets_succeed() {
+        let sets = vec![set(60.0, true), set(60.0, true), set(60.0, true)];
         let decision = progression_decision("Wyciskanie", &sets).unwrap();
-        assert_eq!(decision.direction, "hold");
+        assert_eq!(decision.direction, "up");
     }
 }

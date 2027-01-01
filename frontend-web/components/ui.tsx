@@ -70,13 +70,13 @@ export function Card({
   const { open, toggle } = useCollapsible(collapseId ?? "card-bez-zwijania", defaultOpen);
   if (!canCollapse) {
     return (
-      <section className={`app-card border border-line bg-card p-5 sm:p-7 ${className}`}>
+      <section className={`app-card border border-line bg-card p-4 sm:p-5 ${className}`}>
         {children}
       </section>
     );
   }
   return (
-    <section aria-label={title ?? undefined} className={`app-card border border-line bg-card p-5 sm:p-7 ${className}`}>
+    <section aria-label={title ?? undefined} className={`app-card border border-line bg-card p-4 sm:p-5 ${className}`}>
       <div className="relative pr-12">
         {items.slice(0, headingIndex + 1)}
         <button
@@ -97,10 +97,10 @@ export function Card({
 
 export function CardHead({ kicker, title, hint }: { kicker?: string; title: string; hint?: string }) {
   return (
-    <header className="mb-5">
-      {kicker ? <p className="text-[11px] font-bold tracking-[0.14em] text-accent-text uppercase">{kicker}</p> : null}
-      <h2 className={`text-xl leading-tight font-extrabold tracking-[-0.02em] ${kicker ? "mt-1.5" : ""}`}>{title}</h2>
-      {hint ? <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-mute">{hint}</p> : null}
+    <header className="mb-4">
+      {kicker ? <p className="text-[11px] font-semibold tracking-[0.12em] text-mute uppercase">{kicker}</p> : null}
+      <h2 className={`text-lg leading-tight font-semibold tracking-[-0.02em] ${kicker ? "mt-1" : ""}`}>{title}</h2>
+      {hint ? <p className="mt-1 max-w-prose text-sm leading-relaxed text-mute">{hint}</p> : null}
     </header>
   );
 }
@@ -117,7 +117,7 @@ export function Switch({
   hint?: string;
 }) {
   return (
-    <label className="flex min-h-16 cursor-pointer items-center justify-between gap-4 rounded-[24px] border border-line bg-ink px-5 py-3.5 transition-colors duration-200 hover:border-[var(--line-strong)] has-[:focus-visible]:border-accent-text has-[:focus-visible]:shadow-[0_0_0_3px_var(--ring)]">
+    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-xl border border-line bg-ink px-4 py-3 transition-colors duration-200 hover:border-[var(--line-strong)] has-[:focus-visible]:border-accent-text has-[:focus-visible]:shadow-[0_0_0_3px_var(--ring)]">
       <span className="min-w-0">
         <span className="block text-[15px] font-semibold text-paper">{label}</span>
         {hint ? <span className="mt-0.5 block text-[13px] leading-snug text-mute">{hint}</span> : null}
@@ -138,10 +138,10 @@ export function Switch({
 
 export function PageTitle({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <header className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 sm:mb-8">
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mb-6">
       <div>
-        <h1 className="text-[32px] leading-[1.05] font-black tracking-[-0.03em] sm:text-[40px]">{title}</h1>
-        {hint ? <p className="mt-2.5 max-w-2xl text-base leading-relaxed text-mute">{hint}</p> : null}
+        <h1 className="text-[26px] leading-[1.1] font-semibold tracking-[-0.03em] sm:text-[30px]">{title}</h1>
+        {hint ? <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-mute">{hint}</p> : null}
       </div>
       {action}
     </header>
@@ -151,8 +151,8 @@ export function PageTitle({ title, hint, action }: { title: string; hint?: strin
 export function Stat({ label, value, href, action }: { label: string; value: ReactNode; href?: string; action?: string }) {
   return (
     <Card>
-      <p className="text-xs font-bold tracking-[0.08em] text-mute uppercase">{label}</p>
-      <p className="mt-2.5 text-[34px] leading-none font-black tracking-[-0.02em] tabular-nums">{value}</p>
+      <p className="text-xs font-semibold tracking-[0.06em] text-mute uppercase">{label}</p>
+      <p className="mt-2 text-[28px] leading-none font-semibold tracking-[-0.02em] tabular-nums">{value}</p>
       {href && action ? (
         <Link href={href} className="mt-2 inline-flex min-h-12 items-center gap-1 text-sm font-bold text-accent-text hover:underline">
           {action}
@@ -188,7 +188,7 @@ export function Field({
 }
 
 export const fieldClass =
-  "min-h-14 w-full min-w-0 rounded-[20px] border border-line bg-[var(--field)] px-4.5 py-2.5 text-base text-paper outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint";
+  "min-h-12 w-full min-w-0 rounded-xl border border-line bg-[var(--field)] px-3.5 py-2.5 text-[15px] text-paper outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-faint";
 
 export function Banner({ kind, children }: { kind: "error" | "ok" | "warn"; children: ReactNode }) {
   const tone = {
@@ -197,7 +197,7 @@ export function Banner({ kind, children }: { kind: "error" | "ok" | "warn"; chil
     warn: "border-warn/35 bg-[color-mix(in_srgb,var(--warn)_12%,var(--card))] text-paper",
   }[kind];
   return (
-    <p role={kind === "error" ? "alert" : "status"} className={`rounded-[24px] border px-5 py-4 text-[15px] leading-relaxed font-medium ${tone}`}>
+    <p role={kind === "error" ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm leading-relaxed font-medium ${tone}`}>
       {children}
     </p>
   );
@@ -219,7 +219,7 @@ export function Badge({
   children: ReactNode;
 }) {
   return (
-    <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3.5 py-1 text-[13px] font-bold whitespace-nowrap ${badgeTone[tone]}`}>
+    <span className={`inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${badgeTone[tone]}`}>
       {children}
     </span>
   );
@@ -250,7 +250,7 @@ export function Button({
 }) {
   const styles = {
     accent:
-      "bg-accent text-on-accent shadow-[var(--shadow-accent)] hover:bg-[var(--accent-hover)] active:bg-[var(--accent-pressed)] disabled:shadow-none",
+      "bg-accent text-on-accent hover:bg-[var(--accent-hover)] active:bg-[var(--accent-pressed)]",
     danger:
       "border border-danger/35 bg-[color-mix(in_srgb,var(--danger)_10%,var(--card))] text-danger hover:bg-[color-mix(in_srgb,var(--danger)_18%,var(--card))]",
     ghost: "bg-transparent text-accent-text hover:bg-[var(--accent-container)]",
@@ -265,7 +265,7 @@ export function Button({
       tabIndex={tabIndex}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 py-2.5 text-center text-[15px] leading-snug font-bold outline-none transition-[background-color,border-color,box-shadow,transform,opacity] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 ${styles} ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-sm leading-snug font-semibold outline-none transition-[background-color,border-color,box-shadow,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${styles} ${className}`}
     >
       {children}
     </button>
@@ -288,16 +288,16 @@ export function Empty({
   className?: string;
 }) {
   return (
-    <div className={`rounded-[32px] border border-line bg-card px-6 py-12 text-center shadow-[var(--shadow-card)] sm:py-14 ${className}`}>
-      <p className="text-xl font-extrabold tracking-[-0.01em]">{title}</p>
-      {text ? <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-mute">{text}</p> : null}
+    <div className={`rounded-2xl border border-line bg-card px-5 py-10 text-center sm:py-12 ${className}`}>
+      <p className="text-lg font-semibold tracking-[-0.01em]">{title}</p>
+      {text ? <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-mute">{text}</p> : null}
       {href && action ? (
-        <Link href={href} className="mt-6 inline-flex min-h-12 items-center rounded-full bg-accent px-6 text-[15px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition-colors hover:bg-[var(--accent-hover)] active:scale-[0.98]">
+        <Link href={href} className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent transition-colors hover:bg-[var(--accent-hover)]">
           {action}
         </Link>
       ) : null}
       {onAction && action ? (
-        <button type="button" onClick={onAction} className="mt-6 inline-flex min-h-12 items-center rounded-full bg-accent px-6 text-[15px] font-bold text-on-accent shadow-[var(--shadow-accent)] transition-colors hover:bg-[var(--accent-hover)] active:scale-[0.98]">
+        <button type="button" onClick={onAction} className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent transition-colors hover:bg-[var(--accent-hover)]">
           {action}
         </button>
       ) : null}
@@ -308,11 +308,11 @@ export function Empty({
 export function Pending() {
   return (
     <div className="grid gap-4" aria-busy="true" aria-label={t.loading}>
-      <div className="skeleton h-10 w-64 max-w-full rounded-full" />
-      <div className="skeleton h-5 w-96 max-w-full rounded-full" />
-      <div className="skeleton mt-2 h-36 rounded-[28px]" />
-      <div className="skeleton h-36 rounded-[28px]" />
-      <div className="skeleton h-36 rounded-[28px]" />
+      <div className="skeleton h-8 w-56 max-w-full rounded-lg" />
+      <div className="skeleton h-4 w-80 max-w-full rounded-lg" />
+      <div className="skeleton mt-2 h-28 rounded-2xl" />
+      <div className="skeleton h-28 rounded-2xl" />
+      <div className="skeleton h-28 rounded-2xl" />
     </div>
   );
 }
@@ -325,7 +325,7 @@ export function Initials({ name }: { name: string }) {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
   return (
-    <span aria-hidden className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--accent-container)] text-sm font-black text-[var(--on-accent-container)] ring-1 ring-[color-mix(in_srgb,var(--accent)_22%,transparent)]">
+    <span aria-hidden className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--accent-container)] text-sm font-semibold text-[var(--on-accent-container)]">
       {letters || "?"}
     </span>
   );

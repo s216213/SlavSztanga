@@ -61,18 +61,18 @@ export function StatsSection({ athleteId }: { athleteId: string }) {
         <Empty title="Brak statystyk" text="Pojawią się po pierwszym zapisanym treningu, rekordzie albo starcie." href="/records" action="Zobacz rekordy" />
       ) : (
         <>
-          <Card className="rounded-[24px]">
+          <Card className="rounded-xl">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-bold tracking-[0.18em] text-faint uppercase">Sinclair</p>
-                <p className="text-5xl font-black tracking-tight text-accent-text"><AnimatedNumber value={stats.records.sinclair ?? stats.sinclair.at(-1)?.value ?? null} decimals={1} /></p>
+                <p className="text-5xl font-semibold tracking-tight text-accent-text"><AnimatedNumber value={stats.records.sinclair ?? stats.sinclair.at(-1)?.value ?? null} decimals={1} /></p>
                 <p className="mt-1 text-sm text-mute">
                   Dwubój {formatKg(stats.records.total ?? stats.total.at(-1)?.value)} kg · rwanie {formatKg(stats.records.snatch)} · podrzut {formatKg(stats.records.clean)}
                   {stats.records.bodyWeightKg != null ? ` · masa ${formatKg(stats.records.bodyWeightKg)} kg` : ""}
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-2xl font-black">{stats.attendance.percent != null ? `${Math.round(stats.attendance.percent)}%` : "—"}</p>
+                <p className="text-2xl font-semibold">{stats.attendance.percent != null ? `${Math.round(stats.attendance.percent)}%` : "—"}</p>
                 <p className="text-xs text-mute">obecność {stats.attendance.total ? `${stats.attendance.present}/${stats.attendance.total}` : ""}{stats.attendance.streak != null ? ` · seria ${stats.attendance.streak}` : ""}</p>
               </div>
             </div>
@@ -83,7 +83,7 @@ export function StatsSection({ athleteId }: { athleteId: string }) {
             ) : null}
           </Card>
 
-          <Card className="rounded-[24px]">
+          <Card className="rounded-xl">
             <div className="scrollbar-none mb-4 flex gap-2 overflow-x-auto" role="group" aria-label="Metryka wykresu">
               {METRICS.map((item) => (
                 <button key={item.id} type="button" aria-pressed={metric === item.id} onClick={() => setMetric(item.id)}
@@ -106,14 +106,14 @@ export function StatsSection({ athleteId }: { athleteId: string }) {
               ["Rekord dwuboju", stats.records.total != null ? `${formatKg(stats.records.total)} kg` : "—"],
               ["Seria obecności", stats.attendance.streak != null ? `${stats.attendance.streak}` : "—"],
             ].map(([label, value]) => (
-              <Card key={label} className="rounded-[24px] py-4">
+              <Card key={label} className="rounded-xl py-4">
                 <p className="text-xs font-bold tracking-wide text-faint uppercase">{label}</p>
-                <p className="mt-1 text-2xl font-black">{value}</p>
+                <p className="mt-1 text-2xl font-semibold">{value}</p>
               </Card>
             ))}
           </div>
           {stats.comparison.length ? (
-            <Card className="rounded-[24px]">
+            <Card className="rounded-xl">
               <h3 className="font-bold">Porównania</h3>
               <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
                 {stats.comparison.map((row) => (

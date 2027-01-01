@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -86,7 +86,7 @@ internal fun PlanCard(
                     plan.name,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -119,7 +119,7 @@ internal fun PlanCard(
                     if (!plan.archived) {
                         DropdownMenuItem(
                             text = { Text("Przypisz zawodnikom") },
-                            leadingIcon = { Icon(Icons.Filled.Send, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null) },
                             onClick = { menu = false; onAssign() },
                         )
                     }
@@ -162,7 +162,7 @@ internal fun PlanCard(
                     shape = Pill,
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) {
-                    Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Przypisz", fontWeight = FontWeight.Bold)
                 }
@@ -232,7 +232,7 @@ internal fun TemplateCard(
                     )
                     DropdownMenuItem(
                         text = { Text("Przypisz tydzień") },
-                        leadingIcon = { Icon(Icons.Filled.Send, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null) },
                         onClick = { menu = false; onAssign() },
                     )
                     DropdownMenuItem(
@@ -285,6 +285,12 @@ internal fun exerciseWord(count: Int): String = when {
     count == 1 -> "ćwiczenie"
     count % 10 in 2..4 && count % 100 !in 12..14 -> "ćwiczenia"
     else -> "ćwiczeń"
+}
+
+internal fun setsWord(count: Int): String = when {
+    count == 1 -> "seria"
+    count % 10 in 2..4 && count % 100 !in 12..14 -> "serie"
+    else -> "serii"
 }
 
 @Composable

@@ -61,9 +61,9 @@ import javax.inject.Inject
  */
 @Composable
 fun MonthlyReportScreen(onBack: () -> Unit) {
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Raport miesięczny", onBack) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = nestedAboveBottomBarInsets(), topBar = { SubBar("Raport miesięczny", onBack) }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             MonthlyReportCard(coach = false)
@@ -173,7 +173,7 @@ class ProfileViewModel @Inject constructor(
 @Composable
 fun AchievementsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel()) {
     androidx.compose.runtime.LaunchedEffect(Unit) { model.loadMedals() }
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubBar("Osiągnięcia", onBack) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = nestedAboveBottomBarInsets(), topBar = { SubBar("Osiągnięcia", onBack) }) { padding ->
         AchievementsList(
             medals = model.medals,
             loading = model.loading,
@@ -183,7 +183,7 @@ fun AchievementsScreen(onBack: () -> Unit, model: ListViewModel = hiltViewModel(
 }
 
 internal fun volumeLabel(volumeKg: Double): String =
-    if (volumeKg >= 1000.0) String.format(Locale("pl"), "%.1f t", volumeKg / 1000.0)
+    if (volumeKg >= 1000.0) String.format(Locale.forLanguageTag("pl"), "%.1f t", volumeKg / 1000.0)
     else "${volumeKg.toInt()} kg"
 
 internal fun shortDate(date: LocalDate): String =

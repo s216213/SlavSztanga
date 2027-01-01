@@ -125,7 +125,7 @@ export function PlatformPanel() {
     <>
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2 className="text-lg font-extrabold">Platforma</h2>
+          <h2 className="text-lg font-semibold">Platforma</h2>
           <Button tone="ghost" onClick={() => void load()}>
             Odśwież
           </Button>
@@ -161,7 +161,7 @@ export function PlatformPanel() {
       </Card>
 
       <Card>
-        <h2 className="text-lg font-extrabold">Błędy aplikacji (crash reporting)</h2>
+        <h2 className="text-lg font-semibold">Błędy aplikacji (crash reporting)</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Field label="Stan"><select className={fieldClass} value={crashState} onChange={(e) => setCrashState(e.target.value)}><option value="open">Otwarte</option><option value="resolved">Rozwiązane</option><option value="all">Wszystkie</option></select></Field>
           <Field label="Szukaj"><input className={fieldClass} value={crashQuery} onChange={(e) => setCrashQuery(e.target.value)} placeholder="apka, wersja, komunikat…" /></Field>
@@ -200,7 +200,7 @@ export function PlatformPanel() {
       </Card>
 
       <Card>
-        <h2 className="text-lg font-extrabold">Logi backendu</h2>
+        <h2 className="text-lg font-semibold">Logi backendu</h2>
         <p className="mt-1 text-sm text-mute">Starty, błędy API, backupy, crashe i alerty uptime (30 dni).</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Field label="Poziom"><select className={fieldClass} value={logLevel} onChange={(e) => setLogLevel(e.target.value)}><option value="">Wszystkie</option><option value="error">Błędy</option><option value="warn">Ostrzeżenia</option><option value="info">Info</option></select></Field>

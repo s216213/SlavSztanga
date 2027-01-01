@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n/pl";
 import { useSession } from "@/lib/session";
 import type { RecordsView, Session } from "@/lib/types";
 import { formatKg } from "@/lib/format";
-import { ACCENTS, applyAccent, applyTheme, readAccentPref, readThemePref, type AccentPref, type ThemePref } from "@/lib/theme";
+import { applyTheme, readThemePref, type ThemePref } from "@/lib/theme";
 
 export default function AccountPage() {
   const session = useSession();
@@ -20,7 +20,6 @@ export default function AccountPage() {
   const [pending, setPending] = useState(false);
   const [records, setRecords] = useState<RecordsView | null>(null);
   const [themePref, setThemePref] = useState<ThemePref>(() => (typeof window === "undefined" ? "light" : readThemePref()));
-  const [accentPref, setAccentPref] = useState<AccentPref>(() => (typeof window === "undefined" ? "red" : readAccentPref()));
   useEffect(() => {
     api<RecordsView>("/records").then(setRecords).catch(() => setRecords(null));
   }, []);
@@ -74,8 +73,8 @@ export default function AccountPage() {
         {club ? <p className="mt-2 text-sm">Aktywny klub: {club.club_name}</p> : null}
         {records?.current.total != null ? (
           <p className="mt-3 text-sm">
-            Dwubój <strong className="text-xl font-black">{formatKg(records.current.total)} kg</strong>
-            {records.current.sinclair != null ? <> · Sinclair <strong className="text-xl font-black text-accent-text">{formatKg(records.current.sinclair)} pkt</strong></> : null}
+            Dwubój <strong className="text-xl font-semibold">{formatKg(records.current.total)} kg</strong>
+            {records.current.sinclair != null ? <> · Sinclair <strong className="text-xl font-semibold text-accent-text">{formatKg(records.current.sinclair)} pkt</strong></> : null}
             <span className="block text-mute">Rwanie {formatKg(records.current.snatch)} kg · podrzut {formatKg(records.current.clean_and_jerk)} kg</span>
           </p>
         ) : null}
@@ -89,17 +88,6 @@ export default function AccountPage() {
               onClick={() => { setThemePref(key); applyTheme(key); }}
               className={`min-h-12 rounded-full px-5 text-sm font-bold ${themePref === key ? "bg-accent text-on-accent" : "border border-line bg-card text-mute hover:text-paper"}`}>
               {label}
-            </button>
-          ))}
-        </div>
-        <p className="mt-4 mb-2 text-sm font-semibold text-mute">Kolor akcentu</p>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Kolor akcentu">
-          {ACCENTS.map((accent) => (
-            <button key={accent.key} type="button" aria-pressed={accentPref === accent.key}
-              onClick={() => { setAccentPref(accent.key); applyAccent(accent.key); }}
-              className={`flex min-h-12 items-center gap-2 rounded-full px-4 text-sm font-bold ${accentPref === accent.key ? "bg-accent text-on-accent" : "border border-line bg-card text-mute hover:text-paper"}`}>
-              <span aria-hidden className="h-4 w-4 rounded-full border border-line" style={{ backgroundColor: accent.color }} />
-              {accent.label}
             </button>
           ))}
         </div>

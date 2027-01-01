@@ -8,6 +8,15 @@ jeśli workflow `release.yml` ma fragment wycinający sekcję — patrz
 Format sekcji: `## X.Y.Z — RRRR-MM-DD`, pod nią lista zmian po polsku,
 pisana dla trenerów i zawodników, nie językiem commitów.
 
+## 1.10.0 — 2027-01-01
+
+- Nowy, spójny wygląd weba oraz aplikacji zawodnika i trenera.
+- Plan dnia zawodnika i tworzenie planów u trenera są czytelniejsze.
+- Dolny pasek nie nachodzi na treść; etykiety i chipy nie ucinają się.
+
+**BREAKING CHANGES**
+- Usunięte RIR i RPE z treningu, planów, eksportu i API. Migracja 040 kasuje kolumny `rir` i `rpe` z serii.
+
 ## 1.9.52 — 2026-12-29
 
 - Naprawiona strona Plany w aplikacji trenera: zakładki Dzień/Bloki/Szablony i przycisk „+ Plan” nie nakładają się już na siebie.

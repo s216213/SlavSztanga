@@ -60,7 +60,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="fixed right-4 bottom-24 z-[90] flex w-[min(24rem,calc(100%-2rem))] flex-col gap-2 sm:bottom-6" aria-live="polite">
         {toasts.map((item) => (
-          <div key={item.id} className="toast-in flex items-center justify-between gap-3 rounded-[24px] border border-line bg-[var(--text)] px-5 py-3.5 text-[var(--bg)] shadow-[var(--shadow-overlay)]">
+          <div key={item.id} className="toast-in flex items-center justify-between gap-3 rounded-xl border border-line bg-[var(--text)] px-5 py-3.5 text-[var(--bg)] ">
             <p>{item.text}</p>
             {item.undo ? (
               <button
@@ -88,7 +88,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             setConfirmState(null);
           }}
         >
-          <div className="palette-in w-full max-w-md rounded-[28px] border border-line bg-card p-6 shadow-[var(--shadow-overlay)] sm:p-7" onClick={(e) => e.stopPropagation()}>
+          <div className="palette-in w-full max-w-md rounded-2xl border border-line bg-card p-6  sm:p-7" onClick={(e) => e.stopPropagation()}>
             <p className="text-lg leading-relaxed font-semibold">{confirmState.text}</p>
             <div className="mt-6 flex flex-wrap justify-end gap-2">
               <button

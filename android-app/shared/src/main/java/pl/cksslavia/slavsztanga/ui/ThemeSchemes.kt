@@ -16,9 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -53,25 +51,25 @@ fun slavLightScheme(accent: AccentColor = AccentColor.RED) = lightColorScheme(
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFF9DEDC),
     onErrorContainer = Color(0xFF5F1410),
-    background = Color(0xFFF3F4F8),
-    onBackground = Color(0xFF101828),
+    background = Color(0xFFF5F4F1),
+    onBackground = Color(0xFF161513),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF101828),
-    surfaceVariant = Color(0xFFE6E8EE),
-    onSurfaceVariant = Color(0xFF4A5568),
+    onSurface = Color(0xFF161513),
+    surfaceVariant = Color(0xFFECEAE4),
+    onSurfaceVariant = Color(0xFF5C5852),
     surfaceTint = accent.lightPrimary,
-    outline = Color(0xFFB9C0CC),
-    outlineVariant = Color(0xFFDEE1E8),
+    outline = Color(0xFFCFC9BC),
+    outlineVariant = Color(0xFFE3DFD6),
     scrim = Color(0xFF000000),
-    inverseSurface = Color(0xFF1D2939),
-    inverseOnSurface = Color(0xFFF2F4F7),
-    surfaceDim = Color(0xFFE4E6EC),
+    inverseSurface = Color(0xFF181614),
+    inverseOnSurface = Color(0xFFF3F0EA),
+    surfaceDim = Color(0xFFECEAE4),
     surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8F9FB),
-    surfaceContainer = Color(0xFFF0F1F5),
-    surfaceContainerHigh = Color(0xFFE8EAF0),
-    surfaceContainerHighest = Color(0xFFDFE3EB),
+    surfaceContainerLow = Color(0xFFF8F7F4),
+    surfaceContainer = Color(0xFFF5F4F1),
+    surfaceContainerHigh = Color(0xFFECEAE4),
+    surfaceContainerHighest = Color(0xFFE3DFD6),
 )
 
 fun slavDarkScheme(accent: AccentColor = AccentColor.RED) = darkColorScheme(
@@ -93,24 +91,24 @@ fun slavDarkScheme(accent: AccentColor = AccentColor.RED) = darkColorScheme(
     errorContainer = Color(0xFF6E1B16),
     onErrorContainer = Color(0xFFFFDAD4),
     background = SlavTokens.DarkBackground,
-    onBackground = Color(0xFFF2F5F8),
-    surface = Color(0xFF151B23),
-    onSurface = Color(0xFFF2F5F8),
-    surfaceVariant = Color(0xFF202A36),
+    onBackground = Color(0xFFF3F0EA),
+    surface = Color(0xFF181614),
+    onSurface = Color(0xFFF3F0EA),
+    surfaceVariant = Color(0xFF221F1C),
     onSurfaceVariant = SlavTokens.DarkSecondaryText,
     surfaceTint = accent.darkPrimary,
-    outline = Color(0xFF46566A),
-    outlineVariant = Color(0xFF2A3644),
+    outline = Color(0xFF3D3832),
+    outlineVariant = Color(0xFF2C2824),
     scrim = Color(0xFF000000),
-    inverseSurface = Color(0xFFE8EEF3),
-    inverseOnSurface = Color(0xFF14202B),
+    inverseSurface = Color(0xFFF3F0EA),
+    inverseOnSurface = Color(0xFF161513),
     surfaceDim = SlavTokens.DarkBackground,
-    surfaceBright = Color(0xFF273342),
-    surfaceContainerLowest = Color(0xFF090D12),
-    surfaceContainerLow = Color(0xFF11171F),
-    surfaceContainer = Color(0xFF171F29),
-    surfaceContainerHigh = Color(0xFF1E2834),
-    surfaceContainerHighest = Color(0xFF273342),
+    surfaceBright = Color(0xFF221F1C),
+    surfaceContainerLowest = Color(0xFF0E0D0C),
+    surfaceContainerLow = Color(0xFF141210),
+    surfaceContainer = Color(0xFF181614),
+    surfaceContainerHigh = Color(0xFF221F1C),
+    surfaceContainerHighest = Color(0xFF2C2824),
 )
 
 // ---------------------------------------------------------------------------
@@ -161,13 +159,13 @@ private fun slavTypography(): Typography {
         letterSpacing = tracking.sp,
     )
     return Typography(
-        displayLarge = style(FontWeight.ExtraBold, 52.0, 56.0, -1.0),
-        displayMedium = style(FontWeight.ExtraBold, 40.0, 44.0, -0.5),
-        displaySmall = style(FontWeight.ExtraBold, 34.0, 40.0, -0.5),
-        headlineLarge = style(FontWeight.ExtraBold, 30.0, 36.0, -0.4),
-        headlineMedium = style(FontWeight.ExtraBold, 26.0, 32.0, -0.3),
-        headlineSmall = style(FontWeight.Bold, 23.0, 29.0, -0.2),
-        titleLarge = style(FontWeight.Bold, 21.0, 27.0, -0.1),
+        displayLarge = style(FontWeight.SemiBold, 40.0, 44.0, -0.6),
+        displayMedium = style(FontWeight.SemiBold, 32.0, 38.0, -0.4),
+        displaySmall = style(FontWeight.SemiBold, 28.0, 34.0, -0.3),
+        headlineLarge = style(FontWeight.SemiBold, 26.0, 32.0, -0.3),
+        headlineMedium = style(FontWeight.SemiBold, 22.0, 28.0, -0.2),
+        headlineSmall = style(FontWeight.SemiBold, 20.0, 26.0, -0.2),
+        titleLarge = style(FontWeight.SemiBold, 18.0, 24.0, -0.1),
         titleMedium = style(FontWeight.SemiBold, 16.5, 22.0),
         titleSmall = style(FontWeight.SemiBold, 14.5, 20.0, 0.1),
         bodyLarge = style(FontWeight.Normal, 16.0, 24.0, 0.2),
@@ -196,17 +194,10 @@ private fun slavShapes() = Shapes(
 @Composable
 private fun PremiumBackground(dark: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    val top = lerp(scheme.background, scheme.primaryContainer, if (dark) 0.28f else 0.42f)
     Box(
         Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0f to top,
-                    0.38f to scheme.background,
-                    1f to scheme.background,
-                ),
-            ),
+            .background(scheme.background),
     )
 }
 
@@ -225,7 +216,7 @@ fun SlavTheme(
     content: @Composable () -> Unit,
 ) {
     val dark = resolveDarkTheme(mode, isSystemInDarkTheme())
-    val scheme = if (dark) slavDarkScheme(accent) else slavLightScheme(accent)
+    val scheme = if (dark) slavDarkScheme(AccentColor.RED) else slavLightScheme(AccentColor.RED)
 
     val view = LocalView.current
     val context = LocalContext.current

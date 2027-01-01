@@ -12,7 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Summarize
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Campaign
@@ -107,11 +107,11 @@ private fun MoreContent(
             if (LocalFeatureFlags.current.weeklySummary) {
                 MoreCategoryRow(Icons.Filled.Summarize, "Podsumowanie tygodnia", "Treningi, opuszczenia i rekordy z poprzedniego tygodnia") { onPage("weekly") }
             }
-            MoreCategoryRow(Icons.Filled.TrendingUp, "Progresja", "Propozycje ciężarów do akceptacji") { onPage("progression") }
+            MoreCategoryRow(Icons.AutoMirrored.Filled.TrendingUp, "Progresja", "Propozycje ciężarów do akceptacji") { onPage("progression") }
             MoreCategoryRow(Icons.Filled.Summarize, "Raport miesięczny", "Frekwencja, rekordy i Sinclair") { onPage("report") }
             MoreCategoryRow(Icons.Filled.Campaign, "Ogłoszenie do zawodników", "Wiadomość push i do skrzynki wszystkich zawodników") { onPage("announcement") }
             MoreCategoryRow(Icons.Filled.Notifications, "Skrzynka powiadomień", "Zgłoszenia zawodników i powiadomienia") { openInbox() }
-            MoreCategoryRow(Icons.Filled.Palette, "Wygląd", "Motyw i akcent aplikacji") { onPage("appearance") }
+            MoreCategoryRow(Icons.Filled.Palette, "Wygląd", "Motyw jasny, ciemny albo systemowy") { onPage("appearance") }
             MoreCategoryRow(Icons.Filled.Person, "Profil i aplikacja", "Konto, wersja, aktualizacja i wylogowanie") { onPage("profile") }
         }
     }
